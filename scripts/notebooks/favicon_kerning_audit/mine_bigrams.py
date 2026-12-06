@@ -13,7 +13,11 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = next(
+    p
+    for p in Path(__file__).resolve().parents
+    if (p / "package.json").is_file()
+)
 PUBLIC = REPO / "public"
 OUT = Path("/tmp/favicon_kerning_audit/bigrams.json")
 

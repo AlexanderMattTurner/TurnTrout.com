@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -32,7 +33,7 @@ else:
     import built_site_checks
 
 requires_xmllint = pytest.mark.skipif(
-    shutil.which("xmllint") is None,
+    shutil.which("xmllint") is None and not os.environ.get("CI"),
     reason="xmllint not available in this environment",
 )
 
@@ -3448,7 +3449,7 @@ def test_spellcheck_flattened_paragraphs_no_line_match(tmp_path, monkeypatch):
 
 
 _AUGMENT_SCRIPT = (
-    Path(__file__).resolve().parents[2]
+    script_utils.find_repo_root(Path(__file__))
     / "scripts"
     / "augment_spellcheck_wordlist.sh"
 )
@@ -5000,7 +5001,7 @@ def test_main_skips_alias_files(
     """
     Ensure alias pages are not checked.
 
-    This covers the `files_to_skip` behavior in [`built_site_checks._process_html_files()`](scripts/built_site_checks.py:1818).
+    This covers the `files_to_skip` behavior in [`built_site_checks._process_html_files()`](scripts/built_site_checks.py).
     """
     alias_stem = "alias-page"
 
@@ -5045,7 +5046,7 @@ def test_main_skips_non_root_html_md_mapping_not_required(
 ):
     """Regression test: only root-level HTML should require markdown mapping.
 
-    In [`built_site_checks._process_html_files()`](scripts/built_site_checks.py:1818), `md_path` lookup happens only
+    In [`built_site_checks._process_html_files()`](scripts/built_site_checks.py), `md_path` lookup happens only
     when `root_path == public_dir`.
     """
     nested_dir = mock_environment["public_dir"] / "blog"
@@ -6937,7 +6938,7 @@ def test_check_article_dropcap_first_letter_comprehensive(
     html: str, expected_issues: list[str]
 ):
     """Comprehensive tests for [`check_article_dropcap_first_letter()`](scripts/
-    built_site_checks.py:109)."""
+    built_site_checks.py)."""
     soup = BeautifulSoup(html, "html.parser")
     issues = built_site_checks.check_article_dropcap_first_letter(soup)
     assert issues == expected_issues
@@ -7206,7 +7207,7 @@ def test_check_top_level_paragraphs_end_with_punctuation(
     html: str, expected_issues: list[str]
 ):
     """Comprehensive tests for [`check_top_level_paragraphs_end_with_punctuation
-    ()`](scripts/built_site_checks.py:135)."""
+    ()`](scripts/built_site_checks.py)."""
     soup = BeautifulSoup(html, "html.parser")
     issues = built_site_checks.check_top_level_paragraphs_end_with_punctuation(
         soup
@@ -8034,7 +8035,7 @@ def test_is_asset_href(href, expected):
             set(),
             [],
         ),
-        # Malformed URL with no hostname (should be skipped gracefully)
+        # Malformed URL with no hostname (skipped, not an error)
         (
             '<article><a class="external" href="https://">Bad URL</a></article>',
             {"apple_com"},

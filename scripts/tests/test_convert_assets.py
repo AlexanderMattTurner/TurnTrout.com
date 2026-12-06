@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import subprocess
@@ -21,7 +22,7 @@ mock_r2_upload = mock.MagicMock()
 mock.patch.dict("sys.modules", {"r2_upload": mock_r2_upload}).start()
 
 pytestmark = pytest.mark.skipif(
-    shutil.which("ffmpeg") is None,
+    shutil.which("ffmpeg") is None and not os.environ.get("CI"),
     reason="ffmpeg not available in this environment",
 )
 

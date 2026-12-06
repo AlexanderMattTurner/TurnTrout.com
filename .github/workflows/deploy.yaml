@@ -234,9 +234,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # Poll check-run conclusions on the commit instead of watching
-          # specific workflow runs. This handles cancelled/replaced runs
-          # gracefully — sort_by(.started_at)|last always picks the most
-          # recent check run for each name.
+          # specific workflow runs. A cancelled or replaced run leaves
+          # several check runs per name; sort_by(.started_at)|last picks the
+          # most recent one for each name.
           # Per-check wall-clock deadline. The 90-min job timeout is the outer
           # bound; this inner deadline fails a single check fast (with a clear
           # message) if it never even produces a check-run, instead of burning

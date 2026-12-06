@@ -52,40 +52,25 @@ repos:
           - --skip
           - check_uncached_download
       - id: check-extras
+        # Essays and vendored third-party README snapshots are prose the checks
+        # were not written for; they carry the repo's published words, not code.
+        exclude: ^(website_content/|quartz/plugins/transformers/\.readme-snapshots/)
         args:
           - --skip
           - check_big_tuple_annotations
-          - --skip
-          - check_case_default
-          - --skip
-          - check_claude_model
-          - --skip
-          - check_counted_repo_root
           - --skip
           - check_cron_alert_coverage
           - --skip
           - check_cwd_scoped_git
           - --skip
-          - check_dead_shell_functions
-          - --skip
-          - check_doc_line_refs
-          - --skip
           - check_global_stdio_swap
-          - --skip
-          - check_graceful_handwave
-          - --skip
-          - check_historical_comments
           - --skip
           - check_relative_imports
           - --skip
           - check_replacement_expansion
           - --skip
-          - check_toolchain_skips
-          - --skip
           - check_unnamed_regex_groups
           - --skip
           - check_unreset_module_state
-          - --skip
-          - check_workflow_refs
           - --skip
           - check_workflow_run_branch_filter

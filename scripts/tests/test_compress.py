@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -14,11 +15,11 @@ from .. import utils as script_utils
 from . import utils
 
 requires_ffmpeg = pytest.mark.skipif(
-    shutil.which("ffmpeg") is None,
+    shutil.which("ffmpeg") is None and not os.environ.get("CI"),
     reason="ffmpeg not available in this environment",
 )
 requires_exiftool = pytest.mark.skipif(
-    shutil.which("exiftool") is None,
+    shutil.which("exiftool") is None and not os.environ.get("CI"),
     reason="exiftool not available in this environment",
 )
 

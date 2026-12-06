@@ -12,8 +12,9 @@ from pathlib import Path
 import pytest
 
 from scripts import classify_visual_failures as classify
+from scripts import utils as script_utils
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
+_REPO_ROOT = script_utils.find_repo_root(Path(__file__))
 _SCRIPT = _REPO_ROOT / "scripts" / "classify_visual_failures.py"
 
 _Cls = classify.Classification

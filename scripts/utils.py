@@ -258,6 +258,24 @@ def find_executable(name: str) -> str:
     return executable_path
 
 
+def find_repo_root(start: Path) -> Path:
+    """
+    Returns the nearest ancestor of ``start`` (inclusive) that holds the repo's
+    root ``package.json``.
+
+    Walking up to a marker keeps callers correct when their file moves, unlike
+    counting ``parents[n]`` from ``__file__``.
+
+    Raises:
+        FileNotFoundError: If no ancestor holds ``package.json``.
+    """
+    resolved = start.resolve()
+    for candidate in (resolved, *resolved.parents):
+        if (candidate / "package.json").is_file():
+            return candidate
+    raise FileNotFoundError(f"No package.json above {start}")
+
+
 def get_git_root(starting_dir: Path | None = None) -> Path:
     """
     Returns the absolute path to the top-level directory of the Git repository.

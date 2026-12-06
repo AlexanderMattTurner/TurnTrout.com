@@ -71,7 +71,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Respond to @claude
-        uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b # v1.0.289
+        uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b # v1.0.289 # allow-default-model: agentic edit/triage work runs on the action default deliberately; pin --model here to trade quality for cost
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.TEMPLATE_SYNC_TOKEN || secrets.GITHUB_TOKEN }} # token-fallback-ok: designed fallback; the PAT lets pushes retrigger CI, and GITHUB_TOKEN is the documented default without it

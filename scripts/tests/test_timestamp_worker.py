@@ -13,7 +13,9 @@ from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from scripts import utils as script_utils
+
+REPO_ROOT = script_utils.find_repo_root(Path(__file__))
 WORKER = REPO_ROOT / ".hooks" / "timestamp-worker.sh"
 POST_COMMIT = REPO_ROOT / ".hooks" / "post-commit"
 

@@ -55,8 +55,11 @@ jobs:
       - name: Setup site
         uses: ./.github/actions/setup-site
         with:
-          install-node-deps: "false"
+          install-node-deps: "true"
           install-system-deps: "true"
+
+      - name: Put node_modules/.bin on PATH
+        run: echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Install test dependencies
         uses: ./.github/actions/retry-external

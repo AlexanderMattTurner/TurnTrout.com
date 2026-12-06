@@ -1,4 +1,5 @@
 import io
+import os
 import shutil
 import unittest.mock as mock
 from pathlib import Path
@@ -12,7 +13,7 @@ from .. import utils as script_utils
 from .utils import create_markdown_file
 
 requires_ffmpeg = pytest.mark.skipif(
-    shutil.which("ffmpeg") is None,
+    shutil.which("ffmpeg") is None and not os.environ.get("CI"),
     reason="ffmpeg not available in this environment",
 )
 

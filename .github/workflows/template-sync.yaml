@@ -51,18 +51,18 @@ env:
   #
   # NOTE: If the target repo already has its own test/lint/format CI workflows,
   # exclude the template's equivalents here to avoid duplicate CI jobs.
-  # Common candidates: .github/workflows/node-tests.yaml,
-  # .github/workflows/lint.yaml, .github/workflows/format-check.yaml
+  # Common candidates: .github/workflows/node-tests.yaml, allow-workflow-ref: template-repo workflow
+  # .github/workflows/lint.yaml, .github/workflows/format-check.yaml allow-workflow-ref: template-repo workflow
   #
   # VERSIONED-APP-ONLY: the release flow below only makes sense for a repo that
-  # is published to npm. auto-version.yaml runs on EVERY push to the default
+  # is published to npm. auto-version.yaml runs on EVERY push to the default allow-workflow-ref: template-repo workflow
   # branch and, for a real (non-private) package, decides a Conventional-Commits
   # semver bump and runs `pnpm publish` (OIDC provenance — no NPM_TOKEN). The
   # template's own package.json sets "private": true, so version-bump.sh skips
   # publishing there; a downstream repo opts in by dropping `private` and setting
   # a real, publishable name. A repo that is not an npm package at all (e.g. a
   # website like TurnTrout.com) should list these here to opt out entirely:
-  #   .github/workflows/auto-version.yaml
+  #   .github/workflows/auto-version.yaml allow-workflow-ref: template-repo workflow
   #   .github/scripts/version-bump.sh
   #   .github/scripts/promote-changelog.mjs
   #   .github/scripts/lib/retry.bash
@@ -71,7 +71,7 @@ env:
   # The security-vulnerability-scan workflow + prompt are intentionally NOT
   # propagated to downstream repos; each consumer owns its own security-scan
   # cadence and model pin, so the template stops overwriting them on sync.
-  # sync-required-checks.yaml mutates branch protection via a RULESET_SYNC_TOKEN
+  # sync-required-checks.yaml mutates branch protection via a RULESET_SYNC_TOKEN allow-workflow-ref: template-repo workflow
   # secret this repo does not provision, so it fails on every push to main; this
   # repo opts out of the ruleset auto-sync entirely.
   EXCLUDE_PATHS: ".github/actions/setup-base-env .github/scripts/check-existing-security-pr.sh .github/scripts/check-symlinks.sh .github/scripts/fetch-security-report.sh .github/scripts/list-dependabot-prs.sh .github/scripts/script-configured.sh .github/workflows/dependabot-auto-merge.yaml .github/workflows/format-check.yaml .github/workflows/lint.yaml .github/workflows/node-tests.yaml .github/workflows/pre-commit.yaml .github/workflows/validate-config.yaml .github/workflows/auto-version.yaml .github/scripts/version-bump.sh .github/scripts/promote-changelog.mjs .github/scripts/lib/retry.bash .github/workflows/sync-required-checks.yaml"

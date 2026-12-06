@@ -1,4 +1,5 @@
 import io
+import os
 import shutil
 import sys
 import tempfile
@@ -17,7 +18,7 @@ from .. import utils as script_utils
 from .utils import create_markdown_file
 
 requires_sass = pytest.mark.skipif(
-    shutil.which("sass") is None,
+    shutil.which("sass") is None and not os.environ.get("CI"),
     reason="sass executable not found",
 )
 

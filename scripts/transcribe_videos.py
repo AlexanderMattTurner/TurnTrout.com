@@ -34,7 +34,7 @@ except ImportError:  # pragma: no cover
 _http_session = script_utils.http_session()
 
 # Scriberr configuration is read from the environment at call time so the step
-# can be skipped gracefully where the instance is unreachable.
+# is skipped where the instance is unreachable.
 SCRIBERR_BASE_URL_ENV = "SCRIBERR_BASE_URL"
 SCRIBERR_API_KEY_ENV = "SCRIBERR_API_KEY"
 

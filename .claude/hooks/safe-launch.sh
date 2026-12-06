@@ -65,7 +65,7 @@ fi
 is_under() {
   local candidate="$1" parent="$2" parent_dir resolved
   [[ -n "$candidate" ]] && [[ -n "$parent" ]] || return 1
-  case "$candidate" in *..*) return 1 ;; esac
+  case "$candidate" in *..*) return 1 ;; *) ;; esac
   parent_dir=$(cd "$(dirname "$candidate")" 2>/dev/null && pwd -P) || return 1
   [[ -n "$parent_dir" ]] || return 1
   resolved="$parent_dir/$(basename "$candidate")"
@@ -86,6 +86,7 @@ Edit | Write | MultiEdit | NotebookEdit)
     fi
   done
   ;;
+*) ;; # other tools get no self-repair allowance
 esac
 
 # Default: surface the failure as an "ask" decision so the user can choose.

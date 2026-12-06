@@ -17,25 +17,6 @@ warn() {
 }
 is_root() { [[ "$(id -u)" = "0" ]]; }
 
-# Append `export NAME=VALUE` to CLAUDE_ENV_FILE with VALUE shell-quoted via
-# bash's @Q operator. Interpolating a value straight into a double-quoted
-# string (e.g. "export X=\"$val\"") is not escaping it — a value containing a
-# `"` or `$` becomes arbitrary code in whatever later sources this file.
-emit_export() {
-  local name="$1" value="$2"
-  [[ -n "${CLAUDE_ENV_FILE:-}" ]] || return 0
-  echo "export $name=${value@Q}" >>"$CLAUDE_ENV_FILE"
-}
-
-# Append `export PATH=<quoted dir>:$PATH` — like emit_export, but $PATH must
-# stay unexpanded so it resolves against whatever PATH is active when the
-# file is later sourced, not the PATH at generation time.
-emit_path_prepend() {
-  local dir="$1"
-  [[ -n "${CLAUDE_ENV_FILE:-}" ]] || return 0
-  echo "export PATH=${dir@Q}:\$PATH" >>"$CLAUDE_ENV_FILE"
-}
-
 # Install a command via uv if missing
 uv_install_if_missing() {
   local cmd="$1" pkg="${2:-$1}"
@@ -127,6 +108,7 @@ _check_hook_syntax() {
           [[ -n "$out" ]] && echo "$out" >&2
         fi
         ;;
+      *) ;; # no syntax checker for other file types
       esac
     done < <(find "$dir" -maxdepth 1 -type f -print0)
   done

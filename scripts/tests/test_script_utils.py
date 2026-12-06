@@ -728,7 +728,7 @@ def test_parse_html_file_errors(mock_public_dir: Path):
     invalid_file = mock_public_dir / "invalid.html"
     invalid_file.write_text("<<<invalid>html>", encoding="utf-8")
     soup = script_utils.parse_html_file(invalid_file)
-    assert soup is not None  # BeautifulSoup handles invalid HTML gracefully
+    assert soup is not None  # BeautifulSoup parses invalid HTML without raising
 
     # Test different encodings
     utf8_content = "<html><body><p>UTF-8 content: 你好</p></body></html>"
@@ -783,7 +783,7 @@ def test_md_for_html_error_handling(
     test_file = mock_public_dir / "test.html"
     test_file.write_text(html_content, encoding="utf-8")
 
-    # Should handle all error cases gracefully by returning True
+    # Every error case returns True
     assert script_utils.should_have_md(test_file) is True, (
         f"Failed to handle {description}"
     )
@@ -1420,3 +1420,21 @@ def test_load_shared_constants_returns_independent_copy():
     fresh = script_utils.load_shared_constants()
     assert "__injected_top_level__" not in fresh
     assert "__injected_nested__" not in fresh["unicodeTypography"]
+
+
+def test_find_repo_root_walks_up_to_package_json(tmp_path: Path) -> None:
+    """The root is the nearest ancestor holding ``package.json``."""
+    (tmp_path / "package.json").write_text("{}", encoding="utf-8")
+    nested = tmp_path / "a" / "b"
+    nested.mkdir(parents=True)
+    assert script_utils.find_repo_root(nested) == tmp_path.resolve()
+    assert script_utils.find_repo_root(tmp_path) == tmp_path.resolve()
+
+
+def test_find_repo_root_raises_without_marker(tmp_path: Path) -> None:
+    """No ancestor with ``package.json`` is an error, not a guess."""
+    nested = tmp_path / "x"
+    nested.mkdir()
+    with mock.patch.object(Path, "is_file", return_value=False):
+        with pytest.raises(FileNotFoundError, match="No package.json"):
+            script_utils.find_repo_root(nested)
