@@ -86,8 +86,6 @@ repos:
           - --skip
           - check_unreset_module_state
           - --skip
-          - check_unspecified_encoding
-          - --skip
           - check_workflow_refs
           - --skip
           - check_workflow_run_branch_filter

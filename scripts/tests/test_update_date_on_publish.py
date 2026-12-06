@@ -547,7 +547,7 @@ Content here
         metadata["date_updated"] = "05/22/2024"
         update_lib.write_to_yaml(test_file, metadata, content)
 
-        result = test_file.read_text()
+        result = test_file.read_text(encoding="utf-8")
     # Check that quotes and comments are preserved
     assert 'date_published: "05/20/2024"' in result
     assert "# Original publish date" in result

@@ -919,7 +919,7 @@ def _load_heading_case_config() -> tuple[frozenset[str], frozenset[str]]:
     """Load proper-noun and whole-heading allowlists from
     ``heading_case.json``."""
     config_path = Path(__file__).parent.parent / "config" / "heading_case.json"
-    data = json.loads(config_path.read_text())
+    data = json.loads(config_path.read_text(encoding="utf-8"))
     return frozenset(data["proper_nouns"]), frozenset(data["allowed_headings"])
 
 
@@ -1580,7 +1580,7 @@ def check_file_data(
     Returns:
         Dictionary mapping check names to lists of error messages
     """
-    text = file_path.read_text()
+    text = file_path.read_text(encoding="utf-8")
     issues: MetadataIssues = {
         "required_fields": check_required_fields(metadata),
         "frontmatter_key_casing": check_frontmatter_key_casing(metadata),

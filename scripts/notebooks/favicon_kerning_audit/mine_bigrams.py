@@ -130,7 +130,9 @@ def main() -> None:
         ],
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(out, indent=1, ensure_ascii=False))
+    OUT.write_text(
+        json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8"
+    )
     chars = sorted({b["char"] for b in out["bigrams"]})
     print(
         f"{len(out['bigrams'])} bigrams, {len(favicons)} favicons, "

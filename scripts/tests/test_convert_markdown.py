@@ -136,7 +136,7 @@ def test_process_card_image_in_markdown_skips_cases(
         mock_r2_upload.assert_not_called()
 
         # Markdown file should remain unchanged
-        assert md_file.read_text() == markdown_content
+        assert md_file.read_text(encoding="utf-8") == markdown_content
 
 
 @pytest.mark.parametrize(
@@ -215,7 +215,7 @@ def test_process_card_image_in_markdown_skips(
         mock_git_root / "website_content" / f"test_{md_filename_suffix}"
     )
     md_file_path.parent.mkdir(exist_ok=True)
-    md_file_path.write_text(markdown_content)
+    md_file_path.write_text(markdown_content, encoding="utf-8")
 
     # Mock the HTTP session used by source_file_checks for URL accessibility checks
     mock_head_response = mock.Mock()
@@ -244,7 +244,7 @@ def test_process_card_image_in_markdown_skips(
         mock_subproc_run.assert_not_called()
         mock_shutil_move.assert_not_called()
         mock_r2_upload.assert_not_called()
-        assert md_file_path.read_text() == markdown_content
+        assert md_file_path.read_text(encoding="utf-8") == markdown_content
 
 
 def test_process_card_image_handles_trailing_whitespace_fence(
@@ -616,7 +616,7 @@ card_image: {new_card_image_url}{extra_frontmatter}
 ---
 {expected_body}
 """
-    assert md_file.read_text() == expected_content
+    assert md_file.read_text(encoding="utf-8") == expected_content
 
 
 @pytest.mark.parametrize(
@@ -690,7 +690,7 @@ Content with AVIF card_image.
     mock_process_image.assert_called_once()
     mock_setup_store.assert_not_called()
 
-    assert md_file.read_text() == markdown_content
+    assert md_file.read_text(encoding="utf-8") == markdown_content
 
 
 def test_main(mock_git_root):

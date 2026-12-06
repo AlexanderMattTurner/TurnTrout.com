@@ -38,7 +38,7 @@ body {
 }
 """
     css_file = tmp_path / "valid.css"
-    css_file.write_text(css_content)
+    css_file.write_text(css_content, encoding="utf-8")
 
     result = run_shell_command(fish_script_path, str(css_file))
 
@@ -62,7 +62,7 @@ body {
 }
 """
     css_file = tmp_path / "invalid.css"
-    css_file.write_text(css_content)
+    css_file.write_text(css_content, encoding="utf-8")
 
     result = run_shell_command(fish_script_path, str(css_file))
 

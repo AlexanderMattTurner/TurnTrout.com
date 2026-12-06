@@ -319,7 +319,7 @@ def test_main_with_blob_dir(
     rc = classify.main([str(blob_dir), "--output", str(output), *extra_args])
 
     assert rc == expected_rc
-    flags = _flags_from(output.read_text())
+    flags = _flags_from(output.read_text(encoding="utf-8"))
     for key, value in expected_flags.items():
         assert flags[key] == value
 
@@ -345,7 +345,7 @@ def test_main_missing_blob_dir_defers_to_playwright_outcome(
         ]
     )
     assert rc == 0
-    flags = _flags_from(output.read_text())
+    flags = _flags_from(output.read_text(encoding="utf-8"))
     assert flags["has_any_failures"] == expected_any
     assert flags["has_real_failures"] == expected_real
 

@@ -222,12 +222,14 @@ def test_get_files_gitignore(tmp_path, monkeypatch: pytest.MonkeyPatch):
     """Test with a .gitignore file."""
     # Create a git repository in tmp_path
     repo = git.Repo.init(tmp_path)
-    (tmp_path / ".gitignore").write_text("*.txt\n")  # Ignore text files
+    (tmp_path / ".gitignore").write_text(
+        "*.txt\n", encoding="utf-8"
+    )  # Ignore text files
 
     md_file = tmp_path / "test.md"
     txt_file = tmp_path / "test.txt"
-    md_file.write_text("Markdown content")
-    txt_file.write_text("Text content")
+    md_file.write_text("Markdown content", encoding="utf-8")
+    txt_file.write_text("Text content", encoding="utf-8")
     repo.index.add([".gitignore", "test.md", "test.txt"])
     repo.index.commit("Initial commit")
 
@@ -246,10 +248,10 @@ def test_get_files_gitignore_batches_check(
 ):
     """Ignored files are filtered with a single batched check-ignore call."""
     repo = git.Repo.init(tmp_path)
-    (tmp_path / ".gitignore").write_text("ignored*.md\n")
+    (tmp_path / ".gitignore").write_text("ignored*.md\n", encoding="utf-8")
     keep = tmp_path / "keep.md"
     for name in ("keep.md", "ignored1.md", "ignored2.md"):
-        (tmp_path / name).write_text("content")
+        (tmp_path / name).write_text("content", encoding="utf-8")
     repo.index.add([".gitignore"])
     repo.index.commit("Initial commit")
 
@@ -279,7 +281,7 @@ def test_get_files_gitignore_no_matches(
 ):
     """Git filtering with no matching files returns an empty tuple."""
     repo = git.Repo.init(tmp_path)
-    (tmp_path / "notes.txt").write_text("not markdown")
+    (tmp_path / "notes.txt").write_text("not markdown", encoding="utf-8")
     repo.index.add(["notes.txt"])
     repo.index.commit("Initial commit")
 
@@ -311,7 +313,7 @@ def test_get_files_ignore_dirs(tmp_path):
     ]
 
     for file in test_files:
-        file.write_text("test content")
+        file.write_text("test content", encoding="utf-8")
 
     # Get files, ignoring 'templates' directories
     result = script_utils.get_files(
@@ -508,7 +510,7 @@ title: "Draft 1"
 
     # Write the markdown files
     for file_path, content in md_files.items():
-        file_path.write_text(content)
+        file_path.write_text(content, encoding="utf-8")
 
     # Run the build_permalink_map function
     result = script_utils.build_html_to_md_map(tmp_path)
@@ -550,7 +552,7 @@ malformed_yaml: [unclosed list
     # Write the markdown files
     for filename, content in md_files.items():
         file_path = tmp_path / filename
-        file_path.write_text(content)
+        file_path.write_text(content, encoding="utf-8")
 
     # Run the build_permalink_map function
     result = script_utils.build_html_to_md_map(tmp_path)
@@ -581,7 +583,7 @@ title: "Extra Delimiter"
 """
 
     file_path = tmp_path / "extra.md"
-    file_path.write_text(md_content)
+    file_path.write_text(md_content, encoding="utf-8")
 
     # Run the build_permalink_map function
     result = script_utils.build_html_to_md_map(tmp_path)
@@ -613,7 +615,7 @@ def test_parse_html_file(mock_public_dir: Path):
     # Create a test HTML file
     html_content = "<html><body><h1>Test</h1></body></html>"
     test_file = mock_public_dir / "test.html"
-    test_file.write_text(html_content)
+    test_file.write_text(html_content, encoding="utf-8")
 
     # Parse the file
     soup = script_utils.parse_html_file(test_file)
@@ -630,7 +632,7 @@ def test_parse_html_file_outside_public(mock_public_dir: Path):
 
     # Create a file outside the 'public' directory but within tmp_path
     outside_file = tmp_path / "test.html"
-    outside_file.write_text("<html></html>")
+    outside_file.write_text("<html></html>", encoding="utf-8")
 
     with pytest.raises(ValueError, match="is not in the public directory"):
         script_utils.parse_html_file(outside_file)
@@ -691,7 +693,7 @@ def test_should_have_md(tmp_path: Path, file_path: Path, expected_result: bool):
         <body>Content</body>
     </html>
     """
-    full_path.write_text(html_content)
+    full_path.write_text(html_content, encoding="utf-8")
 
     with mock.patch("scripts.utils.parse_html_file") as mock_parse:
         mock_parse.return_value = BeautifulSoup(html_content, "html.parser")
@@ -710,7 +712,7 @@ def test_md_for_html_with_redirect(mock_public_dir: Path):
         <body>Redirecting...</body>
     </html>
     """
-    test_file.write_text(redirect_html)
+    test_file.write_text(redirect_html, encoding="utf-8")
 
     assert script_utils.should_have_md(test_file) is False
 
@@ -724,7 +726,7 @@ def test_parse_html_file_errors(mock_public_dir: Path):
 
     # Test invalid HTML
     invalid_file = mock_public_dir / "invalid.html"
-    invalid_file.write_text("<<<invalid>html>")
+    invalid_file.write_text("<<<invalid>html>", encoding="utf-8")
     soup = script_utils.parse_html_file(invalid_file)
     assert soup is not None  # BeautifulSoup handles invalid HTML gracefully
 
@@ -779,7 +781,7 @@ def test_md_for_html_error_handling(
     """Test error handling in md_for_html function with various problematic
     inputs."""
     test_file = mock_public_dir / "test.html"
-    test_file.write_text(html_content)
+    test_file.write_text(html_content, encoding="utf-8")
 
     # Should handle all error cases gracefully by returning True
     assert script_utils.should_have_md(test_file) is True, (

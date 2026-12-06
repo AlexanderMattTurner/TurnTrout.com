@@ -71,7 +71,7 @@ def page(body: str) -> str:
 
 
 def main() -> None:
-    data = json.loads(DATA.read_text())
+    data = json.loads(DATA.read_text(encoding="utf-8"))
 
     if MIRROR:
         dest = PUBLIC / "mirror"

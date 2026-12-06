@@ -10,8 +10,8 @@ OUT = Path("/tmp/favicon_kerning_audit")
 
 
 def main() -> None:
-    data = json.loads((OUT / "bigrams.json").read_text())
-    results = json.loads((OUT / "results.json").read_text())
+    data = json.loads((OUT / "bigrams.json").read_text(encoding="utf-8"))
+    results = json.loads((OUT / "results.json").read_text(encoding="utf-8"))
     usage = {(b["char"], b["domain"]): b for b in data["bigrams"]}
 
     rows = []
@@ -61,7 +61,7 @@ def main() -> None:
 <p>{len(rows)} measurable bigrams. Orange left border = spacing nudge applied.</p>
 {"".join(cells_html)}
 </body></html>"""
-    (OUT / "gallery.html").write_text(gallery)
+    (OUT / "gallery.html").write_text(gallery, encoding="utf-8")
 
     lines = [
         "| min2d px | hgap px | char | domain | nudge | uses |",
@@ -72,7 +72,7 @@ def main() -> None:
             f"| {r['min2dCss']:.2f} | {r['hgapCss']:.2f} | `{r['char']}` | "
             f"{r['domain']} | {r['nudge']} | {r['count']} |"
         )
-    (OUT / "summary.md").write_text("\n".join(lines))
+    (OUT / "summary.md").write_text("\n".join(lines), encoding="utf-8")
 
     print(f"gallery with {len(rows)} cells; tightest 10:")
     for r in rows[:10]:
