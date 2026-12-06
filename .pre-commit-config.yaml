@@ -30,3 +30,8 @@ repos:
       - id: codespell
         # Read skip/ignore lists from [tool.codespell] in pyproject.toml.
         additional_dependencies: ["tomli"]
+
+  - repo: https://github.com/AlexanderMattTurner/ci-truth-serum
+    rev: v1.16.1
+    hooks:
+      - id: check-tier1

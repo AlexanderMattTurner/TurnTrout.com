@@ -125,6 +125,8 @@ jobs:
               - '.github/actions/**'
 
   autofix:
+    # untrusted-exec-ok: trigger is `pull_request`, not `_target`, so a fork's PR gets no PUSH_TOKEN and a read-only GITHUB_TOKEN; a same-repo branch's author already holds push access
+    # trusted-base-ok: trigger is `pull_request`, not `_target`, so a fork's PR gets no PUSH_TOKEN and a read-only GITHUB_TOKEN; a same-repo branch's author already holds push access
     needs: [detect-changes, update-dates]
     runs-on: ubuntu-24.04
     permissions:

@@ -43,7 +43,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           prompt: |
             Follow the instructions in .github/prompts/role-freshness-prompt.md — it is the single source of truth for this job.
-          claude_args: "--allowedTools Read Write Edit MultiEdit Glob Grep WebSearch WebFetch"
+          claude_args: "--allowedTools Read(./**) Edit(./**) WebSearch WebFetch"
 
       - name: Export patch and report
         run: |

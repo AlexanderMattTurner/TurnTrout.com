@@ -39,7 +39,7 @@ log() {
 
 # Keep the log from growing without bound across many commits.
 rotate_log() {
-  if [ -f "$log_file" ] && [ "$(wc -c <"$log_file" 2>/dev/null || echo 0)" -gt 1048576 ]; then
+  if [ -f "$log_file" ] && [ "$(wc -c 2>/dev/null <"$log_file" || echo 0)" -gt 1048576 ]; then
     mv -f "$log_file" "$log_file.1" 2>/dev/null || true
   fi
 }

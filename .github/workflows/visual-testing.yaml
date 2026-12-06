@@ -109,6 +109,11 @@ jobs:
             "2/3",
             "3/3",
           ]
+    # Container jobs run steps with `sh -e {0}`; naming it keeps the linters
+    # parsing the same shell the runner uses.
+    defaults:
+      run:
+        shell: sh
     env:
       PLAYWRIGHT_BROWSERS: ${{ needs.should-run.outputs.browsers }}
       # GitHub Actions sets $HOME to /github/home for every container job,
@@ -143,7 +148,7 @@ jobs:
       - name: Install container prerequisites
         run: |
           rm -f /etc/apt/sources.list.d/nodesource*
-          apt-get update && apt-get install -y --no-install-recommends sudo unzip zstd
+          apt-get update && apt-get install -y --no-install-recommends sudo unzip zstd  # pin-exempt: Ubuntu-archive packages in a digest-pinned image; the archive serves one version per release
 
       - name: Setup Frontend Environment
         uses: ./.github/actions/setup-visual-testing-env

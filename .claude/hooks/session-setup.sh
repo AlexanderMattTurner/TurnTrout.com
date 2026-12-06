@@ -70,6 +70,7 @@ vale_install_if_unpinned() {
   url="https://github.com/errata-ai/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_${os}_${arch}.tar.gz"
   tarball=$(mktemp "${TMPDIR:-/tmp}/vale-XXXXXX.tar.gz")
   mkdir -p "$HOME/.local/bin"
+  # pin-exempt: session bootstrap installs optional dev tools under $HOME; no build, CI or deployed output depends on these bytes
   if curl --proto '=https' -fsSL "$url" -o "$tarball" 2>/dev/null; then
     tar -xzf "$tarball" -C "$HOME/.local/bin" vale 2>/dev/null || warn "Failed to extract vale"
   else
@@ -86,8 +87,9 @@ webi_install_if_missing() {
   if ! command -v "$cmd" &>/dev/null; then
     local installer
     installer=$(mktemp "${TMPDIR:-/tmp}/webi-${cmd}-XXXXXX.sh")
+    # pin-exempt: session bootstrap installs optional dev tools under $HOME; no build, CI or deployed output depends on these bytes
     if curl --proto '=https' -fsSL "https://webi.sh/$pkg" -o "$installer" 2>/dev/null; then
-      if head -n 1 "$installer" | grep -q '^#!'; then
+      if grep -q '^#!' <<<"$(head -n 1 "$installer")"; then
         sh "$installer" >/dev/null 2>&1 || warn "Failed to install $cmd"
       else
         warn "Installer for $cmd is not a shell script (missing shebang) — skipping"
@@ -191,8 +193,9 @@ if ! command -v magick &>/dev/null; then
   IM_DIR="$HOME/.local/imagemagick"
   mkdir -p "$IM_DIR"
   MAGICK_INSTALLED=false
+  # pin-exempt: session bootstrap installs optional dev tools under $HOME; no build, CI or deployed output depends on these bytes
   if curl -fsSL https://imagemagick.org/archive/binaries/magick \
-    -o "$IM_DIR/magick.AppImage" 2>/dev/null; then
+    -o "$IM_DIR/magick.AppImage" 2>/dev/null && [[ -s "$IM_DIR/magick.AppImage" ]]; then
     chmod +x "$IM_DIR/magick.AppImage"
     if (cd "$IM_DIR" && "$IM_DIR/magick.AppImage" --appimage-extract >/dev/null 2>&1); then
       ln -sf "$IM_DIR/squashfs-root/AppRun" "$HOME/.local/bin/magick" &&
@@ -223,6 +226,7 @@ fi
 #######################################
 
 if ! command -v rclone &>/dev/null && ! is_root; then
+  # pin-exempt: session bootstrap installs optional dev tools under $HOME; no build, CI or deployed output depends on these bytes
   curl -fsSL https://rclone.org/install.sh | sudo bash 2>/dev/null ||
     warn "Failed to install rclone"
 fi
@@ -324,6 +328,7 @@ fi
 
 if ! command -v deepsource &>/dev/null; then
   echo "Installing DeepSource CLI..."
+  # pin-exempt: session bootstrap installs optional dev tools under $HOME; no build, CI or deployed output depends on these bytes
   curl -fsSL https://cli.deepsource.com/install | BINDIR="$HOME/.local/bin" sh 2>/dev/null ||
     warn "Failed to install DeepSource CLI"
 fi

@@ -36,6 +36,7 @@ jobs:
       - name: Approve PR (minor/patch only)
         if: steps.metadata.outputs.update-type != 'version-update:semver-major'
         run: |
+          # truncating-pr-json-ok: a Dependabot PR carries a handful of reviews, far under the 100 cap
           approved=$(gh pr view "$PR_URL" --json reviews \
             --jq '[.reviews[] | select(.author.login == "github-actions" and .state == "APPROVED")] | length')
           if [[ "$approved" -eq 0 ]]; then
