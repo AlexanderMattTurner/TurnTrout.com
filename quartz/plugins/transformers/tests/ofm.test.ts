@@ -422,6 +422,26 @@ describe("markdownPlugins", () => {
     assertContent(output, expectedContent)
   })
 
+  const transcludeDiv =
+    '<div class="transclude" data-url="page" data-block="#section">' +
+    '<a href="/page#section" class="transclude-inner">Transclude of page#section</a></div>'
+
+  it.each([
+    { name: "a standalone transclusion", input: "![[page#section]]", expected: transcludeDiv },
+    {
+      name: "a transclusion with surrounding whitespace",
+      input: "  ![[page#section]]  ",
+      expected: transcludeDiv,
+    },
+    {
+      name: "a transclusion sharing a line with text",
+      input: "See ![[page#section]]",
+      expected: `<p>See ${transcludeDiv}</p>`,
+    },
+  ])("wraps $name in a paragraph only when it shares the line", ({ input, expected }) => {
+    expect(testMarkdownPlugins(input)).toBe(expected)
+  })
+
   interface SimpleFeatureTestCase extends BaseTestCase {
     expectedContent?: string[]
     notExpectedContent?: string[]

@@ -327,16 +327,22 @@ test.describe("Collapsible admonition state persistence", () => {
         return subtitle.getBoundingClientRect().top - title.getBoundingClientRect().bottom
       })
 
-    const collapsible = page
-      .locator(".admonition.is-collapsible")
-      .filter({ hasText: "collapsible admonition with a subtitle" })
-    await expect(collapsible).not.toHaveClass(/is-collapsed/)
     const plain = page
       .locator(".admonition:not(.is-collapsible)")
       .filter({ hasText: "A multi-line admonition." })
     await expect(plain).toBeAttached()
+    const expected = await gapToSubtitle(plain)
 
-    expect(await gapToSubtitle(collapsible)).toBeCloseTo(await gapToSubtitle(plain), 0)
+    // A subtitle that opens a transclusion leads the content just the same.
+    for (const text of [
+      "collapsible admonition with a subtitle",
+      "open collapsible transclusion led by a subtitle",
+    ]) {
+      const admonition = page.locator(".admonition.is-collapsible").filter({ hasText: text })
+      await expect(admonition).not.toHaveClass(/is-collapsed/)
+      await expect(admonition.locator(".subtitle")).toBeVisible()
+      expect(await gapToSubtitle(admonition), text).toBeCloseTo(expected, 0)
+    }
   })
 
   for (const [kind, selector, referenceText] of [

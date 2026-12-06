@@ -761,6 +761,32 @@ function applyRegexReplacements(tree: Root, file: VFile, opts: OFMOptions): void
     })
   }
   mdastFindReplace(tree, replacements)
+  if (opts.wikilinks) unwrapTranscludeParagraphs(tree)
+}
+
+/** True for the node `createTranscludeElement` emits. */
+function isTranscludeNode(node: PhrasingContent): node is Html {
+  return node.type === "html" && node.data?.hProperties?.transclude === true
+}
+
+/**
+ * Replaces each paragraph holding nothing but a transclusion with the
+ * transclusion itself. Its `<div>` cannot nest in a `<p>`: HTML parsing closes
+ * the paragraph at the `<div>`, stranding an empty `<p></p>` on either side,
+ * whose margins then pad the transcluded content.
+ */
+export function unwrapTranscludeParagraphs(tree: Root): void {
+  visit(tree, "paragraph", (node: Paragraph, index, parent) => {
+    // istanbul ignore next -- a paragraph always has a parent
+    if (!parent || index === undefined) return undefined
+    const content = node.children.filter(
+      (child) => !(child.type === "text" && child.value.trim() === ""),
+    )
+    const [only] = content
+    if (content.length !== 1 || !isTranscludeNode(only)) return undefined
+    parent.children.splice(index, 1, only)
+    return SKIP
+  })
 }
 
 /** Creates a plugin that applies regex-based text replacements. */
