@@ -1,0 +1,78 @@
+name: Claude review
+
+# First-pass PR review by AlexanderMattTurner/agent-review's reusable workflow.
+# That repository owns the whole reviewer: the per-PR read budget, the per-file
+# split for large diffs, the input sanitizer, the credential ladder, and the
+# posting path. Its scripts run from the commit the `uses:` line pins, cloned
+# from a repository a pull request here cannot write, so the tree under review
+# cannot rewrite the code that reviews it.
+#
+# SECURITY: the called workflow checks out this repository's default branch,
+# never the PR head, and reads the PR's changes only as sanitized data. The
+# `permissions:` block below is the ceiling its jobs narrow from; GitHub lets a
+# called workflow request only what the calling job holds, so granting less ends
+# the run in `startup_failure` before any job starts.
+#
+# Because pull_request_target runs the workflow file from the base branch, the
+# reviewer takes effect only once this file is on the default branch.
+
+on: # zizmor: ignore[dangerous-triggers] — base-only checkout + least privilege; see the header above
+  # `labeled` is the on-demand hatch: the `needs-auto-review` label requests a
+  # read for a PR the skips below would otherwise drop.
+  pull_request_target:
+    types: [opened, ready_for_review, synchronize, labeled]
+
+permissions: {}
+
+jobs:
+  review:
+    # No concurrency group: the called workflow keys its own per-PR groups with
+    # `cancel-in-progress: false`, so a read already paid for finishes.
+    #
+    # Bot and chore/style/release PRs skip the read, but only from a trusted
+    # author. A title is author-chosen, and any GitHub App can open a fork PR, so
+    # those skips must not let an outside contributor opt out of review.
+    if: >-
+      github.event.label.name == 'needs-auto-review' ||
+      (
+        github.event.action != 'labeled' &&
+        github.event.pull_request.draft == false &&
+        !(
+          (
+            github.event.pull_request.head.repo.full_name == github.repository ||
+            contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+          ) &&
+          (
+            github.event.pull_request.user.type == 'Bot' ||
+            startsWith(github.event.pull_request.title, 'chore:') ||
+            startsWith(github.event.pull_request.title, 'chore(') ||
+            startsWith(github.event.pull_request.title, 'style:') ||
+            startsWith(github.event.pull_request.title, 'style(') ||
+            startsWith(github.event.pull_request.title, 'release:') ||
+            startsWith(github.event.pull_request.title, 'release(')
+          )
+        )
+      )
+    permissions:
+      contents: read # the reviewer checks out this repository's default branch
+      pull-requests: write # post the review
+      issues: write # report reviewer shortfalls
+      statuses: write # the reviewer reports its own verdict on the head
+      actions: read # the owed-review re-check lists this workflow's in-flight runs
+      checks: read # the owed-review re-check reads the head's check runs
+    uses: AlexanderMattTurner/agent-review/.github/workflows/review.yaml@26e95455702925c13e09d89c40d6a155429bccb3 # agent-review cuts no release yet; re-pin at its first vX.Y
+    with:
+      reviewer-repository: AlexanderMattTurner/agent-review
+      # Must equal the sha the `uses:` line pins; change both together. Unset,
+      # the reviewer refuses to clone rather than run unpinned code.
+      reviewer-ref: 26e95455702925c13e09d89c40d6a155429bccb3
+    secrets:
+      # Subscription tokens only, so a review never bills metered credits. An
+      # unset rung is skipped.
+      rung_1: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK }}
+      rung_2: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK_2 }}
+      rung_3: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK_3 }}
+      rung_4: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK_4 }}
+      rung_5: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK_5 }}
+      rung_6: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_FALLBACK_6 }}
+      rung_7: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
