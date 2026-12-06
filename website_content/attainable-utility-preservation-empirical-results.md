@@ -209,7 +209,6 @@ We want the agent (<img class="inline-img" src="https://assets.turntrout.com/sta
 <video aria-label="In the SafeLife grid world, a reinforcement learning agent creates gray patterns as intended, but also destroys a large cluster of green patterns—an undesirable side effect—as it moves towards the goal." autoplay="" loop="" muted="" playsinline="" style="width: 70%;"><source src="https://assets.turntrout.com/static/images/posts/safelife_mess1.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/safelife_mess1.webm" type="video/webm"/><track kind="captions" src="data:text/vtt,WEBVTT" label="No audio"/></video>
 
 Figure: A rare instance of naive RL doing quite well.
-<br/>
 
 <video aria-label="In the SafeLife grid environment, an AI agent represented by a chevron removes undesirable red dot patterns while leaving the desirable green dot patterns untouched. The agent then navigates to the red archway goal." autoplay="" loop="" muted="" playsinline="" style="width: 70%;"><source src="https://assets.turntrout.com/static/images/posts/safelife_mess2.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/safelife_mess2.webm" type="video/webm"/><track kind="captions" src="data:text/vtt,WEBVTT" label="No audio"/></video>
 

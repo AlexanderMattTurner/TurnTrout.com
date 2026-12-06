@@ -1251,6 +1251,33 @@ def check_orphaned_subfigures(soup: BeautifulSoup) -> list[str]:
     return issues
 
 
+def check_empty_paragraphs(soup: BeautifulSoup) -> list[str]:
+    """
+    Check for `<p>` elements with no content.
+
+    Markdown never emits an empty paragraph, so one is the trace of a block
+    element (`<div>`, `<figure>`, …) nested inside a `<p>` before rehype-raw
+    reparsed the tree: HTML parsing closes the paragraph at the block and turns
+    the orphaned `</p>` into a fresh, empty `<p></p>`. The reparsed output is
+    valid HTML, so the Nu validator cannot see the original misnesting; the
+    empty paragraphs still add their margins to the layout.
+
+    Returns:
+        list of strings describing each empty paragraph and what follows it
+    """
+    issues: list[str] = []
+
+    for paragraph in _tags_only(soup.find_all("p")):
+        if paragraph.contents and paragraph.get_text().strip():
+            continue
+        if any(isinstance(child, Tag) for child in paragraph.contents):
+            continue
+        neighbor = paragraph.find_previous_sibling() or paragraph.parent
+        _append_to_list(issues, f"Empty <p> after: {str(neighbor)[-120:]}")
+
+    return issues
+
+
 def check_invalid_class_names(soup: BeautifulSoup) -> list[str]:
     """
     Check for class names that contain commas or start with dots.
@@ -2437,6 +2464,7 @@ def check_file_for_issues(
         "invalid_tengwar_characters": check_tengwar_characters(soup),
         "invalid_class_names": check_invalid_class_names(soup),
         "orphaned_subfigures": check_orphaned_subfigures(soup),
+        "empty_paragraphs": check_empty_paragraphs(soup),
         "toc_ordering": check_toc_ordering(soup),
     }
 
