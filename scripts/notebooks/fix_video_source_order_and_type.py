@@ -89,7 +89,7 @@ def _process_video_content(
             # Reconstruct the tag with the correct type
             updated_mp4_tag = re.sub(
                 r'type=["\'][^"\']+["\']',
-                f'type="{DESIRED_MP4_TYPE}"',
+                lambda _match: f'type="{DESIRED_MP4_TYPE}"',
                 mp4_source["full_tag"],
                 count=1,
             )

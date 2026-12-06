@@ -3,8 +3,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
-from io import StringIO
 from pathlib import Path
 
 import PIL
@@ -70,19 +68,17 @@ def test_convert_avif_fails_with_invalid_extension(temp_dir: Path):
         compress.image(input_file)
 
 
-def test_convert_avif_skips_if_avif_already_exists(temp_dir: Path):
+def test_convert_avif_skips_if_avif_already_exists(
+    temp_dir: Path, capsys: pytest.CaptureFixture[str]
+):
     input_file: Path = temp_dir / "test.jpg"
     avif_file: Path = input_file.with_suffix(".avif")
     utils.create_test_image(input_file, "100x100")
     avif_file.touch()
 
-    stderr_capture = StringIO()
-    sys.stderr = stderr_capture
-
     compress.image(input_file)
-    sys.stderr = sys.__stderr__
 
-    assert "already exists. Skipping conversion" in stderr_capture.getvalue()
+    assert "already exists. Skipping conversion" in capsys.readouterr().err
 
 
 # --- Video Tests ---
@@ -154,38 +150,35 @@ def test_to_video_fails_with_invalid_extension(temp_dir: Path):
 
 
 @requires_ffmpeg
-def test_convert_mp4_skips_if_mp4_already_exists(temp_dir: Path):
+def test_convert_mp4_skips_if_mp4_already_exists(
+    temp_dir: Path, capsys: pytest.CaptureFixture[str]
+):
     input_file: Path = temp_dir / "test.mp4"
     utils.create_test_video(input_file, codec="libx265")
 
-    stderr_capture = StringIO()
-    sys.stderr = stderr_capture
-
     compress.video(input_file)
-    sys.stderr = sys.__stderr__
 
-    assert "Skipping conversion" in stderr_capture.getvalue()
+    assert "Skipping conversion" in capsys.readouterr().err
 
 
 @requires_ffmpeg
-def test_convert_webm_skips_if_webm_already_exists(temp_dir: Path):
+def test_convert_webm_skips_if_webm_already_exists(
+    temp_dir: Path, capsys: pytest.CaptureFixture[str]
+):
     input_file: Path = temp_dir / "test.mov"
     utils.create_test_video(input_file)
     webm_file: Path = input_file.with_suffix(".webm")
     webm_file.touch()  # Create dummy WebM file
 
-    stderr_capture = StringIO()
-    sys.stderr = stderr_capture
-
     compress._run_ffmpeg_webm(input_file, webm_file, compress._DEFAULT_VP9_CRF)
 
-    sys.stderr = sys.__stderr__
-
-    assert "already exists. Skipping conversion" in stderr_capture.getvalue()
+    assert "already exists. Skipping conversion" in capsys.readouterr().err
     assert webm_file.stat().st_size == 0
 
 
-def test_convert_hevc_skips_if_mp4_output_already_exists(temp_dir: Path):
+def test_convert_hevc_skips_if_mp4_output_already_exists(
+    temp_dir: Path, capsys: pytest.CaptureFixture[str]
+):
     """A non-mp4 source whose .mp4 already exists skips the x265 re-encode
     instead of overwriting the existing output."""
     input_file: Path = temp_dir / "test.mov"
@@ -193,16 +186,9 @@ def test_convert_hevc_skips_if_mp4_output_already_exists(temp_dir: Path):
     mp4_file: Path = input_file.with_suffix(".mp4")
     mp4_file.write_bytes(b"existing output")
 
-    stderr_capture = StringIO()
-    sys.stderr = stderr_capture
-    try:
-        compress._run_ffmpeg_hevc(
-            input_file, mp4_file, compress._DEFAULT_HEVC_CRF
-        )
-    finally:
-        sys.stderr = sys.__stderr__
+    compress._run_ffmpeg_hevc(input_file, mp4_file, compress._DEFAULT_HEVC_CRF)
 
-    assert "already exists. Skipping conversion" in stderr_capture.getvalue()
+    assert "already exists. Skipping conversion" in capsys.readouterr().err
     # The pre-existing output is left untouched (no re-encode).
     assert mp4_file.read_bytes() == b"existing output"
 

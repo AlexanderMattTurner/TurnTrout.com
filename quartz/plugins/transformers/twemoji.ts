@@ -58,7 +58,7 @@ export function replaceEmoji(content: string): string {
   emojisToReplace.forEach((emoji) => {
     twemojiContent = twemojiContent.replaceAll(
       `twemoji/${emoji}.svg`,
-      `twemoji/replacements/${emoji}.svg`,
+      () => `twemoji/replacements/${emoji}.svg`,
     )
   })
 

@@ -161,7 +161,7 @@ def process_file(file_path: Path) -> None:
             updated_yaml = yaml_stream.getvalue()
             updated_content = re.sub(
                 r"^---\n.*?\n---",
-                f"---\n{updated_yaml}---",
+                lambda _match: f"---\n{updated_yaml}---",
                 content,
                 flags=re.DOTALL,
             )

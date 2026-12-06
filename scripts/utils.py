@@ -201,6 +201,13 @@ def atomic_write_json(
 _executable_cache: dict[str, str] = {}
 
 
+def _reset_process_state() -> None:
+    """Drops every cache this module fills while running, so two runs in one
+    process (e.g. consecutive tests) cannot see each other's lookups."""
+    _executable_cache.clear()
+    _get_imagemagick_version.cache_clear()
+
+
 @functools.lru_cache(maxsize=1)
 def _get_imagemagick_version() -> int:
     """

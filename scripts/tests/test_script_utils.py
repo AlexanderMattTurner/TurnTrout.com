@@ -1438,3 +1438,14 @@ def test_find_repo_root_raises_without_marker(tmp_path: Path) -> None:
     with mock.patch.object(Path, "is_file", return_value=False):
         with pytest.raises(FileNotFoundError, match="No package.json"):
             script_utils.find_repo_root(nested)
+
+
+def test_reset_process_state_clears_caches() -> None:
+    """Resetting drops cached executable lookups and the ImageMagick version."""
+    script_utils._executable_cache["probe"] = "/bin/probe"
+    with mock.patch.object(
+        script_utils._get_imagemagick_version, "cache_clear"
+    ) as cache_clear:
+        script_utils._reset_process_state()
+    assert "probe" not in script_utils._executable_cache
+    cache_clear.assert_called_once_with()

@@ -31,12 +31,14 @@ repos:
         # Read skip/ignore lists from [tool.codespell] in pyproject.toml.
         additional_dependencies: ["tomli"]
 
-  # ci-truth-serum: every tier. A skipped check below still has existing
-  # findings; each is a backlog item to fix and un-skip, so a check added
-  # upstream keeps arriving through the aggregate with no change here.
-  # check_relative_imports and check_unspecified_encoding fire on ~1000 and
-  # ~170 sites respectively; the first assumes Node ESM resolution, while this
-  # repo's TypeScript is resolved by tsx/the bundler.
+  # ci-truth-serum: every tier. A skipped check below still has findings; each
+  # is a backlog item to fix and un-skip, so a check added upstream keeps
+  # arriving through the aggregate with no change here.
+  # check_relative_imports assumes Node ESM resolution, but this repo's
+  # TypeScript is resolved by the bundler (~1000 false positives).
+  # check_workflow_run_branch_filter wants a branch filter this repo's
+  # notifiers deliberately omit. check_big_tuple_annotations and
+  # check_unnamed_regex_groups are style backlogs that need a per-site rewrite.
   - repo: https://github.com/AlexanderMattTurner/ci-truth-serum
     rev: v1.16.1
     hooks:
@@ -59,18 +61,8 @@ repos:
           - --skip
           - check_big_tuple_annotations
           - --skip
-          - check_cron_alert_coverage
-          - --skip
-          - check_cwd_scoped_git
-          - --skip
-          - check_global_stdio_swap
-          - --skip
           - check_relative_imports
           - --skip
-          - check_replacement_expansion
-          - --skip
           - check_unnamed_regex_groups
-          - --skip
-          - check_unreset_module_state
           - --skip
           - check_workflow_run_branch_filter

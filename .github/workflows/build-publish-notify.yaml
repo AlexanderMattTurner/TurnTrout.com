@@ -28,6 +28,7 @@ on: # zizmor: ignore[dangerous-triggers]
       - "Refresh README snapshots"
       - "Refresh tweet snapshots"
       - "Sync from Template"
+      - "Visual Testing"
       - "Weekly Security & Dependency Remediation"
 
 concurrency:
