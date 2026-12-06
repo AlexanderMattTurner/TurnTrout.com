@@ -198,8 +198,13 @@ $admonition-title-margin-block: calc(1.5 * $base-margin);
 
     // A subtitle is part of its title, so only the subtitle's own margin-top
     // separates the two. Here the title's block spacing is padding, which the
-    // margin-bottom zeroing in custom.scss cannot reach.
-    &:not(.is-collapsed) > .admonition-title:has(+ .admonition-content > .subtitle:first-child) {
+    // margin-bottom zeroing in custom.scss cannot reach. A transclusion that
+    // opens the content leads with its own subtitle.
+    &:not(.is-collapsed)
+      > .admonition-title:has(
+        + .admonition-content > .subtitle:first-child,
+        + .admonition-content > .transclude:first-child > .subtitle:first-child
+      ) {
       padding-bottom: 0;
     }
   }
