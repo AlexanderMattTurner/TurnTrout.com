@@ -69,9 +69,9 @@ vale_install_if_unpinned() {
   local url tarball
   url="https://github.com/errata-ai/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_${os}_${arch}.tar.gz"
   tarball=$(mktemp "${TMPDIR:-/tmp}/vale-XXXXXX.tar.gz")
-  mkdir -p "$HOME/.local/bin"
+  mkdir -p "$HOME/.local/bin" && [[ -d "$HOME/.local/bin" ]]
   # pin-exempt: session bootstrap installs optional dev tools under $HOME; no build, CI or deployed output depends on these bytes
-  if curl --proto '=https' -fsSL "$url" -o "$tarball" 2>/dev/null; then
+  if curl --proto '=https' -fsSL --retry 3 --retry-all-errors --retry-delay 2 "$url" -o "$tarball" 2>/dev/null; then
     tar -xzf "$tarball" -C "$HOME/.local/bin" vale 2>/dev/null || warn "Failed to extract vale"
   else
     warn "Failed to download vale from $url"
@@ -88,7 +88,7 @@ webi_install_if_missing() {
     local installer
     installer=$(mktemp "${TMPDIR:-/tmp}/webi-${cmd}-XXXXXX.sh")
     # pin-exempt: session bootstrap installs optional dev tools under $HOME; no build, CI or deployed output depends on these bytes
-    if curl --proto '=https' -fsSL "https://webi.sh/$pkg" -o "$installer" 2>/dev/null; then
+    if curl --proto '=https' -fsSL --retry 3 --retry-all-errors --retry-delay 2 "https://webi.sh/$pkg" -o "$installer" 2>/dev/null; then
       if grep -q '^#!' <<<"$(head -n 1 "$installer")"; then
         sh "$installer" >/dev/null 2>&1 || warn "Failed to install $cmd"
       else
@@ -191,10 +191,10 @@ fi
 # then fall back to a thin wrapper over IM6 `convert`.
 if ! command -v magick &>/dev/null; then
   IM_DIR="$HOME/.local/imagemagick"
-  mkdir -p "$IM_DIR"
+  mkdir -p "$IM_DIR" && [[ -d "$IM_DIR" ]]
   MAGICK_INSTALLED=false
   # pin-exempt: session bootstrap installs optional dev tools under $HOME; no build, CI or deployed output depends on these bytes
-  if curl -fsSL https://imagemagick.org/archive/binaries/magick \
+  if curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 https://imagemagick.org/archive/binaries/magick \
     -o "$IM_DIR/magick.AppImage" 2>/dev/null && [[ -s "$IM_DIR/magick.AppImage" ]]; then
     chmod +x "$IM_DIR/magick.AppImage"
     if (cd "$IM_DIR" && "$IM_DIR/magick.AppImage" --appimage-extract >/dev/null 2>&1); then
@@ -237,7 +237,7 @@ if command -v rclone &>/dev/null &&
   [ -n "${SECRET_ACCESS_TURNTROUT_MEDIA:-}" ] &&
   [ -n "${S3_ENDPOINT_ID_TURNTROUT_MEDIA:-}" ]; then
   RCLONE_CONFIG_DIR="${HOME}/.config/rclone"
-  mkdir -p "$RCLONE_CONFIG_DIR"
+  mkdir -p "$RCLONE_CONFIG_DIR" && [[ -d "$RCLONE_CONFIG_DIR" ]]
   cat >"$RCLONE_CONFIG_DIR/rclone.conf" <<RCLONE_EOF
 [r2]
 type = s3
@@ -271,7 +271,7 @@ git config core.hooksPath .hooks
 # Pre-fetch the base branch so diffs against $CLAUDE_CODE_BASE_REF work
 # immediately (e.g. when creating PRs). Failure is non-fatal.
 if [ -n "${CLAUDE_CODE_BASE_REF:-}" ]; then
-  git fetch origin "$CLAUDE_CODE_BASE_REF" --quiet 2>/dev/null ||
+  timeout --kill-after=10 120 git fetch origin "$CLAUDE_CODE_BASE_REF" --quiet 2>/dev/null ||
     warn "Failed to fetch base branch $CLAUDE_CODE_BASE_REF"
 fi
 
@@ -356,11 +356,11 @@ if [ ! -d "$PROJECT_DIR/.timestamps/.git" ]; then
   # Bake the session token into the clone only in a web sandbox; locally,
   # clone clean and let the user's credential helper provide auth.
   if [ "$is_web_sandbox" = true ] && [ -n "${GH_TOKEN:-}" ]; then
-    git clone --quiet "https://x-access-token:${GH_TOKEN}@github.com/AlexanderMattTurner/.timestamps.git" \
+    timeout --kill-after=10 300 git clone --quiet "https://x-access-token:${GH_TOKEN}@github.com/AlexanderMattTurner/.timestamps.git" \
       "$PROJECT_DIR/.timestamps" ||
       warn "Failed to clone .timestamps repo"
   else
-    git clone --quiet https://github.com/AlexanderMattTurner/.timestamps "$PROJECT_DIR/.timestamps" ||
+    timeout --kill-after=10 300 git clone --quiet https://github.com/AlexanderMattTurner/.timestamps "$PROJECT_DIR/.timestamps" ||
       warn "Failed to clone .timestamps repo"
   fi
 fi
@@ -376,7 +376,7 @@ bash "$PROJECT_DIR/scripts/configure_timestamps_remote.sh" \
 # and an already-up-to-date ref (the rebase still fetches, but the
 # delta is empty/small).
 if [ -d "$PROJECT_DIR/.timestamps/.git" ]; then
-  pre_fetch_err=$(git -C "$PROJECT_DIR/.timestamps" \
+  pre_fetch_err=$(timeout --kill-after=10 120 git -C "$PROJECT_DIR/.timestamps" \
     fetch --quiet origin master 2>&1) ||
     warn "Failed to pre-fetch .timestamps origin/master: $pre_fetch_err"
 fi

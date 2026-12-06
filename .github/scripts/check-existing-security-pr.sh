@@ -37,7 +37,7 @@ fi
 
 read -r EXISTING_PR EXISTING_BRANCH <<<"$EXISTING"
 echo "Found existing security PR #$EXISTING_PR on branch: $EXISTING_BRANCH"
-git fetch origin "$EXISTING_BRANCH"
+timeout --kill-after=10 120 git fetch origin "$EXISTING_BRANCH"
 git checkout "$EXISTING_BRANCH"
 
 if git "${BOT_IDENTITY[@]}" merge "origin/$DEFAULT_BRANCH" --no-edit; then

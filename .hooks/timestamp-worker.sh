@@ -31,7 +31,7 @@ log_file="$state_dir/worker.log"
 timestamps_repo="$git_root/.timestamps"
 timestamps_dir="$timestamps_repo/files"
 
-mkdir -p "$state_dir"
+mkdir -p "$state_dir" && [[ -d "$state_dir" ]]
 
 log() {
   printf '%s %s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$1" >>"$log_file"
@@ -39,7 +39,7 @@ log() {
 
 # Keep the log from growing without bound across many commits.
 rotate_log() {
-  if [ -f "$log_file" ] && [ "$(wc -c 2>/dev/null <"$log_file" || echo 0)" -gt 1048576 ]; then
+  if [ -f "$log_file" ] && [ "$(wc -c 2>/dev/null <"$log_file" || echo 0)" -gt 1048576 ]; then # echo-fallback-ok: an unreadable log counts as empty, so nothing rotates
     mv -f "$log_file" "$log_file.1" 2>/dev/null || true
   fi
 }
@@ -51,7 +51,7 @@ acquire_lock() {
     echo $$ >"$lockdir/pid"
     return 0
   fi
-  oldpid="$(cat "$lockdir/pid" 2>/dev/null || echo "")"
+  oldpid="$(cat "$lockdir/pid" 2>/dev/null || echo "")" # echo-fallback-ok: a missing pid file means no previous owner
   if [ -n "$oldpid" ] && ! kill -0 "$oldpid" 2>/dev/null; then
     rm -rf "$lockdir"
     if mkdir "$lockdir" 2>/dev/null; then
@@ -64,7 +64,7 @@ acquire_lock() {
 
 has_unpushed() {
   local n
-  n="$(git -C "$timestamps_repo" rev-list --count origin/master..HEAD 2>/dev/null || echo 0)"
+  n="$(git -C "$timestamps_repo" rev-list --count origin/master..HEAD 2>/dev/null || echo 0)" # echo-fallback-ok: a failed count skips the sync; the next commit retries
   [ "${n:-0}" -gt 0 ]
 }
 
@@ -107,10 +107,12 @@ stamp_one() {
 
 # Push every locally committed proof in one pull/push round-trip.
 sync_repo() {
+  # allow-unbounded: detached best-effort worker; macOS ships no `timeout` and the next run retries
   if ! git -C "$timestamps_repo" pull --rebase --quiet origin master 2>>"$log_file"; then
     log "could not pull .timestamps repo"
     return 1
   fi
+  # allow-unbounded: detached best-effort worker; macOS ships no `timeout` and the next run retries
   if ! git -C "$timestamps_repo" push --quiet 2>>"$log_file"; then
     log "could not push .timestamps repo (no credentials?)"
     return 1
@@ -130,7 +132,7 @@ process_queue() {
     local hash
     while IFS= read -r hash; do
       [ -n "$hash" ] || continue
-      stamp_one "$hash" || printf '%s\n' "$hash" >>"$failed"
+      stamp_one "$hash" || printf '%s\n' "$hash" >>"$failed" # echo-fallback-ok: records the failed hash for retry rather than masking it
     done <"$work"
     rm -f "$work"
     if [ -s "$failed" ]; then

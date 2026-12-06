@@ -25,6 +25,7 @@ jobs:
       filters: |
         run:
           - '.claude/hooks/**'
+          - '.github/actions/setup-base-env/**'
           - '.hooks/**'
           - 'setup.sh'
           - 'package.json'

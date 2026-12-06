@@ -166,7 +166,7 @@ main() {
 
     local parent_dir
     parent_dir=$(dirname "$rel_path")
-    [[ "$parent_dir" != "." ]] && mkdir -p "$parent_dir"
+    [[ "$parent_dir" != "." ]] && mkdir -p "$parent_dir" && [[ -d "$parent_dir" ]]
 
     # Case 1: new file in template.
     if [[ ! -f "$rel_path" ]]; then
