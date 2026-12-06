@@ -31,7 +31,95 @@ repos:
         # Read skip/ignore lists from [tool.codespell] in pyproject.toml.
         additional_dependencies: ["tomli"]
 
+  # ci-truth-serum: every tier. A skipped check below still has existing
+  # findings; each is a backlog item to fix and un-skip, so a check added
+  # upstream keeps arriving through the aggregate with no change here.
+  # check_relative_imports and check_unspecified_encoding fire on ~1000 and
+  # ~170 sites respectively; the first assumes Node ESM resolution, while this
+  # repo's TypeScript is resolved by tsx/the bundler.
   - repo: https://github.com/AlexanderMattTurner/ci-truth-serum
     rev: v1.16.1
     hooks:
       - id: check-tier1
+      - id: check-tier2
+        args:
+          - --skip
+          - check_artifact_pattern_overlap
+          - --skip
+          - check_bare_mkdir
+          - --skip
+          - check_conclusion_coverage
+          - --skip
+          - check_curl_retry
+          - --skip
+          - check_divergent_action_pins
+          - --skip
+          - check_echo_fallback
+          - --skip
+          - check_embedded_program_length
+          - --skip
+          - check_failure_notifier_coverage
+          - --skip
+          - check_failure_only_diagnostics
+          - --skip
+          - check_full_history_blobs
+          - --skip
+          - check_inline_run_length
+          - --skip
+          - check_job_timeout
+          - --skip
+          - check_path_gate_deps
+          - --skip
+          - check_pin_comment_truth
+          - --skip
+          - check_required_reporter
+          - --skip
+          - check_requires_concurrency
+          - --skip
+          - check_token_fallback
+          - --skip
+          - check_unbounded_waits
+          - --skip
+          - check_uncached_download
+          - --skip
+          - check_workflow_secret_names
+      - id: check-extras
+        args:
+          - --skip
+          - check_big_tuple_annotations
+          - --skip
+          - check_case_default
+          - --skip
+          - check_claude_model
+          - --skip
+          - check_counted_repo_root
+          - --skip
+          - check_cron_alert_coverage
+          - --skip
+          - check_cwd_scoped_git
+          - --skip
+          - check_dead_shell_functions
+          - --skip
+          - check_doc_line_refs
+          - --skip
+          - check_global_stdio_swap
+          - --skip
+          - check_graceful_handwave
+          - --skip
+          - check_historical_comments
+          - --skip
+          - check_relative_imports
+          - --skip
+          - check_replacement_expansion
+          - --skip
+          - check_toolchain_skips
+          - --skip
+          - check_unnamed_regex_groups
+          - --skip
+          - check_unreset_module_state
+          - --skip
+          - check_unspecified_encoding
+          - --skip
+          - check_workflow_refs
+          - --skip
+          - check_workflow_run_branch_filter

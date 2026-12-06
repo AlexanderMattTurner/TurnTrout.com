@@ -911,9 +911,13 @@ def test_commit_changes():
         test_message = "chore: test message"
         update_lib.commit_changes(test_message)
         expected_calls = [
-            call(["git", "add", "-A"], check=True),
+            call(
+                ["git", "add", "-A"], check=True
+            ),  # cwd-git-ok: asserts the argv of a mocked subprocess.run; no git process starts
             call(["git", "diff", "--cached", "--quiet"], check=False),
-            call(["git", "commit", "-m", test_message], check=True),
+            call(
+                ["git", "commit", "-m", test_message], check=True
+            ),  # cwd-git-ok: asserts the argv of a mocked subprocess.run; no git process starts
         ]
         mock_run.assert_has_calls(expected_calls, any_order=False)
 
