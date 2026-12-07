@@ -15,15 +15,15 @@ except ImportError:
 
 
 # Regex to find <video> tags
-# Captures: 1=attributes, 2=inner content
+# Captures: attrs=attributes, inner=inner content
 VIDEO_TAG_RE = re.compile(
-    r"<video([^>]*)>(.*?)</video>", re.IGNORECASE | re.DOTALL
+    r"<video(?P<attrs>[^>]*)>(?P<inner>.*?)</video>", re.IGNORECASE | re.DOTALL
 )
 
 # Regex to find <source> tags within video content
-# Captures: 1=full tag, 2=src attribute value, 3=type attribute value
+# Captures: tag=full tag, src=src attribute value, type=type attribute value
 SOURCE_TAG_RE = re.compile(
-    r'(<source[^>]*src=["\']([^"\']+)["\'][^>]*type=["\']([^"\']+)["\'][^>]*>)',
+    r'(?P<tag><source[^>]*src=["\'](?P<src>[^"\']+)["\'][^>]*type=["\'](?P<type>[^"\']+)["\'][^>]*>)',
     re.IGNORECASE,
 )
 
@@ -51,7 +51,7 @@ def _process_video_content(
 
     # Find all source tags and store their info
     for match in SOURCE_TAG_RE.finditer(video_content):
-        full_tag, src, type_attr = match.groups()
+        full_tag, src, type_attr = match.group("tag", "src", "type")
         source_type = type_attr.split(";", 1)[
             0
         ].lower()  # Get base type (video/webm or video/mp4)
@@ -158,8 +158,8 @@ def process_markdown_file(md_path: Path) -> None:
     offset = 0  # Keep track of index changes due to replacements
 
     for match in VIDEO_TAG_RE.finditer(original_content):
-        video_attrs = match.group(1)
-        video_inner_content = match.group(2)
+        video_attrs = match.group("attrs")
+        video_inner_content = match.group("inner")
         start, end = match.span()
         current_start = start + offset
         current_end = end + offset

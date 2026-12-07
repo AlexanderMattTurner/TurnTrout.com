@@ -37,8 +37,8 @@ repos:
   # check_relative_imports assumes Node ESM resolution, but this repo's
   # TypeScript is resolved by the bundler (~1000 false positives).
   # check_workflow_run_branch_filter wants a branch filter this repo's
-  # notifiers deliberately omit. check_big_tuple_annotations and
-  # check_unnamed_regex_groups are style backlogs that need a per-site rewrite.
+  # notifiers deliberately omit. check_big_tuple_annotations is a
+  # style backlog that needs a per-site rewrite.
   - repo: https://github.com/AlexanderMattTurner/ci-truth-serum
     rev: v1.16.1
     hooks:
@@ -62,7 +62,5 @@ repos:
           - check_big_tuple_annotations
           - --skip
           - check_relative_imports
-          - --skip
-          - check_unnamed_regex_groups
           - --skip
           - check_workflow_run_branch_filter

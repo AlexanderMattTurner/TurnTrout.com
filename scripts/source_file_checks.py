@@ -258,7 +258,7 @@ def validate_video_tags(text: str) -> list[str]:
         List of error messages for invalid video tags
     """
     issues = []
-    for match in re.finditer(r"<video[^>]*\s(src|type)\s*=", text):
+    for match in re.finditer(r"<video[^>]*\s(?:src|type)\s*=", text):
         issues.append(
             f"Video tag contains forbidden 'src' or 'type' attribute: {match.group()}"
         )
@@ -360,8 +360,8 @@ def check_spaces_in_md_link_urls(text: str) -> list[str]:
     stripped_text = remove_math(remove_code(text))
     errors = []
     # Capture the contents of the `(...)` in a `](...)` link target.
-    for match in re.finditer(r"\]\(([^()\n]*)\)", stripped_text):
-        target = match.group(1)
+    for match in re.finditer(r"\]\((?P<target>[^()\n]*)\)", stripped_text):
+        target = match.group("target")
         url_part, _, rest = target.partition(" ")
         if " " not in target:
             continue
@@ -698,7 +698,7 @@ def check_stray_katex(text: str) -> list[str]:
 
 # Matches a paired inline math span: `$...$`, not crossing a newline, with
 # neither delimiter escaped. Mirrors the span-matching half of `remove_math`.
-_INLINE_MATH_SPAN_RE = re.compile(r"(?<!\\)\$([^$\n]*?)(?<!\\)\$")
+_INLINE_MATH_SPAN_RE = re.compile(r"(?<!\\)\$(?P<span>[^$\n]*?)(?<!\\)\$")
 # LaTeX text-mode macros wrap literal prose inside math on purpose
 # (e.g. `\text{layers}`); their contents don't count as "leaked" prose.
 _TEXT_MACRO_RE = re.compile(
@@ -738,7 +738,7 @@ def check_prose_inside_math(text: str) -> list[str]:
     no_display_math = re.sub(r"\$\$.*?\$\$", "", no_code_text, flags=re.DOTALL)
     errors = []
     for match in _INLINE_MATH_SPAN_RE.finditer(no_display_math):
-        span = match.group(1)
+        span = match.group("span")
         core = _TEXT_MACRO_RE.sub("", span)
         plain_words = [
             token
@@ -904,7 +904,7 @@ def check_heading_links(text: str) -> list[str]:
 
 
 # Sentence-case heading guard. See design.md ("Markdown syntax" checklist).
-_HEADING_RE = re.compile(r"^#{1,6}[ \t]+(.+?)[ \t]*$", re.MULTILINE)
+_HEADING_RE = re.compile(r"^#{1,6}[ \t]+(?P<text>.+?)[ \t]*$", re.MULTILINE)
 _HEADING_WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9'’\-≠=]*")
 # `N: ...` headings are chapter / narrative titles, which keep title case.
 _NUMBERED_CHAPTER_RE = re.compile(r"^\s*\\?\d+\\?:\s")
@@ -949,7 +949,7 @@ def _heading_case_offenders(
     if _NUMBERED_CHAPTER_RE.match(heading):
         return []
     stripped = re.sub(r"\$[^$]*\$", " ", heading)
-    stripped = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", stripped)
+    stripped = re.sub(r"\[(?P<text>[^\]]*)\]\([^)]*\)", r"\g<text>", stripped)
     stripped = stripped.replace("~~", "").replace("*", "").replace("_", "")
     stripped = _ENUMERATOR_RE.sub("", stripped)
     offenders = []
@@ -980,7 +980,7 @@ def check_heading_case(
     errors = []
     stripped_text = remove_code(text)
     for match in _HEADING_RE.finditer(stripped_text):
-        heading = match.group(1).strip()
+        heading = match.group("text").strip()
         if heading in allowed_headings:
             continue
         offenders = _heading_case_offenders(heading, proper_nouns)
@@ -1072,7 +1072,7 @@ def check_footnote_references(text: str) -> list[str]:
 # the first block indented less ends the footnote and renders as body content.
 _FOOTNOTE_CONTINUATION_INDENT = 4
 _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
-_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+_FENCE_RE = re.compile(r"^\s*(?P<fence>`{3,}|~{3,})")
 # Constructs that start a new block even without a preceding blank line, so
 # they cannot lazily continue a footnote's paragraph. Of the ordered lists,
 # only one numbered 1 can interrupt a paragraph.
@@ -1135,7 +1135,7 @@ def _iter_nonblank_lines(text: str) -> Iterator[tuple[int, str, bool]]:
             after_break = True
             continue
         fence = _FENCE_RE.match(line)
-        open_fence = fence.group(1) if fence else ""
+        open_fence = fence.group("fence") if fence else ""
         yield line_num, line, after_break
         after_break = False
 
@@ -1191,7 +1191,7 @@ def check_footnote_continuation_indents(text: str) -> list[str]:
     for line_num, line, after_break in _iter_nonblank_lines(text):
         definition = _FOOTNOTE_DEFINITION_RE.match(line)
         if definition:
-            open_name, last_footnote_line = definition.group(1), line
+            open_name, last_footnote_line = definition.group("name"), line
             following_block = None
             continue
 
@@ -1298,12 +1298,12 @@ _SENTENCE_INITIAL_START_RE = re.compile(
 _SENTENCE_INITIAL_MID_RE = re.compile(
     r"(?<!\.)([.!?])[ \t]+[" + _LEADING_QUOTE_CHARS + r"]*\d"
 )
-_TRAILING_WORD_RE = re.compile(r"([A-Za-z.]+)$")
+_TRAILING_WORD_RE = re.compile(r"(?P<word>[A-Za-z.]+)$")
 # A bullet or numbered enumerator, with or without inline body: an item whose
 # text wraps to the next line leaves only the marker (``1.``) on this line, and
 # that bare enumerator is not sentence-initial prose.
 _LIST_MARKER_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])(?:\s+|$)")
-_FOOTNOTE_DEFINITION_RE = re.compile(r"^\[\^([^\]]+)\]:\s*")
+_FOOTNOTE_DEFINITION_RE = re.compile(r"^\[\^(?P<name>[^\]]+)\]:\s*")
 # Leading markers that introduce authorial prose; each is stripped so the
 # numeral check runs on the text the reader actually sees. A definition or
 # subtitle line opens with ``:``.
@@ -1417,7 +1417,9 @@ def check_sentence_initial_numerals(text: str) -> list[str]:
         for match in _SENTENCE_INITIAL_MID_RE.finditer(content):
             trailing = _TRAILING_WORD_RE.search(content[: match.start() + 1])
             word = (
-                trailing.group(1).replace(".", "").lower() if trailing else ""
+                trailing.group("word").replace(".", "").lower()
+                if trailing
+                else ""
             )
             if word in _SENTENCE_END_ABBREVIATIONS:
                 continue
@@ -1500,9 +1502,13 @@ _LINK_TITLE_SENTINEL: str = script_utils.load_shared_constants()[
 ]
 
 # A bare in-site link: `[text](/slug)`, with no `#anchor` and no link title.
-_IN_SITE_LINK_RE = re.compile(r"(?<!!)\[([^\[\]]+)\]\((/[^()\s#]*)\)")
+_IN_SITE_LINK_RE = re.compile(
+    r"(?<!!)\[(?P<text>[^\[\]]+)\]\((?P<url>/[^()\s#]*)\)"
+)
 # Link text wrapped entirely in one emphasis run, e.g. `[_A Work Title_](…)`.
-_EMPHASIS_WRAPPED_RE = re.compile(r"^([_*]{1,2})(.+)\1$")
+_EMPHASIS_WRAPPED_RE = re.compile(
+    r"^(?P<marker>[_*]{1,2})(?P<core>.+)(?P=marker)$"
+)
 
 
 def _title_comparison_key(text: str) -> str:
@@ -1539,12 +1545,12 @@ def check_title_bound_links(
         if _TITLE_BOUND_LINK_IGNORE in line:
             continue
         for match in _IN_SITE_LINK_RE.finditer(line):
-            link_text, url = match.group(1), match.group(2)
+            link_text, url = match.group("text"), match.group("url")
             if _LINK_TITLE_SENTINEL in link_text:
                 continue
             core = link_text.strip()
             if emphasized := _EMPHASIS_WRAPPED_RE.match(core):
-                core = emphasized.group(2)
+                core = emphasized.group("core")
             title = slug_titles.get(url.strip("/"))
             key = _title_comparison_key(core)
             if not key or not title:
@@ -1669,13 +1675,13 @@ def compile_scss(scss_file_path: Path) -> str:
 
 _FONT_FACE_FAMILY_PATTERN = re.compile(
     r"""@font-face\s*\{[^}]*?
-    font-family:\s*["']?(.*?)["']?[;,]""",
+    font-family:\s*["']?(?P<family>.*?)["']?[;,]""",
     re.VERBOSE | re.DOTALL,
 )
 
 _FONT_FACE_SRC_PATTERN = re.compile(
     r"@font-face\s*\{[^}]*?"
-    r"src:\s*url\(\s*[\"']?(.*?)[\"']?\)\s*"
+    r"src:\s*url\(\s*[\"']?(?P<path>.*?)[\"']?\)\s*"
     r"(?:format\([^\)]*\)\s*)?"
     r"[^;]*;",
     re.DOTALL,
@@ -1695,7 +1701,7 @@ def check_font_files(css_content: str, base_dir: Path) -> list[str]:
     """
     missing_fonts = []
     for match in _FONT_FACE_SRC_PATTERN.finditer(css_content):
-        font_path = match.group(1)
+        font_path = match.group("path")
         if font_path.startswith(("http:", "https:", "data:")):
             continue
 
@@ -1744,16 +1750,18 @@ def check_font_families(css_content: str) -> list[str]:
 
     # Find all @font-face declarations and their font families
     declared_fonts = {
-        clean_font_name(match.group(1))
+        clean_font_name(match.group("family"))
         for match in _FONT_FACE_FAMILY_PATTERN.finditer(css_content)
     }
 
     # Find all font-family references in CSS custom properties
     missing_fonts = []
-    font_ref_pattern = re.compile(r'--[^:]*?:\s*["\'](.*?)["\']\s*(?:,|;)')
+    font_ref_pattern = re.compile(
+        r'--[^:]*?:\s*["\'](?P<fonts>.*?)["\']\s*(?:,|;)'
+    )
 
     for match in font_ref_pattern.finditer(css_content):
-        fonts = match.group(1).split(",")
+        fonts = match.group("fonts").split(",")
         for font in fonts:
             font = clean_font_name(font)
             if font not in system_fonts and font not in declared_fonts:

@@ -54,7 +54,7 @@ _POLL_INTERVAL = 5.0
 # catches the ``anullsrc`` track that test fixtures emit.
 _SILENCE_THRESHOLD_DB = -50.0
 
-_MEAN_VOLUME_RE = re.compile(r"mean_volume:\s*(-?\d+(?:\.\d+)?) dB")
+_MEAN_VOLUME_RE = re.compile(r"mean_volume:\s*(?P<db>-?\d+(?:\.\d+)?) dB")
 
 
 def has_audio_stream(video: Path) -> bool:
@@ -106,7 +106,7 @@ def is_silent(video: Path, threshold_db: float = _SILENCE_THRESHOLD_DB) -> bool:
     match = _MEAN_VOLUME_RE.search(result.stderr)
     if match is None:
         return True
-    return float(match.group(1)) < threshold_db
+    return float(match.group("db")) < threshold_db
 
 
 def has_real_audio(video: Path) -> bool:
