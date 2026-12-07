@@ -51,17 +51,21 @@ env:
   #
   # NOTE: If the target repo already has its own test/lint/format CI workflows,
   # exclude the template's equivalents here to avoid duplicate CI jobs.
+  # allow-workflow-ref: names workflows in the template repo, not this one
   # Common candidates: .github/workflows/node-tests.yaml,
   # .github/workflows/lint.yaml, .github/workflows/format-check.yaml
   #
   # VERSIONED-APP-ONLY: the release flow below only makes sense for a repo that
-  # is published to npm. auto-version.yaml runs on EVERY push to the default
+  # is published to npm.
+  # allow-workflow-ref: names workflows in the template repo, not this one
+  # auto-version.yaml runs on EVERY push to the default
   # branch and, for a real (non-private) package, decides a Conventional-Commits
   # semver bump and runs `pnpm publish` (OIDC provenance — no NPM_TOKEN). The
   # template's own package.json sets "private": true, so version-bump.sh skips
   # publishing there; a downstream repo opts in by dropping `private` and setting
   # a real, publishable name. A repo that is not an npm package at all (e.g. a
   # website like TurnTrout.com) should list these here to opt out entirely:
+  # allow-workflow-ref: names workflows in the template repo, not this one
   #   .github/workflows/auto-version.yaml
   #   .github/scripts/version-bump.sh
   #   .github/scripts/promote-changelog.mjs
@@ -71,6 +75,7 @@ env:
   # The security-vulnerability-scan workflow + prompt are intentionally NOT
   # propagated to downstream repos; each consumer owns its own security-scan
   # cadence and model pin, so the template stops overwriting them on sync.
+  # allow-workflow-ref: names workflows in the template repo, not this one
   # sync-required-checks.yaml mutates branch protection via a RULESET_SYNC_TOKEN
   # secret this repo does not provision, so it fails on every push to main; this
   # repo opts out of the ruleset auto-sync entirely.
@@ -86,7 +91,7 @@ permissions:
 
 jobs:
   sync:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - name: Checkout child repository
@@ -101,14 +106,14 @@ jobs:
         with:
           repository: ${{ env.TEMPLATE_REPO }}
           path: _template
-          token: ${{ secrets.TEMPLATE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.TEMPLATE_SYNC_TOKEN || secrets.GITHUB_TOKEN }} # token-fallback-ok: designed fallback; the PAT retriggers CI, GITHUB_TOKEN is the default
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
 
       - name: Check token workflow scope
         env:
-          TOKEN: ${{ secrets.TEMPLATE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          TOKEN: ${{ secrets.TEMPLATE_SYNC_TOKEN || secrets.GITHUB_TOKEN }} # token-fallback-ok: designed fallback; the PAT retriggers CI, GITHUB_TOKEN is the default
         # Run the child repo's own copy — never execute scripts directly from
         # the template checkout. Template script updates arrive via sync PRs
         # and go through human review before they can execute.
@@ -133,7 +138,7 @@ jobs:
       - name: Upload conflict report
         if: steps.sync.outputs.has_conflicts == 'true'
         id: conflict-report
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: template-sync-conflicts
           path: /tmp/conflict_report.md
@@ -142,9 +147,9 @@ jobs:
       - name: Create Pull Request
         if: inputs.dry-run != 'true' && (steps.sync.outputs.has_changes == 'true' || steps.sync.outputs.has_conflicts == 'true' || steps.sync.outputs.has_deletions == 'true')
         id: create-pr
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          token: ${{ secrets.TEMPLATE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          token: ${{ secrets.TEMPLATE_SYNC_TOKEN || secrets.GITHUB_TOKEN }} # token-fallback-ok: designed fallback; the PAT retriggers CI, GITHUB_TOKEN is the default
           commit-message: "chore: sync from template repository (${{ steps.sync.outputs.template_sha_short }})"
           title: "chore: sync from template repository"
           body: |

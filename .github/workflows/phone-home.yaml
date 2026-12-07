@@ -21,7 +21,7 @@ permissions:
 jobs:
   phone-home:
     if: github.event.pull_request.merged == true
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,7 +31,7 @@ jobs:
 
       - name: Extract lessons from PR body
         id: extract
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const run = require('./.github/scripts/phone-home-extract.js')
@@ -50,11 +50,11 @@ jobs:
       - name: Submit to template repo
         if: steps.extract.outputs.has_lessons == 'true'
         env:
-          GH_TOKEN: ${{ secrets.TEMPLATE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.TEMPLATE_SYNC_TOKEN || secrets.GITHUB_TOKEN }} # token-fallback-ok: designed fallback; the PAT retriggers CI, GITHUB_TOKEN is the default
           PR_TITLE: ${{ steps.extract.outputs.pr_title }}
           PR_URL: ${{ steps.extract.outputs.pr_url }}
           SOURCE_REPO: ${{ steps.extract.outputs.source_repo }}
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ env.GH_TOKEN }}
           script: |

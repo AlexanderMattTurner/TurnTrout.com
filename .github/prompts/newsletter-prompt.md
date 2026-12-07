@@ -85,7 +85,7 @@ I've taken the [10% Pledge](https://www.givingwhatwecan.org/pledge)—for the re
 **520 commits** since the last newsletter, including:
 
 **New Features**
-- **Search match fading** — When you navigate to a page from search, matches glow green then gracefully fade over 5 seconds
+- **Search match fading** — When you navigate to a page from search, matches glow green then gracefully fade over 5 seconds <!-- allow-graceful: names the UI animation (matches fade over 5 seconds), not an error path -->
 - **Card image validation** — Preview images are now checked to be under 300KB (for faster social media previews)
 - **Dynamic site statistics** — Commit counts and other metrics now auto-populate
 - **Top-level paragraph validation** — Build checks ensure paragraphs don't end mid-sentence
@@ -148,7 +148,7 @@ For the rest of my life, I'll donate at least 10% of my post-tax income to effec
 
 520 commits since the last newsletter, including:
 
-- **Search match fading.** When you navigate to a page from search, matches glow green then gracefully fade over 5 seconds. Search already directed attention to matches using green glow. Now, the glow stays for a bit after page navigation. This helps readers find the part they searched for.
+- **Search match fading.** When you navigate to a page from search, matches glow green then gracefully fade over 5 seconds. Search already directed attention to matches using green glow. Now, the glow stays for a bit after page navigation. This helps readers find the part they searched for. <!-- allow-graceful: names the UI animation (matches fade over 5 seconds), not an error path -->
 
 - **Dynamic site statistics.** Commit counts and other metrics now auto-populate.
 

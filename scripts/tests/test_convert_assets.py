@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import subprocess
@@ -21,7 +22,7 @@ mock_r2_upload = mock.MagicMock()
 mock.patch.dict("sys.modules", {"r2_upload": mock_r2_upload}).start()
 
 pytestmark = pytest.mark.skipif(
-    shutil.which("ffmpeg") is None,
+    shutil.which("ffmpeg") is None and not os.environ.get("CI"),
     reason="ffmpeg not available in this environment",
 )
 
@@ -124,13 +125,13 @@ def test_video_conversion_preserves_attributes(
     content_path = test_dir / "website_content" / "video_with_attrs.md"
 
     test_utils.create_test_video(asset_path)
-    content_path.write_text(markdown_syntax)
+    content_path.write_text(markdown_syntax, encoding="utf-8")
 
     convert_assets.convert_asset(
         asset_path, md_references_dir=content_path.parent
     )
 
-    file_content = content_path.read_text()
+    file_content = content_path.read_text(encoding="utf-8")
     assert expected_html_attrs in file_content
     assert (
         '<source src="static/video.mp4" type="video/mp4; codecs=hvc1">'
@@ -161,13 +162,13 @@ And one with dimensions:
 And one with an ID:
 [[static/demo.mp4]]{#video-demo}
 """
-    content_path.write_text(initial_content)
+    content_path.write_text(initial_content, encoding="utf-8")
 
     convert_assets.convert_asset(
         asset_path, md_references_dir=content_path.parent
     )
 
-    result = content_path.read_text()
+    result = content_path.read_text(encoding="utf-8")
 
     # Verify class attribute was parsed correctly
     assert 'class="float-right"' in result
@@ -501,7 +502,7 @@ def test_video_figure_caption_formatting(setup_test_env, initial_content):
     content_dir = test_dir / "website_content"
 
     test_md = content_dir / "test_video_figure.md"
-    test_md.write_text(initial_content)
+    test_md.write_text(initial_content, encoding="utf-8")
 
     dummy_video = test_dir / "quartz/static/test_video.mp4"
     test_utils.create_test_video(dummy_video)
@@ -861,7 +862,7 @@ def test_markdown_video_with_alt_text(ext: str, setup_test_env):
     input_markdown = f"![{alt_text}]({asset_filename})"
 
     test_utils.create_test_video(dummy_video_path)
-    test_md_path.write_text(input_markdown)
+    test_md_path.write_text(input_markdown, encoding="utf-8")
 
     convert_assets.convert_asset(
         dummy_video_path, md_references_dir=content_dir
@@ -895,7 +896,7 @@ def test_admonition_directive_before_video_link_is_preserved(setup_test_env):
     input_markdown = f"> [!quote] [{alt_text}]({asset_filename})"
 
     test_utils.create_test_video(dummy_video_path)
-    test_md_path.write_text(input_markdown)
+    test_md_path.write_text(input_markdown, encoding="utf-8")
 
     convert_assets.convert_asset(
         dummy_video_path, md_references_dir=content_dir
@@ -1088,7 +1089,7 @@ def test_video_conversion_long_html(setup_test_env):
 
     test_md_path = content_dir / "test_absolute_url.md"
     input_html = '<video autoplay muted loop playsinline src="/asset_staging/static/prune_still-easy_trajectories.mp4" alt="The baseline RL policy makes a big mess while the AUP policy cleanly destroys the red pellets and finishes the level."></video>'
-    test_md_path.write_text(input_html)
+    test_md_path.write_text(input_html, encoding="utf-8")
 
     test_utils.create_test_video(dummy_video_path)
     convert_assets.convert_asset(
@@ -1125,7 +1126,7 @@ def test_multiple_bracket_video_links(setup_test_env):
     input_content = """![[asset_staging/static/images/posts/cls.mp4]]
 
 ![[asset_staging/static/images/posts/no-cls.mp4]]"""
-    test_md_path.write_text(input_content)
+    test_md_path.write_text(input_content, encoding="utf-8")
 
     convert_assets.convert_asset(video1_path, md_references_dir=content_dir)
     convert_assets.convert_asset(video2_path, md_references_dir=content_dir)

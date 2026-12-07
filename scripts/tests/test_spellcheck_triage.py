@@ -37,7 +37,7 @@ def _response(decisions: list[dict]) -> MagicMock:
 @pytest.fixture
 def wordlist(tmp_path: Path) -> Path:
     p = tmp_path / "wordlist.txt"
-    p.write_text("Apple\nKaTeX\n")
+    p.write_text("Apple\nKaTeX\n", encoding="utf-8")
     return p
 
 
@@ -156,7 +156,11 @@ def test_apply_additions_inserts_new_words_case_insensitively(wordlist: Path):
         [_dec("Banana", "add"), _dec("xyzzy", "defer")], wordlist
     )
     assert added == ["Banana"]
-    assert wordlist.read_text().splitlines() == ["Apple", "Banana", "KaTeX"]
+    assert wordlist.read_text(encoding="utf-8").splitlines() == [
+        "Apple",
+        "Banana",
+        "KaTeX",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -167,9 +171,9 @@ def test_apply_additions_inserts_new_words_case_insensitively(wordlist: Path):
     ],
 )
 def test_apply_additions_noop(decisions, wordlist: Path):
-    original = wordlist.read_text()
+    original = wordlist.read_text(encoding="utf-8")
     assert spellcheck_triage.apply_additions(decisions, wordlist) == []
-    assert wordlist.read_text() == original
+    assert wordlist.read_text(encoding="utf-8") == original
 
 
 # ---------- _format_deferrals ---------------------------------------------
@@ -219,7 +223,7 @@ def _make_public(tmp_path: Path, *names: str) -> Path:
     public = tmp_path / "public"
     public.mkdir()
     for name in names:
-        (public / name).write_text("<html></html>")
+        (public / name).write_text("<html></html>", encoding="utf-8")
     return public
 
 
@@ -302,16 +306,16 @@ def test_main_requires_anthropic_api_key(monkeypatch, tmp_path):
 def test_main_reports_and_exits_zero_when_no_unknowns(
     patched_main, wordlist, capsys
 ):
-    original = wordlist.read_text()
+    original = wordlist.read_text(encoding="utf-8")
     assert patched_main([], []) == 0
     assert "nothing to triage" in capsys.readouterr().out
-    assert wordlist.read_text() == original
+    assert wordlist.read_text(encoding="utf-8") == original
 
 
 def test_main_dry_run_prints_decisions_without_writing(
     patched_main, wordlist, capsys
 ):
-    original = wordlist.read_text()
+    original = wordlist.read_text(encoding="utf-8")
     assert (
         patched_main(
             [_uw("Foo", context="Foo is a tool.")],
@@ -320,7 +324,7 @@ def test_main_dry_run_prints_decisions_without_writing(
         )
         == 0
     )
-    assert wordlist.read_text() == original
+    assert wordlist.read_text(encoding="utf-8") == original
     assert "Foo" in capsys.readouterr().out
 
 
@@ -340,7 +344,7 @@ def test_main_applies_additions_and_prints_deferrals(
         )
         == 0
     )
-    assert "PyTorch" in wordlist.read_text().splitlines()
+    assert "PyTorch" in wordlist.read_text(encoding="utf-8").splitlines()
     out = capsys.readouterr().out
     assert "+ PyTorch" in out and "xyzzy" in out and "Unknown." in out
 

@@ -76,8 +76,10 @@ def test_fixtures_are_self_contained_for_footnotes() -> None:
     for filename, contents in build_fixtures(
         SOURCE.read_text(encoding="utf-8")
     ).items():
-        defs = set(re.findall(r"^\[\^([^\]]+)\]:", contents, re.MULTILINE))
-        refs = set(re.findall(r"\[\^([^\]]+)\](?!:)", contents)) - defs
+        defs = set(
+            re.findall(r"^\[\^(?P<label>[^\]]+)\]:", contents, re.MULTILINE)
+        )
+        refs = set(re.findall(r"\[\^(?P<label>[^\]]+)\](?!:)", contents)) - defs
         assert refs <= defs, (
             f"{filename} references undefined footnotes: {refs - defs}"
         )

@@ -13,7 +13,7 @@ const CDN_HOSTNAME = "assets.turntrout.com"
 // them locally makes baselines immune to upstream CDN re-encodes AND removes
 // the live-network dependency during capture. The set is populated by running
 // the visual suite with PIN_SCREENSHOT_ASSETS=refresh (see below), so it stays
-// in lockstep with whatever the built pages actually fetch — favicons, twemoji,
+// matching whatever the built pages actually fetch — favicons, twemoji,
 // admonition icons and dark-mode inverted variants included, not just the
 // images written literally in the Markdown. Large media (audio/video) is
 // deliberately left on the live CDN: audio contributes no pixels and a paused

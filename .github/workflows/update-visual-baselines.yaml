@@ -99,7 +99,7 @@ jobs:
       # pushes the PR branch itself from here. Persisted credentials are used
       # by that push.
       - name: Checkout default branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6 # zizmor: ignore[artipacked] the persisted GITHUB_TOKEN is used by the retrigger push below
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] the persisted GITHUB_TOKEN is used by the retrigger push below
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -305,7 +305,7 @@ jobs:
             core.setOutput('shards_ok', badShards.length === 0 ? 'true' : 'false');
 
       - name: Download main run's shard statuses
-        if: steps.find-main-run.outputs.main_conclusion == 'failure'
+        if: steps.find-main-run.outputs.main_conclusion == 'failure' # allow-conclusion-subset: only a finished, red main run has shard statuses to compare
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: visual-status-*
@@ -315,7 +315,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download main run's blob reports
-        if: steps.find-main-run.outputs.main_conclusion == 'failure'
+        if: steps.find-main-run.outputs.main_conclusion == 'failure' # allow-conclusion-subset: only a finished, red main run has shard statuses to compare
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: blob-report-*
@@ -330,7 +330,7 @@ jobs:
       # beyond the approval leave the run red for the user to inspect.
       - name: Check the approval covers the main run's diffs
         id: cover
-        if: steps.find-main-run.outputs.main_conclusion == 'failure'
+        if: steps.find-main-run.outputs.main_conclusion == 'failure' # allow-conclusion-subset: only a finished, red main run has shard statuses to compare
         env:
           SHARDS_OK: ${{ steps.find-main-run.outputs.shards_ok }}
         run: |

@@ -55,9 +55,11 @@ def prepare_few_shot_examples() -> str:
         if post_path.exists():
             with open(post_path, encoding="utf-8") as file:
                 post_content = file.read()
-            yaml_match = re.match(r"^---\n(.*?)\n---", post_content, re.DOTALL)
+            yaml_match = re.match(
+                r"^---\n(?P<yaml>.*?)\n---", post_content, re.DOTALL
+            )
             if yaml_match:
-                yaml_content = yaml_match.group(1)
+                yaml_content = yaml_match.group("yaml")
                 data = yaml_parser.load(yaml_content)
                 if "description" in data:
                     few_shot_examples += f"""
@@ -125,9 +127,9 @@ def process_file(file_path: Path) -> None:
         content = file.read()
 
     # Extract YAML front matter
-    yaml_match = re.match(r"^---\n(.*?)\n---", content, re.DOTALL)
+    yaml_match = re.match(r"^---\n(?P<yaml>.*?)\n---", content, re.DOTALL)
     if yaml_match:
-        yaml_content = yaml_match.group(1)
+        yaml_content = yaml_match.group("yaml")
         data = yaml_parser.load(yaml_content)
 
         if "description" not in data or not data["description"]:
@@ -161,7 +163,7 @@ def process_file(file_path: Path) -> None:
             updated_yaml = yaml_stream.getvalue()
             updated_content = re.sub(
                 r"^---\n.*?\n---",
-                f"---\n{updated_yaml}---",
+                lambda _match: f"---\n{updated_yaml}---",
                 content,
                 flags=re.DOTALL,
             )

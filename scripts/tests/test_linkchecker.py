@@ -50,7 +50,7 @@ def test_server_and_files(
 
     # Write test HTML file to public directory
     test_file = public_dir / "test.html"
-    test_file.write_text(test_html_content)
+    test_file.write_text(test_html_content, encoding="utf-8")
 
     # Use a dynamic port since 8080 may be in use by the dev server
     # We'll modify the linkchecker script call to use this port

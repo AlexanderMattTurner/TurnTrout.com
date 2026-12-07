@@ -21,7 +21,7 @@ jobs:
     outputs:
       python: ${{ steps.changes.outputs.python }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
@@ -47,7 +47,7 @@ jobs:
     timeout-minutes: 12
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
@@ -55,8 +55,11 @@ jobs:
       - name: Setup site
         uses: ./.github/actions/setup-site
         with:
-          install-node-deps: "false"
+          install-node-deps: "true"
           install-system-deps: "true"
+
+      - name: Put node_modules/.bin on PATH
+        run: echo "$GITHUB_WORKSPACE/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Install test dependencies
         uses: ./.github/actions/retry-external

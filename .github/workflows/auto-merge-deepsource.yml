@@ -1,6 +1,6 @@
 name: Auto-merge DeepSource Style PRs
 on:
-  pull_request:
+  pull_request: # concurrency-not-required: queue, don't cancel: each run is a cheap, idempotent API call that enables auto-merge
     types: [opened]
 
 permissions:

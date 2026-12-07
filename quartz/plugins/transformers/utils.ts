@@ -141,8 +141,8 @@ export const replaceRegex = (
 
 /**
  * Positional character mismatch count between two strings. Positions past the
- * end of the shorter string count as mismatches, so it degrades gracefully when
- * the lengths differ.
+ * end of the shorter string count as mismatches, so differing lengths return a
+ * finite count.
  */
 export function hammingDistance(a: string, b: string): number {
   const maxLength = Math.max(a.length, b.length)

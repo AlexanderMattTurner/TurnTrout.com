@@ -10,8 +10,7 @@ This directory contains configuration and skills for Claude Code.
 ├── hooks/
 │   ├── session-setup.sh      # Runs on session start (installs tools, configures git)
 │   ├── pre-push-check.sh    # Runs before git push / gh pr (build, lint, typecheck)
-│   ├── check-narrative-comments.sh  # Runs after Edit/Write (warns on "previously…" / regression comments)
-│   └── lib-checks.sh        # Shared bash helpers (exists, has_script)
+│   └── check-narrative-comments.sh  # Runs after Edit/Write (warns on "previously…" / regression comments)
 └── skills/
     └── pr-creation/       # PR creation workflow with self-critique
         ├── SKILL.md       # Main skill entrypoint

@@ -9,7 +9,7 @@ on:
   # `reopened` and `synchronize` keep the job self-healing: a PR whose `opened`
   # run did not enable auto-merge is picked up on Dependabot's next rebase
   # rather than sitting open indefinitely.
-  pull_request_target:
+  pull_request_target: # concurrency-not-required: queue, don't cancel: each run only approves and enables auto-merge, both idempotent
     types: [opened, reopened, synchronize]
 
 permissions:
@@ -36,6 +36,7 @@ jobs:
       - name: Approve PR (minor/patch only)
         if: steps.metadata.outputs.update-type != 'version-update:semver-major'
         run: |
+          # truncating-pr-json-ok: a Dependabot PR carries a handful of reviews, far under the 100 cap
           approved=$(gh pr view "$PR_URL" --json reviews \
             --jq '[.reviews[] | select(.author.login == "github-actions" and .state == "APPROVED")] | length')
           if [[ "$approved" -eq 0 ]]; then

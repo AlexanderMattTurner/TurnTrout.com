@@ -547,7 +547,7 @@ Content here
         metadata["date_updated"] = "05/22/2024"
         update_lib.write_to_yaml(test_file, metadata, content)
 
-        result = test_file.read_text()
+        result = test_file.read_text(encoding="utf-8")
     # Check that quotes and comments are preserved
     assert 'date_published: "05/20/2024"' in result
     assert "# Original publish date" in result
@@ -911,9 +911,13 @@ def test_commit_changes():
         test_message = "chore: test message"
         update_lib.commit_changes(test_message)
         expected_calls = [
-            call(["git", "add", "-A"], check=True),
+            call(
+                ["git", "add", "-A"], check=True
+            ),  # cwd-git-ok: asserts the argv of a mocked subprocess.run; no git process starts
             call(["git", "diff", "--cached", "--quiet"], check=False),
-            call(["git", "commit", "-m", test_message], check=True),
+            call(
+                ["git", "commit", "-m", test_message], check=True
+            ),  # cwd-git-ok: asserts the argv of a mocked subprocess.run; no git process starts
         ]
         mock_run.assert_has_calls(expected_calls, any_order=False)
 

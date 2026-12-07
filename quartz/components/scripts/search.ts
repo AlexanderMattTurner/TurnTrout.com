@@ -234,7 +234,10 @@ export function match(searchTerm: string, text: string, trim?: boolean) {
       const lowerTok = tok.toLowerCase()
       for (const { lowered, regex } of compiledTerms) {
         if (lowerTok.includes(lowered)) {
-          return escaped.replace(regex, `<span class="${SEARCH_MATCH_CLASS}">$&</span>`)
+          return escaped.replace(
+            regex,
+            (match) => `<span class="${SEARCH_MATCH_CLASS}">${match}</span>`,
+          )
         }
       }
       return escaped

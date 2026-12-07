@@ -26,14 +26,17 @@ def mock_git_root(tmp_path, monkeypatch) -> None:
 def test_find_external_media_urls_excludes_cdn(mock_git_root):
     """Test that CDN URLs are excluded from external media URLs."""
     md_file = mock_git_root / "website_content" / "test.md"
-    md_file.write_text("""
+    md_file.write_text(
+        """
 # Test Post
 
 ![External image](https://example.com/image.png)
 ![CDN image](https://assets.turntrout.com/static/images/posts/image.avif)
 <video src="https://example.com/video.mp4"></video>
 <img src="https://assets.turntrout.com/icon.svg" />
-""")
+""",
+        encoding="utf-8",
+    )
 
     urls = download_external_media.find_external_media_urls([md_file])
 
@@ -49,10 +52,14 @@ def test_find_external_media_urls_excludes_cdn(mock_git_root):
 def test_find_external_media_urls_multiple_files(mock_git_root):
     """Test finding URLs across multiple markdown files."""
     md_file1 = mock_git_root / "website_content" / "test1.md"
-    md_file1.write_text("![Image](https://example.com/image1.png)")
+    md_file1.write_text(
+        "![Image](https://example.com/image1.png)", encoding="utf-8"
+    )
 
     md_file2 = mock_git_root / "website_content" / "test2.md"
-    md_file2.write_text("![Image](https://example.com/image2.jpg)")
+    md_file2.write_text(
+        "![Image](https://example.com/image2.jpg)", encoding="utf-8"
+    )
 
     urls = download_external_media.find_external_media_urls(
         [md_file1, md_file2]
@@ -66,10 +73,13 @@ def test_find_external_media_urls_multiple_files(mock_git_root):
 def test_find_external_media_urls_deduplicates(mock_git_root):
     """Test that duplicate URLs are deduplicated."""
     md_file = mock_git_root / "website_content" / "test.md"
-    md_file.write_text("""
+    md_file.write_text(
+        """
 ![Image1](https://example.com/image.png)
 ![Image2](https://example.com/image.png)
-""")
+""",
+        encoding="utf-8",
+    )
 
     urls = download_external_media.find_external_media_urls([md_file])
 
@@ -83,7 +93,9 @@ def test_find_external_media_url_by_extension(mock_git_root, extension):
     md_file = mock_git_root / "website_content" / "test.md"
 
     # Create markdown content with URL for this extension
-    md_file.write_text(f"![Media](https://example.com/file.{extension})")
+    md_file.write_text(
+        f"![Media](https://example.com/file.{extension})", encoding="utf-8"
+    )
 
     urls = download_external_media.find_external_media_urls([md_file])
 
@@ -95,11 +107,14 @@ def test_find_external_media_url_by_extension(mock_git_root, extension):
 def test_find_external_media_urls_case_insensitive(mock_git_root):
     """Test that extension matching is case-insensitive."""
     md_file = mock_git_root / "website_content" / "test.md"
-    md_file.write_text("""
+    md_file.write_text(
+        """
 ![Image1](https://example.com/image.PNG)
 ![Image2](https://example.com/image.JpG)
 ![Image3](https://example.com/video.MP4)
-""")
+""",
+        encoding="utf-8",
+    )
 
     urls = download_external_media.find_external_media_urls([md_file])
 
@@ -202,14 +217,14 @@ def test_replace_urls_in_file(mock_git_root):
     """Test URL replacement in markdown file with a single-URL map."""
     md_file = mock_git_root / "website_content" / "test.md"
     original_content = "![Image](https://example.com/image.png)"
-    md_file.write_text(original_content)
+    md_file.write_text(original_content, encoding="utf-8")
 
     download_external_media.replace_urls_in_file(
         md_file,
         {"https://example.com/image.png": "asset_staging/image.png"},
     )
 
-    updated_content = md_file.read_text()
+    updated_content = md_file.read_text(encoding="utf-8")
     assert "asset_staging/image.png" in updated_content
     assert "https://example.com/image.png" not in updated_content
 
@@ -221,7 +236,8 @@ def test_replace_urls_in_file_applies_multiple_replacements_in_one_pass(
     md_file = mock_git_root / "website_content" / "test.md"
     md_file.write_text(
         "![A](https://a.example.com/one.png)\n"
-        "![B](https://b.example.com/two.jpg)\n"
+        "![B](https://b.example.com/two.jpg)\n",
+        encoding="utf-8",
     )
 
     with mock.patch(
@@ -237,7 +253,7 @@ def test_replace_urls_in_file_applies_multiple_replacements_in_one_pass(
         )
 
     assert spy.call_count == 1
-    updated = md_file.read_text()
+    updated = md_file.read_text(encoding="utf-8")
     assert "asset_staging/one.png" in updated
     assert "asset_staging/two.jpg" in updated
 
@@ -248,7 +264,9 @@ def test_replace_urls_in_file_prefix_url_not_corrupted(mock_git_root):
     short_url = "https://example.com/image.png"
     long_url = "https://example.com/image.png/thumb.jpg"
     md_file = mock_git_root / "website_content" / "test.md"
-    md_file.write_text(f"![Short]({short_url})\n![Long]({long_url})\n")
+    md_file.write_text(
+        f"![Short]({short_url})\n![Long]({long_url})\n", encoding="utf-8"
+    )
 
     download_external_media.replace_urls_in_file(
         md_file,
@@ -258,7 +276,7 @@ def test_replace_urls_in_file_prefix_url_not_corrupted(mock_git_root):
         },
     )
 
-    updated = md_file.read_text()
+    updated = md_file.read_text(encoding="utf-8")
     assert "asset_staging/image.png" in updated
     assert "asset_staging/thumb.jpg" in updated
     # The longer URL must not have been mangled into the shorter's target.
@@ -270,7 +288,9 @@ def test_replace_urls_in_file_prefix_url_not_corrupted(mock_git_root):
 def test_replace_urls_in_file_outside_content_dir(mock_git_root, tmp_path):
     """Test that replacing URLs in file outside content dir raises error."""
     outside_file = tmp_path / "outside.md"
-    outside_file.write_text("![Image](https://example.com/image.png)")
+    outside_file.write_text(
+        "![Image](https://example.com/image.png)", encoding="utf-8"
+    )
 
     with pytest.raises(
         ValueError, match="not in the website_content directory"
@@ -370,7 +390,7 @@ def test_main_no_markdown_files(mock_git_root):
 def test_main_no_external_urls(mock_git_root, capsys):
     """Test main function with no external URLs."""
     md_file = mock_git_root / "website_content" / "test.md"
-    md_file.write_text("# Just text, no external media")
+    md_file.write_text("# Just text, no external media", encoding="utf-8")
 
     with mock.patch("subprocess.run") as mock_run:
         download_external_media.main()
@@ -386,7 +406,9 @@ def test_main_no_external_urls(mock_git_root, capsys):
 def test_main_downloads_and_updates(mock_git_root, capsys):
     """Test main function downloads files and updates references."""
     md_file = mock_git_root / "website_content" / "test.md"
-    md_file.write_text("![Image](https://example.com/image.png)")
+    md_file.write_text(
+        "![Image](https://example.com/image.png)", encoding="utf-8"
+    )
 
     response = _mock_response(b"image-bytes")
     with (
@@ -409,7 +431,7 @@ def test_main_downloads_and_updates(mock_git_root, capsys):
         assert mock_get.call_args[0][0] == "https://example.com/image.png"
 
         # Check that URL was updated in markdown
-        updated_content = md_file.read_text()
+        updated_content = md_file.read_text(encoding="utf-8")
         assert "asset_staging/image.png" in updated_content
         assert "https://example.com/image.png" not in updated_content
 
@@ -422,7 +444,9 @@ def test_main_skips_urls_without_filenames(mock_git_root, capsys, monkeypatch):
     """A URL whose filename extraction raises is skipped without aborting
     main."""
     md_file = mock_git_root / "website_content" / "test.md"
-    md_file.write_text("![Image](https://example.com/image.png)")
+    md_file.write_text(
+        "![Image](https://example.com/image.png)", encoding="utf-8"
+    )
 
     def raise_value_error(_url: str) -> str:
         raise ValueError("no filename component")
@@ -445,7 +469,8 @@ def test_main_disambiguates_filename_collisions(mock_git_root, capsys):
     md_file = mock_git_root / "website_content" / "test.md"
     md_file.write_text(
         "![One](https://a.example.com/image.png)\n"
-        "![Two](https://b.example.com/image.png)\n"
+        "![Two](https://b.example.com/image.png)\n",
+        encoding="utf-8",
     )
 
     response = _mock_response(b"image-bytes")
@@ -463,7 +488,7 @@ def test_main_disambiguates_filename_collisions(mock_git_root, capsys):
     staged_files = sorted(asset_staging.iterdir())
     # Two distinct files must exist on disk.
     assert len(staged_files) == 2
-    updated = md_file.read_text()
+    updated = md_file.read_text(encoding="utf-8")
     # Both markdown references must point at their own staged file, and
     # neither original URL may survive.
     assert "https://a.example.com/image.png" not in updated
@@ -477,7 +502,8 @@ def test_main_rewrites_each_markdown_file_once(mock_git_root):
     for name in ("a.md", "b.md", "c.md"):
         (mock_git_root / "website_content" / name).write_text(
             "![X](https://x.example.com/x.png)\n"
-            "![Y](https://y.example.com/y.jpg)\n"
+            "![Y](https://y.example.com/y.jpg)\n",
+            encoding="utf-8",
         )
 
     response = _mock_response(b"image-bytes")
@@ -502,7 +528,9 @@ def test_main_rewrites_each_markdown_file_once(mock_git_root):
 def test_main_handles_download_failures(mock_git_root, capsys):
     """Test main function handles download failures gracefully."""
     md_file = mock_git_root / "website_content" / "test.md"
-    md_file.write_text("![Image](https://example.com/image.png)")
+    md_file.write_text(
+        "![Image](https://example.com/image.png)", encoding="utf-8"
+    )
 
     with (
         mock.patch("subprocess.run") as mock_run,
@@ -519,7 +547,7 @@ def test_main_handles_download_failures(mock_git_root, capsys):
         download_external_media.main()
 
         # URL should not be updated if download failed
-        content = md_file.read_text()
+        content = md_file.read_text(encoding="utf-8")
         assert "https://example.com/image.png" in content
         assert "asset_staging/image.png" not in content
 

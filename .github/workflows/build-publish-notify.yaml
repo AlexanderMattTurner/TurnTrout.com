@@ -21,7 +21,15 @@ on: # zizmor: ignore[dangerous-triggers]
   workflow_run:
     types: [completed]
     workflows:
-      - Deploy to Cloudflare
+      - "Deploy to Cloudflare"
+      - "Monthly Newsletter Draft"
+      - "Quarterly Role Freshness"
+      - "Quarterly Tag Suggestions"
+      - "Refresh README snapshots"
+      - "Refresh tweet snapshots"
+      - "Sync from Template"
+      - "Visual Testing"
+      - "Weekly Security & Dependency Remediation"
 
 concurrency:
   # Keyed per triggering workflow so notifications never queue behind each other;
@@ -36,15 +44,15 @@ jobs:
   notify:
     name: Notify on build/publish failure
     if: >-
-      github.event.workflow_run.conclusion == 'failure' &&
+      contains(fromJSON('["action_required", "failure", "startup_failure", "timed_out"]'), github.event.workflow_run.conclusion) &&
       github.event.workflow_run.event != 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       # workflow_run workflows always execute from the default branch, so this
       # fetches exactly the vetted action; sparse + credential-less keeps it
       # to the notifier and nothing else.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github/actions/notify-ntfy
           persist-credentials: false

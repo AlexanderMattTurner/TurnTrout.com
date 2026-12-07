@@ -201,6 +201,13 @@ def atomic_write_json(
 _executable_cache: dict[str, str] = {}
 
 
+def _reset_process_state() -> None:
+    """Drops every cache this module fills while running, so two runs in one
+    process (e.g. consecutive tests) cannot see each other's lookups."""
+    _executable_cache.clear()
+    _get_imagemagick_version.cache_clear()
+
+
 @functools.lru_cache(maxsize=1)
 def _get_imagemagick_version() -> int:
     """
@@ -256,6 +263,24 @@ def find_executable(name: str) -> str:
 
     _executable_cache[name] = executable_path
     return executable_path
+
+
+def find_repo_root(start: Path) -> Path:
+    """
+    Returns the nearest ancestor of ``start`` (inclusive) that holds the repo's
+    root ``package.json``.
+
+    Walking up to a marker keeps callers correct when their file moves, unlike
+    counting ``parents[n]`` from ``__file__``.
+
+    Raises:
+        FileNotFoundError: If no ancestor holds ``package.json``.
+    """
+    resolved = start.resolve()
+    for candidate in (resolved, *resolved.parents):
+        if (candidate / "package.json").is_file():
+            return candidate
+    raise FileNotFoundError(f"No package.json above {start}")
 
 
 def get_git_root(starting_dir: Path | None = None) -> Path:

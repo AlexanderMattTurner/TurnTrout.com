@@ -39,13 +39,13 @@ runs:
     # ── Node.js ─────────────────────────────────────────────────────────────────
     - name: Set up Node.js
       if: inputs.install-node-deps == 'true'
-      uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6
+      uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
       with:
         node-version: "22.22.0"
 
     - name: Install pnpm
       if: inputs.install-node-deps == 'true'
-      uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5
+      uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
 
     - name: Get pnpm store directory
       if: inputs.install-node-deps == 'true'
@@ -55,7 +55,7 @@ runs:
 
     - name: Restore pnpm cache
       if: inputs.install-node-deps == 'true'
-      uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ env.STORE_PATH }}
         key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -70,7 +70,7 @@ runs:
     - name: Cache node_modules
       if: inputs.install-node-deps == 'true'
       id: cache-node-modules
-      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: node_modules
         key: node-modules-${{ runner.os }}-sharp-${{ inputs.install-sharp }}-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -109,7 +109,7 @@ runs:
     - name: Cache .venv
       if: inputs.install-python == 'true'
       id: cache-venv
-      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .venv
         key: venv-${{ runner.os }}-${{ hashFiles('**/uv.lock') }}
@@ -135,7 +135,7 @@ runs:
 
     - name: Cache Playwright browsers
       if: inputs.cache-playwright == 'true'
-      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ runner.os == 'macOS' && '~/Library/Caches/ms-playwright' || '~/.cache/ms-playwright' }}
         key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -144,7 +144,7 @@ runs:
 
     - name: Cache Puppeteer browsers
       if: inputs.cache-puppeteer == 'true' || inputs.install-puppeteer-chrome == 'true'
-      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.cache/puppeteer
         key: puppeteer-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -158,7 +158,7 @@ runs:
     # the gate matches `install-system-deps`.
     - name: Restore apt package cache
       if: inputs.install-system-deps == 'true' && runner.os == 'Linux'
-      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/apt-cache
         key: apt-cache-${{ runner.os }}-${{ hashFiles('.github/actions/setup-site/action.yaml') }}
