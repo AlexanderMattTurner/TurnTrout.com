@@ -380,7 +380,10 @@ fi
 # a session that cannot push proofs would silently lose every one it makes.
 # Probe push access now so the gap is visible at session start.
 if [ -d "$PROJECT_DIR/.timestamps/.git" ]; then
+  # A rejected (non-fast-forward) dry run means the clone is merely behind; the
+  # worker's pull --rebase resolves that, so only other failures signal lost access.
   push_probe_err=$(git -C "$PROJECT_DIR/.timestamps" push --dry-run 2>&1) ||
+    [[ "$push_probe_err" == *"[rejected]"* ]] ||
     warn "Cannot push to .timestamps; this session's commit timestamps will be lost: $push_probe_err"
 fi
 
