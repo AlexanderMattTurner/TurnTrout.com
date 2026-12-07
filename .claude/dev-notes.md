@@ -302,6 +302,8 @@ PIN_SCREENSHOT_ASSETS=refresh pnpm test:visual              # download every fet
 
 State lives under `$(git rev-parse --git-dir)/ots-timestamps/`: `queue` (pending hashes), `lock.d/` (worker lock), `worker.log` (errors only—a clean success writes nothing). Best-effort by design: a failed stamp re-queues its hash, a failed push leaves the proof committed-but-unpushed, and the next commit's worker retries via `has_unpushed`. A commit is never rolled back, so no commit loses its eventual proof. Skipped entirely when `CI=true`. If proofs are missing, check `worker.log`; re-trigger by committing, or run the worker directly with `OTS_GIT_ROOT`/`OTS_STATE_DIR` set.
 
+`session-setup.sh` warns at session start when `.timestamps` cannot be pushed to (e.g. a web sandbox whose git proxy doesn't authorize the repo).
+
 ## Pre-push validation pipeline
 
 When pushing to main, `scripts/run_push_checks.py` runs:
