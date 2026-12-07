@@ -5001,7 +5001,8 @@ def test_main_skips_alias_files(
     """
     Ensure alias pages are not checked.
 
-    This covers the `files_to_skip` behavior in [`built_site_checks._process_html_files()`](scripts/built_site_checks.py).
+    This covers the `files_to_skip` behavior in
+    `built_site_checks._process_html_files()`.
     """
     alias_stem = "alias-page"
 
@@ -5046,7 +5047,7 @@ def test_main_skips_non_root_html_md_mapping_not_required(
 ):
     """Regression test: only root-level HTML should require markdown mapping.
 
-    In [`built_site_checks._process_html_files()`](scripts/built_site_checks.py), `md_path` lookup happens only
+    In `built_site_checks._process_html_files()`, `md_path` lookup happens only
     when `root_path == public_dir`.
     """
     nested_dir = mock_environment["public_dir"] / "blog"
@@ -6937,8 +6938,7 @@ def test_check_article_dropcap_first_letter(html: str, ok: bool):
 def test_check_article_dropcap_first_letter_comprehensive(
     html: str, expected_issues: list[str]
 ):
-    """Comprehensive tests for [`check_article_dropcap_first_letter()`](scripts/
-    built_site_checks.py)."""
+    """Comprehensive tests for ``check_article_dropcap_first_letter``."""
     soup = BeautifulSoup(html, "html.parser")
     issues = built_site_checks.check_article_dropcap_first_letter(soup)
     assert issues == expected_issues
@@ -7206,8 +7206,8 @@ def test_check_top_level_paragraphs_trim_chars(char: str):
 def test_check_top_level_paragraphs_end_with_punctuation(
     html: str, expected_issues: list[str]
 ):
-    """Comprehensive tests for [`check_top_level_paragraphs_end_with_punctuation
-    ()`](scripts/built_site_checks.py)."""
+    """Comprehensive tests for
+    ``check_top_level_paragraphs_end_with_punctuation``."""
     soup = BeautifulSoup(html, "html.parser")
     issues = built_site_checks.check_top_level_paragraphs_end_with_punctuation(
         soup
