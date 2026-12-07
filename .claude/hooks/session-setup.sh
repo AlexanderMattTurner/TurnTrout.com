@@ -376,6 +376,14 @@ if [ -d "$PROJECT_DIR/.timestamps/.git" ]; then
     warn "Failed to pre-fetch .timestamps origin/master: $pre_fetch_err"
 fi
 
+# The post-commit worker only logs push failures to an ephemeral worker.log, so
+# a session that cannot push proofs would silently lose every one it makes.
+# Probe push access now so the gap is visible at session start.
+if [ -d "$PROJECT_DIR/.timestamps/.git" ]; then
+  push_probe_err=$(git -C "$PROJECT_DIR/.timestamps" push --dry-run 2>&1) ||
+    warn "Cannot push to .timestamps; this session's commit timestamps will be lost: $push_probe_err"
+fi
+
 # Configure `.timestamps`'s local git identity from the authenticated
 # GitHub user so post-commit-hook timestamp commits are attributed to
 # the real human, not to whatever the session's global git config
