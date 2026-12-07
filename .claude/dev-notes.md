@@ -302,7 +302,7 @@ PIN_SCREENSHOT_ASSETS=refresh pnpm test:visual              # download every fet
 
 State lives under `$(git rev-parse --git-dir)/ots-timestamps/`: `queue` (pending hashes), `lock.d/` (worker lock), `worker.log` (errors only—a clean success writes nothing). Best-effort by design: a failed stamp re-queues its hash, a failed push leaves the proof committed-but-unpushed, and the next commit's worker retries via `has_unpushed`. A commit is never rolled back, so no commit loses its eventual proof. Skipped entirely when `CI=true`. If proofs are missing, check `worker.log`; re-trigger by committing, or run the worker directly with `OTS_GIT_ROOT`/`OTS_STATE_DIR` set.
 
-**Freshness check.** `.github/workflows/timestamp-freshness.yaml` runs daily (`scripts/check_timestamp_freshness.py`) and fails when a human-authored commit on `main` has waited more than 3 days since the newest proof pushed to `.timestamps`. GitHub-created merge commits and bot commits never run the local hook, so they are exempt. `session-setup.sh` also warns at session start when `.timestamps` cannot be pushed to (e.g. a web sandbox whose git proxy doesn't authorize the repo).
+`session-setup.sh` warns at session start when `.timestamps` cannot be pushed to (e.g. a web sandbox whose git proxy doesn't authorize the repo).
 
 ## Pre-push validation pipeline
 
