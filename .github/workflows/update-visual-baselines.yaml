@@ -1,13 +1,11 @@
 name: Update visual baselines
 
-# Triggered by the "Approve these as baselines" button on the visual-diff
-# gallery (which POSTs to the workflow_dispatch endpoint). Downloads the
-# named visual-testing run's `*-actual.png` artifacts and uploads them
-# to R2 as the new baselines.
+# A maintainer dispatches this workflow from GitHub after reviewing a visual
+# diff gallery. It downloads the selected run's `*-actual.png` artifacts and
+# uploads them to R2 as the new baselines.
 #
-# For open-PR runs (`pr_number` supplied, PR unmerged) the workflow then
-# pushes an empty commit to the PR branch so visual-testing reruns
-# immediately. For main runs it posts a synthetic passing `visual-testing`
+# For open PRs it reruns the reviewed Visual Testing run. For main runs it
+# posts a synthetic passing `visual-testing`
 # check-run + re-runs failed jobs on the same-commit `deploy.yaml` run so
 # the deploy unblocks without a 30-minute visual-testing rerun.
 #
@@ -20,11 +18,8 @@ name: Update visual baselines
 # check-run + deploy verify rerun). One approval click clears both the PR
 # and main.
 #
-# The R2 upload — the actual approval — runs entirely from the default
-# branch and never touches the PR branch, so an auto-merge landing mid-run
-# cannot abort it. Only the open-PR retrigger push depends on the branch
-# existing; it detects a merge-deleted branch and defers to the
-# carry-through path above.
+# Check the PR merge state after uploading, so an approval that overlaps a
+# merge can still carry through to main.
 
 on:
   workflow_dispatch:
@@ -42,14 +37,15 @@ on:
 permissions:
   actions: write # re-run deploy on main
   checks: write # post a synthetic passing visual-testing check-run on main
-  contents: write
+  contents: read
+  statuses: write # clear the gallery status after approval
   # PR conversation comments (issues.createComment on a PR) require
   # pull-requests: write, not issues: write.
   pull-requests: write
   issues: write
 
 concurrency:
-  # Key on PR number when one is supplied so concurrent button-clicks on
+  # Key on PR number when one is supplied so concurrent approvals on
   # the same PR queue cleanly. Main-run dispatches fall through to a
   # per-run key so they never block each other.
   group: update-visual-baselines-${{ github.event.inputs.pr_number || github.run_id }}
@@ -66,42 +62,64 @@ jobs:
       # coverage gate below checks approved files in this same directory.
       STAGING_DIR: tests/visual-baselines
     steps:
-      - name: Resolve PR ref (if any)
+      - name: Validate the visual run
         id: resolve
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          DISPATCH_PR_NUMBER: ${{ github.event.inputs.pr_number }}
+          DISPATCH_PR_NUMBER: ${{ inputs.pr_number }}
+          DISPATCH_RUN_ID: ${{ inputs.run_id }}
         with:
           script: |
             const prNumber = process.env.DISPATCH_PR_NUMBER || '';
-            // Set pr_number first so the failure-comment step can find
-            // the PR even if the lookup below fails.
-            core.setOutput('pr_number', prNumber);
-            let ref = '';
-            let merged = '';
-            let mergedAt = '';
+            const runId = process.env.DISPATCH_RUN_ID;
+            if (context.ref !== 'refs/heads/main') {
+              throw new Error('Run this workflow on main.');
+            }
+            if (!/^[1-9]\d*$/.test(runId) || (prNumber && !/^[1-9]\d*$/.test(prNumber))) {
+              throw new Error('Enter a numeric run ID and, for a PR gallery, a numeric PR number.');
+            }
+            const { data: run } = await github.rest.actions.getWorkflowRun({
+              ...context.repo,
+              run_id: Number(runId),
+            });
+            if (run.path.split('@')[0] !== '.github/workflows/visual-testing.yaml' ||
+                run.status !== 'completed' || run.conclusion !== 'failure') {
+              throw new Error(`Run ${runId} must be a failed Visual Testing run.`);
+            }
             if (prNumber) {
-              const pr = await github.rest.pulls.get({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
+              const { data: pr } = await github.rest.pulls.get({
+                ...context.repo,
                 pull_number: Number(prNumber),
               });
-              ref = pr.data.head.ref;
-              merged = pr.data.merged ? 'true' : 'false';
-              mergedAt = pr.data.merged_at || '';
+              core.setOutput('pr_number', prNumber);
+              if (run.event !== 'pull_request' || run.head_sha !== pr.head.sha ||
+                  run.head_branch !== pr.head.ref || (pr.state !== 'open' && !pr.merged)) {
+                throw new Error(`Run ${runId} must match the current head of open or merged PR #${prNumber}.`);
+              }
+            } else {
+              const { data: main } = await github.rest.repos.getBranch({
+                ...context.repo,
+                branch: 'main',
+              });
+              if (run.event === 'pull_request' || run.head_branch !== 'main' ||
+                  run.head_sha !== main.commit.sha) {
+                throw new Error(`Run ${runId} must match the current main commit.`);
+              }
             }
-            core.setOutput('ref', ref);
-            core.setOutput('merged', merged);
-            core.setOutput('merged_at', mergedAt);
+            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+              ...context.repo,
+              run_id: Number(runId),
+            });
+            const shards = jobs.filter(({ name }) => /^visual-testing-(linux|macos) \(/.test(name));
+            if (!shards.length || shards.some(({ conclusion }) => conclusion !== 'success')) {
+              throw new Error(`Run ${runId} must have successful visual test shards before approval.`);
+            }
+            core.setOutput('head_sha', run.head_sha);
 
-      # The upload and both carry-through paths only need the repo scripts,
-      # which live on the default branch; the open-PR retrigger fetches and
-      # pushes the PR branch itself from here. Persisted credentials are used
-      # by that push.
       - name: Checkout default branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6 # zizmor: ignore[artipacked] the persisted GITHUB_TOKEN is used by the retrigger push below
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: Download Playwright blob reports from the named run
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -134,88 +152,37 @@ jobs:
           uv run python scripts/approve_baselines_from_artifacts.py \
             ./all-blob-reports --staging-dir "$STAGING_DIR"
 
-      - name: Push empty commit to retrigger visual-testing (open-PR runs only)
-        id: push
-        if: steps.resolve.outputs.pr_number != '' && steps.resolve.outputs.merged != 'true'
-        env:
-          REF: ${{ steps.resolve.outputs.ref }}
-          RUN_ID: ${{ github.event.inputs.run_id }}
-          APPROVER: ${{ github.actor }}
-          PR_NUMBER: ${{ steps.resolve.outputs.pr_number }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          # The R2 upload above is the approval; this empty commit only nudges
-          # visual-testing to rerun. A concurrent push to the PR branch would
-          # non-fast-forward reject this one, so reset to the freshest tip
-          # before each attempt to keep the push a fast-forward.
-          #
-          # A merge landing during this job deletes the branch entirely; in
-          # that case the retrigger is moot and the merged-PR carry-through
-          # below takes over, keyed off the merged_late output.
-          check_merged_late() {
-            if ! merged_at=$(gh pr view "$PR_NUMBER" --json mergedAt --jq '.mergedAt // empty'); then
-              echo "gh pr view failed while checking merged state of PR #$PR_NUMBER" >&2
-              exit 1
-            fi
-            if [ -n "$merged_at" ]; then
-              echo "PR #$PR_NUMBER merged mid-approval; deferring to the carry-through path"
-              {
-                echo "merged_late=true"
-                echo "merged_at=$merged_at"
-              } >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-          }
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          msg="ci: rerun visual-testing against approved baselines (run $RUN_ID, approved by $APPROVER)"
-          for attempt in 1 2 3 4 5; do
-            # The default-branch checkout tracks only the default branch, so
-            # write the PR branch's remote-tracking ref explicitly to make
-            # origin/$REF resolvable for the reset and lease below.
-            if ! git fetch origin "+refs/heads/$REF:refs/remotes/origin/$REF"; then
-              check_merged_late
-              echo "Fetch of $REF failed but PR #$PR_NUMBER is not merged" >&2
-              exit 1
-            fi
-            git reset --hard "origin/$REF"
-            git commit --allow-empty -m "$msg"
-            # The lease makes the push a compare-and-swap against the tip we
-            # just fetched; a merge-deleted remote ref fails the lease, and
-            # the next iteration's fetch routes to check_merged_late.
-            if git push --force-with-lease="refs/heads/$REF:origin/$REF" origin "HEAD:$REF"; then
-              # Branch auto-deletion lags the merge, so a successful push
-              # alone does not prove the PR is still open.
-              check_merged_late
-              echo "Pushed retrigger commit on attempt $attempt"
-              exit 0
-            fi
-            echo "Push rejected (attempt $attempt); refetching $REF and retrying"
-          done
-          check_merged_late
-          echo "Failed to push retrigger commit after 5 attempts" >&2
-          exit 1
-
-      # Single source of truth for whether the PR is merged, whether that was
-      # known at resolve time or discovered when the retrigger push found the
-      # branch gone (merged_late).
-      - name: Consolidate effective merge state
-        id: merged-state
+      - name: Rerun PR visual testing or carry approval through to main
+        id: pr-state
         if: steps.resolve.outputs.pr_number != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          RESOLVE_MERGED: ${{ steps.resolve.outputs.merged }}
-          PUSH_MERGED_LATE: ${{ steps.push.outputs.merged_late }}
-          RESOLVE_MERGED_AT: ${{ steps.resolve.outputs.merged_at }}
-          PUSH_MERGED_AT: ${{ steps.push.outputs.merged_at }}
-        run: |
-          merged=false
-          if [ "$RESOLVE_MERGED" = "true" ] || [ "$PUSH_MERGED_LATE" = "true" ]; then
-            merged=true
-          fi
-          {
-            echo "merged=$merged"
-            echo "merged_at=${RESOLVE_MERGED_AT:-$PUSH_MERGED_AT}"
-          } >> "$GITHUB_OUTPUT"
+          PR_NUMBER: ${{ steps.resolve.outputs.pr_number }}
+          RUN_ID: ${{ inputs.run_id }}
+          HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
+        with:
+          script: |
+            const runId = Number(process.env.RUN_ID);
+            const sha = process.env.HEAD_SHA;
+            const getPR = () => github.rest.pulls.get({
+              ...context.repo,
+              pull_number: Number(process.env.PR_NUMBER),
+            });
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha,
+              state: 'success',
+              context: 'Visual diff report',
+              description: 'Visual baselines approved',
+              target_url: `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`,
+            });
+            let { data: pr } = await getPR();
+            if (pr.state === 'open' && pr.head.sha === sha) {
+              await github.rest.actions.reRunWorkflow({ ...context.repo, run_id: runId });
+              core.setOutput('reran', 'true');
+              ({ data: pr } = await getPR());
+            }
+            core.setOutput('merged_at', pr.merged_at || '');
 
       # Carry-through for merged PRs: the approved diffs are the ones
       # re-failing main's own visual-testing run, so find that run and (after
@@ -225,10 +192,10 @@ jobs:
       # replacement reports.
       - name: Find post-merge visual-testing run on main
         id: find-main-run
-        if: steps.merged-state.outputs.merged == 'true'
+        if: steps.pr-state.outputs.merged_at != ''
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          MERGED_AT: ${{ steps.merged-state.outputs.merged_at }}
+          MERGED_AT: ${{ steps.pr-state.outputs.merged_at }}
         with:
           script: |
             const mergedAt = process.env.MERGED_AT;
@@ -420,6 +387,14 @@ jobs:
               },
             });
             core.info(`Posted passing visual-testing check-run for ${headSha}`);
+            await github.rest.repos.createCommitStatus({
+              ...context.repo,
+              sha: headSha,
+              state: 'success',
+              context: 'Visual diff report',
+              description: 'Visual baselines approved',
+              target_url: detailsUrl,
+            });
 
             // Find the deploy.yaml run for this commit, then poll until it
             // reaches a terminal state — `rerun-failed-jobs` only works on
@@ -517,7 +492,8 @@ jobs:
         env:
           PR_NUMBER: ${{ steps.resolve.outputs.pr_number }}
           RUN_ID: ${{ github.event.inputs.run_id }}
-          MERGED: ${{ steps.merged-state.outputs.merged }}
+          MERGED_AT: ${{ steps.pr-state.outputs.merged_at }}
+          RERAN: ${{ steps.pr-state.outputs.reran }}
           MAIN_RUN_ID: ${{ steps.find-main-run.outputs.main_run_id }}
           MAIN_CONCLUSION: ${{ steps.find-main-run.outputs.main_conclusion }}
           COVERED: ${{ steps.cover.outputs.covered }}
@@ -525,8 +501,10 @@ jobs:
         with:
           script: |
             let body = `Approved baselines from run ${process.env.RUN_ID}`;
-            if (process.env.MERGED !== 'true') {
-              body += ' and pushed an empty commit to retrigger visual-testing.';
+            if (!process.env.MERGED_AT) {
+              body += process.env.RERAN === 'true'
+                ? ' and reran Visual Testing for the reviewed commit.'
+                : '. The PR changed during approval. See its latest Visual Testing run.';
             } else if (!process.env.MAIN_RUN_ID) {
               body +=
                 '. No completed post-merge visual-testing run appeared on main ' +
