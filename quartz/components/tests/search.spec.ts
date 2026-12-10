@@ -642,13 +642,18 @@ test("Search URL updates as we select different results", async ({ page }) => {
   await page.goBack({ waitUntil: "commit" })
   await page.waitForLoadState("domcontentloaded")
   await openSearch(page)
+  await moveMouseToSafePosition(page)
   await search(page, "Shrek")
 
-  // Navigate to the second result
+  const cards = page.locator(".result-card")
+  await expect(cards.first()).toHaveClass(/focus/)
   await page.keyboard.press("ArrowDown")
-  await waitForArticlePreview(page)
-  await triggerAndWaitForSPANav(page, () => clickPreviewToNavigate(page))
+  const secondResult = cards.nth(1)
+  await expect(secondResult).toHaveClass(/focus/)
+  const secondResultUrl = await secondResult.evaluate((card) => (card as HTMLAnchorElement).href)
+  await triggerAndWaitForSPANav(page, () => secondResult.click())
 
+  await expect(page).toHaveURL(secondResultUrl)
   await expect(page).not.toHaveURL(initialUrl)
   await expect(page).not.toHaveURL(firstResultUrl)
 })

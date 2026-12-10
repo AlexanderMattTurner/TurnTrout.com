@@ -700,26 +700,6 @@ const appendLayout = (el: HTMLElement) => {
   }
 }
 
-// Handle shortcuts for opening and closing the UI.
-/* istanbul ignore next */
-async function handleSearchToggle(
-  e: KeyboardEvent,
-  container: HTMLElement | null,
-  searchBar: HTMLInputElement | null,
-): Promise<boolean> {
-  if (e.key !== "/") return false
-
-  e.preventDefault()
-  const searchBarOpen = container?.classList.contains("active")
-  if (searchBarOpen) {
-    hideSearch(previewManager)
-  } else {
-    await showSearch(container, searchBar)
-  }
-
-  return true
-}
-
 /**
  * Perform in-result navigation (arrow keys, Tab, Enter) when the search UI is
  * already open.
@@ -842,24 +822,7 @@ function handleResultNavigation(
   }
 }
 
-/**
- * Keyboard shortcut handler for the search component. Delegates to smaller
- * helper functions to keep complexity manageable.
- */
-/* istanbul ignore next */
-async function shortcutHandler(
-  e: KeyboardEvent,
-  container: HTMLElement | null,
-  searchBar: HTMLInputElement | null,
-): Promise<void> {
-  // First, deal with shortcuts that toggle the visibility of the search UI.
-  if (await handleSearchToggle(e, container, searchBar)) return
-
-  // Otherwise, handle navigation within an already open search UI.
-  handleResultNavigation(e, container, searchBar)
-}
-
-let cleanupListeners: (() => void) | undefined
+let searchListenerController: AbortController | null = null
 
 /** Last width we ran the card-preview rescroll at — skip if unchanged. */
 let lastRescrollWidth = 0
@@ -870,14 +833,12 @@ let lastRescrollWidth = 0
  */
 /* istanbul ignore next */
 function onNav(e: CustomEventMap["nav"]) {
-  resetSearchSession()
-  // Reset ready flag so tests wait for re-registration after SPA navigation.
   window.__searchHandlersReady = false
+  searchListenerController?.abort()
+  searchListenerController = new AbortController()
+  const { signal } = searchListenerController
+  resetSearchSession()
 
-  // Clean up previous listeners and preview manager if they exist
-  if (cleanupListeners) {
-    cleanupListeners()
-  }
   if (previewManager) {
     previewManager.destroy()
     previewManager = null
@@ -917,57 +878,59 @@ function onNav(e: CustomEventMap["nav"]) {
     appendLayout(preview)
   }
 
-  // Store all event listener cleanup functions
-  const listeners = new Set<() => void>()
+  const openSearch = () => {
+    showSearch(container, searchBar).catch((error) => {
+      console.error("Failed to show search:", error)
+    })
+  }
+  const closeSearch = () => hideSearch(previewManager)
 
-  addListener(
-    document,
+  document.addEventListener(
     "keydown",
-    (e: Event) => {
-      // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-      void shortcutHandler(e as KeyboardEvent, container, searchBar)
-    },
-    listeners,
-  )
-  addListener(
-    searchIcon,
-    "click",
-    () => {
-      showSearch(container, searchBar).catch((error) => {
-        console.error("Failed to show search:", error)
-      })
-    },
-    listeners,
-  )
-  // Debounce typing independently of whether the browser schedules a paint.
-  addListener(
-    searchBar,
-    "input",
     (event) => {
-      cancelPendingQuery()
-      const term = (event.target as HTMLInputElement).value
-      const generation = searchGeneration
-      searchTimer = window.setTimeout(() => {
-        searchTimer = undefined
-        void onType(term, generation)
-      }, debounceSearchDelay)
-    },
-    listeners,
-  )
-  addListener(
-    searchBar,
-    "focus",
-    () => {
-      if (!searchInitialized && !searchInitializing) {
-        initializeSearch().catch((error) => {
-          console.error("Failed to initialize search:", error)
-        })
+      if (event.key !== "/") {
+        handleResultNavigation(event, container, searchBar)
+        return
+      }
+      event.preventDefault()
+      if (container?.classList.contains("active")) {
+        closeSearch()
+      } else {
+        openSearch()
       }
     },
-    listeners,
+    { signal },
   )
+  searchIcon?.addEventListener("click", openSearch, { signal })
+  if (searchBar) {
+    // Debounce typing independently of whether the browser schedules a paint.
+    searchBar.addEventListener(
+      "input",
+      () => {
+        cancelPendingQuery()
+        const term = searchBar.value
+        const generation = searchGeneration
+        searchTimer = window.setTimeout(() => {
+          searchTimer = undefined
+          void onType(term, generation)
+        }, debounceSearchDelay)
+      },
+      { signal },
+    )
+    searchBar.addEventListener(
+      "focus",
+      () => {
+        if (!searchInitialized && !searchInitializing) {
+          initializeSearch().catch((error) => {
+            console.error("Failed to initialize search:", error)
+          })
+        }
+      },
+      { signal },
+    )
+  }
 
-  addListener(document, "visibilitychange", syncSearchLayoutState, listeners)
+  document.addEventListener("visibilitychange", syncSearchLayoutState, { signal })
 
   // Re-render card previews when viewport crosses the tablet breakpoint,
   // and re-scroll the preview to the first match (content reflows on width change)
@@ -986,16 +949,17 @@ function onNav(e: CustomEventMap["nav"]) {
     150,
     false,
   )
-  window.addEventListener("resize", debouncedResizeHandler)
-  listeners.add(() => window.removeEventListener("resize", debouncedResizeHandler))
+  window.addEventListener("resize", debouncedResizeHandler, { signal })
 
-  const escapeCleanup = registerEscapeHandler(container, () => hideSearch(previewManager))
-  listeners.add(escapeCleanup)
-
-  cleanupListeners = () => {
-    listeners.forEach((cleanup) => cleanup())
-    listeners.clear()
-  }
+  const detachEscape = registerEscapeHandler(container, closeSearch)
+  signal.addEventListener(
+    "abort",
+    () => {
+      detachEscape()
+      debouncedResizeHandler.cancel()
+    },
+    { once: true },
+  )
 
   // Signal that search event handlers are fully registered for this page.
   window.__searchHandlersReady = true
@@ -1083,25 +1047,6 @@ function displayPreview(el: HTMLElement | null, keyboardFocus = true) {
 
   // Update preview content
   previewManager?.update(el, currentSearchTerm, currentSlug)
-}
-
-/**
- * Adds an event listener and tracks it for cleanup
- * @param element - Element to attach listener to
- * @param event - Event name
- * @param handler - Event handler
- * @param listeners - Set to track cleanup functions
- */
-/* istanbul ignore next */
-function addListener(
-  element: Element | Document | null,
-  event: string,
-  handler: EventListener,
-  listeners: Set<(listener: () => void) => void>,
-) {
-  if (!element) return
-  element.addEventListener(event, handler)
-  listeners.add(() => element.removeEventListener(event, handler))
 }
 
 /**
