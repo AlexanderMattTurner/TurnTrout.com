@@ -270,6 +270,8 @@ on the push, verify that the token's owner still has write access and that the
 token is approved for `AlexanderMattTurner/TurnTrout.com`. The credential
 needs contents and pull requests write access and permission to update workflow
 files for template sync.
+The lint autofix job separately uses `PUSH_TOKEN` to push formatting fixes.
+Check that secret’s repository access if the job logs a push 403.
 
 For open PRs the workflow reruns Visual Testing for the reviewed commit. For merged PRs (approval clicked after merge) the branch is auto-deleted, so instead the workflow carries the approval through to main: it finds the post-merge `visual-testing.yaml` run on `main`, and if that run failed for snapshot diffs alone AND every diff name is covered by the just-approved set, treats it like a main-run approval (synthetic check-run + deploy rerun below). Any real failure or uncovered diff leaves main red with a PR comment explaining why. For main runs it can’t push (would pollute history); instead it (a) posts a synthetic passing `visual-testing` check-run on the head commit (the just-uploaded actuals ARE the new baselines, so rerunning would always pass—skip the wait), then (b) `rerun-failed-jobs` on the same-commit `deploy.yaml` run. `verify-test-results` polls `sort_by(.started_at) | last`, so the new success wins; `deploy` unblocks.
 

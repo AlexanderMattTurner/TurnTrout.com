@@ -122,9 +122,7 @@ class Tile:
 
 @dataclass(frozen=True)
 class ApproveConfig:
-    """
-    GitHub Actions inputs for approving the gallery's screenshots.
-    """
+    """GitHub Actions inputs for approving the gallery's screenshots."""
 
     run_id: str
     pr_number: str | None = None
