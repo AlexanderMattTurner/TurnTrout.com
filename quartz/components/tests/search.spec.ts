@@ -15,6 +15,7 @@ import {
   setTheme,
   takeRegressionScreenshot,
   triggerAndWaitForSPANav,
+  WAIT_POLL_INTERVAL_MS,
 } from "./visual_utils"
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -402,6 +403,27 @@ test("Preview element persists after closing and reopening search", async ({ pag
 
   // Search again and trigger preview
   await search(page, "Steering")
+  const preview = await waitForArticlePreview(page)
+  await expect(preview).toBeVisible()
+})
+
+test("Search renders results when the input event has no animation frame", async ({ page }) => {
+  await page.waitForFunction(() => window.__searchIndexReady === true, null, {
+    polling: WAIT_POLL_INTERVAL_MS,
+  })
+  const bar = page.locator("#search-bar")
+  await bar.evaluate((element) => {
+    const input = element as HTMLInputElement
+    const requestFrame = window.requestAnimationFrame
+    window.requestAnimationFrame = () => 0
+    try {
+      input.value = "Steering"
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }))
+    } finally {
+      window.requestAnimationFrame = requestFrame
+    }
+  })
+
   const preview = await waitForArticlePreview(page)
   await expect(preview).toBeVisible()
 })

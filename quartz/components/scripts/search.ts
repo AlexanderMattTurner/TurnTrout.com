@@ -38,6 +38,7 @@ interface Item extends DocumentData {
 }
 
 let currentSearchTerm = ""
+let searchGeneration = 0
 let searchLayout: HTMLElement | null = null
 
 const NBSP_REGEX = new RegExp(NBSP, "gu")
@@ -601,6 +602,7 @@ export async function showSearch(
  * Hides the search interface and resets its state
  */
 export function hideSearch(previewManagerArg: PreviewManager | null) {
+  searchGeneration++
   const container = document.getElementById("search-container")
   const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
   const results = document.getElementById("results-container")
@@ -859,6 +861,7 @@ let lastRescrollWidth = 0
  */
 /* istanbul ignore next */
 function onNav(e: CustomEventMap["nav"]) {
+  searchGeneration++
   // Reset ready flag so tests wait for re-registration after SPA navigation.
   window.__searchHandlersReady = false
 
@@ -905,8 +908,6 @@ function onNav(e: CustomEventMap["nav"]) {
     appendLayout(preview)
   }
 
-  const debouncedOnType = debounce(onType, debounceSearchDelay, false)
-
   // Store all event listener cleanup functions
   const listeners = new Set<() => void>()
 
@@ -929,7 +930,22 @@ function onNav(e: CustomEventMap["nav"]) {
     },
     listeners,
   )
-  addListener(searchBar, "input", debouncedOnType, listeners)
+  // Search can run while Firefox has no animation frame scheduled for the tab.
+  let searchTimer: number | undefined
+  addListener(
+    searchBar,
+    "input",
+    (event) => {
+      window.clearTimeout(searchTimer)
+      const term = (event.target as HTMLInputElement).value
+      const generation = ++searchGeneration
+      searchTimer = window.setTimeout(() => {
+        void onType(term, generation)
+      }, debounceSearchDelay)
+    },
+    listeners,
+  )
+  listeners.add(() => window.clearTimeout(searchTimer))
   addListener(
     searchBar,
     "focus",
@@ -1420,30 +1436,26 @@ function displayResults(finalResults: Item[], results: HTMLElement, enablePrevie
   }
 }
 
-/**
- * Handles search input changes
- * @param e - Input event
- */
+/** Run a debounced query while its search session and input are still current. */
 /* istanbul ignore next */
-async function onType(e: Event): Promise<void> {
-  if (!searchLayout) return
+async function onType(term: string, generation: number): Promise<void> {
+  if (!searchLayout || generation !== searchGeneration) return
 
-  // Ensure search is initialized (waits if initialization is in progress)
   await initializeSearch()
 
-  if (!index) return
+  if (!index || generation !== searchGeneration) return
 
-  const enablePreview = searchLayout?.dataset?.preview === "true"
-  currentSearchTerm = (e.target as HTMLInputElement).value
-  searchLayout.classList.toggle("display-results", currentSearchTerm !== "")
+  const enablePreview = searchLayout.dataset.preview === "true"
+  currentSearchTerm = term
+  searchLayout.classList.toggle("display-results", term !== "")
 
-  mouseEventsLocked = true
   const searchResults = (await index.searchAsync({
-    query: currentSearchTerm,
+    query: term,
     limit: numSearchResults,
     index: ["title", "content", "slug", "authors"],
     suggest: false,
   })) as DefaultDocumentSearchResults
+  if (generation !== searchGeneration) return
 
   // Ordering affects search results, so we need to order them here
   const allIds: Set<number> = new Set([
@@ -1460,7 +1472,7 @@ async function onType(e: Event): Promise<void> {
   // matched token (e.g. the full phrase) outranks a shorter one.
   // Array.sort is stable (ES2019+), so the slug → title → authors →
   // content ordering from the Set above is preserved when scores tie.
-  const lowercasedTokens = tokenizeTerm(currentSearchTerm).map((t) => t.toLowerCase())
+  const lowercasedTokens = tokenizeTerm(term).map((t) => t.toLowerCase())
   const docData = data as { [key: FullSlug]: ContentDetails }
   const rankedDetails = [...allIds]
     .map((id: number) => {
@@ -1474,9 +1486,10 @@ async function onType(e: Event): Promise<void> {
     .sort((a, b) => compareMatchScore(a.score, b.score))
 
   const finalResults = rankedDetails.map(({ id, slug, details }) =>
-    formatForDisplay(currentSearchTerm, id, slug, details),
+    formatForDisplay(term, id, slug, details),
   )
 
+  mouseEventsLocked = true
   displayResults(finalResults, results, enablePreview)
 
   // Force a layout recalculation in WebKit after inserting results.
