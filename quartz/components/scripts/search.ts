@@ -1446,7 +1446,6 @@ async function onType(term: string, generation: number): Promise<void> {
   if (!index || generation !== searchGeneration) return
 
   const enablePreview = searchLayout.dataset.preview === "true"
-  currentSearchTerm = term
   searchLayout.classList.toggle("display-results", term !== "")
 
   const searchResults = (await index.searchAsync({
@@ -1489,6 +1488,7 @@ async function onType(term: string, generation: number): Promise<void> {
     formatForDisplay(term, id, slug, details),
   )
 
+  currentSearchTerm = term
   mouseEventsLocked = true
   displayResults(finalResults, results, enablePreview)
 

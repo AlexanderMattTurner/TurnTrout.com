@@ -110,9 +110,21 @@ jobs:
               ...context.repo,
               run_id: Number(runId),
             });
-            const shards = jobs.filter(({ name }) => /^visual-testing-(linux|macos) \(/.test(name));
+            const shardName = /^visual-testing-(linux|macos) \((\d+)\/\d+\)$/;
+            const shards = jobs.filter(({ name }) => shardName.test(name));
             if (!shards.length || shards.some(({ conclusion }) => conclusion !== 'success')) {
               throw new Error(`Run ${runId} must have successful visual test shards before approval.`);
+            }
+            const artifacts = await github.paginate(github.rest.actions.listWorkflowRunArtifacts, {
+              ...context.repo,
+              run_id: Number(runId),
+            });
+            const reports = new Set(artifacts.filter(({ expired }) => !expired).map(({ name }) => name));
+            for (const { name } of shards) {
+              const [, platform, shard] = name.match(shardName);
+              if (!reports.has(`blob-report-${platform}-shard-${shard}`)) {
+                throw new Error(`Run ${runId} is missing the Playwright report for ${name}. Review a fresh run before approving.`);
+              }
             }
             core.setOutput('head_sha', run.head_sha);
 
@@ -182,7 +194,7 @@ jobs:
               core.setOutput('reran', 'true');
               ({ data: pr } = await getPR());
             }
-            core.setOutput('merged_at', pr.merged_at || '');
+            core.setOutput('merged_at', pr.head.sha === sha ? pr.merged_at || '' : '');
 
       # Carry-through for merged PRs: the approved diffs are the ones
       # re-failing main's own visual-testing run, so find that run and (after
