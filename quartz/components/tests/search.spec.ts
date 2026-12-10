@@ -4,7 +4,8 @@ import { tabletBreakpoint } from "../../styles/variables"
 import { simpleConstants } from "../constants"
 import { expect, test } from "./fixtures"
 
-const { searchPlaceholderDesktop, searchPlaceholderMobile } = simpleConstants
+const { debounceSearchDelay, mouseFocusDelay, searchPlaceholderDesktop, searchPlaceholderMobile } =
+  simpleConstants
 import {
   getAllWithWait,
   gotoPage,
@@ -426,6 +427,53 @@ test("Search renders results when the input event has no animation frame", async
 
   const preview = await waitForArticlePreview(page)
   await expect(preview).toBeVisible()
+})
+
+test("Closing search discards the queued query", async ({ page }) => {
+  await page.waitForFunction(() => window.__searchIndexReady === true, null, {
+    polling: WAIT_POLL_INTERVAL_MS,
+  })
+  await page.clock.install()
+  const time = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(time + 1_000)
+
+  await page.locator("#search-bar").evaluate((element) => {
+    const input = element as HTMLInputElement
+    input.value = "Steering"
+    input.dispatchEvent(new InputEvent("input", { bubbles: true }))
+  })
+
+  await page.keyboard.press("Escape")
+  await page.locator("#search-icon").dispatchEvent("click")
+  await expect(page.locator("#search-container")).toHaveClass(/active/)
+  await page.clock.runFor(debounceSearchDelay * 2)
+
+  await expect(page.locator("#results-container .result-card")).toHaveCount(0)
+  await expect(page.locator("#search-layout")).not.toHaveClass(/display-results/)
+})
+
+test("A new keyboard selection keeps its full hover guard", async ({ page }) => {
+  await page.clock.install()
+  await search(page, "Steering")
+  const first = page.locator(".result-card").first()
+  await expect(page.locator(".result-card").nth(2)).toBeVisible()
+
+  const time = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(time + 1_000)
+
+  await page.keyboard.press("ArrowDown")
+  await page.clock.runFor(mouseFocusDelay * 0.75)
+  await page.keyboard.press("ArrowDown")
+  const selected = page.locator(".result-card").nth(2)
+  await expect(selected).toHaveClass(/focus/)
+
+  await page.clock.runFor(mouseFocusDelay * 0.5)
+  await first.dispatchEvent("mouseenter")
+  await expect(selected).toHaveClass(/focus/)
+
+  await page.clock.runFor(mouseFocusDelay)
+  await first.dispatchEvent("mouseenter")
+  await expect(first).toHaveClass(/focus/)
 })
 
 test.describe("Search accuracy", () => {

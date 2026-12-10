@@ -39,6 +39,7 @@ interface Item extends DocumentData {
 
 let currentSearchTerm = ""
 let searchGeneration = 0
+let searchTimer: number | undefined
 let searchLayout: HTMLElement | null = null
 
 const NBSP_REGEX = new RegExp(NBSP, "gu")
@@ -325,7 +326,6 @@ export function syncSearchLayoutState() {
   if (!searchBar || !searchLayout) return
 
   const hasSearchText = searchBar.value.trim() !== ""
-  currentSearchTerm = searchBar.value
   searchLayout.classList.toggle("display-results", hasSearchText)
 }
 
@@ -602,7 +602,7 @@ export async function showSearch(
  * Hides the search interface and resets its state
  */
 export function hideSearch(previewManagerArg: PreviewManager | null) {
-  searchGeneration++
+  resetSearchSession()
   const container = document.getElementById("search-container")
   const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
   const results = document.getElementById("results-container")
@@ -668,11 +668,25 @@ let results: HTMLElement
 let preview: HTMLDivElement | undefined
 let currentHover: HTMLElement | null = null
 let currentSlug: FullSlug
-let mouseEventsLocked = false
+let ignoreMouseUntil = 0
 // Tracks whether currentHover was set by keyboard navigation. When true,
 // onMouseLeave should not clear currentHover (mobile Safari's .focus() on
 // <a> elements can fire spurious mouseleave events).
 let hoverSetByKeyboard = false
+
+function cancelPendingQuery() {
+  searchGeneration++
+  window.clearTimeout(searchTimer)
+  searchTimer = undefined
+}
+
+function resetSearchSession() {
+  cancelPendingQuery()
+  currentSearchTerm = ""
+  currentHover = null
+  hoverSetByKeyboard = false
+  ignoreMouseUntil = 0
+}
 
 /* istanbul ignore next */
 const appendLayout = (el: HTMLElement) => {
@@ -742,15 +756,10 @@ function handleResultNavigation(
     if (!target) return
 
     // Lock mouse events during keyboard navigation
-    mouseEventsLocked = true
+    ignoreMouseUntil = performance.now() + mouseFocusDelay
     hoverSetByKeyboard = true
 
     displayPreview(target)
-
-    // Unlock mouse events after a short delay
-    setTimeout(() => {
-      mouseEventsLocked = false
-    }, mouseFocusDelay)
   }
 
   /**
@@ -861,7 +870,7 @@ let lastRescrollWidth = 0
  */
 /* istanbul ignore next */
 function onNav(e: CustomEventMap["nav"]) {
-  searchGeneration++
+  resetSearchSession()
   // Reset ready flag so tests wait for re-registration after SPA navigation.
   window.__searchHandlersReady = false
 
@@ -930,22 +939,21 @@ function onNav(e: CustomEventMap["nav"]) {
     },
     listeners,
   )
-  // Search can run while Firefox has no animation frame scheduled for the tab.
-  let searchTimer: number | undefined
+  // Debounce typing independently of whether the browser schedules a paint.
   addListener(
     searchBar,
     "input",
     (event) => {
-      window.clearTimeout(searchTimer)
+      cancelPendingQuery()
       const term = (event.target as HTMLInputElement).value
-      const generation = ++searchGeneration
+      const generation = searchGeneration
       searchTimer = window.setTimeout(() => {
+        searchTimer = undefined
         void onType(term, generation)
       }, debounceSearchDelay)
     },
     listeners,
   )
-  listeners.add(() => window.clearTimeout(searchTimer))
   addListener(
     searchBar,
     "focus",
@@ -1244,7 +1252,7 @@ const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) =>
 
   // Handles the mouse enter event by displaying a preview for the hovered element if mouse events are not locked.
   function onMouseEnter(ev: MouseEvent) {
-    if (mouseEventsLocked) return
+    if (performance.now() < ignoreMouseUntil) return
     if (!ev.currentTarget) return
     hoverSetByKeyboard = false
     const target = ev.currentTarget as HTMLElement
@@ -1253,7 +1261,7 @@ const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) =>
 
   // Add mouse leave handler to maintain focus state
   function onMouseLeave() {
-    if (mouseEventsLocked) return
+    if (performance.now() < ignoreMouseUntil) return
     // Don't clear currentHover if it was set by keyboard navigation.
     // Mobile browsers (especially Safari) fire spurious mouseleave events
     // when .focus() is called on an <a> element during keyboard navigation.
@@ -1446,8 +1454,6 @@ async function onType(term: string, generation: number): Promise<void> {
   if (!index || generation !== searchGeneration) return
 
   const enablePreview = searchLayout.dataset.preview === "true"
-  searchLayout.classList.toggle("display-results", term !== "")
-
   const searchResults = (await index.searchAsync({
     query: term,
     limit: numSearchResults,
@@ -1489,7 +1495,7 @@ async function onType(term: string, generation: number): Promise<void> {
   )
 
   currentSearchTerm = term
-  mouseEventsLocked = true
+  searchLayout.classList.toggle("display-results", term !== "")
   displayResults(finalResults, results, enablePreview)
 
   // Force a layout recalculation in WebKit after inserting results.
@@ -1500,11 +1506,7 @@ async function onType(term: string, generation: number): Promise<void> {
     // skipcq: JS-0098
     void results.offsetHeight
   }
-
-  // Re-enable mouse after a short delay to prevent immediate hover selection
-  setTimeout(() => {
-    mouseEventsLocked = false
-  }, mouseFocusDelay)
+  ignoreMouseUntil = performance.now() + mouseFocusDelay
 }
 
 /**
