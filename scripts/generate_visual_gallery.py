@@ -250,14 +250,14 @@ def render_html(
     approve_panel = ""
     if approve is not None and tiles:
         pr_input = (
-            f' and <code>pr_number</code> <code>{html.escape(approve.pr_number)}</code>'
+            f" and <code>pr_number</code> <code>{html.escape(approve.pr_number)}</code>"
             if approve.pr_number
             else ""
         )
         approve_panel = (
             f'<p class="approve"><a href="{APPROVAL_WORKFLOW_URL}">Approve baselines in GitHub</a>'
-            ' · Select <strong>Run workflow</strong> on <code>main</code> and enter '
-            f'<code>run_id</code> <code>{html.escape(approve.run_id)}</code>{pr_input}.</p>\n'
+            " · Select <strong>Run workflow</strong> on <code>main</code> and enter "
+            f"<code>run_id</code> <code>{html.escape(approve.run_id)}</code>{pr_input}.</p>\n"
         )
     environment_note = (
         f'<p class="sub">{html.escape(environment)}</p>\n'
