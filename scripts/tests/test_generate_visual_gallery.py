@@ -243,7 +243,7 @@ def test_cli_with_approve_flags(
     traces = tmp_path / "traces"
     report = tmp_path / "report"
     report.mkdir()
-    # Approve button only renders when there's at least one failing tile, so
+    # Approval instructions render when there is at least one failing tile, so
     # plant a minimal *-actual.png the gallery generator can pick up.
     _png(traces / "shard" / "img-actual.png")
 
@@ -265,16 +265,10 @@ def test_cli_with_approve_flags(
     runpy.run_module("scripts.generate_visual_gallery", run_name="__main__")
 
     page = (report / "index.html").read_text(encoding="utf-8")
-    assert "approve-btn" in page
-    assert '"runId": "987654"' in page
-    assert '"prNumber": "42"' in page
+    assert f'href="{gvg.APPROVAL_WORKFLOW_URL}"' in page
+    assert "<code>run_id</code> <code>987654</code>" in page
+    assert "<code>pr_number</code> <code>42</code>" in page
     assert "nightly drift sentinel" in page
-    # POSTs to the same-origin proxy, not GitHub directly.
-    assert "/api/approve-baselines" in page
-    assert "api.github.com" not in page
-    # No PAT prompt / localStorage handling in the new JS.
-    assert "localStorage" not in page
-    assert "prompt(" not in page
 
 
 def test_cli_wrong_arg_count(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -288,30 +282,23 @@ def test_cli_wrong_arg_count(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_render_html_omits_approve_without_config() -> None:
-    """No ApproveConfig → no approve UI rendered."""
+    """The gallery needs approval inputs to render the workflow link."""
     page = gvg.render_html([gvg.Tile("t", None, "a.avif", None)])
-    assert "approve-btn" not in page
-    assert "__APPROVE_CFG__" not in page
+    assert gvg.APPROVAL_WORKFLOW_URL not in page
 
 
 def test_render_html_includes_approve_with_config() -> None:
-    """ApproveConfig + at least one tile → approve button + config script."""
+    """A main run needs only its run ID."""
     page = gvg.render_html(
         [gvg.Tile("t", None, "a.avif", None)],
         approve=gvg.ApproveConfig(run_id="123"),
     )
-    assert 'id="approve-btn"' in page
-    assert '"runId": "123"' in page
-    assert '"prNumber": null' in page
-    # The old PAT-in-localStorage flow is gone from the rendered JS.
-    assert "localStorage" not in page
-    assert "prompt(" not in page
-    assert "api.github.com" not in page
-    assert "/api/approve-baselines" in page
+    assert f'href="{gvg.APPROVAL_WORKFLOW_URL}"' in page
+    assert "<code>run_id</code> <code>123</code>" in page
+    assert "<code>pr_number</code>" not in page
 
 
 def test_render_html_omits_approve_on_clean_gallery() -> None:
-    """Even with an ApproveConfig, an empty tile list (passing run) hides the
-    button — nothing to adopt as a baseline."""
+    """A passing run has no screenshots to adopt as baselines."""
     page = gvg.render_html([], approve=gvg.ApproveConfig(run_id="123"))
-    assert "approve-btn" not in page
+    assert gvg.APPROVAL_WORKFLOW_URL not in page

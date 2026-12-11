@@ -158,7 +158,7 @@ Skip the description update if no commits were made after Step 2.
 **Visual-testing results: don't block on churn.** The `visual-testing-*`
 shards stay green on snapshot-only diffs by design (see `CLAUDE.md`), and a
 snapshot diff is an _expected outcome_ for any change that touches rendering—it
-is handled via the diff gallery + approve-baselines button, not by waiting.
+is handled via the diff gallery + GitHub approval workflow, not by waiting.
 Only stop for a visual result when it is **relevant to the task and signals a
 real failure**: a shard that goes red (timeout, page error, exception before the
 screenshot assertion), or a diff on a component your change was _supposed_ to

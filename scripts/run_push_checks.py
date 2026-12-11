@@ -522,6 +522,7 @@ def get_formatter_steps(git_root_path: Path) -> list[CheckStep]:
         "--ignore-path",
         f"{git_root_path}/config/prettier/.prettierignore",
     ]
+    ruff = ["uvx", "ruff@0.15.8"]
     py_targets = [
         str(git_root_path / "scripts"),
         str(git_root_path / ".github" / "scripts"),
@@ -529,7 +530,7 @@ def get_formatter_steps(git_root_path: Path) -> list[CheckStep]:
     return [
         CheckStep(
             name="Linting Python",
-            command=["uv", "run", "ruff", "check", "--fix", *py_targets],
+            command=[*ruff, "check", "--fix", *py_targets],
             parallel_group="autofix-lint",
         ),
         CheckStep(
@@ -560,7 +561,7 @@ def get_formatter_steps(git_root_path: Path) -> list[CheckStep]:
         ),
         CheckStep(
             name="Formatting Python",
-            command=["uv", "run", "ruff", "format", *py_targets],
+            command=[*ruff, "format", *py_targets],
             parallel_group="autofix-format",
         ),
         CheckStep(

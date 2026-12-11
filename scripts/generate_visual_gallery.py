@@ -11,11 +11,8 @@ each with sibling ``*-expected.png`` / ``*-diff.png``, copies them into
 dir>/index.html``. Any existing Playwright ``index.html`` is moved aside to
 ``report.html`` and linked from the gallery header.
 
-When ``--run-id`` is supplied the gallery includes an "Approve baselines" button
-that POSTs to the same-origin Cloudflare Pages Function at ``/api/approve-
-baselines``. The function validates the run (still-open PR or current main HEAD)
-and dispatches ``update-visual-baselines.yaml`` using a PAT stored as a CF Pages
-preview-env secret — the browser never sees it.
+When ``--run-id`` is supplied, the gallery links to the approval workflow
+and shows the inputs to submit from a signed-in GitHub account.
 
 Each row shows expected / actual / diff side-by-side at full natural height.
 Loading is strictly sequential: row N's images don't start fetching until every
@@ -27,7 +24,6 @@ from __future__ import annotations
 
 import argparse
 import html
-import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
@@ -37,6 +33,10 @@ from PIL import Image
 ACTUAL_SUFFIX = "-actual.png"
 EXPECTED_SUFFIX = "-expected.png"
 DIFF_SUFFIX = "-diff.png"
+APPROVAL_WORKFLOW_URL = (
+    "https://github.com/AlexanderMattTurner/TurnTrout.com/"
+    "actions/workflows/update-visual-baselines.yaml"
+)
 
 _CSS = """
 :root { color-scheme: light dark; }
@@ -63,22 +63,7 @@ h1 { margin: 0 0 .25rem; }
                              border: 1px dashed rgba(127,127,127,0.4);
                              background: rgba(127,127,127,0.05); }
 .empty { color: #888; }
-.approve { margin: 0 0 1.25rem; padding: .75rem 1rem;
-           border: 1px solid rgba(127,127,127,0.3); border-radius: .5rem;
-           background: rgba(127,127,127,0.06); display: flex;
-           align-items: center; gap: .75rem; flex-wrap: wrap; }
-.approve button { font: inherit; padding: .4rem .9rem; border-radius: .35rem;
-                  border: 1px solid rgba(127,127,127,0.4); cursor: pointer;
-                  background: #f6f6f6; color: #111; }
-.approve button:disabled { opacity: .55; cursor: progress; }
-.approve .ok { color: #1c7c1c; }
-.approve .err { color: #b21010; }
-@media (prefers-color-scheme: dark) {
-  .approve button { background: #2a2a2a; color: #eee;
-                    border-color: rgba(255,255,255,0.18); }
-  .approve .ok { color: #6ad26a; }
-  .approve .err { color: #ff7373; }
-}
+.approve { margin: 0 0 1.25rem; }
 .lb { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.92);
       z-index: 9999; cursor: zoom-out; padding: 1rem; overflow: auto; }
 .lb.show { display: block; }
@@ -87,44 +72,6 @@ h1 { margin: 0 0 .25rem; }
   .row h3 { color: #ddd; }
   .row { border-color: rgba(255,255,255,0.15); }
 }
-"""
-
-_APPROVE_JS = """
-// POSTs to the same-origin /api/approve-baselines proxy; server validates
-// the run and dispatches update-visual-baselines.yaml with a held secret.
-(() => {
-  const cfg = window.__APPROVE_CFG__;
-  if (!cfg || !cfg.runId) return;
-  const btn = document.getElementById('approve-btn');
-  const status = document.getElementById('approve-status');
-  btn.addEventListener('click', async () => {
-    btn.disabled = true;
-    status.textContent = 'Dispatching…';
-    status.className = '';
-    const payload = { runId: String(cfg.runId) };
-    if (cfg.prNumber) payload.prNumber = String(cfg.prNumber);
-    try {
-      const res = await fetch('/api/approve-baselines', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const body = await res.json().catch(() => null);
-      if (res.ok && body && body.ok) {
-        status.textContent = 'Dispatched. Watch the Actions tab for the run.';
-        status.className = 'ok';
-      } else {
-        status.textContent = `Failed: ${(body && body.error) || 'HTTP ' + res.status}`;
-        status.className = 'err';
-      }
-    } catch (err) {
-      status.textContent = `Network error: ${err.message}`;
-      status.className = 'err';
-    } finally {
-      btn.disabled = false;
-    }
-  });
-})();
 """
 
 _JS = """
@@ -175,12 +122,7 @@ class Tile:
 
 @dataclass(frozen=True)
 class ApproveConfig:
-    """
-    CI metadata that wires up the gallery's approve-baselines button.
-
-    The browser only needs ``run_id`` (and ``pr_number`` for PR galleries); the
-    proxy infers the repo from its own ``GITHUB_REPO`` env var.
-    """
+    """GitHub Actions inputs for approving the gallery's screenshots."""
 
     run_id: str
     pr_number: str | None = None
@@ -286,9 +228,8 @@ def render_html(
     If ``has_playwright_report`` is False, the header link to the full
     Playwright report is omitted to avoid a dead link.
 
-    When ``approve`` is supplied AND there's at least one failing tile, the page
-    includes a one-click "Approve baselines" button that dispatches the
-    ``update-visual-baselines.yaml`` workflow.
+    With approval metadata and failing tiles, link to the GitHub workflow
+    and show the inputs required for this run.
 
     ``environment`` is a free-text provenance note (trigger event, per-platform
     rendering environment) shown under the header so a reader can tell
@@ -304,25 +245,18 @@ def render_html(
         if has_playwright_report
         else ""
     )
-    # Only show the approve button when there's actually something to
-    # adopt as baselines — a tile-less gallery means visual-testing passed.
-    show_approve = approve is not None and bool(tiles)
-    approve_panel = (
-        '<div class="approve">'
-        '<button type="button" id="approve-btn">Approve these as baselines</button>'
-        '<span id="approve-status"></span>'
-        "</div>\n"
-        if show_approve
-        else ""
-    )
-    approve_cfg_script = (
-        "<script>window.__APPROVE_CFG__ = "
-        f"{json.dumps({'runId': approve.run_id, 'prNumber': approve.pr_number})};"
-        "</script>\n"
-        if show_approve and approve is not None
-        else ""
-    )
-    approve_script = f"<script>{_APPROVE_JS}</script>\n" if show_approve else ""
+    approve_panel = ""
+    if approve is not None and tiles:
+        pr_input = (
+            f" and <code>pr_number</code> <code>{html.escape(approve.pr_number)}</code>"
+            if approve.pr_number
+            else ""
+        )
+        approve_panel = (
+            f'<p class="approve"><a href="{APPROVAL_WORKFLOW_URL}">Approve baselines in GitHub</a>'
+            " · Select <strong>Run workflow</strong> on <code>main</code> and enter "
+            f"<code>run_id</code> <code>{html.escape(approve.run_id)}</code>{pr_input}.</p>\n"
+        )
     environment_note = (
         f'<p class="sub">{html.escape(environment)}</p>\n'
         if environment
@@ -341,8 +275,6 @@ def render_html(
         f"{approve_panel}"
         f"{body}\n"
         '<div class="lb" id="lb"><img id="lbi" alt=""></div>\n'
-        f"{approve_cfg_script}"
-        f"{approve_script}"
         f"<script>{_JS}</script>\n"
         "</body>\n</html>\n"
     )
@@ -386,7 +318,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--run-id",
         default=None,
-        help="visual-testing run ID — required for the approve-baselines button",
+        help="visual-testing run ID to show in the approval instructions",
     )
     parser.add_argument(
         "--pr-number",

@@ -255,16 +255,25 @@ compare a subset against its full font:
 
 Uses Playwright’s native `toMatchSnapshot`. Baselines live in Cloudflare R2 (`r2:turntrout/visual-baselines/`); `tests/visual-baselines/` is gitignored. CI downloads baselines via `scripts/r2_baselines.py download`. On mismatch, CI uploads a merged HTML diff report as the `visual-diff-report` artifact and surfaces an “Approve baselines” link in the failed run’s step summary (and as a PR comment on PRs).
 
-Two ways to approve baselines (both promote the named visual-testing run’s `*-actual.png` artifacts to R2):
+After reviewing the diff gallery, select **Approve baselines in GitHub** and run
+**Update visual baselines** on `main` with the displayed `run_id` and, for a PR
+gallery, `pr_number`. GitHub requires workflow dispatch access to the repository.
+The workflow checks that the completed Visual Testing run belongs to the current
+main commit or the current head of the open or merged PR before uploading its
+`*-actual.png` artifacts. Historical galleries with the old approval button can
+use the [same Actions workflow](https://github.com/AlexanderMattTurner/TurnTrout.com/actions/workflows/update-visual-baselines.yaml)
+with the run ID from the gallery URL or the Actions run.
 
-1. **“Approve these as baselines” button on the diff gallery**—primary path. POSTs to `/api/approve-baselines`, a same-origin Pages Function (source: `cloudflare/functions/api/approve-baselines.ts`, copied into `playwright-report/functions/api/` by `visual-testing.yaml` pre-deploy). The function checks the run is from `visual-testing.yaml` and the gallery isn’t stale—PR must be `open` (or merged with the run on the PR’s final head commit), or for main runs `head_sha` must match main’s current HEAD—then dispatches `update-visual-baselines.yaml` with a server-held PAT. An old merged-PR gallery URL can’t reset baselines (only the merged head’s gallery passes; closed-unmerged PRs are rejected).
-2. **Actions UI `workflow_dispatch`**—manual fallback. Supply the `run_id` of the visual-testing run whose actuals to adopt; optionally a `pr_number` to also retrigger that PR.
+The scheduled README refresh and template sync use the repository Actions secret
+`TEMPLATE_SYNC_TOKEN` to push branches and open pull requests. For a GitHub 403
+on the push, verify that the token's owner still has write access and that the
+token is approved for `AlexanderMattTurner/TurnTrout.com`. The credential
+needs contents and pull requests write access and permission to update workflow
+files for template sync.
+The lint autofix job separately uses `PUSH_TOKEN` to push formatting fixes.
+Check that secret’s repository access if the job logs a push 403.
 
-**Proxy config**—set once in the Cloudflare Pages dashboard, scoped to **Preview** so it ships with `visual-*` branches only:
-
-- `GH_DISPATCH_PAT` (secret)—fine-grained PAT, scopes `Actions: write` + `Pull requests: read` + `Metadata: read` + `Contents: read`. The repo (`AlexanderMattTurner/TurnTrout.com`) is hardcoded in the function. Missing PAT yields a 500 “misconfigured” pill on the gallery.
-
-For open-PR runs the workflow pushes an empty commit to the PR branch so visual-testing reruns immediately. For merged PRs (approval clicked after merge) the branch is auto-deleted, so instead the workflow carries the approval through to main: it finds the post-merge `visual-testing.yaml` run on `main`, and if that run failed for snapshot diffs alone AND every diff name is covered by the just-approved set, treats it like a main-run approval (synthetic check-run + deploy rerun below). Any real failure or uncovered diff leaves main red with a PR comment explaining why. For main runs it can’t push (would pollute history); instead it (a) posts a synthetic passing `visual-testing` check-run on the head commit (the just-uploaded actuals ARE the new baselines, so rerunning would always pass—skip the wait), then (b) `rerun-failed-jobs` on the same-commit `deploy.yaml` run. `verify-test-results` polls `sort_by(.started_at) | last`, so the new success wins; `deploy` unblocks.
+For open PRs the workflow reruns Visual Testing for the reviewed commit. For merged PRs (approval clicked after merge) the branch is auto-deleted, so instead the workflow carries the approval through to main: it finds the post-merge `visual-testing.yaml` run on `main`, and if that run failed for snapshot diffs alone AND every diff name is covered by the just-approved set, treats it like a main-run approval (synthetic check-run + deploy rerun below). Any real failure or uncovered diff leaves main red with a PR comment explaining why. For main runs it can’t push (would pollute history); instead it (a) posts a synthetic passing `visual-testing` check-run on the head commit (the just-uploaded actuals ARE the new baselines, so rerunning would always pass—skip the wait), then (b) `rerun-failed-jobs` on the same-commit `deploy.yaml` run. `verify-test-results` polls `sort_by(.started_at) | last`, so the new success wins; `deploy` unblocks.
 
 **Shard status vs. overall status.** Individual `visual-testing-(linux|macos)` shards stay green when the only failures are new or updated screenshots—those are expected outcomes that the diff-gallery + approve button is designed for, and red shards turn into noise. Each shard runs `scripts/classify_visual_failures.py` over its blob report and only exits non-zero for real failures (timeouts, page errors, exceptions before the screenshot assertion). The `aggregate-visual-results` job collects per-shard status artifacts and the overall `visual-testing` status + `publish-visual-report` deploy carry the snapshot-diff signal forward.
 
