@@ -2,7 +2,7 @@
 name = "turntrout-com"
 version = "1.4"
 description = "TurnTrout.com website build scripts and utilities"
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 dependencies = [
     "beautifulsoup4",
     "defusedxml",

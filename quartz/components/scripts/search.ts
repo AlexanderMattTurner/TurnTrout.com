@@ -38,6 +38,8 @@ interface Item extends DocumentData {
 }
 
 let currentSearchTerm = ""
+let searchGeneration = 0
+let searchTimer: number | undefined
 let searchLayout: HTMLElement | null = null
 
 const NBSP_REGEX = new RegExp(NBSP, "gu")
@@ -324,7 +326,6 @@ export function syncSearchLayoutState() {
   if (!searchBar || !searchLayout) return
 
   const hasSearchText = searchBar.value.trim() !== ""
-  currentSearchTerm = searchBar.value
   searchLayout.classList.toggle("display-results", hasSearchText)
 }
 
@@ -601,6 +602,7 @@ export async function showSearch(
  * Hides the search interface and resets its state
  */
 export function hideSearch(previewManagerArg: PreviewManager | null) {
+  resetSearchSession()
   const container = document.getElementById("search-container")
   const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
   const results = document.getElementById("results-container")
@@ -666,11 +668,25 @@ let results: HTMLElement
 let preview: HTMLDivElement | undefined
 let currentHover: HTMLElement | null = null
 let currentSlug: FullSlug
-let mouseEventsLocked = false
+let ignoreMouseUntil = 0
 // Tracks whether currentHover was set by keyboard navigation. When true,
 // onMouseLeave should not clear currentHover (mobile Safari's .focus() on
 // <a> elements can fire spurious mouseleave events).
 let hoverSetByKeyboard = false
+
+function cancelPendingQuery() {
+  searchGeneration++
+  window.clearTimeout(searchTimer)
+  searchTimer = undefined
+}
+
+function resetSearchSession() {
+  cancelPendingQuery()
+  currentSearchTerm = ""
+  currentHover = null
+  hoverSetByKeyboard = false
+  ignoreMouseUntil = 0
+}
 
 /* istanbul ignore next */
 const appendLayout = (el: HTMLElement) => {
@@ -682,26 +698,6 @@ const appendLayout = (el: HTMLElement) => {
   if (searchLayout?.querySelector(`#${el.id}`) === null) {
     searchLayout?.appendChild(el)
   }
-}
-
-// Handle shortcuts for opening and closing the UI.
-/* istanbul ignore next */
-async function handleSearchToggle(
-  e: KeyboardEvent,
-  container: HTMLElement | null,
-  searchBar: HTMLInputElement | null,
-): Promise<boolean> {
-  if (e.key !== "/") return false
-
-  e.preventDefault()
-  const searchBarOpen = container?.classList.contains("active")
-  if (searchBarOpen) {
-    hideSearch(previewManager)
-  } else {
-    await showSearch(container, searchBar)
-  }
-
-  return true
 }
 
 /**
@@ -740,15 +736,10 @@ function handleResultNavigation(
     if (!target) return
 
     // Lock mouse events during keyboard navigation
-    mouseEventsLocked = true
+    ignoreMouseUntil = performance.now() + mouseFocusDelay
     hoverSetByKeyboard = true
 
     displayPreview(target)
-
-    // Unlock mouse events after a short delay
-    setTimeout(() => {
-      mouseEventsLocked = false
-    }, mouseFocusDelay)
   }
 
   /**
@@ -831,24 +822,7 @@ function handleResultNavigation(
   }
 }
 
-/**
- * Keyboard shortcut handler for the search component. Delegates to smaller
- * helper functions to keep complexity manageable.
- */
-/* istanbul ignore next */
-async function shortcutHandler(
-  e: KeyboardEvent,
-  container: HTMLElement | null,
-  searchBar: HTMLInputElement | null,
-): Promise<void> {
-  // First, deal with shortcuts that toggle the visibility of the search UI.
-  if (await handleSearchToggle(e, container, searchBar)) return
-
-  // Otherwise, handle navigation within an already open search UI.
-  handleResultNavigation(e, container, searchBar)
-}
-
-let cleanupListeners: (() => void) | undefined
+let searchListenerController: AbortController | null = null
 
 /** Last width we ran the card-preview rescroll at — skip if unchanged. */
 let lastRescrollWidth = 0
@@ -859,13 +833,12 @@ let lastRescrollWidth = 0
  */
 /* istanbul ignore next */
 function onNav(e: CustomEventMap["nav"]) {
-  // Reset ready flag so tests wait for re-registration after SPA navigation.
   window.__searchHandlersReady = false
+  searchListenerController?.abort()
+  searchListenerController = new AbortController()
+  const { signal } = searchListenerController
+  resetSearchSession()
 
-  // Clean up previous listeners and preview manager if they exist
-  if (cleanupListeners) {
-    cleanupListeners()
-  }
   if (previewManager) {
     previewManager.destroy()
     previewManager = null
@@ -905,45 +878,59 @@ function onNav(e: CustomEventMap["nav"]) {
     appendLayout(preview)
   }
 
-  const debouncedOnType = debounce(onType, debounceSearchDelay, false)
+  const openSearch = () => {
+    showSearch(container, searchBar).catch((error) => {
+      console.error("Failed to show search:", error)
+    })
+  }
+  const closeSearch = () => hideSearch(previewManager)
 
-  // Store all event listener cleanup functions
-  const listeners = new Set<() => void>()
-
-  addListener(
-    document,
+  document.addEventListener(
     "keydown",
-    (e: Event) => {
-      // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-      void shortcutHandler(e as KeyboardEvent, container, searchBar)
-    },
-    listeners,
-  )
-  addListener(
-    searchIcon,
-    "click",
-    () => {
-      showSearch(container, searchBar).catch((error) => {
-        console.error("Failed to show search:", error)
-      })
-    },
-    listeners,
-  )
-  addListener(searchBar, "input", debouncedOnType, listeners)
-  addListener(
-    searchBar,
-    "focus",
-    () => {
-      if (!searchInitialized && !searchInitializing) {
-        initializeSearch().catch((error) => {
-          console.error("Failed to initialize search:", error)
-        })
+    (event) => {
+      if (event.key !== "/") {
+        handleResultNavigation(event, container, searchBar)
+        return
+      }
+      event.preventDefault()
+      if (container?.classList.contains("active")) {
+        closeSearch()
+      } else {
+        openSearch()
       }
     },
-    listeners,
+    { signal },
   )
+  searchIcon?.addEventListener("click", openSearch, { signal })
+  if (searchBar) {
+    // Debounce typing independently of whether the browser schedules a paint.
+    searchBar.addEventListener(
+      "input",
+      () => {
+        cancelPendingQuery()
+        const term = searchBar.value
+        const generation = searchGeneration
+        searchTimer = window.setTimeout(() => {
+          searchTimer = undefined
+          void onType(term, generation)
+        }, debounceSearchDelay)
+      },
+      { signal },
+    )
+    searchBar.addEventListener(
+      "focus",
+      () => {
+        if (!searchInitialized && !searchInitializing) {
+          initializeSearch().catch((error) => {
+            console.error("Failed to initialize search:", error)
+          })
+        }
+      },
+      { signal },
+    )
+  }
 
-  addListener(document, "visibilitychange", syncSearchLayoutState, listeners)
+  document.addEventListener("visibilitychange", syncSearchLayoutState, { signal })
 
   // Re-render card previews when viewport crosses the tablet breakpoint,
   // and re-scroll the preview to the first match (content reflows on width change)
@@ -962,16 +949,17 @@ function onNav(e: CustomEventMap["nav"]) {
     150,
     false,
   )
-  window.addEventListener("resize", debouncedResizeHandler)
-  listeners.add(() => window.removeEventListener("resize", debouncedResizeHandler))
+  window.addEventListener("resize", debouncedResizeHandler, { signal })
 
-  const escapeCleanup = registerEscapeHandler(container, () => hideSearch(previewManager))
-  listeners.add(escapeCleanup)
-
-  cleanupListeners = () => {
-    listeners.forEach((cleanup) => cleanup())
-    listeners.clear()
-  }
+  const detachEscape = registerEscapeHandler(container, closeSearch)
+  signal.addEventListener(
+    "abort",
+    () => {
+      detachEscape()
+      debouncedResizeHandler.cancel()
+    },
+    { once: true },
+  )
 
   // Signal that search event handlers are fully registered for this page.
   window.__searchHandlersReady = true
@@ -1059,25 +1047,6 @@ function displayPreview(el: HTMLElement | null, keyboardFocus = true) {
 
   // Update preview content
   previewManager?.update(el, currentSearchTerm, currentSlug)
-}
-
-/**
- * Adds an event listener and tracks it for cleanup
- * @param element - Element to attach listener to
- * @param event - Event name
- * @param handler - Event handler
- * @param listeners - Set to track cleanup functions
- */
-/* istanbul ignore next */
-function addListener(
-  element: Element | Document | null,
-  event: string,
-  handler: EventListener,
-  listeners: Set<(listener: () => void) => void>,
-) {
-  if (!element) return
-  element.addEventListener(event, handler)
-  listeners.add(() => element.removeEventListener(event, handler))
 }
 
 /**
@@ -1228,7 +1197,7 @@ const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) =>
 
   // Handles the mouse enter event by displaying a preview for the hovered element if mouse events are not locked.
   function onMouseEnter(ev: MouseEvent) {
-    if (mouseEventsLocked) return
+    if (performance.now() < ignoreMouseUntil) return
     if (!ev.currentTarget) return
     hoverSetByKeyboard = false
     const target = ev.currentTarget as HTMLElement
@@ -1237,7 +1206,7 @@ const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) =>
 
   // Add mouse leave handler to maintain focus state
   function onMouseLeave() {
-    if (mouseEventsLocked) return
+    if (performance.now() < ignoreMouseUntil) return
     // Don't clear currentHover if it was set by keyboard navigation.
     // Mobile browsers (especially Safari) fire spurious mouseleave events
     // when .focus() is called on an <a> element during keyboard navigation.
@@ -1420,30 +1389,23 @@ function displayResults(finalResults: Item[], results: HTMLElement, enablePrevie
   }
 }
 
-/**
- * Handles search input changes
- * @param e - Input event
- */
+/** Run a debounced query while its search session and input are still current. */
 /* istanbul ignore next */
-async function onType(e: Event): Promise<void> {
-  if (!searchLayout) return
+async function onType(term: string, generation: number): Promise<void> {
+  if (!searchLayout || generation !== searchGeneration) return
 
-  // Ensure search is initialized (waits if initialization is in progress)
   await initializeSearch()
 
-  if (!index) return
+  if (!index || generation !== searchGeneration) return
 
-  const enablePreview = searchLayout?.dataset?.preview === "true"
-  currentSearchTerm = (e.target as HTMLInputElement).value
-  searchLayout.classList.toggle("display-results", currentSearchTerm !== "")
-
-  mouseEventsLocked = true
+  const enablePreview = searchLayout.dataset.preview === "true"
   const searchResults = (await index.searchAsync({
-    query: currentSearchTerm,
+    query: term,
     limit: numSearchResults,
     index: ["title", "content", "slug", "authors"],
     suggest: false,
   })) as DefaultDocumentSearchResults
+  if (generation !== searchGeneration) return
 
   // Ordering affects search results, so we need to order them here
   const allIds: Set<number> = new Set([
@@ -1460,7 +1422,7 @@ async function onType(e: Event): Promise<void> {
   // matched token (e.g. the full phrase) outranks a shorter one.
   // Array.sort is stable (ES2019+), so the slug → title → authors →
   // content ordering from the Set above is preserved when scores tie.
-  const lowercasedTokens = tokenizeTerm(currentSearchTerm).map((t) => t.toLowerCase())
+  const lowercasedTokens = tokenizeTerm(term).map((t) => t.toLowerCase())
   const docData = data as { [key: FullSlug]: ContentDetails }
   const rankedDetails = [...allIds]
     .map((id: number) => {
@@ -1474,9 +1436,11 @@ async function onType(e: Event): Promise<void> {
     .sort((a, b) => compareMatchScore(a.score, b.score))
 
   const finalResults = rankedDetails.map(({ id, slug, details }) =>
-    formatForDisplay(currentSearchTerm, id, slug, details),
+    formatForDisplay(term, id, slug, details),
   )
 
+  currentSearchTerm = term
+  searchLayout.classList.toggle("display-results", term !== "")
   displayResults(finalResults, results, enablePreview)
 
   // Force a layout recalculation in WebKit after inserting results.
@@ -1487,11 +1451,7 @@ async function onType(e: Event): Promise<void> {
     // skipcq: JS-0098
     void results.offsetHeight
   }
-
-  // Re-enable mouse after a short delay to prevent immediate hover selection
-  setTimeout(() => {
-    mouseEventsLocked = false
-  }, mouseFocusDelay)
+  ignoreMouseUntil = performance.now() + mouseFocusDelay
 }
 
 /**

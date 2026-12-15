@@ -554,18 +554,6 @@ jobs:
           fi
           uv run python scripts/generate_visual_gallery.py "${args[@]}"
 
-      # `wrangler pages deploy <dir>` bundles Pages Functions from
-      # `./functions/` relative to CWD, NOT from inside `<dir>`. We stage
-      # at the repo root so wrangler picks it up; the production deploy
-      # in deploy.yaml runs in a separate checkout with no `functions/`
-      # dir, so this stays isolated to diff-gallery branches
-      # (visual-pr-*, visual-main-*).
-      - name: Stage approve-baselines Pages Function
-        run: |
-          mkdir -p functions/api
-          cp cloudflare/functions/api/approve-baselines.ts \
-             functions/api/approve-baselines.ts
-
       - name: Upload merged HTML report
         id: upload-report
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -632,6 +620,7 @@ jobs:
       - name: Emit summary with report links
         if: always()
         env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
           CLOUDFLARE_OK: ${{ steps.deploy-report.outcome == 'success' }}
           CLOUDFLARE_URL: https://${{ steps.cf-branch.outputs.name }}.turntrout.pages.dev
@@ -648,9 +637,10 @@ jobs:
             echo ""
             echo "### Approve baselines"
             echo ""
-            echo "If the diffs look intended, open the gallery and click \"Approve these as baselines\"."
-            echo "The button dispatches \`update-visual-baselines.yaml\` to adopt this run's screenshots"
-            echo "as the new R2 baselines."
+            echo "If the diffs are intended, run [Update visual baselines](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/update-visual-baselines.yaml) on \`main\` with \`run_id=${GITHUB_RUN_ID}\`."
+            if [ -n "$PR_NUMBER" ]; then
+              echo "Enter \`pr_number=$PR_NUMBER\` as well."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Comment report links on PR
@@ -684,7 +674,8 @@ jobs:
             lines.push(`Download: ${artifactUrl}`);
             lines.push(`(or see the Artifacts section of the [workflow run](${runUrl}))`);
             lines.push('');
-            lines.push('If the diffs are intended, open the gallery and click **"Approve these as baselines"**. The button dispatches `update-visual-baselines.yaml`, which uploads this run\'s screenshots to R2 and pushes an empty commit to retrigger visual-testing.');
+            const approveUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/update-visual-baselines.yaml`;
+            lines.push(`If the diffs are intended, run [Update visual baselines](${approveUrl}) on \`main\` with \`run_id=${context.runId}\` and \`pr_number=${prNumber}\`.`);
             const body = lines.join('\n');
 
             const comments = await github.paginate(github.rest.issues.listComments, {
