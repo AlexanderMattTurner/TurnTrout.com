@@ -1,15 +1,29 @@
-User-agent: *
-Allow: /
-
-# Allow crawling of static assets
-Allow: /static/
-
-# Sitemap location
 Sitemap: https://turntrout.com/sitemap.xml
 
 # Prevent AI training from scraping sensitive page
 User-agent: *
 Disallow: /self-fulfilling-misalignment
+Allow: /
 
+# Search engines and link-preview bots may still index and preview it.
+# AI-training opt-outs use separate tokens (Google-Extended, Applebot-Extended),
+# which fall under the wildcard group above.
 User-agent: Googlebot
+User-agent: Bingbot
+User-agent: DuckDuckBot
+User-agent: Applebot
+User-agent: Slurp
+User-agent: YandexBot
+User-agent: Baiduspider
+User-agent: Yeti
+User-agent: SeznamBot
+User-agent: MojeekBot
+User-agent: Qwantbot
+User-agent: facebookexternalhit
+User-agent: Twitterbot
+User-agent: LinkedInBot
+User-agent: Slackbot
+User-agent: Discordbot
+User-agent: TelegramBot
+User-agent: WhatsApp
 Allow: /self-fulfilling-misalignment
