@@ -94,7 +94,6 @@ describe("ContentPage", () => {
         configuration: {
           pageTitle: "Test Site",
           enablePopovers: true,
-          analytics: null,
           baseUrl: "example.com",
           ignorePatterns: [],
           defaultDateType: "created",

@@ -331,7 +331,7 @@ def _files_to_upload(
         return [f for f in all_files if f.name not in args.ignore_files]
     if not args.file:
         parser.error(
-            "Either --upload_from_directory or a file must be specified"
+            "Either --upload-from-directory or a file must be specified"
         )
     return [args.file]
 
