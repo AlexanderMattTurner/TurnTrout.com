@@ -244,8 +244,7 @@ def iter_invert_targets(
     asset_dir: Path,
     base_url: str,
 ) -> Iterator[Path]:
-    """Yield the local source file of each invertible asset labeled ``invert:
-    true``."""
+    """Yield the local source of each asset labeled ``invert: true``."""
     for url, meta in labels.items():
         if not meta.get("invert"):
             continue
