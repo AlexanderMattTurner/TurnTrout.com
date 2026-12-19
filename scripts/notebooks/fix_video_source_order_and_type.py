@@ -30,108 +30,124 @@ SOURCE_TAG_RE = re.compile(
 DESIRED_MP4_TYPE = "video/mp4; codecs=hvc1"
 
 
-# skipcq: PY-R1000 (one-off script)
+def _find_sources(video_content: str) -> list[dict[str, str]]:
+    """Every <source> tag in the video, with its src, type and base type."""
+    return [
+        {
+            "full_tag": full_tag,
+            "src": src,
+            "type": type_attr,
+            "base_type": type_attr.split(";", 1)[0].lower(),
+        }
+        for full_tag, src, type_attr in (
+            match.groups() for match in SOURCE_TAG_RE.finditer(video_content)
+        )
+    ]
+
+
+def _last_tag_of_type(sources: list[dict[str, str]], base_type: str) -> str:
+    """The full tag of the last source with ``base_type``."""
+    return [s["full_tag"] for s in sources if s["base_type"] == base_type][-1]
+
+
+def _with_desired_mp4_type(content: str, mp4_tag: str) -> tuple[str, str]:
+    """Rewrite the MP4 tag's ``type`` to ``DESIRED_MP4_TYPE``, returning the new
+    content and new tag."""
+    updated_mp4_tag = re.sub(
+        r'type=["\'][^"\']+["\']',
+        f'type="{DESIRED_MP4_TYPE}"',
+        mp4_tag,
+        count=1,
+    )
+    return content.replace(mp4_tag, updated_mp4_tag), updated_mp4_tag
+
+
+def _swap_tags(content: str, first: str, second: str) -> str:
+    """Swap the first occurrences of two tags, via placeholders so neither
+    replacement clobbers the other."""
+    placeholder1 = "__TEMP_WEBM_PLACEHOLDER__"
+    placeholder2 = "__TEMP_MP4_PLACEHOLDER__"
+    content = content.replace(second, placeholder1, 1)
+    content = content.replace(first, placeholder2, 1)
+    content = content.replace(placeholder1, first, 1)
+    return content.replace(placeholder2, second, 1)
+
+
+def _first_of_type(
+    sources: list[dict[str, str]], base_type: str
+) -> dict[str, str] | None:
+    """The first source with ``base_type``, or None."""
+    return next((s for s in sources if s["base_type"] == base_type), None)
+
+
+def _normalize_mp4_type(
+    content: str, sources: list[dict[str, str]]
+) -> tuple[str, str, bool]:
+    """
+    Give the MP4 source the desired ``type``.
+
+    Returns the content, the MP4 tag to use for ordering (empty when there is no
+    MP4 source), and whether the content changed.
+    """
+    mp4_source = _first_of_type(sources, "video/mp4")
+    if mp4_source is None:
+        return content, "", False
+    mp4_tag = _last_tag_of_type(sources, "video/mp4")
+    if mp4_source["type"] == DESIRED_MP4_TYPE:
+        return content, mp4_tag, False
+
+    print(
+        f"      Updating MP4 type from '{mp4_source['type']}' to '{DESIRED_MP4_TYPE}'"
+    )
+    content, mp4_tag = _with_desired_mp4_type(content, mp4_source["full_tag"])
+    return content, mp4_tag, True
+
+
+def _put_mp4_first(
+    content: str, sources: list[dict[str, str]], mp4_tag: str
+) -> tuple[str, bool]:
+    """Swap the MP4 and WEBM sources when WEBM comes first; returns the content
+    and whether it changed."""
+    if not (
+        _first_of_type(sources, "video/webm")
+        and _first_of_type(sources, "video/mp4")
+    ):
+        return content, False
+
+    webm_tag = _last_tag_of_type(sources, "video/webm")
+    webm_pos = content.find(webm_tag)
+    mp4_pos = content.find(mp4_tag)
+    if webm_pos == -1 or mp4_pos == -1:
+        print(
+            "      Warning: Could not find original source tag positions for reordering check.",
+            file=sys.stderr,
+        )
+        return content, False
+    if webm_pos >= mp4_pos:
+        return content, False
+
+    print("      Ensuring MP4 source comes before WEBM source.")
+    return _swap_tags(content, webm_tag, mp4_tag), True
+
+
 def _process_video_content(
     video_content: str,
 ) -> tuple[str, bool]:
     """
-    Processes the inner content of a video tag.
+    Process the inner content of a video tag.
 
-    - Ensures WEBM source comes before MP4 source.
-    - Ensures MP4 source has the correct type attribute.
+    - Ensures the MP4 source has the correct type attribute.
+    - Ensures the MP4 source comes before the WEBM source.
 
     Returns:
-        Tuple[str, bool]: The potentially modified video content and a flag
-                          indicating if changes were made.
+        The potentially modified video content and whether it changed.
     """
-    sources: list[dict[str, str]] = []
-    # Map type (webm/mp4) to full tag string
-    original_sources_str: dict[str, str] = {}
-    modified = False
-
-    # Find all source tags and store their info
-    for match in SOURCE_TAG_RE.finditer(video_content):
-        full_tag, src, type_attr = match.groups()
-        source_type = type_attr.split(";", 1)[
-            0
-        ].lower()  # Get base type (video/webm or video/mp4)
-        sources.append(
-            {
-                "full_tag": full_tag,
-                "src": src,
-                "type": type_attr,
-                "base_type": source_type,
-            }
-        )
-        if source_type == "video/webm":
-            original_sources_str["webm"] = full_tag
-        elif source_type == "video/mp4":
-            original_sources_str["mp4"] = full_tag
-
-    # Check if both webm and mp4 sources are present
-    webm_source: dict[str, str] | None = next(
-        (s for s in sources if s["base_type"] == "video/webm"), None
+    sources = _find_sources(video_content)
+    new_content, mp4_tag, type_fixed = _normalize_mp4_type(
+        video_content, sources
     )
-    mp4_source: dict[str, str] | None = next(
-        (s for s in sources if s["base_type"] == "video/mp4"), None
-    )
+    new_content, reordered = _put_mp4_first(new_content, sources, mp4_tag)
 
-    new_content = video_content
-    processed_tags: list[str] = []  # Keep track of tags already handled
-
-    # 1. Check MP4 type attribute
-    if mp4_source:
-        processed_tags.append(original_sources_str["mp4"])
-        if mp4_source["type"] != DESIRED_MP4_TYPE:
-            print(
-                f"      Updating MP4 type from '{mp4_source['type']}' to '{DESIRED_MP4_TYPE}'"
-            )
-            # Reconstruct the tag with the correct type
-            updated_mp4_tag = re.sub(
-                r'type=["\'][^"\']+["\']',
-                f'type="{DESIRED_MP4_TYPE}"',
-                mp4_source["full_tag"],
-                count=1,
-            )
-            new_content = new_content.replace(
-                mp4_source["full_tag"], updated_mp4_tag
-            )
-            original_sources_str["mp4"] = (
-                updated_mp4_tag  # Update for potential reordering
-            )
-            modified = True
-
-    # 2. Check source order
-    if webm_source and mp4_source:
-        processed_tags.append(original_sources_str["webm"])
-        webm_pos = new_content.find(original_sources_str["webm"])
-        mp4_pos = new_content.find(original_sources_str["mp4"])
-
-        if webm_pos == -1 or mp4_pos == -1:
-            print(
-                "      Warning: Could not find original source tag positions for reordering check.",
-                file=sys.stderr,
-            )
-        elif webm_pos < mp4_pos:  # Check if WEBM is currently before MP4
-            print("      Ensuring MP4 source comes before WEBM source.")
-            # Extract tags and the content between them
-            mp4_tag_to_swap = original_sources_str["mp4"]
-            webm_tag_to_swap = original_sources_str["webm"]
-
-            # Replace MP4 with WEBM and WEBM with MP4
-            # Need temporary placeholders to avoid replacing parts of the other tag
-            placeholder1 = "__TEMP_WEBM_PLACEHOLDER__"
-            placeholder2 = "__TEMP_MP4_PLACEHOLDER__"
-            new_content = new_content.replace(mp4_tag_to_swap, placeholder1, 1)
-            new_content = new_content.replace(webm_tag_to_swap, placeholder2, 1)
-            new_content = new_content.replace(placeholder1, webm_tag_to_swap, 1)
-            new_content = new_content.replace(placeholder2, mp4_tag_to_swap, 1)
-            modified = True
-
-    # 3. Add back any other source tags that weren't webm/mp4 if they got lost
-    # This part is tricky with string replacement. A more robust parser would be better.
-    # For now, let's assume simple cases or use the existing structure.
-    # If the number of sources found initially doesn't match webm+mp4 count, print warning.
     other_sources = [
         s for s in sources if s["base_type"] not in ("video/webm", "video/mp4")
     ]
@@ -141,7 +157,7 @@ def _process_video_content(
             file=sys.stderr,
         )
 
-    return new_content, modified
+    return new_content, type_fixed or reordered
 
 
 def process_markdown_file(md_path: Path) -> None:

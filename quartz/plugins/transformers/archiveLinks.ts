@@ -8,6 +8,7 @@ import { fileURLToPath } from "url"
 
 import type { QuartzTransformerPlugin } from "../types"
 
+import { parseJsonObject } from "./jsonFiles"
 import { isExternalLink } from "./links"
 
 const projectRoot = path.dirname(gitRoot(fileURLToPath(import.meta.url)))
@@ -40,21 +41,13 @@ export type ArchiveManifest = ReadonlyMap<string, ArchiveManifestEntry>
  */
 export function canonicalizeUrl(href: string): string {
   const url = new URL(href)
-  let pathname = url.pathname
-  if (pathname.endsWith("/")) {
-    pathname = pathname.slice(0, -1)
-  }
+  const pathname = url.pathname.replace(/\/$/, "")
   return `https://${url.host}${pathname}${url.search}`
 }
 
 function parseManifest(raw: string, source: string): ArchiveManifest {
-  const parsed: unknown = JSON.parse(raw)
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error(`${source} must contain a JSON object`)
-  }
-
   const manifest = new Map<string, ArchiveManifestEntry>()
-  for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(parseJsonObject(raw, source))) {
     if (value === null || typeof value !== "object") {
       throw new Error(`${source} entry for ${key} must be an object`)
     }
@@ -142,14 +135,10 @@ export const ArchiveLinks: QuartzTransformerPlugin<Partial<ArchiveLinksOptions> 
     htmlPlugins() {
       const manifest = loadArchiveManifest(filePath)
       return [
-        () => {
-          return (tree: Root) => {
-            visit(tree, "element", (node) => {
-              if (node.tagName === "a") {
-                rewriteArchivedLink(node, manifest)
-              }
-            })
-          }
+        () => (tree: Root) => {
+          visit(tree, "element", (node) => {
+            if (node.tagName === "a") rewriteArchivedLink(node, manifest)
+          })
         },
       ]
     },

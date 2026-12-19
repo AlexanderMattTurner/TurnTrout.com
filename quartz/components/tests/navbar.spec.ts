@@ -94,14 +94,9 @@ async function ensureVideoPlaying(videoElements: VideoElements): Promise<void> {
     }
   }
 
-  // Wait for enough data to play through to the end (HAVE_ENOUGH_DATA = 4).
-  // readyState >= 3 (canplay) is insufficient for seeking: Safari may only
-  // have a few hundred ms buffered at that point.  canplaythrough guarantees
-  // the browser has enough data to seek to any position without stalling.
-  // This must come AFTER playback starts: WebKit suspends buffering of
-  // paused muted videos once it reaches canplay, so a paused element can
-  // sit below HAVE_ENOUGH_DATA indefinitely — only an active playback
-  // request forces the remaining fetch through.
+  // Wait for HAVE_ENOUGH_DATA (4): at canplay (3) Safari may have only a few
+  // hundred ms buffered, too little to seek. This must follow playback
+  // starting, since WebKit stops buffering a paused muted video at canplay.
   await video.evaluate((videoElement: HTMLVideoElement) => {
     if (videoElement.readyState < 4) {
       return new Promise<void>((resolve, reject) => {

@@ -19,6 +19,21 @@ const BASE = process.env.HARNESS_URL ?? "http://localhost:8917/bigram-harness/"
 const OUT = "/tmp/favicon_kerning_audit"
 const SCALE = 4
 
+/** Whether a pixel reads as the red text ink. */
+const isTextInk = (r, b) => r - b > 60 && r > 100
+
+/** Whether a pixel reads as the blue icon ink. */
+const isIconInk = (r, b) => b - r > 60 && b > 100
+
+/** Grow the icon's bounding box and ink count to include pixel (x, y). */
+function addIconInk(icon, x, y) {
+  icon.count++
+  if (x < icon.minX) icon.minX = x
+  if (x > icon.maxX) icon.maxX = x
+  if (y < icon.minY) icon.minY = y
+  if (y > icon.maxY) icon.maxY = y
+}
+
 /** Scan raw RGBA for red (text) and blue (icon) ink. */
 function scanInk(data, info) {
   const { width: W, height: H, channels: C } = info
@@ -32,17 +47,13 @@ function scanInk(data, info) {
       const i = (y * W + x) * C
       const r = data[i]
       const b = data[i + 2]
-      if (r - b > 60 && r > 100) {
+      if (isTextInk(r, b)) {
         textCount++
-        if (x > textMaxX[y]) textMaxX[y] = x
-        if (x > textRight) textRight = x
-      } else if (b - r > 60 && b > 100) {
-        icon.count++
+        textMaxX[y] = Math.max(textMaxX[y], x)
+        textRight = Math.max(textRight, x)
+      } else if (isIconInk(r, b)) {
         if (iconMinX[y] === -1 || x < iconMinX[y]) iconMinX[y] = x
-        if (x < icon.minX) icon.minX = x
-        if (x > icon.maxX) icon.maxX = x
-        if (y < icon.minY) icon.minY = y
-        if (y > icon.maxY) icon.maxY = y
+        addIconInk(icon, x, y)
       }
     }
   }

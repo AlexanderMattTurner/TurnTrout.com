@@ -80,19 +80,24 @@ const INTERACTIVE_DROP_TAGS: ReadonlySet<string> = new Set(["button", "select", 
 const CHECKBOX_MARKER_CHECKED = "☑"
 const CHECKBOX_MARKER_UNCHECKED = "☐"
 
-/** Recursively collects the visible text of a hast node. */
-export function textOf(node: ElementContent): string {
-  if (node.type === "text") return node.value
-  if (node.type === "element") return node.children.map(textOf).join("")
-  return ""
-}
-
 /**
  * Placeholder standing in for one inline atom (twemoji/KaTeX) in the visible-text
  * coordinate model. Non-whitespace so word-boundary trimming treats an atom as
  * part of its adjacent word rather than a break.
  */
 const ATOM_PLACEHOLDER = "￼"
+
+/**
+ * Inline atoms kept verbatim from the rendered output: a KaTeX span, a twemoji
+ * image, or an authored glyph-sized `inline-img`. Each counts as one visible
+ * character and is never descended into or split (KaTeX's duplicated
+ * MathML/HTML text would wreck measuring and slicing). Narrower than
+ * `isGlyphAtom` in `inlineAtomGlue`: excerpts drop favicons.
+ */
+function isInlineAtom(node: Element): boolean {
+  if (hasClass(node, KATEX_CLASS)) return true
+  return node.tagName === "img" && (hasClass(node, EMOJI_CLASS) || hasClass(node, INLINE_IMG_CLASS))
+}
 
 /**
  * Visible-text string in the same coordinate model as {@link measureFragment}
@@ -104,12 +109,10 @@ function fragmentText(nodes: readonly ElementContent[]): string {
   let out = ""
   const walk = (children: readonly ElementContent[]): void => {
     for (const node of children) {
-      if (node.type === "text") {
-        out += node.value
-      } else if (node.type === "element") {
-        if (isInlineAtom(node)) out += ATOM_PLACEHOLDER
-        else walk(node.children)
-      }
+      if (node.type === "text") out += node.value
+      else if (node.type !== "element") continue
+      else if (isInlineAtom(node)) out += ATOM_PLACEHOLDER
+      else walk(node.children)
     }
   }
   walk(nodes)
@@ -159,24 +162,6 @@ function stripIdsDeep(node: Element): Element {
   return clone
 }
 
-/**
- * Inline atoms preserved verbatim from the rendered pipeline output — a KaTeX
- * span, a twemoji image, or an authored glyph-sized inline image (`inline-img`,
- * e.g. the SafeLife sprites and agent chevron). Each renders as a single glyph,
- * so measurement and slicing treat it as one visible character and never descend
- * into or split it (KaTeX's duplicated MathML/HTML text would otherwise wreck
- * both). Their width/height are already stamped by `addAssetDimensionsFromSrc`,
- * which runs before this pass, so the preserved `<img>` satisfies the
- * `images_missing_dimensions` check.
- *
- * Narrower than `isGlyphAtom` in `inlineAtomGlue`: excerpts drop favicons, so a
- * favicon is not an atom worth preserving here.
- */
-function isInlineAtom(node: Element): boolean {
-  if (hasClass(node, KATEX_CLASS)) return true
-  return node.tagName === "img" && (hasClass(node, EMOJI_CLASS) || hasClass(node, INLINE_IMG_CLASS))
-}
-
 /** True for a Markdown task-list checkbox input, matched by class and/or `type`. */
 function isTaskListCheckbox(node: Element): boolean {
   return (
@@ -214,18 +199,14 @@ function isFootnoteRef(node: Element): boolean {
   return found
 }
 
-/**
- * Rewrites a cloned block's children into an excerpt-safe inline fragment that
- * reuses the pipeline's rendered output as the single source of truth: twemoji
- * images, KaTeX, and small-caps are preserved verbatim (never re-rendered).
- * Favicons, media, footnote refs, and footnote back-arrows are dropped, the
- * citing link becomes a highlight span, non-citing links are unwrapped, and
- * every `id` is removed so the excerpt can't collide with page anchors.
- * Interactive form controls never survive: a task-list checkbox becomes an inert
- * ballot-glyph marker, its `<label>` is unwrapped to plain inline text, and any
- * other `<input>`/`<button>`/`<select>`/`<textarea>` is dropped—the fragment
- * ends up inside a backlink `<a>`, which may not contain interactive descendants.
- */
+/** Copies `node` with `children`, dropping the `id` that would collide with a page anchor. */
+function cloneWithoutId(node: Element, children: ElementContent[]): Element {
+  const properties = { ...node.properties }
+  delete properties.id
+  return { ...node, properties, children }
+}
+
+/** Sanitizes each of `children`; see {@link sanitizeNode}. */
 function sanitizeChildren(
   children: readonly ElementContent[],
   highlightId: string,
@@ -233,62 +214,78 @@ function sanitizeChildren(
   return children.flatMap((child) => sanitizeNode(child, highlightId))
 }
 
-function sanitizeNode(node: ElementContent, highlightId: string): ElementContent[] {
-  if (node.type === "text") return [{ type: "text", value: node.value }]
-  if (node.type !== "element") return []
-
-  if (node.tagName === "a" && node.properties?.id === highlightId) {
-    return [
-      {
-        type: "element",
-        tagName: "span",
-        properties: { className: [BACKLINK_HIGHLIGHT_CLASS] },
-        children: sanitizeChildren(node.children, highlightId),
-      },
-    ]
+/** The citing link, rewritten as a highlight span around its sanitized contents. */
+function highlightSpan(node: Element, highlightId: string): Element {
+  return {
+    type: "element",
+    tagName: "span",
+    properties: { className: [BACKLINK_HIGHLIGHT_CLASS] },
+    children: sanitizeChildren(node.children, highlightId),
   }
+}
 
-  // Footnote back-reference arrow (↩): links out of a footnote body, useless
-  // in an excerpt. Matched by class so the check is robust to hast's
-  // camel-cased `data-*` property names.
-  if (node.tagName === "a" && hasClass(node, "data-footnote-backref")) return []
+/**
+ * A nowrap span glues an inline atom to its neighbors. Excerpts drop favicons,
+ * so a span that held one has nothing left to glue and unwraps to its text; a
+ * span around an emoji or sprite keeps its wrapper.
+ */
+function sanitizeNowrapSpan(node: Element, highlightId: string): ElementContent[] {
+  const children = sanitizeChildren(node.children, highlightId)
+  if (!children.some((child) => child.type === "element" && isInlineAtom(child))) return children
+  return [cloneWithoutId(node, children)]
+}
 
-  if (hasClass(node, FAVICON_CLASS)) return []
+/** True for form controls and their labels. */
+function isFormControl(node: Element): boolean {
+  return (
+    node.tagName === "input" || node.tagName === "label" || INTERACTIVE_DROP_TAGS.has(node.tagName)
+  )
+}
 
-  // A nowrap span glues an inline atom to its neighbors. Excerpts drop
-  // favicons, so a span that held one has nothing left to glue and unwraps to
-  // its text; a span around an emoji or sprite keeps its wrapper.
-  if (hasClass(node, NOWRAP_SPAN_CLASS)) {
-    const children = sanitizeChildren(node.children, highlightId)
-    if (!children.some((child) => child.type === "element" && isInlineAtom(child))) return children
-    return [cloneWithoutId(node, children)]
-  }
-
-  // Preserve the pipeline's rendered inline atoms verbatim rather than
-  // reconstructing them downstream.
-  if (isInlineAtom(node)) return [stripIdsDeep(node)]
-
-  if (isFootnoteRef(node)) return []
-  if (DROP_TAGS.has(node.tagName)) return []
-
-  // Interactive/labelable controls can't live inside the backlink <a>. Keep a
-  // task list's meaning via an inert marker, unwrap its <label> to plain text,
-  // and drop every other form control.
+/**
+ * Interactive/labelable controls can't live inside the backlink `<a>`. A task
+ * list checkbox becomes an inert marker, its `<label>` unwraps to plain text,
+ * and every other form control is dropped.
+ */
+function sanitizeFormControl(node: Element, highlightId: string): ElementContent[] {
   if (isTaskListCheckbox(node)) return [checkboxMarker(node)]
-  if (node.tagName === "input") return []
   if (node.tagName === "label") return sanitizeChildren(node.children, highlightId)
-  if (INTERACTIVE_DROP_TAGS.has(node.tagName)) return []
+  return []
+}
 
+/** Footnote back-reference arrows and favicons never belong in an excerpt. */
+function isDroppedDecoration(node: Element): boolean {
+  // The ↩ arrow links out of a footnote body; matched by class so the check is
+  // robust to hast's camel-cased `data-*` property names.
+  const isBackref = node.tagName === "a" && hasClass(node, "data-footnote-backref")
+  return isBackref || hasClass(node, FAVICON_CLASS)
+}
+
+/** Sanitizes an element that is not the citing link; see {@link sanitizeNode}. */
+function sanitizeElement(node: Element, highlightId: string): ElementContent[] {
+  if (isDroppedDecoration(node)) return []
+  if (hasClass(node, NOWRAP_SPAN_CLASS)) return sanitizeNowrapSpan(node, highlightId)
+  if (isInlineAtom(node)) return [stripIdsDeep(node)]
+  if (isFootnoteRef(node) || DROP_TAGS.has(node.tagName)) return []
+  if (isFormControl(node)) return sanitizeFormControl(node, highlightId)
   if (node.tagName === "a") return sanitizeChildren(node.children, highlightId)
-
   return [cloneWithoutId(node, sanitizeChildren(node.children, highlightId))]
 }
 
-/** Copies `node` with `children`, dropping the `id` that would collide with a page anchor. */
-function cloneWithoutId(node: Element, children: ElementContent[]): Element {
-  const properties = { ...node.properties }
-  delete properties.id
-  return { ...node, properties, children }
+/**
+ * Rewrites one node of a cloned block into an excerpt-safe inline fragment:
+ * the citing link becomes a highlight span, other links unwrap, favicons,
+ * media, footnote marks, and form controls drop, and every `id` is removed so
+ * the excerpt can't collide with page anchors. Rendered inline atoms (twemoji,
+ * KaTeX, small-caps) are kept verbatim rather than re-rendered.
+ */
+function sanitizeNode(node: ElementContent, highlightId: string): ElementContent[] {
+  if (node.type === "text") return [{ type: "text", value: node.value }]
+  if (node.type !== "element") return []
+  if (node.tagName === "a" && node.properties?.id === highlightId) {
+    return [highlightSpan(node, highlightId)]
+  }
+  return sanitizeElement(node, highlightId)
 }
 
 interface Measurement {
@@ -341,8 +338,9 @@ function sliceNodes(
       cursor.i += node.value.length
       const from = Math.max(start, nodeStart)
       const to = Math.min(end, cursor.i)
-      if (to > from)
+      if (to > from) {
         out.push({ type: "text", value: node.value.slice(from - nodeStart, to - nodeStart) })
+      }
     } else if (node.type === "element") {
       if (isInlineAtom(node)) {
         const nodeStart = cursor.i
@@ -383,31 +381,39 @@ export function trimWindow(
   return { winStart, winEnd }
 }
 
+/**
+ * Splits the excerpt's spare characters between the two sides of the
+ * highlight, evenly where both sides have text and otherwise to whichever does.
+ */
+function allocateWindow(
+  hlStart: number,
+  hlEnd: number,
+  total: number,
+): { left: number; right: number } {
+  const avail = Math.max(0, BACKLINK_EXCERPT_MAX_CHARS - (hlEnd - hlStart))
+  const half = Math.floor(avail / 2)
+  let left = Math.min(hlStart, half)
+  let right = Math.min(total - hlEnd, half)
+  const leftover = avail - left - right
+  if (leftover > 0) {
+    const addLeft = Math.min(leftover, hlStart - left)
+    left += addLeft
+    right += Math.min(leftover - addLeft, total - hlEnd - right)
+  }
+  return { left, right }
+}
+
 /** Truncates a sanitized fragment to ~{@link BACKLINK_EXCERPT_MAX_CHARS} around the highlight. */
 export function truncateFragment(nodes: readonly ElementContent[]): ElementContent[] {
-  const { total, hlStart: rawStart, hlLen: rawLen, found } = measureFragment(nodes)
+  const { total, hlStart, hlLen, found } = measureFragment(nodes)
   // The highlight span is stamped on the citing link before sanitization; if it
   // is gone the excerpt would center on offset 0 with no visible highlight, so
   // fail loudly rather than ship a silently-degraded snippet.
   if (!found) throw new Error("backlink excerpt lost its highlight span during sanitization")
   if (total <= BACKLINK_EXCERPT_MAX_CHARS) return [...nodes]
 
-  const hlStart = Math.max(0, rawStart)
-  const hlLen = Math.max(0, rawLen)
   const hlEnd = hlStart + hlLen
-  const avail = Math.max(0, BACKLINK_EXCERPT_MAX_CHARS - hlLen)
-  const half = Math.floor(avail / 2)
-
-  let left = Math.min(hlStart, half)
-  let right = Math.min(total - hlEnd, half)
-  let leftover = avail - left - right
-  if (leftover > 0) {
-    const addLeft = Math.min(leftover, hlStart - left)
-    left += addLeft
-    leftover -= addLeft
-    right += Math.min(leftover, total - hlEnd - right)
-  }
-
+  const { left, right } = allocateWindow(hlStart, hlEnd, total)
   const full = fragmentText(nodes)
   const { winStart, winEnd } = trimWindow(full, hlStart, hlEnd, total, left, right)
 
@@ -429,6 +435,38 @@ export function buildExcerpt(block: Element, highlightId: string): string {
   return toHtml({ type: "root", children: fragment })
 }
 
+/** Stamps an anchor on each citing link in `tree` and returns its excerpt record. */
+function collectLinkContexts(tree: Root, file: VFile): LinkContext[] {
+  const currentSlug = simplifySlug(file.data.slug as FullSlug)
+  const contexts: LinkContext[] = []
+  let counter = 0
+
+  visitParents(tree, "element", (node: Element, ancestors: Parent[]) => {
+    if (!isCitingLink(node) || isInSkippedContext(ancestors)) return
+
+    const target = simplifySlug(node.properties["data-slug"] as FullSlug)
+    if (target === currentSlug) return
+
+    const block = findEnclosingBlock(ancestors)
+    if (!block) return
+
+    const existingId = node.properties.id
+    const anchor =
+      typeof existingId === "string" && existingId
+        ? existingId
+        : anchorId(file.data.slug as string, counter++)
+    node.properties.id = anchor
+
+    const excerptHtml = buildExcerpt(block, anchor)
+    // A citation whose block sanitizes to no visible text has nothing to
+    // render as a clickable reference, so don't record it.
+    if (excerptHtml === "") return
+
+    contexts.push({ target, excerptHtml, anchor })
+  })
+  return contexts
+}
+
 /**
  * Records, for each page, a sanitized excerpt of every paragraph citing another
  * page it links to — one excerpt per citing location, so a page that references
@@ -443,36 +481,7 @@ export const LinkContexts: QuartzTransformerPlugin = () => ({
   htmlPlugins() {
     return [
       () => (tree: Root, file: VFile) => {
-        const currentSlug = simplifySlug(file.data.slug as FullSlug)
-        const contexts: LinkContext[] = []
-        let counter = 0
-
-        visitParents(tree, "element", (node: Element, ancestors: Parent[]) => {
-          if (!isCitingLink(node)) return
-          if (isInSkippedContext(ancestors)) return
-
-          const dataSlug = node.properties["data-slug"] as string
-          const target = simplifySlug(dataSlug as FullSlug)
-          if (target === currentSlug) return
-
-          const block = findEnclosingBlock(ancestors)
-          if (!block) return
-
-          const existingId = node.properties.id
-          const anchor =
-            typeof existingId === "string" && existingId
-              ? existingId
-              : anchorId(file.data.slug as string, counter++)
-          node.properties.id = anchor
-
-          const excerptHtml = buildExcerpt(block, anchor)
-          // A citation whose block sanitizes to no visible text has nothing to
-          // render as a clickable reference, so don't record it.
-          if (excerptHtml === "") return
-
-          contexts.push({ target, excerptHtml, anchor })
-        })
-
+        const contexts = collectLinkContexts(tree, file)
         if (contexts.length > 0) file.data.linkContexts = contexts
       },
     ]

@@ -1,65 +1,55 @@
 import { sharedPageComponents } from "../../../config/quartz/quartz.layout"
 import { ContentMeta, NotFound } from "../../components"
 import PageShellConstructor from "../../components/PageShell"
-import { pageResources, renderPage } from "../../components/renderPage"
-import { type FullPageLayout, type QuartzComponentProps } from "../../components/types"
+import { type FullPageLayout } from "../../components/types"
 import DepGraph from "../../depgraph"
 import { type FilePath, type FullSlug } from "../../util/path"
 import { type QuartzEmitterPlugin } from "../types"
 import { defaultProcessedContent } from "../vfile"
-import { write } from "./helpers"
+import { writePage } from "./writePage"
 
+const PageShell = PageShellConstructor()
+
+const NOT_FOUND_TEXT = "That page doesn't exist. But don't leave! There are other fish in the pond."
+
+/** Emits `404.html`, whose resource paths are absolute so it works at any URL. */
 export const NotFoundPage: QuartzEmitterPlugin = () => {
-  const opts: FullPageLayout = {
+  const layout: FullPageLayout = {
     ...sharedPageComponents,
     pageBody: NotFound(),
     beforeBody: [],
     right: [ContentMeta()],
   }
 
-  const { head: Head, pageBody } = opts
-  const PageShell = PageShellConstructor()
-
   return {
     name: "404Page",
     getQuartzComponents() {
-      return [Head, PageShell, pageBody]
+      return [layout.head, PageShell, layout.pageBody]
     },
     getDependencyGraph() {
       return new DepGraph<FilePath>()
     },
     async emit(ctx, _content, resources): Promise<FilePath[]> {
-      const cfg = ctx.cfg.configuration
       const slug = "404" as FullSlug
-
-      const url = new URL(`https://${cfg.baseUrl ?? ""}`)
-      const path = url.pathname as FullSlug
-      const externalResources = pageResources(path, resources)
-      const notFound = "That page doesn't exist. But don't leave! There are other fish in the pond."
       const [tree, vfile] = defaultProcessedContent({
         slug,
-        text: notFound,
-        description: notFound,
+        text: NOT_FOUND_TEXT,
+        description: NOT_FOUND_TEXT,
         frontmatter: { title: "Page not found", tags: [], hide_metadata: true },
       })
-      const componentData: QuartzComponentProps = {
-        ctx,
-        fileData: vfile.data,
-        externalResources,
-        cfg,
-        children: [],
-        tree,
-        allFiles: [],
-      }
+      const baseUrl = new URL(`https://${ctx.cfg.configuration.baseUrl ?? ""}`)
 
-      return [
-        await write({
-          ctx,
-          content: renderPage(cfg, slug, componentData, opts, externalResources),
-          slug,
-          ext: ".html",
-        }),
-      ]
+      const fp = await writePage({
+        ctx,
+        layout,
+        resources,
+        slug,
+        tree,
+        fileData: vfile.data,
+        allFiles: [],
+        resourceBase: baseUrl.pathname as FullSlug,
+      })
+      return [fp]
     },
   }
 }

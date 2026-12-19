@@ -6,7 +6,8 @@ import { renderHead } from "../../util/head"
 import { type FilePath, type FullSlug, joinSegments, resolveRelative } from "../../util/path"
 import { isDraftPath } from "../filters/draft"
 import { type QuartzEmitterPlugin } from "../types"
-import { write } from "./helpers"
+import { type ProcessedContent } from "../vfile"
+import { write } from "./write"
 
 /**
  * Directory that a page's aliases and permalink redirects should be emitted into,
@@ -17,12 +18,7 @@ import { write } from "./helpers"
  * too—otherwise `/leaving-gdm` 404s while the redirect sits at `/drafts/leaving-gdm`.
  */
 function aliasDir(filePath: FilePath | undefined, directory: string): string {
-  if (!filePath) {
-    return ""
-  }
-  if (isDraftPath(filePath)) {
-    return ""
-  }
+  if (!filePath || isDraftPath(filePath)) return ""
   return path.posix.relative(directory, path.dirname(filePath))
 }
 
@@ -30,14 +26,10 @@ function aliasDir(filePath: FilePath | undefined, directory: string): string {
  * Redirect slugs for a file: its aliases, plus its original slug when a
  * permalink relocates the canonical page.
  *
- * Trailing-slash slugs normalize to explicit `index` files. Any slug that
- * case-insensitively equals the canonical slug is dropped: it would emit a
- * stub that redirects to itself, fighting the real page for one output path.
- * Exact matches collide on every filesystem (only emitter order decides
- * whether the stub or the page survives); case variants collide once the
- * output lands on a case-insensitive filesystem (macOS/Windows checkouts,
- * CI caches), where the stub can clobber the page and browsers that follow
- * same-URL meta refreshes (WebKit) reload forever.
+ * Trailing-slash slugs normalize to explicit `index` files. Slugs that
+ * case-insensitively equal the canonical slug are dropped: on a
+ * case-insensitive filesystem their stub would overwrite the real page and
+ * redirect to itself, which WebKit reloads forever.
  */
 function redirectSlugs(
   file: {
@@ -58,109 +50,76 @@ function redirectSlugs(
     .filter((slug) => slug.toLowerCase() !== canonicalSlug.toLowerCase())
 }
 
+/** The page's permalink if it has one, else its slug. */
+function canonicalSlugOf(file: ProcessedContent[1]): FullSlug {
+  const permalink = file.data.frontmatter?.permalink
+  return (typeof permalink === "string" ? permalink : (file.data.slug ?? "")) as FullSlug
+}
+
+/** A stub page that carries the canonical page's metadata and redirects to it. */
+function redirectHtml(headHtml: string, redirectUrl: string): string {
+  return `
+            <!DOCTYPE html>
+            <html lang="${locale}">
+            <head>
+              <meta charset="utf-8">
+
+              ${headHtml}
+
+              <meta name="robots" content="noindex">
+              <meta http-equiv="refresh" content="0; url=${redirectUrl}">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+            </head>
+            </html>
+            `
+}
+
 /**
- * Quartz emitter plugin that creates HTML redirect files for page aliases and permalinks.
- *
- * This plugin reads `aliases` and `permalink` fields from frontmatter and generates
- * redirect HTML files that automatically redirect to the canonical page. Each redirect
- * file includes proper metadata (Open Graph, Twitter Cards) for SEO and social sharing.
- *
- * Frontmatter fields used:
- * - `aliases`: Array of alternative URLs that should redirect to this page
- * - `permalink`: Alternative canonical URL for this page
- * - `title`, `description`, `card_image`, `authors`: Metadata copied to redirect pages
- *
- * @example
- * ```yaml
- * # In a markdown file's frontmatter:
- * aliases: ["old-url", "alternative-name"]
- * permalink: "custom-permalink"
- * title: "My Article"
- * description: "Article description"
- * ```
+ * Emits a redirect page for every frontmatter `alias`, and for the original
+ * slug of a page with a `permalink`.
  */
 export const AliasRedirects: QuartzEmitterPlugin = () => ({
   name: "AliasRedirects",
   getQuartzComponents() {
     return []
   },
-  /**
-   * Builds dependency graph showing which output files depend on which source files.
-   * Each alias and permalink creates a dependency edge from source file to output HTML.
-   */
   getDependencyGraph(ctx, content) {
     const graph = new DepGraph<FilePath>()
-
     const { argv } = ctx
     for (const [, file] of content) {
-      const permalink = file.data.frontmatter?.permalink
-      const canonicalSlug = (
-        typeof permalink === "string" ? permalink : (file.data.slug ?? "")
-      ) as FullSlug
-
-      for (const slug of redirectSlugs(file, argv.directory, canonicalSlug)) {
+      for (const slug of redirectSlugs(file, argv.directory, canonicalSlugOf(file))) {
         graph.addEdge(
           file.data.filePath || ("" as FilePath),
           joinSegments(argv.output, `${slug}.html`) as FilePath,
         )
       }
     }
-
     return graph
   },
-
-  /**
-   * Generates HTML redirect files for all aliases and permalinks.
-   * Each redirect file contains metadata and auto-redirects to the canonical page.
-   */
   async emit(ctx, content): Promise<FilePath[]> {
     const { argv } = ctx
     const fps: FilePath[] = []
 
     for (const [, file] of content) {
-      const permalink = file.data.frontmatter?.permalink
-      const canonicalSlug = (
-        typeof permalink === "string" ? permalink : (file.data.slug ?? "")
-      ) as FullSlug
-
+      const canonicalSlug = canonicalSlugOf(file)
       const slugs = redirectSlugs(file, argv.directory, canonicalSlug)
-      // Emitters that run after this one (e.g. ContentIndex) read
-      // file.data.slug directly rather than re-deriving it from frontmatter,
-      // so the canonical slug must be committed here for them to index the
-      // page at its canonical URL.
+      // Later emitters (e.g. ContentIndex) read file.data.slug, so commit the
+      // canonical slug here for them to index the page at its canonical URL.
       file.data.slug = canonicalSlug
 
       for (const slug of slugs) {
-        const redirUrl = resolveRelative(slug, canonicalSlug)
-
-        // Generate redirect HTML with full metadata for SEO
-        const redirectMetadata = renderHead({
+        const headHtml = renderHead({
           cfg: ctx.cfg.configuration,
           fileData: file.data,
           slug: canonicalSlug,
           redirect: { slug, to: canonicalSlug },
         })
-
         const fp = await write({
           ctx,
-          content: `
-            <!DOCTYPE html>
-            <html lang="${locale}">
-            <head>
-              <meta charset="utf-8">
-
-              ${redirectMetadata}
-
-              <meta name="robots" content="noindex">
-              <meta http-equiv="refresh" content="0; url=${redirUrl}">
-              <meta name="viewport" content="width=device-width, initial-scale=1">
-            </head>
-            </html>
-            `,
+          content: redirectHtml(headHtml, resolveRelative(slug, canonicalSlug)),
           slug,
           ext: ".html",
         })
-
         fps.push(fp)
       }
     }

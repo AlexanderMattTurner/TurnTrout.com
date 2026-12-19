@@ -20,9 +20,6 @@ import { type QuartzTransformerPlugin } from "../types"
 import { createNowrapSpan, hasClass } from "./utils"
 
 /**
- * @module InlineAtomGlue
- *
- * @description
  * Browsers place a soft-wrap opportunity at each edge of an atomic inline box,
  * so an `<img>` or inline-block can shed its neighbors to the next line — any
  * following character, whatever its line-breaking class, as measured in
@@ -68,14 +65,10 @@ function acceptsTrailingGlue(node: Text | Element | undefined): boolean {
 }
 
 // Closing punctuation: marks that belong to the word before them and so must
-// never open a line. The terminal marks and closing brackets come from
-// punctilio, which owns those sets for the whole formatting pipeline and spans
-// the fullwidth, CJK, Arabic, and Greek forms alongside the ASCII ones. The
-// quotes are listed here: the curly forms stay on `config/constants.json`, the
-// cross-language source Python reads too, and the straight forms reach this pass
-// because Twemoji glues before HTMLFormattingImprovement curls them. A run is
-// glued as a unit, which is what carries the `,”` that punctilio produces by
-// swapping a comma inside a quote.
+// never open a line. Terminal marks and closing brackets come from punctilio;
+// the curly quotes come from `config/constants.json`. Straight quotes are
+// included because Twemoji glues before HTMLFormattingImprovement curls them.
+// A run is glued as a unit, which carries the `,”` punctilio produces.
 const trailingGlueChars: ReadonlySet<string> = new Set([
   '"',
   "'",
@@ -90,6 +83,8 @@ const trailingGlueChars: ReadonlySet<string> = new Set([
 // Straight quotes reach this pass uncurled, and one directly before an atom
 // opens it.
 const leadingGlueChars: ReadonlySet<string> = new Set(['"', "'", ...OPENING_PUNCTUATION])
+
+type Sequence = (Text | Element)[]
 
 /** Length of the run of `chars` that starts `values`. */
 function countRun(chars: ReadonlySet<string>, values: readonly string[]): number {
@@ -122,10 +117,7 @@ function opensWithTrailingGlue(node: Text | Element): node is Element {
  * replacing it at the tail of `siblings`. Returns undefined when `node` is not
  * something a trailing mark may join.
  */
-function asNowrapSpan(
-  node: Text | Element | undefined,
-  siblings: (Text | Element)[],
-): Element | undefined {
+function asNowrapSpan(node: Text | Element | undefined, siblings: Sequence): Element | undefined {
   if (isNowrapSpan(node)) return node as Element
   if (!acceptsTrailingGlue(node)) return undefined
   const span = createNowrapSpan([node as Element])
@@ -138,7 +130,7 @@ function asNowrapSpan(
  * span gluing `tail` to `node`.
  */
 function glueTail(
-  glued: (Text | Element)[],
+  glued: Sequence,
   prev: Text,
   cut: number,
   tail: string,
@@ -151,70 +143,95 @@ function glueTail(
 
 /**
  * Glues every inline atom in `nodes` to the neighbors that may not sit alone at
- * a line edge: the immediately-preceding grapheme (whitespace becomes an NBSP)
- * and any run of closing punctuation that follows. Math and breakable code
- * take only the run of opening punctuation directly before them. Each glued run
- * shares one nowrap span.
+ * a line edge: the preceding grapheme (whitespace becomes an NBSP) and any run
+ * of closing punctuation after it. Math and breakable code take only a run of
+ * opening punctuation directly before them. Each glued run shares one nowrap span.
  *
- * An atom preceded only by whitespace — the start of its run, or straight after
- * another element — keeps its left break opportunity, so emoji sequences still
- * wrap. Idempotent: a re-run sees spans rather than bare atoms.
- *
- * Gluing reaches siblings only. A span cannot span an element boundary, so an
- * atom ending an inline wrapper (`<em>word 🐟</em>”`) leaves the mark outside;
- * for links, `rearrangeLinkPunctuation` has already moved trailing quotes in.
+ * An atom preceded only by whitespace keeps its left break opportunity, so emoji
+ * sequences still wrap. Idempotent: a re-run sees spans, not bare atoms.
+ * Gluing reaches siblings only: a mark after an atom that ends an inline wrapper
+ * (`<em>word 🐟</em>”`) stays outside it.
  *
  * @param nodes - A parent's inline children, in document order
  * @returns The children with glue spans spliced in
  */
-export function glueNodeSequence(nodes: (Text | Element)[]): (Text | Element)[] {
-  const glued: (Text | Element)[] = []
+export function glueNodeSequence(nodes: Sequence): Sequence {
+  const glued: Sequence = []
   for (const node of nodes) {
-    const prev = glued[glued.length - 1]
-
-    if (isWideAtom(node) && prev?.type === "text") {
-      const cut = prev.value.length - countRun(leadingGlueChars, [...prev.value].reverse())
-      if (cut < prev.value.length) {
-        glueTail(glued, prev, cut, prev.value.slice(cut), node)
-        continue
-      }
-    }
-
-    if (isGlyphAtom(node)) {
-      const value = prev?.type === "text" ? prev.value : ""
-      // Whitespace-only text means the atom follows another element, not a
-      // word; leave it breakable. Glue only to real preceding text.
-      if (value.trim() !== "") {
-        const { head, last } = splitLastGrapheme(value)
-        glueTail(glued, prev as Text, head.length, /^\s+$/u.test(last) ? NBSP : last, node)
-        continue
-      }
-    }
-
-    if (node.type === "text") {
-      const glueLength = countRun(trailingGlueChars, [...node.value])
-      const span = glueLength > 0 ? asNowrapSpan(prev, glued) : undefined
-      if (span) {
-        span.children.push({ type: "text", value: node.value.slice(0, glueLength) } as Text)
-        node.value = node.value.slice(glueLength)
-        if (node.value === "") continue
-      }
-    }
-
-    // The favicon pass wraps a link's last characters with its icon, so a
-    // link ending in a breakable code holds the code and then a span opening
-    // with the code's punctuation. The span's contents join the code's glue.
-    if (opensWithTrailingGlue(node)) {
-      const span = asNowrapSpan(prev, glued)
-      if (span) {
-        span.children.push(...node.children)
-        continue
-      }
-    }
-
-    glued.push(node)
+    const prev = glued.at(-1)
+    const consumed =
+      glueOpeningPunctuation(glued, prev, node) ||
+      glueGlyphToPrecedingText(glued, prev, node) ||
+      (node.type === "text" && adoptClosingPunctuation(glued, prev, node)) ||
+      mergeGlueSpan(glued, prev, node)
+    if (!consumed) glued.push(node)
   }
   return glued
+}
+
+/** Glues the run of opening punctuation ending `prev` to a following wide atom. */
+function glueOpeningPunctuation(
+  glued: Sequence,
+  prev: Text | Element | undefined,
+  node: Text | Element,
+): boolean {
+  if (!isWideAtom(node) || prev?.type !== "text") return false
+  const cut = prev.value.length - countRun(leadingGlueChars, [...prev.value].reverse())
+  if (cut === prev.value.length) return false
+  glueTail(glued, prev, cut, prev.value.slice(cut), node)
+  return true
+}
+
+/**
+ * Glues a glyph atom to the grapheme before it, turning whitespace into an NBSP.
+ * Whitespace-only text means the atom follows another element, not a word, so
+ * it stays breakable.
+ */
+function glueGlyphToPrecedingText(
+  glued: Sequence,
+  prev: Text | Element | undefined,
+  node: Text | Element,
+): boolean {
+  if (!isGlyphAtom(node) || prev?.type !== "text" || prev.value.trim() === "") return false
+  const { head, last } = splitLastGrapheme(prev.value)
+  glueTail(glued, prev, head.length, /^\s+$/u.test(last) ? NBSP : last, node)
+  return true
+}
+
+/**
+ * Moves the closing punctuation that opens `node` into the span of the atom
+ * before it.
+ * @returns True when that leaves `node` empty.
+ */
+function adoptClosingPunctuation(
+  glued: Sequence,
+  prev: Text | Element | undefined,
+  node: Text,
+): boolean {
+  const glueLength = countRun(trailingGlueChars, [...node.value])
+  if (glueLength === 0) return false
+  const span = asNowrapSpan(prev, glued)
+  if (!span) return false
+  span.children.push({ type: "text", value: node.value.slice(0, glueLength) } as Text)
+  node.value = node.value.slice(glueLength)
+  return node.value === ""
+}
+
+/**
+ * The favicon pass wraps a link's last characters with its icon, so a link
+ * ending in a breakable code holds the code and then a span opening with the
+ * code's punctuation. That span's contents join the code's glue.
+ */
+function mergeGlueSpan(
+  glued: Sequence,
+  prev: Text | Element | undefined,
+  node: Text | Element,
+): boolean {
+  if (!opensWithTrailingGlue(node)) return false
+  const span = asNowrapSpan(prev, glued)
+  if (!span) return false
+  span.children.push(...node.children)
+  return true
 }
 
 // Whitespace is content inside these, so folding a newline into an NBSP would
@@ -226,10 +243,10 @@ const preformattedTags: ReadonlySet<string> = new Set(["pre", "code"])
  * children are already one unbreakable run, so it is skipped entirely.
  */
 export function glueInlineAtoms(tree: Root): void {
-  tree.children = glueNodeSequence(tree.children as (Text | Element)[]) as ElementContent[]
+  tree.children = glueNodeSequence(tree.children as Sequence) as ElementContent[]
   visit(tree, "element", (node: Element) => {
     if (isNowrapSpan(node) || preformattedTags.has(node.tagName)) return SKIP
-    node.children = glueNodeSequence(node.children as (Text | Element)[]) as ElementContent[]
+    node.children = glueNodeSequence(node.children as Sequence) as ElementContent[]
     return undefined
   })
 }

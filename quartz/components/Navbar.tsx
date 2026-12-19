@@ -1,5 +1,3 @@
-// (For the data-spa-preserve attribute)
-
 // skipcq: JS-W1028
 import React from "react"
 
@@ -128,75 +126,89 @@ const headerVideoSpan = (
   </span>
 )
 
-/**
- * Renders the navigation bar based on provided configuration and file data.
- *
- * @param props - The properties for the navbar component.
- * @param props.cfg - The component configuration object containing navbar settings.
- * @param props.fileData - The file metadata including slug information.
- * @returns The rendered navigation bar component.
- */
-const NavbarComponent: QuartzComponent = ({ cfg, fileData }: QuartzComponentProps) => {
-  const pages: Page[] = "pages" in cfg.navbar ? (cfg.navbar.pages as Page[]) : []
-  const currentSlug = fileData.slug || ("" as FullSlug)
+const menuButton = (
+  <button
+    id="menu-button"
+    type="button"
+    className="mobile-only"
+    aria-label="Opens menu for key site links."
+    aria-expanded="false"
+    aria-controls="nav-menu"
+  >
+    <span className="bar" />
+    <span className="bar" />
+    <span className="bar" />
+  </button>
+)
 
-  const links = pages.map((page: Page) => {
-    const isCurrent = currentSlug === (page.slug.replace(/^\//, "") as FullSlug)
-    return (
-      <li key={page.slug}>
-        <a
-          href={resolveRelative(currentSlug, page.slug as FullSlug)}
-          className="internal"
-          {...(isCurrent ? { "aria-current": "page" } : {})}
-        >
-          {page.title}
-        </a>
-      </li>
-    )
-  })
+const randomPostItem = (
+  <li key="random-post">
+    <a href="/posts" id="random-post-link">
+      Random post
+    </a>
+  </li>
+)
 
-  const title = cfg?.pageTitle ?? defaultTitle
-  const baseDir = pathToRoot(fileData.slug || ("" as FullSlug))
+const subscribeItem = (
+  <li>
+    <a
+      href="https://turntrout.substack.com/subscribe"
+      className="external"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      Subscribe
+    </a>
+  </li>
+)
 
-  const randomPostItem = (
-    <li key="random-post">
-      <a href="/posts" id="random-post-link">
-        Random post
+/** A menu link to `page`, marked `aria-current` when it is the current page. */
+function renderPageLink(page: Page, currentSlug: FullSlug) {
+  const isCurrent = currentSlug === page.slug.replace(/^\//, "")
+  return (
+    <li key={page.slug}>
+      <a
+        href={resolveRelative(currentSlug, page.slug as FullSlug)}
+        className="internal"
+        {...(isCurrent ? { "aria-current": "page" } : {})}
+      >
+        {page.title}
       </a>
     </li>
   )
+}
 
-  // Insert "Random post" before "All posts" (/posts slug) in the nav links
-  const postsIndex = pages.findIndex((p: Page) => p.slug === "/posts")
+/** The site menu: the configured pages, with "Random post" just before "All posts", then "Subscribe". */
+function renderMenu(pages: readonly Page[], currentSlug: FullSlug) {
+  const links = pages.map((page) => renderPageLink(page, currentSlug))
+  const postsIndex = pages.findIndex((p) => p.slug === "/posts")
   const orderedLinks =
     postsIndex >= 0
       ? [...links.slice(0, postsIndex), randomPostItem, ...links.slice(postsIndex)]
       : [randomPostItem, ...links]
 
-  const pageLinks = (
+  return (
     <nav className="menu" id="nav-menu">
       <ul>
         {orderedLinks}
-        <li>
-          <a
-            href="https://turntrout.substack.com/subscribe"
-            className="external"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Subscribe
-          </a>
-        </li>
+        {subscribeItem}
       </ul>
     </nav>
   )
+}
+
+/** The site header: pond video, title, video and theme toggles, search, and menu. */
+const NavbarComponent: QuartzComponent = ({ cfg, fileData }: QuartzComponentProps) => {
+  const pages: Page[] = "pages" in cfg.navbar ? (cfg.navbar.pages as Page[]) : []
+  const currentSlug = fileData.slug || ("" as FullSlug)
+
   return (
     <div id="navbar" className="navbar">
       <div id="navbar-left">
         {headerVideoSpan}
         <h2>
-          <a href={baseDir} className="internal">
-            {title}
+          <a href={pathToRoot(currentSlug)} className="internal">
+            {cfg.pageTitle ?? defaultTitle}
           </a>
         </h2>
         {videoToggle}
@@ -204,19 +216,8 @@ const NavbarComponent: QuartzComponent = ({ cfg, fileData }: QuartzComponentProp
       </div>
       <div id="navbar-right">
         {searchHTML}
-        <button
-          id="menu-button"
-          type="button"
-          className="mobile-only"
-          aria-label="Opens menu for key site links."
-          aria-expanded="false"
-          aria-controls="nav-menu"
-        >
-          <span className="bar" />
-          <span className="bar" />
-          <span className="bar" />
-        </button>
-        {pageLinks}
+        {menuButton}
+        {renderMenu(pages, currentSlug)}
       </div>
     </div>
   )

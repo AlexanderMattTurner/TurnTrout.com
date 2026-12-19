@@ -3,6 +3,7 @@ import { updateTweetMediaFade } from "./tweet-media-fade"
 let observer: ResizeObserver | null = null
 const pendingImages: { img: HTMLImageElement; onLoad: () => void }[] = []
 
+/** Disconnects the previous page's observer and image listeners. */
 function teardown(): void {
   observer?.disconnect()
   observer = null
@@ -10,6 +11,7 @@ function teardown(): void {
   pendingImages.length = 0
 }
 
+/** Fades each tweet media grid to match its geometry, re-checking on resize and image load. */
 function setup(): void {
   teardown()
   // The cap on a single image is viewport-relative, so re-measure on resize.

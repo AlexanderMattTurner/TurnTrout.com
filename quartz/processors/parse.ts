@@ -34,6 +34,20 @@ const remarkCaptionsCodeFix = () => (tree: HTMLRoot) => {
   })
 }
 
+/** Mermaid's classic look, with lines and labels in the site palette. */
+function mermaidTheme(theme: "default" | "dark", lineColor: string, textColor: string) {
+  return {
+    theme,
+    look: "classic" as const,
+    themeVariables: {
+      lineColor,
+      primaryTextColor: textColor,
+      nodeTextColor: textColor,
+      labelTextColor: textColor,
+    },
+  }
+}
+
 export type QuartzProcessor = Processor<Root, Root, HTMLRoot>
 export function createProcessor(ctx: BuildCtx): QuartzProcessor {
   const transformers = ctx.cfg.plugins.transformers
@@ -56,26 +70,8 @@ export function createProcessor(ctx: BuildCtx): QuartzProcessor {
       // Rehype plugins
       .use(rehypeMermaid, {
         strategy: "inline-svg",
-        mermaidConfig: {
-          theme: "default",
-          look: "classic" as const,
-          themeVariables: {
-            lineColor: midgroundLight,
-            primaryTextColor: foregroundLight,
-            nodeTextColor: foregroundLight,
-            labelTextColor: foregroundLight,
-          },
-        },
-        dark: {
-          theme: "dark",
-          look: "classic" as const,
-          themeVariables: {
-            lineColor: midgroundDark,
-            primaryTextColor: foregroundDark,
-            nodeTextColor: foregroundDark,
-            labelTextColor: foregroundDark,
-          },
-        },
+        mermaidConfig: mermaidTheme("default", midgroundLight, foregroundLight),
+        dark: mermaidTheme("dark", midgroundDark, foregroundDark),
       })
       // HTML plugins
       .use(
@@ -93,7 +89,6 @@ function* chunks<T>(arr: T[], n: number) {
 }
 
 function transpileWorkerScript() {
-  // transpile worker script
   const cacheFile = "./.quartz-cache/transpiled-worker.mjs"
   const fp = "./quartz/worker.ts"
   return esbuild.build({
@@ -108,13 +103,10 @@ function transpileWorkerScript() {
     sourcesContent: false,
     plugins: [
       {
+        // Workers only parse; styles and client scripts load as empty text.
         name: "css-and-scripts-as-text",
         setup(build) {
-          build.onLoad({ filter: /\.scss$/ }, () => ({
-            contents: "",
-            loader: "text",
-          }))
-          build.onLoad({ filter: /\.inline\.(?:ts|js)$/ }, () => ({
+          build.onLoad({ filter: /\.scss$|\.inline\.(?:ts|js)$/ }, () => ({
             contents: "",
             loader: "text",
           }))
@@ -133,22 +125,17 @@ export function createFileParser(ctx: BuildCtx, fps: FilePath[]) {
         const perf = new PerfTimer()
         const file = await read(fp)
 
-        // strip leading and trailing whitespace
         file.value = file.value.toString().trim()
-
-        // Text -> Text transforms
         for (const plugin of cfg.plugins.transformers.filter((p) => p.textTransform)) {
           file.value = plugin.textTransform?.(ctx, file.value.toString()) ?? file.value
         }
 
-        // base data properties that plugins may use
+        // Base data properties that plugins may use
         file.data.filePath = file.path as FilePath
         file.data.relativePath = path.posix.relative(argv.directory, file.path) as FilePath
         file.data.slug = slugifyFilePath(file.data.relativePath)
 
-        const ast = processor.parse(file)
-        const newAst = await processor.run(ast, file)
-        res.push([newAst, file])
+        res.push([await processor.run(processor.parse(file), file), file])
 
         if (argv.verbose) {
           console.log(`[process] ${fp} -> ${file.data.slug} (${perf.timeSince()})`)
@@ -164,22 +151,20 @@ export function createFileParser(ctx: BuildCtx, fps: FilePath[]) {
 
 const clamp = (num: number, min: number, max: number) =>
   Math.min(Math.max(Math.round(num), min), max)
+
 export async function parseMarkdown(ctx: BuildCtx, fps: FilePath[]): Promise<ProcessedContent[]> {
   const { argv } = ctx
   const perf = new PerfTimer()
   const log = createWinstonLogger("parse")
 
-  // Use smaller chunks to enable parallelization with worker threads
-  // With 155 files and CHUNK_SIZE=32, we get 4 workers processing in parallel
+  // Small chunks so several worker threads share the files.
   const CHUNK_SIZE = 32
-  const concurrency = ctx.argv.concurrency ?? clamp(fps.length / CHUNK_SIZE, 1, 4)
+  const concurrency = argv.concurrency ?? clamp(fps.length / CHUNK_SIZE, 1, 4)
 
   let res: ProcessedContent[]
   log.info(`Parsing input files using ${concurrency} threads`)
   if (concurrency === 1) {
-    const processor = createProcessor(ctx)
-    const parse = createFileParser(ctx, fps)
-    res = await parse(processor)
+    res = await createFileParser(ctx, fps)(createProcessor(ctx))
   } else {
     await transpileWorkerScript()
     const pool = workerpool.pool("./quartz/bootstrap-worker.mjs", {
@@ -189,10 +174,9 @@ export async function parseMarkdown(ctx: BuildCtx, fps: FilePath[]): Promise<Pro
     })
 
     try {
-      const childPromises: WorkerPromise<ProcessedContent[]>[] = []
-      for (const chunk of chunks(fps, CHUNK_SIZE)) {
-        childPromises.push(pool.exec("parseFiles", [argv, chunk, ctx.allSlugs]))
-      }
+      const childPromises: WorkerPromise<ProcessedContent[]>[] = [...chunks(fps, CHUNK_SIZE)].map(
+        (chunk) => pool.exec("parseFiles", [argv, chunk, ctx.allSlugs]),
+      )
 
       const results: ProcessedContent[][] = await WorkerPromise.all(childPromises).catch((err) => {
         const errString = err.toString().slice("Error:".length)

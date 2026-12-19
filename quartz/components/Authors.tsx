@@ -2,7 +2,7 @@ import React from "react"
 
 import type { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } from "./types"
 
-import { RenderPublicationInfo } from "./ContentMeta"
+import { renderPublicationInfo } from "./ContentMeta"
 
 /** Joins author names into a natural-language list (Oxford-comma style); defaults to "Alex Turner". */
 export function formatAuthors(authors: readonly string[]): string {
@@ -12,7 +12,8 @@ export function formatAuthors(authors: readonly string[]): string {
   return `${authors.slice(0, -1).join(", ")}, and ${authors.at(-1)}`
 }
 
-const Authors: QuartzComponent = ({ fileData, cfg }: QuartzComponentProps) => {
+/** "By <authors>" and the publication date, unless the page hides its metadata or authors. */
+const Authors: QuartzComponent = ({ fileData }: QuartzComponentProps) => {
   if (fileData.frontmatter?.hide_metadata || fileData.frontmatter?.hide_authors) {
     return null
   }
@@ -20,8 +21,7 @@ const Authors: QuartzComponent = ({ fileData, cfg }: QuartzComponentProps) => {
   const authorList = fileData.frontmatter?.authors ?? ["Alex Turner"]
   const authorsText = `By ${formatAuthors(authorList)}`
 
-  // Add the publication info
-  const publicationInfo = RenderPublicationInfo(cfg, fileData)
+  const publicationInfo = renderPublicationInfo(fileData)
 
   return (
     <div className="authors">

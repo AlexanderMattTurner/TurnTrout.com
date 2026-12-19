@@ -7,7 +7,7 @@ import { visit } from "unist-util-visit"
 
 import type { QuartzTransformerPlugin } from "../types"
 
-import { locale, NOWRAP_SPAN_CLASS } from "../../components/constants"
+import { HEADING_TAGS, locale, NOWRAP_SPAN_CLASS } from "../../components/constants"
 
 export const urlRegex = new RegExp(
   /(?<protocol>https?:\/\/)(?<domain>(?:[\da-z-]+\.)+)(?<path>[/?=\w.-]+(?:\([\w.\-,() ]*\))?)(?=\))/g,
@@ -22,11 +22,10 @@ const linkText = /\[(?<linkText>[^\]]+)\]/
 const linkURL = /\((?<linkURL>[^#].*?)\)/ // Ignore internal links, capture as little as possible
 export const mdLinkRegex = new RegExp(linkText.source + linkURL.source, "g")
 
-export const integerRegex = /\d{1,3}(?:,?\d{3})*/u
-export const numberRegex = new RegExp(`[-−]?${integerRegex.source}(?:\\.\\d+)?`, "u")
+const integerRegex = /\d{1,3}(?:,?\d{3})*/u
 
-// A fraction is a digit followed by a slash and another digit
 const ordinalSuffixes = /st|nd|rd|th/
+/** Matches an integer fraction ("3/4"), optionally ordinal ("1/4th"), outside dates, paths and 9/11. */
 export const fractionRegex = new RegExp(
   `(?<![\\w/.])(?!9/11)(?<numerator>${integerRegex.source})\\/(?<denominator>${integerRegex.source})(?<ordinal>${ordinalSuffixes.source})?(?![-−]?\\d)(?![\\w/])`,
   "g",
@@ -40,16 +39,38 @@ export interface ReplaceFnResult {
   originalText?: string
 }
 
+/** The nodes a single match is replaced with: optional text on either side of the replacement. */
+function replacementNodes(result: ReplaceFnResult, newNodeStyle: string): RootContent[] {
+  const { before, replacedMatch, after, originalText } = result
+  const nodes: RootContent[] = []
+  if (before) {
+    nodes.push({ type: "text", value: before })
+  }
+  if (Array.isArray(replacedMatch)) {
+    nodes.push(...replacedMatch)
+  } else if (typeof replacedMatch !== "string") {
+    nodes.push(replacedMatch)
+  } else if (replacedMatch) {
+    const props = originalText ? { "data-original-text": originalText } : {}
+    nodes.push(h(newNodeStyle, props, replacedMatch))
+  }
+  if (after) {
+    nodes.push({ type: "text", value: after })
+  }
+  return nodes
+}
+
 /**
- * Replaces text in a node based on a regex pattern and a replacement function.
+ * Replaces each non-empty match of a global regex in a text node, splicing the
+ * resulting nodes into the parent in place of the text node.
  *
  * @param node - The text node to process.
  * @param index - The index of the node in its parent's children array.
  * @param parent - The parent node containing the text node.
- * @param regex - The regular expression to match against the node's text.
- * @param replaceFn - A function that takes a regex match and returns an object with before, replacedMatch, and after properties.
- * @param ignorePredicate - An optional function that determines whether to ignore a node. Default is to never ignore.
- * @param newNodeStyle - The HTML tag name for the new node created for replacedMatch. Default is "span". "abbr.small-caps" yields e.g. <abbr class="small-caps">{content}</abbr>.
+ * @param regex - The global regular expression to match against the node's text.
+ * @param replaceFn - Maps a match to the text and nodes that replace it.
+ * @param ignorePredicate - Returns true for nodes to leave untouched. Default is to never ignore.
+ * @param newNodeStyle - The hastscript selector wrapping a string `replacedMatch`. "abbr.small-caps" yields e.g. <abbr class="small-caps">{content}</abbr>.
  */
 export const replaceRegex = (
   node: Text,
@@ -61,82 +82,30 @@ export const replaceRegex = (
   ignorePredicate: (node: Text, index: number, parent: Parent) => boolean = () => false,
   newNodeStyle = "span",
 ): void => {
-  // If the node should be ignored or has no value, return early
   // skipcq: JS-W1038
   if (ignorePredicate(node, index, parent) || !node?.value) {
     return
   }
 
-  const matches: RegExpExecArray[] = []
-  let lastMatchEnd = 0
-  let match: RegExpExecArray | null
-
-  // Find all non-overlapping matches in the node's text
-  regex.lastIndex = 0 // Reset regex state before first pass with exec()
-  while ((match = regex.exec(node.value)) !== null) {
-    // A zero-width match leaves lastIndex unchanged; nudge it forward so the
-    // loop terminates instead of spinning on the same empty match.
-    if (match[0].length === 0) {
-      regex.lastIndex++
-      continue
-    }
-    /* istanbul ignore next -- exec() always advances past previous match on global regex */
-    if (match.index >= lastMatchEnd) {
-      matches.push(match)
-      lastMatchEnd = match.index + match[0].length
-    }
-  }
-
-  // If no matches found or node has no value, return early
-  if (!matches?.length || !node.value) return
+  const text = node.value
+  regex.lastIndex = 0
+  const matches = [...text.matchAll(regex)].filter((match) => match[0].length > 0)
+  if (matches.length === 0) return
 
   const fragment: RootContent[] = []
   let lastIndex = 0
-
   for (const match of matches) {
-    const index = match.index
-    // Add any text before the match to the fragment
-    if (index > lastIndex) {
-      fragment.push({
-        type: "text",
-        value: node.value.substring(lastIndex, index),
-      })
+    if (match.index > lastIndex) {
+      fragment.push({ type: "text", value: text.substring(lastIndex, match.index) })
     }
-
-    const result = replaceFn(match)
-    const { before, replacedMatch, after } = result
-    if (before) {
-      fragment.push({ type: "text", value: before })
-    }
-    if (replacedMatch) {
-      if (Array.isArray(replacedMatch)) {
-        // For each element in the array, ensure it has text content
-        fragment.push(...replacedMatch)
-      } else if (typeof replacedMatch === "string") {
-        const props = result.originalText ? { "data-original-text": result.originalText } : {}
-        fragment.push(h(newNodeStyle, props, replacedMatch))
-      } else {
-        fragment.push(replacedMatch)
-      }
-    }
-    if (after) {
-      fragment.push({ type: "text", value: after })
-    }
-
-    // Update lastIndex to the end of the match
-    lastIndex = index + match[0].length
+    fragment.push(...replacementNodes(replaceFn(match), newNodeStyle))
+    lastIndex = match.index + match[0].length
+  }
+  if (lastIndex < text.length) {
+    fragment.push({ type: "text", value: text.substring(lastIndex) })
   }
 
-  // Add any remaining text after the last match
-  if (lastIndex < node.value?.length) {
-    fragment.push({ type: "text", value: node.value.substring(lastIndex) })
-  }
-
-  // Replace the original text node with the new nodes in the parent's children array
-  /* istanbul ignore next -- parent always has children and index is always a number */
-  if (parent.children && typeof index === "number") {
-    parent.children.splice(index, 1, ...(fragment as RootContent[]))
-  }
+  parent.children.splice(index, 1, ...fragment)
 }
 
 /**
@@ -175,12 +144,13 @@ export function looksLikeWorkTitle(text: string): boolean {
 }
 
 /**
- * Checks if node has no previous sibling or previous sibling ends with period + with optional whitespace.
+ * True when the child at `index` opens a sentence: it has no previous sibling,
+ * or the previous sibling is text ending in a period (plus optional whitespace).
  */
 export function shouldCapitalizeNodeText(index: number, parent: Parent): boolean {
   if (index <= 0) return true
 
-  const prev = parent?.children[index - 1]
+  const prev = parent.children[index - 1]
   // istanbul ignore if
   if (!prev) return true
 
@@ -195,53 +165,34 @@ export function shouldCapitalizeNodeText(index: number, parent: Parent): boolean
  * index in the parent's children array, with proper handling of <br> elements.
  */
 export function gatherTextBeforeIndex(parent: Parent, upToIndex: number): string {
-  // Create a temporary parent with just the nodes up to our index
-  const tempParent = {
-    ...parent,
-    children: parent.children.slice(0, upToIndex).map((node) => {
-      // Convert <br> elements to newline text nodes
-      if (node.type === "element" && (node as Element).tagName === "br") {
-        return { type: "text", value: "\n" }
-      }
-      return node
-    }),
-  }
-
-  return toString(tempParent as Root)
+  const children = parent.children.slice(0, upToIndex).map((node) => {
+    const isBreak = node.type === "element" && (node as Element).tagName === "br"
+    return isBreak ? { type: "text", value: "\n" } : node
+  })
+  return toString({ ...parent, children } as Root)
 }
 
-/**
- * Interface for elements that may have a parent reference
- */
+/** An element carrying a parent pointer. */
 export interface ElementMaybeWithParent extends Element {
   parent: ElementMaybeWithParent | null
 }
 
-/**
- * Check if a node or any of its ancestors satisfies the given predicate.
- *
- * @param node - The node to check
- * @param ancestorPredicate - Function to test each node/ancestor
- * @param ancestors - Array of ancestor nodes from visitParents
- * @returns true if the node or any ancestor satisfies the predicate
- */
+/** True when `node` or any of its `ancestors` (from visitParents) satisfies the predicate. */
 export function hasAncestor(
   node: Element,
   ancestorPredicate: (ancestor: Element) => boolean,
   ancestors: Parent[],
 ): boolean {
-  // Check the node itself first
-  if (ancestorPredicate(node)) return true
-
-  // Check all ancestors
-  return ancestors.some((ancestor) => ancestorPredicate(ancestor as Element))
+  return (
+    ancestorPredicate(node) || ancestors.some((ancestor) => ancestorPredicate(ancestor as Element))
+  )
 }
 
 /**
  * Maximum characters to splice from the end of a text node when wrapping
  * an inline icon (favicon, back arrow, etc.) in a nowrap span.
  */
-export const maxCharsToRead = 4
+const maxCharsToRead = 4
 
 /**
  * The single constructor for the site's nowrap span: `white-space: nowrap` on
@@ -288,6 +239,12 @@ export function spliceAndWrapLastChars(
   return createNowrapSpan([{ type: "text", value: lastChars }, elementToWrap])
 }
 
+/** A character offset within a text node and the class of the span that wraps it. */
+export interface CharSpan {
+  readonly offset: number
+  readonly className: string
+}
+
 /**
  * Lift the characters at `offsets` out of `textNode` (a child of `parent`),
  * each into its own `<span class={className}>`, splitting the surrounding text
@@ -297,11 +254,6 @@ export function spliceAndWrapLastChars(
  * `offsets` must be ascending and in range; an empty list or a detached node is
  * a no-op.
  */
-export interface CharSpan {
-  readonly offset: number
-  readonly className: string
-}
-
 export function wrapCharsInSpan(parent: Parent, textNode: Text, spans: readonly CharSpan[]): void {
   const nodeIndex = parent.children.indexOf(textNode)
   if (nodeIndex === -1 || spans.length === 0) return
@@ -327,107 +279,84 @@ export function wrapCharsInSpan(parent: Parent, textNode: Text, spans: readonly 
   parent.children.splice(nodeIndex, 1, ...replacement)
 }
 
-// Does node have a class that includes the given className?
-export function hasClass(node: Element, className: string): boolean {
-  // Check both className and class properties (hastscript uses class)
-  const classProp = node.properties?.className || node.properties?.class
-  if (typeof classProp === "string") {
-    return classProp.split(/\s+/).includes(className)
-  }
-  if (Array.isArray(classProp)) {
-    return classProp.includes(className)
-  }
-  return false
+/** The class names in a `className`/`class` property value, or undefined when it holds none. */
+function classList(value: unknown): string[] | undefined {
+  if (typeof value === "string") return value.split(/\s+/)
+  if (Array.isArray(value)) return value.map(String)
+  return undefined
 }
 
-// Append a class to a node, preserving any existing classes and their shape
-// (string-form className stays a string; array stays an array; absent becomes
-// an array). No-op when the class is already present.
+/** True when `node` carries `className` in either its `className` or `class` property. */
+export function hasClass(node: Element, className: string): boolean {
+  const classes = classList(node.properties?.className || node.properties?.class)
+  return classes?.includes(className) ?? false
+}
+
+/** Appends a class, keeping a string `className` a string and making an absent one an array. */
 export function addClass(node: Element, className: string): void {
   const existing = node.properties?.className
+  const list = classList(existing) ?? []
   if (typeof existing === "string") {
-    if (existing.split(/\s+/).filter(Boolean).includes(className)) return
+    if (list.filter(Boolean).includes(className)) return
     node.properties = { ...node.properties, className: `${existing} ${className}` }
     return
   }
-  const list = Array.isArray(existing) ? existing.map(String) : []
   if (!list.includes(className)) list.push(className)
   node.properties = { ...node.properties, className: list }
 }
 
-// Remove a class from a node, preserving the shape of any remaining classes
-// (string-form stays a string; array stays an array). Handles both the
-// `className` and `class` property forms that `hasClass` honors, so a class
-// found by `hasClass` is always strippable. No-op when the class is absent.
+/** Removes a class from both `className` and `class`, keeping each value's string or array shape. */
 export function removeClass(node: Element, className: string): void {
   for (const key of ["className", "class"] as const) {
     const existing = node.properties?.[key]
-    const kept =
-      typeof existing === "string"
-        ? existing
-            .split(/\s+/)
-            .filter(Boolean)
-            .filter((c) => c !== className)
-        : Array.isArray(existing)
-          ? existing.map(String).filter((c) => c !== className)
-          : undefined
-    if (kept === undefined) continue
+    const list = classList(existing)
+    if (list === undefined) continue
 
+    const isString = typeof existing === "string"
+    const kept = (isString ? list.filter(Boolean) : list).filter((c) => c !== className)
     const next = { ...node.properties }
     if (kept.length === 0) {
       // skipcq: JS-0320 -- key is one of the literal "className"/"class" tuple values above, not attacker-controlled
       delete next[key]
     } else {
-      next[key] = typeof existing === "string" ? kept.join(" ") : kept
+      next[key] = isString ? kept.join(" ") : kept
     }
     node.properties = next
   }
 }
 
-/**
- * Type guard to check if a node is a Text node.
- * @param node - The node to check
- * @returns True if the node is a Text node
- */
+/** True for a text node. */
 export function isTextNode(node: ElementContent): node is Text {
   return node.type === "text"
 }
 
-/**
- * Type guard to check if a node is an Element node.
- * @param node - The node to check
- * @returns True if the node is an Element node
- */
+/** True for an element node. */
 export function isElementNode(node: ElementContent): node is Element {
   return node.type === "element"
 }
 
-/**
- * Check if an element is a code element.
- * @param node - The element to check
- * @returns True if the element's tagName is "code"
- */
+/** True when the element is an `h1`–`h6` heading. */
+export function isHeading(node: Element): boolean {
+  return HEADING_TAGS.has(node.tagName)
+}
+
+/** True for a `<code>` element. */
 export function isCode(node: Element): boolean {
   return node.tagName === "code"
 }
 
-/**
- * Phrasing-content (inline) wrapper tags. Transforms treat these as inline
- * context: tagSmallcaps ascends through them when deciding sentence-initial
- * capitalization, and inlineCodeSpacing ascends out of them to find the
- * character preceding inline code.
- *
- * `<abbr>` is intentionally excluded: tagSmallcaps emits `<abbr class="small-caps">`
- * as its own output and skips text inside `<abbr>`, so it is a processing
- * terminal rather than a passthrough wrapper.
- *
- * `favicons.ts` keeps its own `tagsToZoomInto` instead: favicon placement
- * descends into `<code>` and excludes `<a>` (links are handled separately), so
- * its membership intentionally differs.
- */
-// Tags rendered in the italic face, whose glyphs lean rightward.
+/** Tags rendered in the italic face, whose glyphs lean rightward. */
 export const ITALIC_TAGS: ReadonlySet<string> = new Set(["em", "i"])
 
+/**
+ * Phrasing-content (inline) wrapper tags: tagSmallcaps ascends through them to
+ * decide sentence-initial capitalization, and inlineCodeSpacing ascends out of
+ * them to find the character preceding inline code.
+ *
+ * `<abbr>` is excluded because tagSmallcaps emits it and skips its text.
+ * `favicons.ts` keeps its own `tagsToZoomInto`: it descends into `<code>` and
+ * excludes `<a>`.
+ */
 export const INLINE_PASSTHROUGH_TAGS: ReadonlySet<string> = new Set([
   "a",
   "b",
@@ -447,19 +376,10 @@ export const INLINE_PASSTHROUGH_TAGS: ReadonlySet<string> = new Set([
 ])
 
 /**
- * Factory function to create a Quartz transformer plugin that visits all elements in the HTML AST.
- * Reduces boilerplate for simple transformer plugins that just need to visit and modify elements.
+ * Creates a Quartz transformer plugin that runs `visitor` on every element of the HTML AST.
  *
- * @param name - The name of the plugin (e.g., "customSpoiler")
- * @param visitor - A function that processes each element node in the tree
- * @returns A QuartzTransformerPlugin that applies the visitor to all elements
- *
- * @example
- * export const MyPlugin = createElementVisitorPlugin("MyPlugin", (node, index, parent) => {
- *   if (node.tagName === "p") {
- *     // Modify paragraph elements
- *   }
- * })
+ * @param name - The plugin's name (e.g., "customSpoiler")
+ * @param visitor - Processes each element node in the tree
  */
 export function createElementVisitorPlugin(
   name: string,

@@ -36,14 +36,7 @@ from scripts import utils as script_utils  # noqa: E402
 
 console = Console()
 
-
-# Compute git root once at module load time
-_GIT_ROOT = Path(
-    subprocess.check_output(
-        [shutil.which("git") or "git", "rev-parse", "--show-toplevel"],
-        text=True,
-    ).strip()
-)
+_GIT_ROOT = script_utils.get_git_root()
 
 # Store state in git root instead of /tmp so it persists across reboots
 STATE_DIR = _GIT_ROOT / ".quartz_checks"
@@ -72,36 +65,31 @@ def get_last_step(
         The name of the last successful step, or None if no state exists
         or validation fails.
     """
-    # Create stderr console for error messages
-    err_console = Console(stderr=True)
-
     if not STATE_FILE_PATH.exists():
         return None
 
+    err_console = Console(stderr=True)
     try:
         with open(STATE_FILE_PATH, encoding="utf-8") as f:
             state = json.load(f)
-
-        last_step = state.get("last_successful_step")
-        if last_step is None:
-            error_msg = f"No 'last_successful_step' key in {STATE_FILE_PATH}"
-            err_console.print(error_msg)
-            return None
-
-        if available_steps is not None and last_step not in available_steps:
-            err_console.print(
-                f"Last successful step '{last_step}' not in available steps"
-            )
-            return None
-
-        return last_step
     except json.JSONDecodeError:
         err_console.print(f"Error parsing JSON in {STATE_FILE_PATH}")
-    return None
+        return None
+
+    last_step = state.get("last_successful_step")
+    if last_step is None:
+        err_console.print(f"No 'last_successful_step' key in {STATE_FILE_PATH}")
+        return None
+    if available_steps is not None and last_step not in available_steps:
+        err_console.print(
+            f"Last successful step '{last_step}' not in available steps"
+        )
+        return None
+    return last_step
 
 
-# pylint: disable=missing-function-docstring
 def reset_saved_progress() -> None:
+    """Delete the saved resume point."""
     print("Clearing state")
     if STATE_FILE_PATH.exists():
         STATE_FILE_PATH.unlink()
@@ -132,6 +120,15 @@ class CheckStep:  # pylint: disable=too-many-instance-attributes
     """
 
 
+@dataclass(slots=True, frozen=True)
+class CommandResult:
+    """Result of running a check command."""
+
+    success: bool
+    stdout: str
+    stderr: str
+
+
 class CheckFailedError(Exception):
     """Raised when a check step fails during pre-push validation."""
 
@@ -142,174 +139,6 @@ class CheckFailedError(Exception):
         self.stdout = stdout
         self.stderr = stderr
         super().__init__(f"Check failed: {step_name}")
-
-
-def _group_consecutive(steps: Sequence[CheckStep]) -> list[list[CheckStep]]:
-    """
-    Group consecutive steps that share the same non-None parallel_group.
-
-    Steps with parallel_group=None each become a singleton group. Used by
-    run_checks to dispatch read-only verification batches concurrently while
-    keeping autofixers strictly sequential.
-    """
-    groups: list[list[CheckStep]] = []
-    for step in steps:
-        if (
-            step.parallel_group is not None
-            and groups
-            and groups[-1][-1].parallel_group == step.parallel_group
-        ):
-            groups[-1].append(step)
-        else:
-            groups.append([step])
-    return groups
-
-
-def _print_failure(step_name: str, result: "CommandResult") -> None:
-    """Render a failed step's stdout/stderr to the console."""
-    console.print(f"[red]✗[/red] {step_name}")
-    console.print("\n[bold red]Error output:[/bold red]")
-    if result.stdout:
-        console.print("[yellow]stdout:[/yellow]")
-        console.print(result.stdout, markup=False, highlight=False)
-    if result.stderr:
-        console.print("[yellow]stderr:[/yellow]")
-        console.print(result.stderr, markup=False, highlight=False)
-
-
-def _execute_step(
-    step: CheckStep, progress: Progress
-) -> "CommandResult | None":
-    """
-    Run one CheckStep.
-
-    Returns None if skipped (missing required tool).
-    """
-    if step.requires and not shutil.which(step.requires):
-        console.print(
-            f"[yellow]⚠ Skipping {step.name}: "
-            f"{step.requires} not installed[/yellow]"
-        )
-        return None
-
-    name_task = progress.add_task(f"[cyan]{step.name}...", total=None)
-    output_task = progress.add_task("", total=None, visible=False)
-    try:
-        return run_command(step, progress, output_task)
-    finally:
-        progress.remove_task(name_task)
-        progress.remove_task(output_task)
-
-
-def _run_parallel_group(
-    group: Sequence[CheckStep],
-    progress: Progress,
-    auto_commit: bool,
-    continue_on_failure: bool,
-) -> None:
-    """
-    Run a group of read-only check steps concurrently.
-
-    Failures are collected so that all steps complete before raising. The first
-    failure is re-raised after the group finishes (or all are logged if
-    continue_on_failure is set).
-    """
-    console.log(
-        f"[cyan]Running {len(group)} checks in parallel: "
-        f"{', '.join(s.name for s in group)}[/cyan]"
-    )
-    results: dict[str, CommandResult | None] = {}
-    with ThreadPoolExecutor(max_workers=len(group)) as pool:
-        futures = {
-            pool.submit(_execute_step, step, progress): step for step in group
-        }
-        for future in as_completed(futures):
-            step = futures[future]
-            results[step.name] = future.result()
-
-    first_failure: tuple[str, CommandResult] | None = None
-    for step in group:
-        result = results[step.name]
-        if result is None:
-            continue  # Skipped (missing requires).
-        if result.success:
-            console.log(f"[green]✓[/green] {step.name}")
-            if auto_commit:
-                commit_step_changes(_GIT_ROOT, step.name)
-        else:
-            _print_failure(step.name, result)
-            if first_failure is None:
-                first_failure = (step.name, result)
-
-    # Advance resume state unless a failure is about to halt the run; a halted
-    # group must re-run in full on --resume rather than be skipped.
-    if first_failure is None or continue_on_failure:
-        save_state(group[-1].name)
-
-    if first_failure is not None and not continue_on_failure:
-        name, result = first_failure
-        raise CheckFailedError(name, result.stdout, result.stderr)
-
-
-def run_checks(
-    steps: Sequence[CheckStep],
-    resume: bool = False,
-    auto_commit: bool = True,
-    continue_on_failure: bool = False,
-) -> None:
-    """
-    Run a sequence of check steps and handle their output.
-
-    Args:
-        steps: Sequence of check steps to run
-        resume: Whether to resume from last successful step
-        auto_commit: Whether to commit any changes a step made after it
-            succeeds. Disable from CI contexts that batch their own commit.
-        continue_on_failure: If true, log a step failure and keep going
-            instead of raising. CI autofix passes this so one unfixable
-            ruff issue doesn't block Prettier/Stylelint fixes from landing.
-    """
-    step_names = [step.name for step in steps]
-    last_step = get_last_step(step_names if resume else None)
-    should_skip = bool(resume and last_step)
-
-    with Progress(
-        SpinnerColumn(),
-        TextColumn(" {task.description}"),
-        console=console,
-        expand=True,
-    ) as progress:
-        for group in _group_consecutive(steps):
-            if should_skip:
-                for step in group:
-                    console.log(f"[grey]Skipping step: {step.name}[/grey]")
-                    if step.name == last_step:
-                        should_skip = False
-                continue
-
-            if len(group) > 1:
-                _run_parallel_group(
-                    group, progress, auto_commit, continue_on_failure
-                )
-                continue
-
-            step = group[0]
-            result = _execute_step(step, progress)
-            if result is None:
-                continue
-
-            if not result.success:
-                _print_failure(step.name, result)
-                if continue_on_failure:
-                    console.log(
-                        f"[yellow]continuing past failure in {step.name}[/yellow]"
-                    )
-                    continue
-                raise CheckFailedError(step.name, result.stdout, result.stderr)
-            console.log(f"[green]✓[/green] {step.name}")
-            if auto_commit:
-                commit_step_changes(_GIT_ROOT, step.name)
-            save_state(step.name)
 
 
 def stream_reader(
@@ -339,15 +168,6 @@ def stream_reader(
         )
 
 
-@dataclass(slots=True, frozen=True)
-class CommandResult:
-    """Result of running a check command."""
-
-    success: bool
-    stdout: str
-    stderr: str
-
-
 def run_interactive_command(
     step: CheckStep, progress: Progress, task_id: TaskID
 ) -> CommandResult:
@@ -359,14 +179,11 @@ def run_interactive_command(
         progress: Progress bar instance
         task_id: Task ID for updating progress
     """
-    # Hide progress display during interactive process
     progress.update(task_id, visible=False)
     cmd = " ".join(step.command) if step.shell else step.command
-    # skipcq: BAN-B602
     subprocess.run(
         cmd,
-        # skipcq: BAN-B602 (a local command, assume safe)
-        shell=step.shell,
+        shell=step.shell,  # skipcq: BAN-B602 (a local command, assume safe)
         cwd=step.cwd,
         check=True,
     )
@@ -424,57 +241,11 @@ def run_non_interactive_command(
 
     progress.update(task_id, visible=False)
 
-    stdout = "".join(stdout_lines)
-    stderr = "".join(stderr_lines)
-
-    return CommandResult(success=return_code == 0, stdout=stdout, stderr=stderr)
-
-
-def commit_step_changes(git_root_path: Path, step_name: str) -> None:
-    """Commit any changes made by a step."""
-    # Check if there are any changes
-    git_path = shutil.which("git") or "git"
-    result = subprocess.run(
-        [git_path, "diff", "--name-only"],
-        cwd=git_root_path,
-        capture_output=True,
-        text=True,
-        check=True,
+    return CommandResult(
+        success=return_code == 0,
+        stdout="".join(stdout_lines),
+        stderr="".join(stderr_lines),
     )
-
-    changed_files = result.stdout.strip().split("\n")
-    filtered_changed_files = [f for f in changed_files if f]
-    if not filtered_changed_files:
-        return
-
-    subprocess.run(
-        [git_path, "add"] + filtered_changed_files,
-        cwd=git_root_path,
-        check=True,
-        capture_output=True,
-    )
-
-    # Verify there are staged changes before attempting to commit
-    staged_result = subprocess.run(
-        [git_path, "diff", "--cached", "--name-only"],
-        cwd=git_root_path,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-
-    if not staged_result.stdout.strip():
-        # No staged changes, nothing to commit
-        return
-
-    commit_message = f"chore: apply {step_name.lower()} fixes"
-    subprocess.run(
-        [git_path, "commit", "-m", commit_message],
-        cwd=git_root_path,
-        check=True,
-        capture_output=True,
-    )
-    console.log(f"[green]Committed {step_name.lower()} fixes[/green]")
 
 
 def run_command(
@@ -492,219 +263,423 @@ def run_command(
             return run_interactive_command(step, progress, task_id)
         return run_non_interactive_command(step, progress, task_id)
     except subprocess.CalledProcessError as e:
-        stdout = getattr(e, "stdout", "") or ""
-        stderr = getattr(e, "stderr", "") or ""
-        if not stderr:
-            stderr = f"Command failed with exit code {e.returncode}"
-        return CommandResult(success=False, stdout=stdout, stderr=stderr)
+        stderr = e.stderr or f"Command failed with exit code {e.returncode}"
+        return CommandResult(
+            success=False, stdout=e.stdout or "", stderr=stderr
+        )
+
+
+def commit_step_changes(git_root_path: Path, step_name: str) -> None:
+    """Commit any changes made by a step."""
+    git_path = shutil.which("git") or "git"
+    result = subprocess.run(
+        [git_path, "diff", "--name-only"],
+        cwd=git_root_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    changed_files = [f for f in result.stdout.splitlines() if f]
+    if not changed_files:
+        return
+
+    subprocess.run(
+        [git_path, "add", *changed_files],
+        cwd=git_root_path,
+        check=True,
+        capture_output=True,
+    )
+
+    staged_result = subprocess.run(
+        [git_path, "diff", "--cached", "--name-only"],
+        cwd=git_root_path,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+
+    if not staged_result.stdout.strip():
+        return
+
+    commit_message = f"chore: apply {step_name.lower()} fixes"
+    subprocess.run(
+        [git_path, "commit", "-m", commit_message],
+        cwd=git_root_path,
+        check=True,
+        capture_output=True,
+    )
+    console.log(f"[green]Committed {step_name.lower()} fixes[/green]")
+
+
+def _group_consecutive(steps: Sequence[CheckStep]) -> list[list[CheckStep]]:
+    """
+    Group consecutive steps that share the same non-None parallel_group.
+
+    Steps with parallel_group=None each become a singleton group. Used by
+    run_checks to dispatch read-only verification batches concurrently while
+    keeping autofixers strictly sequential.
+    """
+    groups: list[list[CheckStep]] = []
+    for step in steps:
+        if (
+            step.parallel_group is not None
+            and groups
+            and groups[-1][-1].parallel_group == step.parallel_group
+        ):
+            groups[-1].append(step)
+        else:
+            groups.append([step])
+    return groups
+
+
+def _print_failure(step_name: str, result: CommandResult) -> None:
+    """Render a failed step's stdout/stderr to the console."""
+    console.print(f"[red]✗[/red] {step_name}")
+    console.print("\n[bold red]Error output:[/bold red]")
+    if result.stdout:
+        console.print("[yellow]stdout:[/yellow]")
+        console.print(result.stdout, markup=False, highlight=False)
+    if result.stderr:
+        console.print("[yellow]stderr:[/yellow]")
+        console.print(result.stderr, markup=False, highlight=False)
+
+
+def _execute_step(step: CheckStep, progress: Progress) -> CommandResult | None:
+    """
+    Run one CheckStep.
+
+    Returns None if skipped (missing required tool).
+    """
+    if step.requires and not shutil.which(step.requires):
+        console.print(
+            f"[yellow]⚠ Skipping {step.name}: "
+            f"{step.requires} not installed[/yellow]"
+        )
+        return None
+
+    name_task = progress.add_task(f"[cyan]{step.name}...", total=None)
+    output_task = progress.add_task("", total=None, visible=False)
+    try:
+        return run_command(step, progress, output_task)
+    finally:
+        progress.remove_task(name_task)
+        progress.remove_task(output_task)
+
+
+def _record_success(step_name: str, auto_commit: bool) -> None:
+    """Log a passing step and commit whatever it changed."""
+    console.log(f"[green]✓[/green] {step_name}")
+    if auto_commit:
+        commit_step_changes(_GIT_ROOT, step_name)
+
+
+def _execute_group(
+    group: Sequence[CheckStep], progress: Progress
+) -> dict[str, CommandResult | None]:
+    """Run every step of ``group`` concurrently, keyed by step name."""
+    results: dict[str, CommandResult | None] = {}
+    with ThreadPoolExecutor(max_workers=len(group)) as pool:
+        futures = {
+            pool.submit(_execute_step, step, progress): step for step in group
+        }
+        for future in as_completed(futures):
+            results[futures[future].name] = future.result()
+    return results
+
+
+def _report_group(
+    group: Sequence[CheckStep],
+    results: dict[str, CommandResult | None],
+    auto_commit: bool,
+) -> tuple[str, CommandResult] | None:
+    """Log each step's outcome in order; return the first failure, if any."""
+    first_failure: tuple[str, CommandResult] | None = None
+    for step in group:
+        result = results[step.name]
+        if result is None:
+            continue  # Skipped (missing requires).
+        if result.success:
+            _record_success(step.name, auto_commit)
+            continue
+        _print_failure(step.name, result)
+        if first_failure is None:
+            first_failure = (step.name, result)
+    return first_failure
+
+
+def _run_parallel_group(
+    group: Sequence[CheckStep],
+    progress: Progress,
+    auto_commit: bool,
+    continue_on_failure: bool,
+) -> None:
+    """
+    Run a group of read-only check steps concurrently.
+
+    Failures are collected so that all steps complete before raising. The first
+    failure is re-raised after the group finishes (or all are logged if
+    continue_on_failure is set).
+    """
+    console.log(
+        f"[cyan]Running {len(group)} checks in parallel: "
+        f"{', '.join(s.name for s in group)}[/cyan]"
+    )
+    results = _execute_group(group, progress)
+    first_failure = _report_group(group, results, auto_commit)
+
+    # A halted group must re-run in full on --resume, so state only advances
+    # when no failure is about to halt the run.
+    if first_failure is None or continue_on_failure:
+        save_state(group[-1].name)
+
+    if first_failure is not None and not continue_on_failure:
+        name, result = first_failure
+        raise CheckFailedError(name, result.stdout, result.stderr)
+
+
+def run_checks(
+    steps: Sequence[CheckStep],
+    resume: bool = False,
+    auto_commit: bool = True,
+    continue_on_failure: bool = False,
+) -> None:
+    """
+    Run a sequence of check steps and handle their output.
+
+    Args:
+        steps: Sequence of check steps to run
+        resume: Whether to resume from last successful step
+        auto_commit: Whether to commit any changes a step made after it
+            succeeds. Disable from CI contexts that batch their own commit.
+        continue_on_failure: If true, log a step failure and keep going
+            instead of raising. CI autofix passes this so one unfixable
+            ruff issue doesn't block Prettier/Stylelint fixes from landing.
+    """
+    step_names = [step.name for step in steps]
+    last_step = get_last_step(step_names) if resume else None
+    groups = _group_consecutive(steps)
+    if last_step is not None:
+        groups = _groups_after(groups, last_step)
+
+    with Progress(
+        SpinnerColumn(),
+        TextColumn(" {task.description}"),
+        console=console,
+        expand=True,
+    ) as progress:
+        for group in groups:
+            if len(group) > 1:
+                _run_parallel_group(
+                    group, progress, auto_commit, continue_on_failure
+                )
+            else:
+                _run_sequential_step(
+                    group[0], progress, auto_commit, continue_on_failure
+                )
+
+
+def _groups_after(
+    groups: Sequence[Sequence[CheckStep]], last_step: str
+) -> Sequence[Sequence[CheckStep]]:
+    """Log and drop every group up to and including the one holding
+    `last_step`."""
+    resume_index = next(
+        index
+        for index, group in enumerate(groups)
+        if any(step.name == last_step for step in group)
+    )
+    for group in groups[: resume_index + 1]:
+        for step in group:
+            console.log(f"[grey]Skipping step: {step.name}[/grey]")
+    return groups[resume_index + 1 :]
+
+
+def _run_sequential_step(
+    step: CheckStep,
+    progress: Progress,
+    auto_commit: bool,
+    continue_on_failure: bool,
+) -> None:
+    """Run one step, recording success or reporting (and maybe raising on)
+    failure."""
+    result = _execute_step(step, progress)
+    if result is None:
+        return
+
+    if result.success:
+        _record_success(step.name, auto_commit)
+        save_state(step.name)
+        return
+
+    _print_failure(step.name, result)
+    if not continue_on_failure:
+        raise CheckFailedError(step.name, result.stdout, result.stderr)
+    console.log(f"[yellow]continuing past failure in {step.name}[/yellow]")
+
+
+def _pnpm_exec(*args: str) -> list[str]:
+    """Build a `pnpm exec` command line."""
+    return ["pnpm", "exec", *args]
+
+
+def _uv_python(*args: str) -> list[str]:
+    """Build a `uv run python` command line."""
+    return ["uv", "run", "python", *args]
+
+
+def _python_files_under(*dirs: str) -> list[str]:
+    """List every .py file under the given directories, recursively."""
+    return [
+        path
+        for directory in dirs
+        for path in glob.glob(f"{directory}/**/*.py", recursive=True)
+    ]
 
 
 def get_formatter_steps(git_root_path: Path) -> list[CheckStep]:
     """
     Return deterministic autofixers shared by the pre-push hook and CI.
 
-    These are the single source of truth for "things the linter should
-    fix automatically" and are invoked unchanged both by the local
-    pre-push flow and by `.github/workflows/lint-and-validate.yaml`'s
-    autofix job (via `--autofix-only`). Keep them idempotent and safe
-    to run on a clean tree — running twice must be a no-op.
+    The CI autofix job in `.github/workflows/lint-and-validate.yaml` runs these
+    unchanged via `--autofix-only`. Keep them idempotent: running twice must be
+    a no-op.
 
-    Args:
-        git_root_path: Path to the git repository root.
+    Linters run before formatters so Prettier gets the final pass.
     """
-    prettier_args = [
-        "pnpm",
-        "exec",
+    root = str(git_root_path)
+    config = f"{root}/config"
+    prettier = _pnpm_exec(
         "prettier",
         "--write",
         "--config",
-        f"{git_root_path}/config/prettier/.prettierrc",
+        f"{config}/prettier/.prettierrc",
         "--ignore-path",
-        f"{git_root_path}/config/prettier/.prettierignore",
-    ]
+        f"{config}/prettier/.prettierignore",
+    )
     ruff = ["uvx", "ruff@0.15.8"]
-    py_targets = [
-        str(git_root_path / "scripts"),
-        str(git_root_path / ".github" / "scripts"),
-    ]
-    return [
-        CheckStep(
-            name="Linting Python",
-            command=[*ruff, "check", "--fix", *py_targets],
-            parallel_group="autofix-lint",
-        ),
-        CheckStep(
-            name="Linting TypeScript",
-            command=[
-                "pnpm",
-                "exec",
+    py_dirs = [f"{root}/scripts", f"{root}/.github/scripts"]
+
+    lint_steps = [
+        ("Linting Python", [*ruff, "check", "--fix", *py_dirs]),
+        (
+            "Linting TypeScript",
+            _pnpm_exec(
                 "eslint",
                 "--fix",
-                str(git_root_path),
+                root,
                 "--config",
-                f"{git_root_path}/config/javascript/eslint.config.js",
-            ],
-            parallel_group="autofix-lint",
+                f"{config}/javascript/eslint.config.js",
+            ),
         ),
-        CheckStep(
-            name="Cleaning up SCSS",
-            command=[
-                "pnpm",
-                "exec",
+        (
+            "Cleaning up SCSS",
+            _pnpm_exec(
                 "stylelint",
                 "--config",
-                f"{git_root_path}/config/stylelint/.stylelintrc.json",
+                f"{config}/stylelint/.stylelintrc.json",
                 "--fix",
-                f"{git_root_path}/quartz/**/*.scss",
-            ],
-            parallel_group="autofix-lint",
+                f"{root}/quartz/**/*.scss",
+            ),
         ),
-        CheckStep(
-            name="Formatting Python",
-            command=[*ruff, "format", *py_targets],
-            parallel_group="autofix-format",
-        ),
-        CheckStep(
-            name="Formatting Python docstrings",
-            command=[
-                "uv",
-                "run",
-                "python",
+    ]
+    format_steps = [
+        ("Formatting Python", [*ruff, "format", *py_dirs]),
+        (
+            "Formatting Python docstrings",
+            _uv_python(
                 "-m",
                 "docformatter",
                 "--in-place",
-                *glob.glob(f"{git_root_path}/scripts/**/*.py", recursive=True),
-                *glob.glob(
-                    f"{git_root_path}/.github/scripts/**/*.py", recursive=True
-                ),
+                *_python_files_under(*py_dirs),
                 "--config",
-                f"{git_root_path}/config/python/pyproject.toml",
-            ],
-            parallel_group="autofix-format",
+                f"{config}/python/pyproject.toml",
+            ),
         ),
-        CheckStep(
-            name="Formatting SCSS",
-            command=[*prettier_args, f"{git_root_path}/quartz/**/*.scss"],
-            parallel_group="autofix-format",
+        ("Formatting SCSS", [*prettier, f"{root}/quartz/**/*.scss"]),
+        (
+            "Formatting TypeScript",
+            [*prettier, f"{root}/quartz/**/*.{{js,jsx,ts,tsx}}"],
         ),
-        CheckStep(
-            name="Formatting TypeScript",
-            command=[
-                *prettier_args,
-                f"{git_root_path}/quartz/**/*.{{js,jsx,ts,tsx}}",
-            ],
-            parallel_group="autofix-format",
+        (
+            "Formatting markdown",
+            [*prettier, f"{root}/{script_utils.CONTENT_DIR_NAME}/**/*.md"],
         ),
-        CheckStep(
-            name="Formatting markdown",
-            command=[
-                *prettier_args,
-                f"{git_root_path}/{script_utils.CONTENT_DIR_NAME}/**/*.md",
-            ],
-            parallel_group="autofix-format",
+        ("Formatting JSON", [*prettier, f"{root}/**/*.json"]),
+    ]
+    return [
+        *(
+            CheckStep(name, command, parallel_group="autofix-lint")
+            for name, command in lint_steps
         ),
-        CheckStep(
-            name="Formatting JSON",
-            command=[*prettier_args, f"{git_root_path}/**/*.json"],
-            parallel_group="autofix-format",
+        *(
+            CheckStep(name, command, parallel_group="autofix-format")
+            for name, command in format_steps
         ),
     ]
 
 
 def get_check_steps(git_root_path: Path) -> list[CheckStep]:
     """
-    Get the pre-push check steps to run locally.
+    Return every pre-push step, in order.
 
-    Includes shared autofixers from `get_formatter_steps` plus a parallel
-    "verify" group of read-only checks (pylint, pyright, source-file checks,
-    spellcheck+vale) that mirror CI's lint-and-validate gates so failures
-    surface before main goes red. Sequential tail steps handle local-only
-    work: asset compression/upload (R2) and alt-text scanning.
-
-    Args:
-        git_root_path: Path to the git repository root.
+    After the shared autofixers comes a parallel "verify" group of read-only
+    checks mirroring CI's lint-and-validate gates, then local-only work: asset
+    compression and upload to R2, and alt-text scanning.
     """
+    root = str(git_root_path)
     return [
         *get_formatter_steps(git_root_path),
-        # source_file_checks.py imports the generated variables.scss when
-        # validating font references; mirror lint-and-validate.yaml's
-        # generate-variables step so the verify group has what it needs.
+        # source_file_checks.py imports the generated variables.scss.
         CheckStep(
             name="Generate SCSS variables",
-            command=[
-                "pnpm",
-                "exec",
-                "tsx",
-                "quartz/styles/generate-variables.ts",
-            ],
-            cwd=str(git_root_path),
+            command=_pnpm_exec("tsx", "quartz/styles/generate-variables.ts"),
+            cwd=root,
         ),
-        # Match python-lint.yaml CI invocation: run on `.` so the
-        # ignore-paths in .pylintrc apply consistently. Listing
-        # .github/scripts explicitly fails because it lacks __init__.py.
+        # Running on `.` applies .pylintrc's ignore-paths, as in CI;
+        # .github/scripts lacks __init__.py so cannot be listed explicitly.
         CheckStep(
             name="Pylint",
-            command=[
-                "uv",
-                "run",
-                "python",
+            command=_uv_python(
                 "-m",
                 "pylint",
                 "--rcfile",
-                f"{git_root_path}/config/python/.pylintrc",
+                f"{root}/config/python/.pylintrc",
                 ".",
-            ],
-            cwd=str(git_root_path),
+            ),
+            cwd=root,
             parallel_group="verify",
         ),
-        # Bare `pyright` reads the include + rules from pyproject.toml's
-        # [tool.pyright], so it must run from the repo root.
+        # Bare `pyright` reads its config from the repo root's pyproject.toml.
         CheckStep(
             name="Pyright",
             command=["uv", "run", "pyright"],
-            cwd=str(git_root_path),
+            cwd=root,
             parallel_group="verify",
         ),
         CheckStep(
             name="Source file checks",
-            command=[
-                "uv",
-                "run",
-                "python",
-                "scripts/source_file_checks.py",
-            ],
-            cwd=str(git_root_path),
+            command=_uv_python("scripts/source_file_checks.py"),
+            cwd=root,
             parallel_group="verify",
         ),
-        # No `requires="vale"`: a missing vale must fail the push loudly (the
-        # wrapper errors out) rather than silently skipping the spellcheck gate.
+        # No `requires="vale"`: a missing vale must fail the push loudly.
         CheckStep(
             name="Spellcheck and Vale",
-            command=[
-                "bash",
-                f"{git_root_path}/scripts/run_spellcheck_and_vale.sh",
-            ],
+            command=["bash", f"{root}/scripts/run_spellcheck_and_vale.sh"],
             parallel_group="verify",
         ),
         CheckStep(
             name="Compressing and uploading local assets",
-            command=[
-                "bash",
-                f"{git_root_path}/scripts/handle_assets.sh",
-            ],
+            command=["bash", f"{root}/scripts/handle_assets.sh"],
             requires="rclone",
         ),
         CheckStep(
             name="Labeling images for dark-mode inversion",
-            command=[
-                "uv",
-                "run",
-                "python",
-                "-m",
-                "scripts.label_invert",
-                "--check-and-launch",
-            ],
-            cwd=str(git_root_path),
+            command=_uv_python(
+                "-m", "scripts.label_invert", "--check-and-launch"
+            ),
+            cwd=root,
             interactive=True,
         ),
         CheckStep(
@@ -715,13 +690,8 @@ def get_check_steps(git_root_path: Path) -> list[CheckStep]:
     ]
 
 
-def main() -> int:
-    """
-    Run unique pre-push checks.
-
-    Note: Stashing of uncommitted changes is handled by the calling
-    pre-push hook (.hooks/pre-push), not here.
-    """
+def _parse_args() -> argparse.Namespace:
+    """Parse command-line flags."""
     parser = argparse.ArgumentParser(
         description="Run pre-push checks with progress bars."
     )
@@ -747,46 +717,48 @@ def main() -> int:
             "single consolidated commit after all steps finish."
         ),
     )
-    args = parser.parse_args()
+    return parser.parse_args()
+
+
+def main() -> int:
+    """
+    Run unique pre-push checks.
+
+    The calling pre-push hook (.hooks/pre-push) stashes uncommitted changes.
+    """
+    args = _parse_args()
+    steps = (
+        get_formatter_steps(_GIT_ROOT)
+        if args.autofix_only
+        else get_check_steps(_GIT_ROOT)
+    )
+    resume = args.resume
+    if resume and get_last_step([step.name for step in steps]) is None:
+        console.log(
+            "[yellow]No valid resume point found. "
+            "Starting from beginning.[/yellow]"
+        )
+        resume = False
 
     try:
-        steps = (
-            get_formatter_steps(_GIT_ROOT)
-            if args.autofix_only
-            else get_check_steps(_GIT_ROOT)
-        )
-        all_step_names = [step.name for step in steps]
-
-        resume = args.resume
-        if resume:
-            last_step = get_last_step(all_step_names)
-            if last_step is None:
-                console.log(
-                    "[yellow]No valid resume point found. "
-                    "Starting from beginning.[/yellow]"
-                )
-                resume = False
-
-        # In --autofix-only (CI) mode we want every formatter to get a
-        # chance to run: one unfixable ruff issue shouldn't block Prettier
-        # or Stylelint fixes from being committed.
+        # In --autofix-only (CI) mode every formatter gets a chance to run, so
+        # one unfixable ruff issue doesn't block the other fixes.
         run_checks(
             steps,
             resume,
             auto_commit=not args.no_commit,
             continue_on_failure=args.autofix_only,
         )
-
-        console.log("\n[green]All checks passed successfully! 🎉[/green]")
-        reset_saved_progress()
-        return 0
-
     except CheckFailedError:
-        # Error output already printed in run_checks, just return error code
+        # run_checks already printed the failure output.
         return 1
     except KeyboardInterrupt:
         console.log("\n[yellow]Process interrupted by user.[/yellow]")
         return 130  # Standard exit code for SIGINT
+
+    console.log("\n[green]All checks passed successfully! 🎉[/green]")
+    reset_saved_progress()
+    return 0
 
 
 if __name__ == "__main__":

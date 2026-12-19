@@ -6,23 +6,25 @@ import type { BuildCtx } from "../../../util/ctx"
 
 import { QuartzConfig } from "../../../util/ctx"
 import {
-  adoptPrecedingSiblingAsDt,
   appendArrowToFootnoteListItemVisitor,
   ensureHeadingLinksHaveAccessibleNames,
   findFootnoteBackArrow,
   GitHubFlavoredMarkdown,
-  htmlAccessibilityPlugin,
-  isValidDlStructure,
   maybeSpliceAndAppendBackArrow,
-  normalizeMermaidLabelBlocks,
-  optimizeMermaidSvgs,
   preprocessSlug,
   removeBackArrowFromChildren,
-  removeUnreferencedMarkers,
   resetSlugger,
   returnAddIdsToHeadingsFn,
   slugify,
 } from "../gfm"
+import {
+  adoptPrecedingSiblingAsDt,
+  htmlAccessibilityPlugin,
+  isValidDlStructure,
+  normalizeMermaidLabelBlocks,
+  optimizeMermaidSvgs,
+  removeUnreferencedMarkers,
+} from "../htmlAccessibility"
 
 const mockBuildCtx: BuildCtx = {
   argv: {

@@ -11,7 +11,6 @@ import type { BuildCtx } from "../../util/ctx"
 import {
   cdnBaseUrl,
   defaultPath,
-  HEADING_TAGS,
   OVERHANG_KERN_CLASSES,
   simpleConstants,
   specialFaviconPaths,
@@ -23,8 +22,15 @@ import {
   normalizeHostname,
 } from "../../util/favicon-config"
 import { createWinstonLogger } from "../../util/log"
+import {
+  broadenContext,
+  contextFromAncestors,
+  EMPTY_GLYPH_CONTEXT,
+  type GlyphContext,
+  nudgeClassFor,
+} from "./faviconGlyphNudges"
 import { isNowrapSpan } from "./inlineAtomGlue"
-import { addClass, createNowrapSpan, hasClass, ITALIC_TAGS, spliceAndWrapLastChars } from "./utils"
+import { addClass, createNowrapSpan, hasClass, isHeading, spliceAndWrapLastChars } from "./utils"
 
 const { minFaviconCount, faviconFolder } = simpleConstants
 
@@ -37,14 +43,20 @@ const logger = createWinstonLogger("linkFavicons")
  */
 export const faviconExistsCache = new Map<string, Promise<boolean>>()
 
-/** Maps a hostname to its favicon storage path (e.g. "example.com" → "/static/images/external-favicons/example_com.png"). */
+const stripWww = (hostname: string): string => hostname.replace(/^www\./, "")
+
+/** The SVG path for a hostname with its dots turned into underscores. */
+const svgPathFor = (hostname: string): string =>
+  `/${faviconFolder}/${hostname.replace(/\./g, "_")}.svg`
+
+/** Maps a hostname to its favicon storage path (e.g. "example.com" → "/static/images/external-favicons/example_com.svg"). */
 export function getQuartzPath(hostname: string): string {
-  hostname = hostname === "localhost" ? "turntrout.com" : hostname.replace(/^www\./, "")
-  hostname = normalizeHostname(hostname)
-  const sanitizedHostname = hostname.replace(/\./g, "_")
-  return sanitizedHostname.includes("turntrout_com")
+  const normalized = normalizeHostname(
+    hostname === "localhost" ? "turntrout.com" : stripWww(hostname),
+  )
+  return normalized.replace(/\./g, "_").includes("turntrout_com")
     ? specialFaviconPaths.turntrout
-    : `/${faviconFolder}/${sanitizedHostname}.svg`
+    : svgPathFor(normalized)
 }
 
 /**
@@ -99,21 +111,18 @@ export function getFaviconUrl(faviconPath: string): string {
   return `${cdnBaseUrl}${faviconPath}`
 }
 
-/**
- * Returns `defaultPath` for blocklisted paths, otherwise the original path.
- */
-export function transformUrl(faviconPath: string): string {
-  const isBlocklisted = faviconSubstringBlocklistComputed.some((entry: string) =>
-    faviconPath.includes(entry),
-  )
-  return isBlocklisted ? defaultPath : faviconPath
+function isBlocklisted(faviconPath: string): boolean {
+  return faviconSubstringBlocklistComputed.some((entry: string) => faviconPath.includes(entry))
 }
 
-/**
- * Checks whether an SVG exists on the CDN via HTTP fetch.
- */
+/** Returns `defaultPath` for blocklisted paths, otherwise the original path. */
+export function transformUrl(faviconPath: string): string {
+  return isBlocklisted(faviconPath) ? defaultPath : faviconPath
+}
+
+/** Checks whether an SVG exists on the CDN via HTTP fetch. */
 async function checkCdnSvg(svgPath: string): Promise<boolean> {
-  const url = svgPath.startsWith("http") ? svgPath : `${cdnBaseUrl}${svgPath}`
+  const url = getFaviconUrl(svgPath)
   return await pRetry(
     async () => {
       const response = await fetch(url)
@@ -163,8 +172,7 @@ export async function findFaviconPath(hostname: string): Promise<string | null> 
 
   if (await resolveSvgPath(normalizedPath)) return normalizedPath
 
-  const unnormalized = hostname.replace(/^www\./, "").replace(/\./g, "_")
-  const unnormalizedPath = `/${faviconFolder}/${unnormalized}.svg`
+  const unnormalizedPath = svgPathFor(stripWww(hostname))
   if (unnormalizedPath === normalizedPath) return null
 
   return (await resolveSvgPath(unnormalizedPath)) ? unnormalizedPath : null
@@ -228,23 +236,7 @@ export function createFaviconElement(urlString: string, description = ""): Favic
   }
 }
 
-// Font context of the glyph a favicon lands after. Nudges are audited against
-// the serif body face, so other faces pick different memberships (or none).
-export interface GlyphContext {
-  readonly italic: boolean
-  readonly smallCaps: boolean
-  readonly code: boolean
-}
-
-export const EMPTY_GLYPH_CONTEXT: GlyphContext = {
-  italic: false,
-  smallCaps: false,
-  code: false,
-}
-
-/**
- * Inserts a favicon image into a node's children.
- */
+/** Appends the favicon for `imgPath` to `node`, glued to the text it follows. */
 export function insertFavicon(
   imgPath: string | null,
   node: Element,
@@ -257,147 +249,6 @@ export function insertFavicon(
   if (result) {
     node.children.push(result)
   }
-}
-
-// Glyphs whose ink reaches (or overhangs) the right edge of their advance
-// width, crowding the favicon without a nudge. Membership comes from
-// scripts/notebooks/favicon_kerning_audit, which renders every real
-// (glyph, favicon) pair on the built site and reports each glyph's ink
-// clearance; glyphs land here when their median clearance falls more than
-// ~1px short of a round letter's. "r" joins perceptually: its arm terminal
-// sits at x-height, level with the icon's raised box.
-export const charsToSpace: readonly string[] = [
-  "T",
-  "R",
-  "r",
-  "V",
-  "Y",
-  "q",
-  "w",
-  "v",
-  "y",
-  "x",
-  "N",
-  "F",
-  "J",
-  "K",
-  "E",
-  "U",
-  "(",
-  "[",
-  "\\",
-  "®",
-]
-// Glyphs that overhang so far right (per the same audit) that they need a
-// larger nudge than charsToSpace provides.
-export const charsToSpaceMost: readonly string[] = ["f", "Q", "/"]
-// The serif sets above come from the perceptual audit and stay its property.
-// Italic glyphs lean rightward, so the overhang set differs; with no audit for
-// the italic face, membership derives from measured ink clearance within the
-// favicon's vertical band (0.2em-0.7em above the baseline). Among glyphs that
-// plausibly end link text, those whose in-band ink reaches their advance edge
-// get a nudge, and those overhanging by more than 0.1em get the larger one.
-// Glyphs that overhang past what the larger nudge corrects (italic "~", "^")
-// stay out: no nudge restores their gap, and they never end link text.
-export const charsToSpaceItalic: readonly string[] = [
-  "T",
-  "Y",
-  "N",
-  "F",
-  "J",
-  "K",
-  "U",
-  "(",
-  "x",
-  "e",
-  "t",
-  "d",
-  "r",
-  "l",
-  "g",
-  "6",
-  "H",
-  "I",
-  "M",
-  "X",
-  // The italic face has no ®, so it comes from the upright face with
-  // synthesized oblique, which leans its ink past the advance edge.
-  "®",
-]
-export const charsToSpaceMostItalic: readonly string[] = ["V", "f", "/", "W"]
-// FiraCode centers every glyph in one fixed advance, so its right side bearing
-// swings from ~0.01em ("W") to ~0.4em ("L") — the uniform monospace correction
-// in CSS (`code .favicon`) is calibrated to the middle of that range and leaves
-// the tight end crowded. Membership derives from each glyph's ink clearance
-// within the favicon's vertical band (0.2em–0.7em above the baseline), as for
-// the italic sets: below ~0.067em the uniform correction runs short by half a
-// `close-text` step, below ~0.042em by a full one. The superscript marks sit
-// high and narrow, so they land in the tight tier alongside "W". Glyphs whose
-// bearing already covers the gap ("m" is the tightest common letter at
-// 0.059em) take no class.
-export const charsToSpaceCode: readonly string[] = [
-  "K",
-  "M",
-  "T",
-  "P",
-  "C",
-  "~",
-  "Q",
-  "g",
-  "O",
-  "D",
-  "*",
-  "m",
-  "#",
-  "F",
-  "®",
-]
-export const charsToSpaceMostCode: readonly string[] = ["W", "@", "w", "%", "&", "V", "Y", "™", "©"]
-
-/** Widens `context` with whatever face `element` switches its text into. */
-export function broadenContext(element: Element, context: GlyphContext): GlyphContext {
-  return {
-    italic: context.italic || ITALIC_TAGS.has(element.tagName),
-    smallCaps: context.smallCaps || hasClass(element, "small-caps"),
-    code: context.code || element.tagName === "code",
-  }
-}
-
-/** Folds every element ancestor into a glyph context (outermost first). */
-export function contextFromAncestors(ancestors: readonly Parent[]): GlyphContext {
-  let context = EMPTY_GLYPH_CONTEXT
-  for (const ancestor of ancestors) {
-    if (ancestor.type === "element") {
-      context = broadenContext(ancestor as Element, context)
-    }
-  }
-  return context
-}
-
-/**
- * The nudge class for a favicon that lands after `lastChar` rendered in
- * `context`:
- *   - monospace glyphs sit inside a uniform correction in CSS (`code .favicon`),
- *     so only the ones whose bearing falls below it take a class, and the
- *     classes carry monospace-sized nudges of their own;
- *   - small-cap forms of lowercase letters keep their in-band ink clear of the
- *     icon (even ``q``'s tail is a descender, below the icon), so none applies;
- *   - italic uses the ink-derived sets, the serif body face its audited ones.
- */
-export function nudgeClassFor(
-  lastChar: string,
-  context: GlyphContext,
-): "close-text" | "closer-text" | "code-close-text" | "code-closer-text" | null {
-  if (context.code) {
-    if (charsToSpaceMostCode.includes(lastChar)) return "code-closer-text"
-    return charsToSpaceCode.includes(lastChar) ? "code-close-text" : null
-  }
-  if (context.smallCaps && /[a-z]/.test(lastChar)) return null
-  const [most, close] = context.italic
-    ? [charsToSpaceMostItalic, charsToSpaceItalic]
-    : [charsToSpaceMost, charsToSpace]
-  if (most.includes(lastChar)) return "closer-text"
-  return close.includes(lastChar) ? "close-text" : null
 }
 
 // Distinct from the shared INLINE_PASSTHROUGH_TAGS (utils.ts) on purpose:
@@ -438,21 +289,16 @@ export function maybeSpliceText(
 ): Element | null {
   const kerned = glueTrailingOverhangKern(node, imgNodeToAppend)
   if (kerned) return kerned
-  const isEmpty = (child: Element | Text) => child.type === "text" && child.value?.trim() === ""
   const lastChild = node.children.findLast(
-    (child) => child.type === "element" || !isEmpty(child as Element | Text),
+    (child) => !(child.type === "text" && child.value?.trim() === ""),
   )
-
-  if (!lastChild) {
-    return createNowrapSpan([{ type: "text", value: "" }, imgNodeToAppend])
-  }
 
   if (isNowrapSpan(lastChild)) {
     ;(lastChild as Element).children.push(imgNodeToAppend)
     return null
   }
 
-  if (lastChild.type === "element" && tagsToZoomInto.includes(lastChild.tagName)) {
+  if (lastChild?.type === "element" && tagsToZoomInto.includes(lastChild.tagName)) {
     const result = maybeSpliceText(
       lastChild as Element,
       imgNodeToAppend,
@@ -465,62 +311,39 @@ export function maybeSpliceText(
     return null
   }
 
-  if (lastChild.type !== "text" || !lastChild.value) {
+  if (lastChild?.type !== "text" || !lastChild.value) {
     return createNowrapSpan([{ type: "text", value: "" }, imgNodeToAppend])
   }
 
-  const lastChildText = lastChild as Text
-  const lastChar = lastChildText.value.slice(-1)
-  const nudgeClass = nudgeClassFor(lastChar, context)
+  const nudgeClass = nudgeClassFor(lastChild.value.slice(-1), context)
   if (nudgeClass) {
     imgNodeToAppend.properties.class = `favicon ${nudgeClass}`
   }
-
-  return spliceAndWrapLastChars(lastChildText, node, imgNodeToAppend)
+  return spliceAndWrapLastChars(lastChild, node, imgNodeToAppend)
 }
 
-function handleMailtoLink(node: Element, context: GlyphContext): void {
-  insertFavicon(specialFaviconPaths.mail, node, context)
-}
-
-/** True when the element is an `h1`–`h6` heading. */
-export function isHeading(node: Element): boolean {
-  return HEADING_TAGS.has(node.tagName)
-}
-
+/** Marks a same-page link and gives it the anchor favicon, except in footnote refs and headings. */
 function handleSamePageLink(
   node: Element,
   href: string,
   parent: Parent,
   context: GlyphContext,
-): boolean {
-  if (href.startsWith("#user-content-fn") || isHeading(parent as Element)) {
-    return false
-  }
-
+): void {
+  if (href.startsWith("#user-content-fn") || isHeading(parent as Element)) return
   addClass(node, "same-page-link")
   insertFavicon(specialFaviconPaths.anchor, node, context)
-  return true
 }
 
+/** True when `href` points at an image, video or audio file. */
 export function isAssetLink(href: string): boolean {
   const urlWithoutParams = href.split("?")[0].split("#")[0]
   const extension = urlWithoutParams.split(".").pop()?.toLowerCase()
-
-  if (!extension) {
-    return false
-  }
-
+  if (!extension) return false
   // .ts/.mts are TypeScript, not MPEG transport stream (video/mp2t)
-  if (extension === "ts" || extension === "mts") {
-    return false
-  }
+  if (extension === "ts" || extension === "mts") return false
 
   const mimeType = mime.lookup(extension)
-  if (!mimeType) {
-    return false
-  }
-
+  if (!mimeType) return false
   return (
     mimeType.startsWith("image/") ||
     mimeType.startsWith("video/") ||
@@ -529,34 +352,17 @@ export function isAssetLink(href: string): boolean {
   )
 }
 
+/** True when any descendant of `node` is a favicon. */
 function hasFavicon(node: Element): boolean {
-  for (const child of node.children) {
-    if (child.type !== "element") {
-      continue
-    }
-
-    if (hasClass(child, "favicon")) {
-      return true
-    }
-    if (hasFavicon(child)) {
-      return true
-    }
-  }
-  return false
-}
-
-function linkHasClass(node: Element, className: string): boolean {
-  const classes = node.properties.className
-  if (typeof classes === "string") return classes.split(/\s+/).includes(className)
-  return Array.isArray(classes) && classes.includes(className)
+  return node.children.some(
+    (child) => child.type === "element" && (hasClass(child, "favicon") || hasFavicon(child)),
+  )
 }
 
 function shouldSkipFavicon(node: Element, href: string): boolean {
   // `no-favicon` lets a component opt a link out of the site-wide favicon pass
   // (e.g. the tweet card, which would otherwise stamp an X icon on every link).
-  return (
-    linkHasClass(node, "same-page-link") || linkHasClass(node, "no-favicon") || isAssetLink(href)
-  )
+  return hasClass(node, "same-page-link") || hasClass(node, "no-favicon") || isAssetLink(href)
 }
 
 /**
@@ -571,10 +377,7 @@ export function shouldIncludeFavicon(
   countKey: string,
   faviconCounts: ReadonlyMap<string, number>,
 ): boolean {
-  const isBlocklisted = faviconSubstringBlocklistComputed.some((entry: string) =>
-    imgPath.includes(entry),
-  )
-  if (isBlocklisted) return false
+  if (isBlocklisted(imgPath)) return false
 
   const normalizedCountKey = normalizePathForCounting(countKey)
   const count = faviconCounts.get(normalizedCountKey) || 0
@@ -582,18 +385,14 @@ export function shouldIncludeFavicon(
   return isAllowlisted || count >= minFaviconCount
 }
 
+/** Resolves a site-relative href (one leading `./` or `../` dropped) to an absolute turntrout.com URL. */
 export function normalizeUrl(href: string): string {
-  if (!href.startsWith("http")) {
-    if (href.startsWith("./")) {
-      href = href.slice(2)
-    } else if (href.startsWith("../")) {
-      href = href.slice(3)
-    }
-    href = `https://www.turntrout.com/${href}`
-  }
-  return href
+  if (href.startsWith("http")) return href
+  const relativePath = href.replace(/^\.\.?\//, "")
+  return `https://www.turntrout.com/${relativePath}`
 }
 
+/** Adds the external-domain favicon for `href` when the domain is common enough and its SVG exists. */
 async function handleLink(
   href: string,
   node: Element,
@@ -609,11 +408,7 @@ async function handleLink(
   }
 
   const faviconPath = getQuartzPath(finalURL.hostname)
-  const countKey = normalizePathForCounting(faviconPath)
-
-  if (!shouldIncludeFavicon(faviconPath, countKey, faviconCounts)) {
-    return
-  }
+  if (!shouldIncludeFavicon(faviconPath, faviconPath, faviconCounts)) return
 
   // When no SVG exists yet (locally or on the CDN), render the link without a
   // favicon rather than failing the build. The built-site checks
@@ -629,24 +424,19 @@ async function handleLink(
   insertFavicon(getFaviconUrl(found), node, context)
 }
 
-/**
- * Main node processing function for adding favicons to links.
- */
+/** Adds the favicon a link should carry: mail, anchor, RSS, or its external domain's. */
 export async function ModifyNode(
   node: Element,
   parent: Parent,
   faviconCounts: ReadonlyMap<string, number>,
   context: GlyphContext = EMPTY_GLYPH_CONTEXT,
 ): Promise<void> {
-  if (node.tagName !== "a" || !node.properties.href) return
-
   const href = node.properties.href
-  if (typeof href !== "string") return
-
+  if (node.tagName !== "a" || typeof href !== "string" || !href) return
   if (hasFavicon(node)) return
 
   if (href.startsWith("mailto:")) {
-    handleMailtoLink(node, context)
+    insertFavicon(specialFaviconPaths.mail, node, context)
     return
   }
 
@@ -661,9 +451,7 @@ export async function ModifyNode(
   }
 
   if (shouldSkipFavicon(node, href)) return
-
-  const normalized = normalizeUrl(href)
-  await handleLink(normalized, node, faviconCounts, context)
+  await handleLink(normalizeUrl(href), node, faviconCounts, context)
 }
 
 /** True when `node` is a footnote-reference superscript (`<sup><a data-footnote-ref>…</a></sup>`). */
@@ -730,9 +518,20 @@ export function glueFootnoteRefsToFavicons(tree: Root): void {
   }
 }
 
-/**
- * Plugin factory that processes HTML tree to add favicons to links.
- */
+/** Every link in `tree` with its parent and the glyph context it renders in. */
+function collectLinks(tree: Root): [Element, Parent, GlyphContext][] {
+  const links: [Element, Parent, GlyphContext][] = []
+  visitParents(tree, "element", (node: Element, ancestors: Parent[]) => {
+    // istanbul ignore next
+    if (ancestors.length === 0) return
+    if (node.tagName === "a" && node.properties.href) {
+      links.push([node, ancestors[ancestors.length - 1], contextFromAncestors(ancestors)])
+    }
+  })
+  return links
+}
+
+/** Plugin adding favicons to links, then gluing footnote refs to them. */
 export const AddFavicons = () => {
   return {
     name: "AddFavicons",
@@ -740,41 +539,20 @@ export const AddFavicons = () => {
       const offline = ctx.argv.offline ?? false
       if (offline) return []
 
-      // Read the counts file once per processor and share the result across
-      // every page, mirroring RelatedPosts' lazy memoization. The read is
-      // created on first await (inside the per-file try context) rather than
-      // eagerly, so a corrupt/unreadable counts file fails per page via the
-      // parser's trace() instead of surfacing as an unhandled rejection.
-      // Reading inside the per-tree transformer would instead re-read and
-      // re-parse the same JSON for each of the hundreds of pages in a build.
+      // Read the counts file once per processor, lazily inside the first page's
+      // transform, so a corrupt counts file fails that page through the parser's
+      // trace() rather than as an unhandled rejection.
       let countsPromise: Promise<ReadonlyMap<string, number>> | null = null
       const counts = () => (countsPromise ??= readFaviconCounts())
       return [
-        () => {
-          return async (tree: Root) => {
-            const faviconCounts = await counts()
-
-            const nodesToProcess: [Element, Parent, GlyphContext][] = []
-            visitParents(tree, "element", (node: Element, ancestors: Parent[]) => {
-              // istanbul ignore next
-              if (ancestors.length === 0) return
-              if (node.tagName === "a" && node.properties.href) {
-                nodesToProcess.push([
-                  node,
-                  ancestors[ancestors.length - 1],
-                  contextFromAncestors(ancestors),
-                ])
-              }
-            })
-
-            await Promise.all(
-              nodesToProcess.map(([node, parent, context]) =>
-                ModifyNode(node, parent, faviconCounts, context),
-              ),
-            )
-
-            glueFootnoteRefsToFavicons(tree)
-          }
+        () => async (tree: Root) => {
+          const faviconCounts = await counts()
+          await Promise.all(
+            collectLinks(tree).map(([node, parent, context]) =>
+              ModifyNode(node, parent, faviconCounts, context),
+            ),
+          )
+          glueFootnoteRefsToFavicons(tree)
         },
       ]
     },

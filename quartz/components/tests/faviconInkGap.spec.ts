@@ -9,31 +9,22 @@ import {
   charsToSpaceMostItalic,
   EMPTY_GLYPH_CONTEXT,
   nudgeClassFor,
-} from "../../plugins/transformers/favicons"
+} from "../../plugins/transformers/faviconGlyphNudges"
 import { fauxBoldOffset } from "../../styles/variables"
 import { type ContextWrapper, FAUX_BOLD_WRAPPERS } from "./fauxBoldContexts"
 import { expect, test } from "./fixtures"
 import { gotoPage } from "./visual_utils"
 
-// Deterministic check of the favicon left-gap model, in two layers:
+// Checks the favicon left-gap model in two layers:
 //
-//  1. The computed `margin-left` of a favicon must resolve to the model's
-//     exact value for every (nudge class, context) pair — this pins the CSS
-//     (variable overrides, selector specificity) to the pixel.
-//  2. The rendered ink gap — margin plus the last glyph's right side bearing,
-//     measured inside the band the icon actually occupies — must hold one
-//     constant across every face and every plausible link-ending glyph.
+//  1. A favicon's computed `margin-left` matches the model exactly for every
+//     (nudge class, context) pair, pinning the CSS to the pixel.
+//  2. The rendered ink gap (margin plus the last glyph's right side bearing,
+//     inside the band the icon occupies) holds one constant across every face
+//     and every plausible link-ending glyph.
 //
-// The band is derived per probe from the rendered icon rather than assumed, so
-// the sweep keeps measuring the ink the icon actually sits beside even if the
-// box model moves. Every favicon length is em, so that band is the same slice
-// of the glyph in every context — which is what the size-invariance test below
-// asserts directly.
-//
-// Set membership itself is pinned exactly by `nudgeClassFor` unit tests in
-// favicons.test.ts; this spec catches rendering-level regressions (wrong font
-// served, margin model applied in the wrong context) rather than re-deriving
-// membership.
+// Set membership is pinned by the `nudgeClassFor` unit tests; this spec
+// catches rendering regressions such as a wrong font or a misapplied margin.
 const PROBE_CHARS: readonly string[] = [
   ...new Set([
     ...charsToSpace,
@@ -101,15 +92,11 @@ const NUDGE_EM: Readonly<Record<string, number>> = {
   "code-closer-text": 0.0469,
 }
 
-// Crowding floors per class (deep overhangers accept tighter clearance, as in
-// the serif audit) and drift ceilings per context, in em of the probe's font
-// so they scale with the viewport's root font size like the glyphs do.
-// Ink-in-band understates the perceptual audit for glyphs whose flat edges
-// read closer than round ones (serif "R"), thin monospace glyphs ("l", "[")
-// center in FiraCode's fixed advance with legitimately wide bearings, and a
-// capital "L"'s arm sits below the band leaving only its stem, so every
-// ceiling is generous — the exact margin-ratio layer above is the regression
-// ratchet, not the band.
+// Crowding floors per class (deep overhangers accept tighter clearance) and
+// drift ceilings per context, in em of the probe's font. Ink-in-band misjudges
+// flat-edged glyphs (serif "R"), thin monospace glyphs in FiraCode's fixed
+// advance, and a capital "L" whose arm sits below the band, so the ceilings
+// are generous; the exact margin layer is the real regression check.
 const FLOOR_EM: Readonly<Record<string, number>> = {
   null: -0.0125,
   "close-text": -0.0375,
@@ -235,10 +222,8 @@ async function measureProbes(page: Page, probes: readonly Probe[]): Promise<Meas
     const ctx2d = canvas.getContext("2d")
     if (!ctx2d) throw new Error("no canvas context")
 
-    // Selects the face and, for a small-caps context, the real `smcp` form.
-    // Substituting the capital instead (as an earlier revision did) measures a
-    // glyph the page never renders: the small-cap forms carry their own
-    // advance widths and bearings.
+    // Selects the face and, for a small-caps context, the real `smcp` form,
+    // whose advance widths and bearings differ from the capitals'.
     const applyFont = (style: CSSStyleDeclaration, family?: string): void => {
       ctx2d.font = `${style.fontStyle} ${CANVAS_FONT_PX}px ${family ?? style.fontFamily}`
       ctx2d.fontVariantCaps = style.fontVariantCaps === "small-caps" ? "small-caps" : "normal"
@@ -299,16 +284,7 @@ async function measureProbes(page: Page, probes: readonly Probe[]): Promise<Meas
     }
 
     await document.fonts.ready
-    const results: {
-      key: string
-      marginPx: number
-      fontSizePx: number
-      gapPx: number | null
-      fromFallbackFace: boolean
-      fromUnsupportedSmallCaps: boolean
-      bandTopEm: number
-      bandBottomEm: number
-    }[] = []
+    const results: Measurement[] = []
     for (const probe of probeList) {
       host.innerHTML =
         `<p>${probe.wrapperHtml[0]}<span class="ink-probe">${probe.char}</span>` +
@@ -397,12 +373,10 @@ const TARGET_GAP_EM = 0.095
 // is the strongest statement that holds today, not a comfortable margin.
 const OVERLAP_FLOOR_EM = 0
 
-// A ratchet on how far each face's gaps spread, in em. The model claims one
-// constant gap, so the ideal is 0; these are today's measured spreads rounded
-// up by ~0.005em of rasterizer slack. Two-directional by construction: making
-// any glyph tighter *or* looser than its face's others widens the spread and
-// fails. Phases 2–3 shrink these toward a single global window; they must only
-// ever be lowered.
+// A ratchet on how far each face's gaps spread, in em: measured spreads plus
+// ~0.005em of rasterizer slack (the ideal is 0). A glyph moving tighter *or*
+// looser than its face's others widens the spread and fails. Only ever lower
+// these.
 const MAX_SPREAD_EM: Readonly<Record<FaceName, number>> = {
   serif: 0.21,
   italic: 0.18,
@@ -590,13 +564,9 @@ test.describe("favicon ink gap", () => {
     expect(failures, failures.join("\n")).toEqual([])
   })
 
-  // Two-directional sweep: measure every plausible link-ending glyph in every
-  // shipped face and hold the *rendered gap* to the single constant the model
-  // claims. The membership sets this replaced could only be too small — it
-  // demanded a nudge where ink qualified for one and said nothing about a
-  // glyph nudged too far, which is how serif "R" reached 0.263em (2.8x the
-  // target) without ever failing. Face-wide spread catches both directions and
-  // needs no per-face threshold table to stay in sync with the sets.
+  // Measures every plausible link-ending glyph in every shipped face and holds
+  // the rendered gap to one constant. Face-wide spread catches a glyph nudged
+  // too little and one nudged too far.
   test("rendered gaps hold one constant across every face and glyph", async ({ page }) => {
     await gotoPage(page, "http://localhost:8080/test-page")
 
@@ -662,13 +632,10 @@ test.describe("favicon ink gap", () => {
     }
   })
 
-  // The payoff of em-denominating the box: one per-glyph nudge is correct at
-  // every size because the icon covers the same slice of the glyph everywhere.
-  // A heading, a subtitle and a table cell render the same face at different
-  // sizes, so their gaps must agree to the em — not approximately, exactly.
-  // This is the assertion a rem-denominated model cannot pass, and the reason
-  // the `.subtitle` size override and the heading `vertical-align` override
-  // could be deleted rather than merely retuned.
+  // Every favicon length is em, so the icon covers the same slice of the glyph
+  // at every size and one per-glyph nudge holds everywhere. A heading, a
+  // subtitle and a table cell render the same face at different sizes, so
+  // their gaps must agree to the em.
   test("the gap is the same fraction of the text at every size", async ({ page }) => {
     await gotoPage(page, "http://localhost:8080/test-page")
 

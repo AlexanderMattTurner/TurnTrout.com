@@ -20,7 +20,36 @@ import {
   type QuartzComponentProps,
 } from "./types"
 
-function generateScriptElement(id: string, src: string): JSX.Element {
+/** Parser-blocking scripts that set theme and scroll state before first paint. */
+const BLOCKING_SCRIPTS = [
+  { id: "detect-initial-state", src: "/static/scripts/detectInitialState.js" },
+  { id: "instant-scroll-restoration", src: "/static/scripts/instantScrollRestoration.js" },
+] as const
+
+/** Scripts under /static/scripts/ that run after parsing. */
+const DEFERRED_SCRIPTS = [
+  "collapsible-listeners",
+  "safari-autoplay",
+  "remove-css",
+  "lockVideoPlaybackRate",
+  "katex-a11y-tabindex",
+  "img-comparison-slider",
+] as const
+
+// The body font's swap repaint is the LCP on text-heavy pages, so preload it.
+const PRELOADED_FONTS = [
+  "EBGaramond/EBGaramond08-Regular",
+  "EBGaramond/EBGaramond-InitialsF1",
+  "EBGaramond/EBGaramond-InitialsF2",
+] as const
+
+/** Shows Elvish translations and stacks before/after images when JavaScript is disabled. */
+const NOSCRIPT_CSS = `${ELVISH_NOSCRIPT_CSS}
+img-comparison-slider { visibility: visible; }
+img-comparison-slider [slot="second"] { display: block; }`
+
+/** A parser-blocking script tag that survives SPA navigation. */
+function renderBlockingScript(id: string, src: string): JSX.Element {
   return (
     <script
       data-cfasync="false" // Prevent Cloudflare Rocketloader from delaying the script
@@ -31,6 +60,65 @@ function generateScriptElement(id: string, src: string): JSX.Element {
   )
 }
 
+/** Preloads the SVG icons of the admonitions the page uses. */
+function renderIconPreloads(icons: readonly string[]): JSX.Element[] {
+  return icons.map((icon) => (
+    <link
+      key={icon}
+      rel="preload"
+      href={`${cdnBaseUrl}/static/icons/${icon}.svg`}
+      as="image"
+      type="image/svg+xml"
+      crossorigin="anonymous"
+      data-spa-preserve
+    />
+  ))
+}
+
+/** Preloads the fonts in {@link PRELOADED_FONTS}. */
+function renderFontPreloads(): JSX.Element[] {
+  return PRELOADED_FONTS.map((font) => (
+    <link
+      key={font}
+      href={`/static/styles/fonts/${font}.woff2`}
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+      data-spa-preserve
+      rel="preload"
+    />
+  ))
+}
+
+/** The deferred Umami analytics script. */
+function renderAnalyticsScript(): JSX.Element {
+  return (
+    <script
+      defer
+      src="https://cloud.umami.is/script.js"
+      data-website-id="fa8c3e1c-3a3c-4f6d-a913-6f580765bfae"
+      data-spa-preserve
+    />
+  )
+}
+
+/** The JSON blob that client scripts read frontmatter flags from. */
+function renderFrontmatterScript(fileData: QuartzPluginData): JSX.Element {
+  const exposedFrontmatter = {
+    no_dropcap: fileData.frontmatter?.no_dropcap,
+    no_dropcap_color: fileData.frontmatter?.no_dropcap_color,
+  }
+  return (
+    <script
+      type="application/json"
+      id="page-frontmatter"
+      // skipcq: JS-0440
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(exposedFrontmatter) }}
+    />
+  )
+}
+
+/** The page's meta tags (title, description, social cards), as JSX. */
 export function renderMetaJsx(cfg: GlobalConfiguration, fileData: QuartzPluginData): JSX.Element {
   const headHtml = renderHead({
     cfg,
@@ -59,95 +147,16 @@ export default (() => {
   }: QuartzComponentProps) => {
     const headJsx = renderMetaJsx(cfg, fileData)
 
-    // Scripts
-    const { js } = externalResources
-    const analyticsScript = (
-      <script
-        defer
-        src="https://cloud.umami.is/script.js"
-        data-website-id="fa8c3e1c-3a3c-4f6d-a913-6f580765bfae"
-        data-spa-preserve
-      />
-    )
-    const exposedFrontmatter = {
-      no_dropcap: fileData.frontmatter?.no_dropcap,
-      no_dropcap_color: fileData.frontmatter?.no_dropcap_color,
-    }
-
-    const frontmatterScript = (
-      <script
-        type="application/json"
-        id="page-frontmatter"
-        // skipcq: JS-0440
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(exposedFrontmatter),
-        }}
-      />
-    )
-
-    const usedAdmonitionIcons = fileData.usedAdmonitionIcons ?? []
-    const iconPreloads = usedAdmonitionIcons.map((icon) => {
-      return (
-        <link
-          key={icon}
-          rel="preload"
-          href={`${cdnBaseUrl}/static/icons/${icon}.svg`}
-          as="image"
-          type="image/svg+xml"
-          crossorigin="anonymous"
-          data-spa-preserve
-        />
-      )
-    })
-
-    const fontPreloadNames = [
-      // Main body font — preloading it prevents a font-swap LCP delay
-      // (text first renders with a fallback font, then repaints with the
-      // web font, and that repaint IS the LCP event on text-heavy pages)
-      "EBGaramond/EBGaramond08-Regular",
-      "EBGaramond/EBGaramond-InitialsF1",
-      "EBGaramond/EBGaramond-InitialsF2",
-    ]
-    const fontPreloads = fontPreloadNames.map((font) => {
-      return (
-        <link
-          key={font}
-          href={`/static/styles/fonts/${font}.woff2`}
-          as="font"
-          type="font/woff2"
-          crossorigin="anonymous"
-          data-spa-preserve
-          rel="preload"
-        />
-      )
-    })
-
-    const staticScripts = [
-      // Inline the detect-initial-state script to prevent FOUC
-      {
-        id: "detect-initial-state",
-        src: "/static/scripts/detectInitialState.js",
-      },
-      {
-        id: "instant-scroll-restoration",
-        src: "/static/scripts/instantScrollRestoration.js",
-      },
-    ]
-
     return (
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {/* Preload hints and preconnects BEFORE sync scripts so the browser
-            starts downloading CSS and establishing connections while scripts
-            block the parser. */}
+        {/* Preloads and preconnects precede the blocking scripts so downloads start while they run. */}
         <link rel="preconnect" href={cdnBaseUrl} crossOrigin="anonymous" />
         <link rel="preconnect" href="https://cloud.umami.is" crossOrigin="anonymous" />
         <link rel="preload" href="/index.css" as="style" data-spa-preserve />
-        {/* First content image preload is handled by optimizeLcpImage() in
-            the render pipeline — it post-processes the final HTML to add a
-            <link rel="preload"> for the LCP image on every page. */}
-        {staticScripts.map(({ id, src }) => generateScriptElement(id, src))}
+        {/* optimizeLcpImage() adds the LCP image's preload to the final HTML. */}
+        {BLOCKING_SCRIPTS.map(({ id, src }) => renderBlockingScript(id, src))}
         <link rel="stylesheet" href="/index.css" data-spa-preserve />
         {headJsx}
         {fileData.frontmatter?.avoidIndexing && (
@@ -156,30 +165,22 @@ export default (() => {
         {(fileData.usesKatex || backlinkExcerptsUseKatex(allFiles, fileData)) && (
           <link rel="stylesheet" href="/static/styles/katex.min.css" data-spa-preserve />
         )}
-        {iconPreloads}
-        {fontPreloads}
-        <script defer src="/static/scripts/collapsible-listeners.js" data-spa-preserve />
-        <script defer src="/static/scripts/safari-autoplay.js" data-spa-preserve />
-        <script defer src="/static/scripts/remove-css.js" data-spa-preserve />
-        <script defer src="/static/scripts/lockVideoPlaybackRate.js" data-spa-preserve />
-        <script defer src="/static/scripts/katex-a11y-tabindex.js" data-spa-preserve />
-        <script defer src="/static/scripts/img-comparison-slider.js" data-spa-preserve />
-        {/* Show Elvish translations and stack before/after images when JavaScript is disabled */}
+        {renderIconPreloads(fileData.usedAdmonitionIcons ?? [])}
+        {renderFontPreloads()}
+        {DEFERRED_SCRIPTS.map((name) => (
+          <script key={name} defer src={`/static/scripts/${name}.js`} data-spa-preserve />
+        ))}
         <noscript>
           <style
             // skipcq: JS-0440 - Safe: static CSS string, not user input
-            dangerouslySetInnerHTML={{
-              __html: `${ELVISH_NOSCRIPT_CSS}
-img-comparison-slider { visibility: visible; }
-img-comparison-slider [slot="second"] { display: block; }`,
-            }}
+            dangerouslySetInnerHTML={{ __html: NOSCRIPT_CSS }}
           />
         </noscript>
-        {analyticsScript}
-        {js
+        {renderAnalyticsScript()}
+        {externalResources.js
           .filter((resource) => resource.loadTime === "beforeDOMReady")
           .map((res) => JSResourceToScriptElement(res))}
-        {frontmatterScript}
+        {renderFrontmatterScript(fileData)}
       </head>
     )
   }

@@ -23,23 +23,23 @@ export function isDarkMode(): boolean {
   return document.documentElement.getAttribute("data-theme") === "dark"
 }
 
+/** Force-inverted images always invert; others only in dark mode. */
 export function shouldInvert(img: HTMLImageElement): boolean {
   return img.classList.contains(forceHslInvertClass) || isDarkMode()
 }
 
+/** Whether `img` sits directly inside a `<picture>`. */
 export function isInsidePicture(img: HTMLImageElement): boolean {
   return img.parentElement?.tagName === "PICTURE"
 }
 
+/** Points a `<picture>` image at its precomputed inverted variant. Always returns true. */
 export function invertPictureSrc(img: HTMLImageElement): boolean {
   img.dataset["invertOriginalSrc"] ??= img.src
   const inverted = invertedUrl(img.dataset["invertOriginalSrc"])
   if (img.currentSrc && isInvertedUrl(img.currentSrc)) {
-    // The document-level capture listener (handleLoadEvent) reaches this
-    // function on the inverted image's own `load` event before the
-    // once-listener below marks it processed, so reassigning unconditionally
-    // would re-set `img.src` to the value it already holds — some browsers
-    // (Firefox) still restart the network request in that case.
+    // handleLoadEvent can reach here on the inverted image's own `load`; skip
+    // the no-op assignment because Firefox restarts the request on it.
     if (img.src !== inverted) {
       img.src = inverted
     }
@@ -49,10 +49,8 @@ export function invertPictureSrc(img: HTMLImageElement): boolean {
   img.addEventListener(
     "load",
     () => {
-      // The {once: true} listener stays armed after a fast revert. If
-      // revertImage() ran before this fires, img.currentSrc points at
-      // the original — skip the marker so a future dark-toggle doesn't
-      // short-circuit in invertImage.
+      // After a fast revert, currentSrc is the original; don't mark it processed
+      // or a later dark toggle would skip it in invertImage.
       if (isInvertedUrl(img.currentSrc)) {
         img.dataset["invertProcessed"] = "1"
       }
@@ -63,61 +61,61 @@ export function invertPictureSrc(img: HTMLImageElement): boolean {
   return true
 }
 
-function setPictureSourceSrcset(img: HTMLImageElement, srcset: string): void {
-  const source = img.parentElement?.querySelector("source")
-  if (source) source.srcset = srcset
+/** The `<source>` beside `img` inside its `<picture>`, if any. */
+function pictureSource(img: HTMLImageElement): HTMLSourceElement | null {
+  return img.parentElement?.querySelector("source") ?? null
 }
 
+/** Inverts a decoded, not-yet-inverted `<picture>` image when the theme calls for it. */
 export function invertImage(img: HTMLImageElement): boolean {
   if (!shouldInvert(img)) return false
   if (img.dataset["invertProcessed"]) return false
   if (!img.complete || img.naturalWidth === 0) return false
-  if (isInsidePicture(img)) return invertPictureSrc(img)
-  return false
+  return isInsidePicture(img) && invertPictureSrc(img)
 }
 
+/** Restores an image's original source. Returns false if it was never inverted. */
 export function revertImage(img: HTMLImageElement): boolean {
   const original = img.dataset["invertOriginalSrc"]
   if (!original) return false
   img.src = original
-  if (isInsidePicture(img)) setPictureSourceSrcset(img, original)
+  const source = isInsidePicture(img) ? pictureSource(img) : null
+  if (source) source.srcset = original
   delete img.dataset["invertProcessed"]
   return true
 }
 
-/** Capture-phase listener — `load` doesn't bubble, so capture is the
- *  only way a single document-level handler can see every img load. */
+/**
+ * Capture-phase listener: `load` doesn't bubble, so capture is the only way a
+ * single document-level handler can see every img load.
+ */
 export function handleLoadEvent(event: Event): void {
   const target = event.target
   if (target instanceof HTMLImageElement && target.matches(INVERT_SELECTOR)) {
-    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    void invertImage(target)
+    invertImage(target)
   }
 }
 
+/** Inverts every already-decoded invertible image under `root`. */
 export function invertDecodedImages(root: Document | Element = document): void {
   const images = root.querySelectorAll<HTMLImageElement>(INVERT_SELECTOR)
   for (const img of images) {
-    if (img.complete && img.naturalWidth > 0) {
-      // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-      void invertImage(img)
-    }
+    if (img.complete && img.naturalWidth > 0) invertImage(img)
   }
 }
 
+/** Reverts every inverted image under `root`. */
 export function revertAllInverted(root: Document | Element = document): void {
-  const images = root.querySelectorAll<HTMLImageElement>(REVERTABLE_SELECTOR)
-  for (const img of images) {
-    revertImage(img)
-  }
+  root.querySelectorAll<HTMLImageElement>(REVERTABLE_SELECTOR).forEach(revertImage)
 }
 
-/** Ensure every `<picture>` `<source>` serves the correct variant for the
- *  active theme. When the manual toggle disagrees with the system
- *  `prefers-color-scheme`, also strips or restores the `media` attribute
- *  so the browser can't override via the native media query.
- *  @param darkOverride — pass explicitly when called before `data-theme`
- *  is set (i.e. from `prepareForThemeChange`). */
+/**
+ * Points every `<picture>` `<source>` at the variant for the active theme.
+ * When the manual toggle disagrees with the system `prefers-color-scheme`,
+ * also strips the `media` attribute so the native media query can't override
+ * it, and restores the attribute otherwise. Pass `darkOverride` when calling
+ * before `data-theme` is set (from `prepareForThemeChange`).
+ */
 export function syncPictureSources(
   root: Document | Element = document,
   darkOverride?: boolean,
@@ -128,7 +126,7 @@ export function syncPictureSources(
 
   for (const img of root.querySelectorAll<HTMLImageElement>(PICTURE_INVERT_SELECTOR)) {
     const original = img.dataset["invertOriginalSrc"] ?? img.src
-    const source = img.parentElement?.querySelector("source")
+    const source = pictureSource(img)
     if (!source) continue
     source.srcset = dark ? invertedUrl(original) : original
     if (disagrees) {
@@ -139,34 +137,50 @@ export function syncPictureSources(
   }
 }
 
-/** When the user clicks the theme toggle, prepareForThemeChange swaps
- *  images before data-theme flips. The MutationObserver still fires
- *  onThemeChange afterward — this flag tells it the swap already happened. */
+/**
+ * Set by prepareForThemeChange, which swaps images before `data-theme` flips,
+ * so the onThemeChange that the MutationObserver fires afterward skips the swap.
+ */
 let preparedThisToggle = false
 
-/** Swap image srcs and wait for decode before the CSS theme change.
- *  Called by darkmode.ts before setting `data-theme` so that decoded
- *  pixels and CSS filters land in the same paint — no flash. */
+/** Decode failures resolve rather than reject: a broken image must not block the theme flip. */
+function decodeQuietly(img: HTMLImageElement): Promise<void> {
+  return img.decode().catch(() => undefined)
+}
+
+/** Inverts every decoded, unprocessed image; returns their decode promises. */
+function invertForThemeChange(): Promise<void>[] {
+  const images = [...document.querySelectorAll<HTMLImageElement>(INVERT_SELECTOR)].filter(
+    (img) => img.complete && img.naturalWidth > 0 && !img.dataset["invertProcessed"],
+  )
+  return images.map((img) => {
+    if (isInsidePicture(img)) invertPictureSrc(img)
+    return decodeQuietly(img)
+  })
+}
+
+/** Reverts every inverted image; returns their decode promises. */
+function revertForThemeChange(): Promise<void>[] {
+  const images = [...document.querySelectorAll<HTMLImageElement>(REVERTABLE_SELECTOR)]
+  return images.map((img) => {
+    revertImage(img)
+    return decodeQuietly(img)
+  })
+}
+
+/**
+ * Swaps image srcs and waits for decode before the CSS theme change. darkmode.ts
+ * calls this before setting `data-theme`, so decoded pixels and CSS filters
+ * land in the same paint, without a flash.
+ */
 export async function prepareForThemeChange(dark: boolean): Promise<void> {
-  const decodes: Promise<void>[] = []
-  if (dark) {
-    for (const img of document.querySelectorAll<HTMLImageElement>(INVERT_SELECTOR)) {
-      if (img.complete && img.naturalWidth > 0 && !img.dataset["invertProcessed"]) {
-        if (isInsidePicture(img)) invertPictureSrc(img)
-        decodes.push(img.decode().catch(() => undefined))
-      }
-    }
-  } else {
-    for (const img of document.querySelectorAll<HTMLImageElement>(REVERTABLE_SELECTOR)) {
-      revertImage(img)
-      decodes.push(img.decode().catch(() => undefined))
-    }
-  }
+  const decodes = dark ? invertForThemeChange() : revertForThemeChange()
   await Promise.all(decodes)
   syncPictureSources(document, dark)
   preparedThisToggle = true
 }
 
+/** Syncs images to a theme change that prepareForThemeChange didn't already handle. */
 export function onThemeChange(): void {
   if (preparedThisToggle) {
     preparedThisToggle = false

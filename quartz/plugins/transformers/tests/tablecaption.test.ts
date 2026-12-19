@@ -10,12 +10,11 @@ import {
   createFigcaption,
   createTableFigure,
   extractCaptionText,
-  isElementNode,
   isTableCaptionText,
   isTableElement,
-  isTextNode,
   TableCaption,
 } from "../tablecaption"
+import { isElementNode, isTextNode } from "../utils"
 
 const mockBuildCtx: BuildCtx = {
   argv: {

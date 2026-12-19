@@ -20,35 +20,34 @@ const defaultOptions: Options = {
   language: "yaml",
 }
 
-function coalesceAliases(data: { [key: string]: string[] }, aliases: string[]) {
-  for (const alias of aliases) {
-    if (data[alias] !== undefined && data[alias] !== null) return data[alias]
-  }
-  return []
-}
-
-// I don't want tags to be case-sensitive
+/** Lowercases and hyphenates a tag so tags aren't case-sensitive; "AI" stays as written. */
 function transformTag(tag: string): string {
   const trimmedTag = tag.trim()
   if (trimmedTag === "AI") return trimmedTag
-  const newTag = tag.toLowerCase().trim().replace(/\s+/g, "-")
-  return newTag
+  return trimmedTag.toLowerCase().replace(/\s+/g, "-")
 }
 
-function coerceToArray(input: string | string[], lowercase = true): string[] | undefined {
-  if (input === undefined || input === null) return undefined
-
-  // coerce to array
+/** Splits a comma-separated string into a list; keeps only the strings and numbers of a list. */
+function coerceToArray(input: unknown, lowercase: boolean): string[] {
   if (!Array.isArray(input)) {
-    const parts = input.toString().split(",")
-    const trimmed = parts.map((s) => s.trim())
-    input = lowercase ? trimmed.map((tag) => tag.toLowerCase()) : trimmed
+    const parts = String(input)
+      .split(",")
+      .map((s) => s.trim())
+    return lowercase ? parts.map((part) => part.toLowerCase()) : parts
   }
-
-  // remove all non-strings
   return input
-    .filter((tag: unknown) => typeof tag === "string" || typeof tag === "number")
-    .map((tag: string | number) => tag.toString())
+    .filter((item: unknown) => typeof item === "string" || typeof item === "number")
+    .map(String)
+}
+
+/** The first set field among `keys` (e.g. "tags" or "tag"), as a list of strings. */
+function readList(
+  data: Readonly<Record<string, unknown>>,
+  keys: readonly string[],
+  lowercase = true,
+): string[] {
+  const value = keys.map((key) => data[key]).find((v) => v !== undefined && v !== null)
+  return coerceToArray(value || [], lowercase)
 }
 
 export const FrontMatter: QuartzTransformerPlugin<Partial<Options> | undefined> = (userOpts) => {
@@ -58,34 +57,19 @@ export const FrontMatter: QuartzTransformerPlugin<Partial<Options> | undefined> 
     markdownPlugins() {
       return [
         [remarkFrontmatter, ["yaml", "toml"]],
-        () => {
-          return (tree: Root, file: VFile) => {
-            const fileContent = file.value?.toString() ?? ""
-            const data = parseFrontmatter(fileContent, opts)
-            data.title = resolveTitle(data, file.stem)
+        () => (tree: Root, file: VFile) => {
+          const data = parseFrontmatter(file.value?.toString() ?? "", opts)
+          data.title = resolveTitle(data, file.stem)
+          data.tags = [
+            ...new Set(readList(data, ["tags", "tag"]).map((tag) => slugTag(transformTag(tag)))),
+          ]
+          data.aliases = readList(data, ["aliases", "alias"])
+          data.cssclasses = readList(data, ["cssclasses", "cssclass"])
+          data.authors = readList(data, ["authors", "author"], false)
+          file.data.frontmatter = data as QuartzPluginData["frontmatter"]
 
-            const tags = coerceToArray(coalesceAliases(data, ["tags", "tag"]) || [])
-            const lowerCaseTags = tags?.map((tag: string) => transformTag(tag))
-            if (tags) {
-              data.tags = [...new Set(lowerCaseTags?.map((tag: string) => slugTag(tag)))]
-            }
-
-            const aliases = coerceToArray(coalesceAliases(data, ["aliases", "alias"]) || [])
-            if (aliases) data.aliases = aliases
-            const cssclasses = coerceToArray(
-              coalesceAliases(data, ["cssclasses", "cssclass"]) || [],
-            )
-            if (cssclasses) data.cssclasses = cssclasses
-
-            const authors = coerceToArray(coalesceAliases(data, ["authors", "author"]) || [], false)
-            if (authors) data.authors = authors
-
-            // Fill out frontmatter data
-            file.data.frontmatter = data as QuartzPluginData["frontmatter"]
-
-            file.data.text = processGatheredText(gatherAllText(tree))
-            file.data.readingTimeText = processGatheredText(gatherReadingTimeText(tree))
-          }
+          file.data.text = processGatheredText(gatherAllText(tree))
+          file.data.readingTimeText = processGatheredText(gatherReadingTimeText(tree))
         },
       ]
     },

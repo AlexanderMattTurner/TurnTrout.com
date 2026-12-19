@@ -224,9 +224,8 @@ test.describe("Collapsible admonition state persistence", () => {
     // own bottom edge (there's more content below), so compare against that.
     expect(measurements.contentTop - measurements.titleBottom).toBeLessThan(EDGE_TOLERANCE_PX)
 
-    // Cursor should be a pointer right at each edge of the title row (inside the
-    // gutters/margins that used to fall outside the title's box), not just over
-    // the icon/text.
+    // Cursor should be a pointer right at each edge of the title row, including
+    // its gutters, not just over the icon/text.
     expect(measurements.cursorNearLeftEdge).toBe("pointer")
     expect(measurements.cursorNearRightEdge).toBe("pointer")
     expect(measurements.cursorNearTopEdge).toBe("pointer")

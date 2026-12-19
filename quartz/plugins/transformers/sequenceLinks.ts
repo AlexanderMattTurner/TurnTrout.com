@@ -8,23 +8,6 @@ import type { QuartzPluginData } from "../vfile"
 import { formatTitle, renderInlineFormatting } from "../../components/component_utils"
 import { troutContainerId } from "./trout_hr"
 
-// Main components:
-// 1. renderSequenceTitle: Generates sequence title element
-// 2. renderPreviousPost: Creates previous post link element
-// 3. renderNextPost: Creates next post link element
-// 4. createSequenceLinksDiv: Assembles sequence navigation structure
-// 5. insertAfterTroutOrnament: Inserts sequence links after specific element
-// 6. SequenceLinksTransformer: Main plugin function
-
-// Key functionality:
-// - Extracts sequence information from frontmatter
-// - Creates navigation elements for sequence posts
-// - Inserts sequence navigation into the document structure
-// - Uses hastscript (h) for element creation
-
-// Usage:
-// Import and use SequenceLinksTransformer in Quartz configuration
-
 /**
  * Renders the sequence title element if sequence information is available.
  */
@@ -44,41 +27,31 @@ export const renderSequenceTitle = (fileData: QuartzPluginData) => {
   ])
 }
 
-/**
- * Creates the previous post link element if a previous post exists.
- */
-export const renderPreviousPost = (fileData: QuartzPluginData) => {
-  const prevPostSlug: string = (fileData.frontmatter?.["prev-post-slug"] as string) || ""
-  const prevPostTitle: string = (fileData.frontmatter?.["prev-post-title"] as string) || ""
-  const prevPostTitleFormatted = formatTitle(prevPostTitle)
-  if (!prevPostSlug) return null
+/** A "Previous"/"Next" paragraph linking to the adjacent post, or null when there is none. */
+function renderAdjacentPost(
+  fileData: QuartzPluginData,
+  direction: "prev" | "next",
+  label: string,
+): Element | null {
+  const slug = (fileData.frontmatter?.[`${direction}-post-slug`] as string) || ""
+  if (!slug) return null
+  const title = (fileData.frontmatter?.[`${direction}-post-title`] as string) || ""
 
   const linkElement = h(
     "a",
-    { href: `./${prevPostSlug}`, className: "internal can-trigger-popover" },
-    renderInlineFormatting(prevPostTitleFormatted, true),
+    { href: `./${slug}`, className: "internal can-trigger-popover" },
+    renderInlineFormatting(formatTitle(title), true),
   )
-
-  return h("p", [h("em", "Previous"), h("br"), linkElement])
+  return h("p", [h("em", label), h("br"), linkElement])
 }
 
-/**
- * Creates the next post link element if a next post exists.
- */
-export const renderNextPost = (fileData: QuartzPluginData) => {
-  const nextPostSlug: string = (fileData.frontmatter?.["next-post-slug"] as string) || ""
-  const nextPostTitle: string = (fileData.frontmatter?.["next-post-title"] as string) || ""
-  const nextPostTitleFormatted = formatTitle(nextPostTitle)
-  if (!nextPostSlug) return null
+/** Creates the previous post link element if a previous post exists. */
+export const renderPreviousPost = (fileData: QuartzPluginData) =>
+  renderAdjacentPost(fileData, "prev", "Previous")
 
-  const linkElement = h(
-    "a",
-    { href: `./${nextPostSlug}`, className: "internal can-trigger-popover" },
-    renderInlineFormatting(nextPostTitleFormatted, true),
-  )
-
-  return h("p", [h("em", "Next"), h("br"), linkElement])
-}
+/** Creates the next post link element if a next post exists. */
+export const renderNextPost = (fileData: QuartzPluginData) =>
+  renderAdjacentPost(fileData, "next", "Next")
 
 /**
  * Assembles the sequence links div containing title, previous, and next post links.
@@ -123,13 +96,8 @@ export function createSequenceLinksDiv(
  */
 export function insertAfterTroutOrnament(tree: Root, sequenceLinksDiv: Element): void {
   visit(tree, "element", (node: Element, index, parent: Element | null) => {
-    if (
-      index !== undefined &&
-      node.tagName === "div" &&
-      node.properties &&
-      node.properties.id === troutContainerId &&
-      parent
-    ) {
+    const isOrnament = node.tagName === "div" && node.properties?.id === troutContainerId
+    if (isOrnament && index !== undefined && parent) {
       parent.children.splice(index + 1, 0, sequenceLinksDiv)
       return false // Stop traversing
     }
@@ -137,7 +105,7 @@ export function insertAfterTroutOrnament(tree: Root, sequenceLinksDiv: Element):
   })
 }
 
-// New function to create the sequence links component
+/** The sequence navigation block for a post, or null when it belongs to no sequence. */
 export function createSequenceLinksComponent(fileData: QuartzPluginData): Element | null {
   const sequenceTitle = renderSequenceTitle(fileData)
   const prevPost = renderPreviousPost(fileData)

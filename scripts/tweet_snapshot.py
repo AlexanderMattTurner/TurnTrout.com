@@ -78,6 +78,21 @@ TWEET_ID_RE = re.compile(r"(?:status(?:es)?/)?(?P<id>\d{5,25})")
 DIRECTIVE_RE = re.compile(r"^(?:retweeted-by|unavailable):\s*\S", re.IGNORECASE)
 
 
+def _snapshot_json_remote(tweet_id: str) -> str:
+    """R2 location of a tweet's snapshot JSON."""
+    return f"r2:{r2_sync.R2_BUCKET}/{R2_TWEETS_PREFIX}/{tweet_id}.json"
+
+
+def _media_remote(tweet_id: str) -> str:
+    """R2 directory holding a tweet's media."""
+    return f"r2:{r2_sync.R2_BUCKET}/{R2_TWEETS_PREFIX}/{tweet_id}/"
+
+
+def _snapshot_cdn_url(tweet_id: str) -> str:
+    """Public CDN URL of a tweet's snapshot JSON."""
+    return f"{CDN_BASE_URL}/{R2_TWEETS_PREFIX}/{tweet_id}.json"
+
+
 class TweetUnavailableError(RuntimeError):
     """Raised when a tweet can be resolved from neither Twitter nor R2."""
 
@@ -135,8 +150,8 @@ def derive_token(tweet_id: str) -> str:
     """
     Reproduce the syndication API's request token.
 
-    The endpoint rejects requests
-    without it; the algorithm is the one ``react-tweet`` uses.
+    The endpoint rejects requests without it; the algorithm is the one
+    ``react-tweet`` uses.
     """
     value = (int(tweet_id) / 1e15) * math.pi
     # Base-36 of the fractional-scaled id, with zeros and the dot stripped.
@@ -144,23 +159,24 @@ def derive_token(tweet_id: str) -> str:
     return re.sub(r"(0+|\.)", "", base36)
 
 
+_BASE36_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+def _int_to_base36(n: int) -> str:
+    """Render a non-negative integer in base 36."""
+    chars = []
+    while n > 0:
+        chars.append(_BASE36_DIGITS[n % 36])
+        n //= 36
+    return "".join(reversed(chars)) or "0"
+
+
 def _to_base36(value: float) -> str:
     """Render a non-negative float in base 36, mirroring JS
     ``Number.toString(36)``."""
-    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
     whole = int(value)
     frac = value - whole
-
-    if whole == 0:
-        int_part = "0"
-    else:
-        chars = []
-        n = whole
-        while n > 0:
-            chars.append(digits[n % 36])
-            n //= 36
-        int_part = "".join(reversed(chars))
-
+    int_part = _int_to_base36(whole)
     if frac == 0:
         return int_part
 
@@ -169,20 +185,15 @@ def _to_base36(value: float) -> str:
     for _ in range(12):
         frac *= 36
         digit = int(frac)
-        frac_chars.append(digits[digit])
+        frac_chars.append(_BASE36_DIGITS[digit])
         frac -= digit
         if frac == 0:
             break
     return f"{int_part}.{''.join(frac_chars)}"
 
 
-def fetch_tweet_result(tweet_id: str, session: requests.Session) -> dict:
-    """
-    Fetch the raw syndication payload for ``tweet_id``.
-
-    Raises ``TweetUnavailableError`` for deleted/protected tweets (tombstones or
-    a 404) and for any network failure.
-    """
+def _get_syndication_json(tweet_id: str, session: requests.Session) -> dict:
+    """GET the syndication endpoint for ``tweet_id`` and decode its JSON."""
     params = {
         "id": tweet_id,
         "token": derive_token(tweet_id),
@@ -205,11 +216,21 @@ def fetch_tweet_result(tweet_id: str, session: requests.Session) -> dict:
         ) from error
 
     try:
-        data = response.json()
+        return response.json()
     except ValueError as error:
         raise TweetUnavailableError(
             f"Tweet {tweet_id} returned a non-JSON response"
         ) from error
+
+
+def fetch_tweet_result(tweet_id: str, session: requests.Session) -> dict:
+    """
+    Fetch the raw syndication payload for ``tweet_id``.
+
+    Raises ``TweetUnavailableError`` for deleted/protected tweets (tombstones or
+    a 404) and for any network failure.
+    """
+    data = _get_syndication_json(tweet_id, session)
     if data.get("__typename") == "TweetTombstone":
         raise TweetUnavailableError(
             f"Tweet {tweet_id} is a tombstone (removed)"
@@ -236,6 +257,7 @@ def _best_video_variant(variants: list[dict]) -> str | None:
 
 
 def _photo_entry(detail: dict, info: dict) -> dict:
+    """Normalize one photo from ``mediaDetails``."""
     return {
         "type": "photo",
         "src": detail["media_url_https"],
@@ -246,6 +268,7 @@ def _photo_entry(detail: dict, info: dict) -> dict:
 
 
 def _video_entry(detail: dict, info: dict, src: str) -> dict:
+    """Normalize one video or animated GIF from ``mediaDetails``."""
     return {
         "type": "video",
         "src": src,
@@ -257,20 +280,24 @@ def _video_entry(detail: dict, info: dict, src: str) -> dict:
     }
 
 
+def _media_entry(detail: dict) -> dict | None:
+    """Normalize one ``mediaDetails`` item, or None if it has no usable
+    media."""
+    info = detail.get("original_info", {}) or {}
+    if detail.get("type") == "photo":
+        return _photo_entry(detail, info)
+    is_video = detail.get("type") in ("video", "animated_gif")
+    variants = (detail.get("video_info", {}) or {}).get("variants", [])
+    src = _best_video_variant(variants) if is_video else None
+    return _video_entry(detail, info, src) if src else None
+
+
 def _build_media(raw: dict) -> list[dict]:
     """Normalize photos and videos from a payload's ``mediaDetails``."""
-    media: list[dict] = []
-    for detail in raw.get("mediaDetails", []) or []:
-        info = detail.get("original_info", {}) or {}
-        if detail.get("type") == "photo":
-            media.append(_photo_entry(detail, info))
-        elif detail.get("type") in ("video", "animated_gif"):
-            src = _best_video_variant(
-                (detail.get("video_info", {}) or {}).get("variants", [])
-            )
-            if src:
-                media.append(_video_entry(detail, info, src))
-    return media
+    entries = (
+        _media_entry(detail) for detail in raw.get("mediaDetails", []) or []
+    )
+    return [entry for entry in entries if entry is not None]
 
 
 def _display_text(raw: dict, entities: dict) -> str:
@@ -357,8 +384,8 @@ def normalize(raw: dict, tweet_id: str) -> dict:
     """
     Convert a raw syndication payload into our snapshot schema.
 
-    Media URLs still
-    point at twimg here; ``localize_media`` rewrites them to the CDN.
+    Media URLs still point at twimg here; ``localize_media`` rewrites them to
+    the CDN.
     """
     handle = raw["user"]["screen_name"]
     entities = raw.get("entities", {}) or {}
@@ -381,18 +408,22 @@ def normalize(raw: dict, tweet_id: str) -> dict:
     return snapshot
 
 
+def _stream_to_file(response: requests.Response, target: Path) -> None:
+    """Write a streamed response body to ``target``."""
+    # skipcq: PTC-W6004 — target is an internally-built staging path
+    # (staging_dir / a fixed role name like "avatar.jpg"), never user input.
+    with open(target, "wb") as out_file:
+        for chunk in response.iter_content(chunk_size=1 << 16):
+            out_file.write(chunk)
+
+
 def download_file(url: str, target: Path, session: requests.Session) -> None:
     """Stream ``url`` to ``target``, raising ``TweetUnavailableError`` on
     failure."""
     try:
         with session.get(url, stream=True, timeout=60) as response:
             response.raise_for_status()
-            response.raw.decode_content = True
-            # skipcq: PTC-W6004 — target is an internally-built staging path
-            # (staging_dir / a fixed role name like "avatar.jpg"), never user input.
-            with open(target, "wb") as out_file:
-                for chunk in response.iter_content(chunk_size=1 << 16):
-                    out_file.write(chunk)
+            _stream_to_file(response, target)
     except requests.RequestException as error:
         raise TweetUnavailableError(
             f"Failed to download tweet media {url}: {error}"
@@ -406,6 +437,7 @@ MEDIA_HOSTS = frozenset({"pbs.twimg.com", "video.twimg.com"})
 
 
 def _assert_media_host(url: str) -> None:
+    """Raise unless ``url`` is served from one of ``MEDIA_HOSTS``."""
     host = urlparse(url).hostname or ""
     if host not in MEDIA_HOSTS:
         raise TweetUnavailableError(
@@ -436,29 +468,22 @@ def localize_media(
         download_file(url, staging_dir / filename, session)
         return f"{cdn_prefix}/{filename}"
 
+    def localize_media_item(item: dict, index: int, prefix: str) -> None:
+        item["src"] = localize(item["src"], f"{prefix}media-{index}")
+        if item.get("poster"):
+            item["poster"] = localize(item["poster"], f"{prefix}poster-{index}")
+
     def localize_assets(tweet: dict, prefix: str) -> None:
         tweet["author"]["avatarSrc"] = localize(
             tweet["author"]["avatarSrc"], f"{prefix}avatar"
         )
         for index, item in enumerate(tweet["media"]):
-            item["src"] = localize(item["src"], f"{prefix}media-{index}")
-            if item.get("poster"):
-                item["poster"] = localize(
-                    item["poster"], f"{prefix}poster-{index}"
-                )
+            localize_media_item(item, index, prefix)
 
     localize_assets(snapshot, "")
     quoted = snapshot.get("quoted")
     if quoted:
         localize_assets(quoted, "quoted-")
-
-
-def _snapshot_json_remote(tweet_id: str) -> str:
-    return f"r2:{r2_sync.R2_BUCKET}/{R2_TWEETS_PREFIX}/{tweet_id}.json"
-
-
-def _media_remote(tweet_id: str) -> str:
-    return f"r2:{r2_sync.R2_BUCKET}/{R2_TWEETS_PREFIX}/{tweet_id}/"
 
 
 def upload_snapshot(
@@ -481,10 +506,6 @@ def upload_snapshot(
             ["copyto", str(snapshot_path), _snapshot_json_remote(tweet_id)],
             config,
         )
-
-
-def _snapshot_cdn_url(tweet_id: str) -> str:
-    return f"{CDN_BASE_URL}/{R2_TWEETS_PREFIX}/{tweet_id}.json"
 
 
 def download_snapshot(
@@ -511,6 +532,21 @@ def download_snapshot(
     return snapshot
 
 
+def _capture_live_snapshot(
+    tweet_id: str, cache_dir: Path, session: requests.Session, *, write: bool
+) -> dict:
+    """Fetch the tweet, stage its media, and cache its snapshot; in ``write``
+    mode, also upload both to R2."""
+    snapshot = normalize(fetch_tweet_result(tweet_id, session), tweet_id)
+    staging_dir = cache_dir / tweet_id
+    snapshot_path = cache_dir / f"{tweet_id}.json"
+    localize_media(snapshot, staging_dir, session)
+    script_utils.atomic_write_json(snapshot, snapshot_path)
+    if write:
+        upload_snapshot(snapshot, snapshot_path, staging_dir)
+    return snapshot
+
+
 def resolve_snapshot(
     tweet_id: str,
     cache_dir: Path,
@@ -534,14 +570,7 @@ def resolve_snapshot(
 
     cache_dir.mkdir(parents=True, exist_ok=True)
     try:
-        raw = fetch_tweet_result(tweet_id, session)
-        snapshot = normalize(raw, tweet_id)
-        staging_dir = cache_dir / tweet_id
-        localize_media(snapshot, staging_dir, session)
-        script_utils.atomic_write_json(snapshot, snapshot_path)
-        if write:
-            upload_snapshot(snapshot, snapshot_path, staging_dir)
-        return snapshot
+        return _capture_live_snapshot(tweet_id, cache_dir, session, write=write)
     except TweetUnavailableError as live_error:
         print(
             f"Live fetch failed for {tweet_id} ({live_error}); trying R2.",

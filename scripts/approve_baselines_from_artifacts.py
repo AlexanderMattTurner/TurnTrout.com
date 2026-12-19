@@ -22,12 +22,43 @@ _PNG_CONTENT_TYPE = "image/png"
 
 
 def _canonical_baseline_name(attachment_name: str) -> str | None:
+    """Map ``<name>-actual.png`` to ``<name>.png``; None for other names or
+    names that could escape the staging directory."""
     if not attachment_name.endswith(_ACTUAL_SUFFIX):
         return None
     stem = attachment_name[: -len(_ACTUAL_SUFFIX)]
     if not stem or "/" in stem or "\\" in stem or stem == "..":
         return None
     return stem + ".png"
+
+
+def _iter_attachments(zf: zipfile.ZipFile) -> Iterator[dict]:
+    """Yield every attachment recorded by the zip's ``onAttach`` events."""
+    for event in iter_events_from_zip(zf):
+        if event.get("method") == "onAttach":
+            yield from (event.get("params") or {}).get("attachments") or []
+
+
+def _actual_entry(
+    attachment: dict, zf: zipfile.ZipFile
+) -> tuple[str, str] | None:
+    """``(baseline_name, entry_path)`` for an actual-PNG attachment present in
+    ``zf``, else None."""
+    if attachment.get("contentType") != _PNG_CONTENT_TYPE:
+        return None
+    baseline_name = _canonical_baseline_name(attachment.get("name", ""))
+    path = attachment.get("path")
+    if not baseline_name or not path or path not in zf.namelist():
+        return None
+    return baseline_name, path
+
+
+def _iter_zip_actuals(zf: zipfile.ZipFile) -> Iterator[tuple[str, str]]:
+    """Yield ``(baseline_name, entry_path)`` for each actual PNG in ``zf``."""
+    for attachment in _iter_attachments(zf):
+        entry = _actual_entry(attachment, zf)
+        if entry is not None:
+            yield entry
 
 
 def _iter_actuals(
@@ -43,25 +74,8 @@ def _iter_actuals(
     """
     for blob_zip in sorted(blob_reports_dir.rglob("*.zip")):
         with zipfile.ZipFile(blob_zip) as zf:
-            for event in iter_events_from_zip(zf):
-                if event.get("method") != "onAttach":
-                    continue
-                for attachment in (event.get("params") or {}).get(
-                    "attachments"
-                ) or []:
-                    if attachment.get("contentType") != _PNG_CONTENT_TYPE:
-                        continue
-                    baseline_name = _canonical_baseline_name(
-                        attachment.get("name", "")
-                    )
-                    path = attachment.get("path")
-                    if not baseline_name or not path:
-                        continue
-                    try:
-                        zf.getinfo(path)
-                    except KeyError:
-                        continue
-                    yield baseline_name, zf, path
+            for baseline_name, path in _iter_zip_actuals(zf):
+                yield baseline_name, zf, path
 
 
 def collect_from_blob_reports(blob_reports_dir: Path, staging_dir: Path) -> int:

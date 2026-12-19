@@ -3,7 +3,7 @@ import AllTagsContent, {
   allTagsSlug,
   allTagsTitle,
 } from "../../components/pages/AllTagsContent"
-import { createListPageEmitter } from "./helpers"
+import { createListPageEmitter } from "./listPage"
 
 export const AllTagsPage = createListPageEmitter({
   name: "AllTagsPage",

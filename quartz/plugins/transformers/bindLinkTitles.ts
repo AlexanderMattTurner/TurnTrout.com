@@ -1,10 +1,10 @@
 import type { Element, Root, Text } from "hast"
 import type { VFile } from "vfile"
 
-import fs from "fs"
+import escapeStringRegexp from "escape-string-regexp"
 import { visit } from "unist-util-visit"
 
-import type { TitleIndex } from "../../processors/buildTitleIndex"
+import type { TargetTitles, TitleIndex } from "../../processors/buildTitleIndex"
 import type { QuartzTransformerPlugin } from "../types"
 
 import {
@@ -14,6 +14,7 @@ import {
 } from "../../components/constants"
 import { titleIndexFile } from "../../components/constants.server"
 import { type FullSlug, splitAnchor } from "../../util/path"
+import { readFileIfExists } from "./jsonFiles"
 import { addClass } from "./utils"
 
 interface SerializedTarget {
@@ -37,15 +38,10 @@ export function resetTitleIndexCache(): void {
 export async function readTitleIndex(): Promise<TitleIndex> {
   if (cachedIndex) return cachedIndex
 
-  let raw: string
-  try {
-    raw = await fs.promises.readFile(titleIndexFile, "utf8")
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      cachedIndex = new Map()
-      return cachedIndex
-    }
-    throw error
+  const raw = await readFileIfExists(titleIndexFile)
+  if (raw === null) {
+    cachedIndex = new Map()
+    return cachedIndex
   }
 
   const entries = JSON.parse(raw) as Array<[FullSlug, SerializedTarget]>
@@ -58,8 +54,6 @@ export async function readTitleIndex(): Promise<TitleIndex> {
   return cachedIndex
 }
 
-const escapeRegExp = (literal: string): string => literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-
 // HTMLFormattingImprovement runs before this plugin and migrates punctuation
 // into anchors (trailing periods/commas after the link, opening quotes before
 // it), so the sentinel may arrive flanked by punctuation, symbols, or
@@ -67,7 +61,7 @@ const escapeRegExp = (literal: string): string => literal.replace(/[.*+?^${}()|[
 // around the sentinel means the anchor text is ordinary prose, not a binding.
 // Longest sentinel first so "@title-lower" is not matched as "@title" + trail.
 const sentinelAlternation = [LINK_TITLE_LOWER_SENTINEL, LINK_TITLE_SENTINEL]
-  .map(escapeRegExp)
+  .map((sentinel) => escapeStringRegexp(sentinel))
   .join("|")
 // `charsToMoveIntoLinkFromRight` includes "s", so a possessive after the link
 // ("[@title](/slug)'s argument") also arrives inside the anchor. It is the one
@@ -78,6 +72,45 @@ const sentinelTextRegex = new RegExp(
     `(?<trail>${punctuationRun}?(?:['’]s)?${punctuationRun})$`,
   "u",
 )
+
+/**
+ * The slug a title-bound link resolves to: its `data-slug`, or the current page
+ * for a same-page anchor. Throws for any other href, since only an internal
+ * target has a title to bind.
+ */
+function resolveTargetSlug(
+  node: Element,
+  href: string,
+  curSlug: FullSlug | undefined,
+  source: string,
+): FullSlug | undefined {
+  const dataSlug = node.properties["data-slug"]
+  if (typeof dataSlug === "string") return dataSlug as FullSlug
+  if (href.startsWith("#")) return curSlug
+  throw new Error(
+    `Title-bound link in ${source} points at external or unresolvable href "${href}".`,
+  )
+}
+
+/** The live text a link binds to: the target page's title, or its anchored heading's text. */
+function resolveBoundText(
+  target: TargetTitles,
+  href: string,
+  targetSlug: FullSlug | undefined,
+  source: string,
+): string {
+  const anchor = splitAnchor(href)[1]
+  if (!anchor) return target.title
+
+  const id = anchor.slice(1)
+  const headingText = target.headings.get(id)
+  if (headingText === undefined) {
+    throw new Error(
+      `Title-bound link in ${source} points at missing heading "#${id}" on page "${targetSlug}".`,
+    )
+  }
+  return headingText
+}
 
 /**
  * Replace the text of every `@title` anchor with the up-to-date title of its
@@ -108,39 +141,13 @@ export function bindTitlesInTree(
     const href = node.properties.href
     if (typeof href !== "string") return
 
-    const dataSlug = node.properties["data-slug"]
-    let targetSlug: FullSlug | undefined
-    if (typeof dataSlug === "string") {
-      targetSlug = dataSlug as FullSlug
-    } else if (href.startsWith("#")) {
-      targetSlug = curSlug
-    } else {
-      // Only an internal target has a title to bind, so a sentinel here can
-      // never resolve and would otherwise ship as literal "@title".
-      throw new Error(
-        `Title-bound link in ${source} points at external or unresolvable href "${href}".`,
-      )
-    }
-
+    const targetSlug = resolveTargetSlug(node, href, curSlug, source)
     const target = targetSlug ? index.get(targetSlug) : undefined
     if (!target) {
       throw new Error(`Title-bound link in ${source} points at missing page "${targetSlug}".`)
     }
 
-    const anchor = splitAnchor(href)[1]
-    let resolved: string
-    if (anchor) {
-      const id = anchor.slice(1)
-      const headingText = target.headings.get(id)
-      if (headingText === undefined) {
-        throw new Error(
-          `Title-bound link in ${source} points at missing heading "#${id}" on page "${targetSlug}".`,
-        )
-      }
-      resolved = headingText
-    } else {
-      resolved = target.title
-    }
+    const resolved = resolveBoundText(target, href, targetSlug, source)
     const bound = lower ? resolved.toLowerCase() : resolved
     // Punctuation around the sentinel survives; stray whitespace does not.
     const lead = match.groups.lead.trim()
@@ -158,13 +165,10 @@ export const BindLinkTitles: QuartzTransformerPlugin = () => {
     name: "BindLinkTitles",
     htmlPlugins() {
       return [
-        () => {
-          return async (tree: Root, file: VFile) => {
-            const index = await readTitleIndex()
-            const slug = file.data.slug as FullSlug | undefined
-            const source = (file.data.filePath ?? slug ?? "<unknown file>") as string
-            bindTitlesInTree(tree, index, slug, source)
-          }
+        () => async (tree: Root, file: VFile) => {
+          const slug = file.data.slug as FullSlug | undefined
+          const source = (file.data.filePath ?? slug ?? "<unknown file>") as string
+          bindTitlesInTree(tree, await readTitleIndex(), slug, source)
         },
       ]
     },

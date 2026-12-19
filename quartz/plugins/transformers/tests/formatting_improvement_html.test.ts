@@ -25,15 +25,13 @@ import {
   RIGHT_SINGLE_QUOTE,
   WORD_JOINER,
 } from "../../../components/constants"
+import { arrowsToWrap, lowerArrowsBeforeShortRuns, LoweredArrows } from "../arrows"
 import {
   applyTextTransforms,
-  arrowsToWrap,
   glueHyphens,
   HTMLFormattingImprovement,
   identifyLinkNode,
   improveFormatting,
-  lowerArrowsBeforeShortRuns,
-  LoweredArrows,
   lPRegex,
   massTransformText,
   moveQuotesBeforeLink,
@@ -42,12 +40,12 @@ import {
   replaceFractions,
   SetDropcapLetter,
   setFirstLetterAttribute,
-  spacesAroundSlashes,
   stripInlineBoundaryWhitespace,
   StripInlineBoundaryWhitespace,
   timeTransform,
 } from "../formatting_improvement_html"
-import { FRACTION_SKIP_TAGS, SKIP_CLASSES, SKIP_TAGS, toSkip } from "../formatting_improvement_html"
+import { FRACTION_SKIP_TAGS, SKIP_CLASSES, SKIP_TAGS, toSkip } from "../formattingSkip"
+import { spacesAroundSlashes } from "../slashSpacing"
 import { rehypeTagSmallcaps } from "../tagSmallcaps"
 
 const MULTIPLICATION = "\u00D7" // ×

@@ -10,14 +10,12 @@ import { addMissingStylesheets } from "./component_script_utils"
 import { matchHTML } from "./search"
 
 /**
- * Checks if a URL is local (same origin as the current window).
- *
- * @param href - The URL string to check.
- * @returns True if the URL has the same origin as the current window, false otherwise.
+ * Whether `href` resolves to the current window's origin. Relative and
+ * protocol-relative inputs resolve against the current page; unparsable ones
+ * are not local.
  */
 export function isLocalUrl(href: string): boolean {
   try {
-    // Base URL resolves protocol-relative and relative inputs against the current page
     const url = new URL(href, window.location.href)
     return window.location.origin === url.origin
   } catch {
@@ -25,11 +23,32 @@ export function isLocalUrl(href: string): boolean {
   }
 }
 
-/**
- * Typeguard to check if a target is an Element.
- */
+/** Whether an event target is an Element. */
 export const isElement = (target: EventTarget | null): target is Element =>
   (target as Node)?.nodeType === nodeTypeElement
+
+/**
+ * Whether a modifier key is held. Modified clicks carry native intent
+ * (shift: new window; ctrl/meta/alt: background tab or download) that must not
+ * be hijacked into an in-place SPA navigation.
+ */
+function hasModifierKey(event: Event): boolean {
+  const { metaKey, ctrlKey, shiftKey, altKey } = event as MouseEvent
+  return metaKey || ctrlKey || shiftKey || altKey
+}
+
+/**
+ * Whether the browser must handle this anchor itself: `target="_blank"` (checked
+ * on the ancestor anchor so clicks on nested children still open a new tab),
+ * `data-router-ignore`, or `download` (the SPA fetch can't honor the filename).
+ */
+function isNativeOnlyLink(link: HTMLAnchorElement): boolean {
+  return (
+    link.getAttribute("target") === "_blank" ||
+    "routerIgnore" in link.dataset ||
+    link.hasAttribute("download")
+  )
+}
 
 /**
  * Extracts navigation options from a click event.
@@ -40,37 +59,19 @@ export const isElement = (target: EventTarget | null): target is Element =>
  */
 export const getNavigationOpts = (event: Event): { url: URL; scroll?: boolean } | undefined => {
   const { target } = event
-  if (!target || !isElement(target)) return undefined
+  if (!isElement(target)) return undefined
 
   const closestLink = target.closest("a")
   if (!closestLink) return undefined
 
-  // Check target="_blank" on the ancestor anchor, not just the clicked node,
-  // so clicks on nested children (e.g. <span> inside <a target="_blank">) still
-  // open in a new tab.
-  if (closestLink.getAttribute("target") === "_blank") return undefined
-
-  const dataset = closestLink.dataset
-  if ("routerIgnore" in dataset) return undefined
-
-  // A `download` anchor saves the target to disk with the given filename; the
-  // SPA fetch path can't honor that, so let the browser handle it natively.
-  if (closestLink.hasAttribute("download")) return undefined
-
-  // Modified clicks carry native intent — open-in-new-window (shift),
-  // open-in-background-tab / download (ctrl/meta/alt) — that must not be
-  // hijacked into an in-place SPA navigation.
-  const mouseEvent = event as MouseEvent
-  if (mouseEvent.metaKey || mouseEvent.ctrlKey || mouseEvent.shiftKey || mouseEvent.altKey) {
-    return undefined
-  }
+  if (isNativeOnlyLink(closestLink) || hasModifierKey(event)) return undefined
 
   const href = closestLink.href
   if (!href || !isLocalUrl(href)) return undefined
 
   return {
     url: new URL(href),
-    scroll: "routerNoScroll" in dataset ? false : undefined,
+    scroll: "routerNoScroll" in closestLink.dataset ? false : undefined,
   }
 }
 
@@ -97,6 +98,9 @@ export function saveScrollToLocalStorage(pathname: string, scrollY: number): voi
   localStorage.setItem(timestampKey, Date.now().toString())
 }
 
+// How far down the viewport the first in-page search match is placed.
+const SEARCH_MATCH_VIEWPORT_FRACTION = 0.25
+
 /**
  * Scroll to the first in-page match for a search query by injecting
  * `.search-match` spans into the article and (optionally) the `#article-title`.
@@ -122,16 +126,16 @@ export function scrollToMatch(searchText: string): boolean {
     titleEl.replaceWith(matchedTitle)
   }
 
-  const bodyMatches = matchedArticle.querySelectorAll(`.${SEARCH_MATCH_CLASS}`)
-  if (bodyMatches.length === 0 && !hasTitleMatch) return false
-
-  // If the search term matched in the article title, stay at the top of the page
-  // — the title is already visible and scrolling down would be disorienting.
+  // A title match is already visible at the top of the page.
   if (hasTitleMatch) return true
 
-  const firstMatch = bodyMatches[0] as HTMLElement
+  const firstMatch = matchedArticle.querySelector<HTMLElement>(`.${SEARCH_MATCH_CLASS}`)
+  if (!firstMatch) return false
+
   const targetPos =
-    firstMatch.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.25
+    firstMatch.getBoundingClientRect().top +
+    window.scrollY -
+    window.innerHeight * SEARCH_MATCH_VIEWPORT_FRACTION
   window.scrollTo({ top: targetPos, behavior: "instant" })
   return true
 }
@@ -159,10 +163,10 @@ export function scrollToUrlTarget(urlTarget: string): void {
 
   const id = decodeURIComponent(urlTarget.substring(1))
   const elt = document.getElementById(id)
-  if (elt) {
-    const targetPos = elt.getBoundingClientRect().top + window.scrollY - getScrollMarginTop(elt)
-    window.scrollTo({ top: targetPos, behavior: "instant" })
-  }
+  if (!elt) return
+
+  const targetPos = elt.getBoundingClientRect().top + window.scrollY - getScrollMarginTop(elt)
+  window.scrollTo({ top: targetPos, behavior: "instant" })
 }
 
 /**
@@ -196,15 +200,61 @@ export function extractMetaRefreshUrl(html: string): string | null {
   return match?.groups?.url ?? null
 }
 
+const SPA_PRESERVE_ATTR = "data-spa-preserve"
+const SYNCABLE_META = `meta:not([${SPA_PRESERVE_ATTR}])`
+const META_KEY_ATTRS = ["name", "property", "http-equiv"] as const
+
 /**
- * Replaces head meta tags in the current document to match the tags from a
- * freshly-fetched document, preserving any element with a `data-spa-preserve`
- * attribute, and adds any stylesheets the new page needs. The document title
- * is updated alongside.
- *
- * We drive head updates manually (rather than using micromorph) because we
- * need the `data-spa-preserve` escape hatch and because Safari/Firefox otherwise
- * cache head state inconsistently.
+ * Selector matching a meta by its key attribute, or null for a keyless meta.
+ * Metas sharing a key but differing by `media` (the light/dark `theme-color`
+ * pair) get distinct selectors.
+ */
+function metaSelector(meta: Element): string | null {
+  const keyAttr = META_KEY_ATTRS.find((attr) => meta.getAttribute(attr))
+  if (!keyAttr) return null
+
+  const media = meta.getAttribute("media")
+  const mediaSelector = media ? `[media="${media}"]` : ""
+  return `meta[${keyAttr}="${meta.getAttribute(keyAttr)}"]${mediaSelector}`
+}
+
+/** Builds a meta carrying the source's key attributes, media scope, and content. */
+function copyMeta(source: Element, content: string): HTMLMetaElement {
+  const meta = document.createElement("meta")
+  for (const attr of [...META_KEY_ATTRS, "media"]) {
+    const value = source.getAttribute(attr)
+    if (value) meta.setAttribute(attr, value)
+  }
+  meta.setAttribute("content", content)
+  return meta
+}
+
+/** Writes the new meta's content onto its counterpart in `head`, appending one if absent. */
+function syncMeta(newMeta: Element, head: HTMLHeadElement): void {
+  const selector = metaSelector(newMeta)
+  const content = newMeta.getAttribute("content") || ""
+  const existing = selector && head.querySelector(`${selector}:not([${SPA_PRESERVE_ATTR}])`)
+  if (existing) {
+    existing.setAttribute("content", content)
+  } else {
+    head.appendChild(copyMeta(newMeta, content))
+  }
+}
+
+/** Removes metas from `currentHead` that have no counterpart in `newHead`. */
+function removeStaleMetas(currentHead: HTMLHeadElement, newHead: HTMLHeadElement): void {
+  for (const currentMeta of currentHead.querySelectorAll(SYNCABLE_META)) {
+    const selector = metaSelector(currentMeta)
+    if (selector && !newHead.querySelector(selector)) {
+      currentMeta.remove()
+    }
+  }
+}
+
+/**
+ * Syncs the document's title, meta tags, and stylesheets to a freshly fetched
+ * document. Elements tagged `data-spa-preserve` are left alone, as is the
+ * page-invariant charset meta.
  */
 export function updateHeadElements(html: Document): void {
   const newHead = html.head
@@ -215,94 +265,10 @@ export function updateHeadElements(html: Document): void {
     document.title = newTitle
   }
 
-  const metaTags = Array.from(newHead.querySelectorAll("meta")).filter(
-    (meta) => !meta.hasAttribute("data-spa-preserve"),
-  )
-
-  for (const newMeta of metaTags) {
-    // A charset meta (<meta charset="utf-8">) is page-invariant and carries no
-    // name/property/http-equiv key, so it can't be matched against the existing
-    // head. Syncing it would append a keyless <meta content=""> on every SPA
-    // navigation that the removal pass never reclaims, so skip it.
-    if (newMeta.hasAttribute("charset")) continue
-
-    const name = newMeta.getAttribute("name")
-    const property = newMeta.getAttribute("property")
-    const httpEquiv = newMeta.getAttribute("http-equiv")
-    const media = newMeta.getAttribute("media")
-    const content = newMeta.getAttribute("content") || ""
-
-    let existingMeta: HTMLMetaElement | null = null
-    let selector = ""
-    if (name) {
-      selector = `meta[name="${name}"]`
-    } else if (property) {
-      selector = `meta[property="${property}"]`
-    } else if (httpEquiv) {
-      selector = `meta[http-equiv="${httpEquiv}"]`
-    }
-
-    // Metas sharing a name/property but differing only by `media` (e.g. the
-    // light/dark `theme-color` pair) must each map to their own element;
-    // without this the second write clobbers the first.
-    if (selector && media) {
-      selector += `[media="${media}"]`
-    }
-
-    if (selector) {
-      const candidates = currentHead.querySelectorAll(selector)
-      for (const candidate of Array.from(candidates)) {
-        if (!candidate.hasAttribute("data-spa-preserve")) {
-          existingMeta = candidate as HTMLMetaElement
-          break
-        }
-      }
-    }
-    if (existingMeta) {
-      existingMeta.setAttribute("content", content)
-    } else {
-      const newMetaElement = document.createElement("meta")
-      if (name) newMetaElement.name = name
-      if (property) newMetaElement.setAttribute("property", property)
-      if (httpEquiv) newMetaElement.httpEquiv = httpEquiv
-      // Preserve the media scope so the next sync's media-aware selector can
-      // find this element instead of appending a duplicate every navigation.
-      if (media) newMetaElement.setAttribute("media", media)
-      newMetaElement.setAttribute("content", content)
-      currentHead.appendChild(newMetaElement)
-    }
+  for (const newMeta of newHead.querySelectorAll(`${SYNCABLE_META}:not([charset])`)) {
+    syncMeta(newMeta, currentHead)
   }
 
-  // Remove old meta tags that are no longer present in the new head,
-  // except for any tagged data-spa-preserve.
-  const currentMetas = currentHead.querySelectorAll("meta")
-  for (const currentMeta of Array.from(currentMetas)) {
-    if (currentMeta.hasAttribute("data-spa-preserve")) continue
-
-    const name = currentMeta.getAttribute("name")
-    const property = currentMeta.getAttribute("property")
-    const httpEquiv = currentMeta.getAttribute("http-equiv")
-    const media = currentMeta.getAttribute("media")
-
-    let selector: string
-    if (name) {
-      selector = `meta[name="${name}"]`
-    } else if (property) {
-      selector = `meta[property="${property}"]`
-    } else if (httpEquiv) {
-      selector = `meta[http-equiv="${httpEquiv}"]`
-    } else {
-      continue
-    }
-    // Keep the light/dark variant distinction so a still-present media-scoped
-    // meta isn't removed just because a sibling shares its name.
-    if (media) {
-      selector += `[media="${media}"]`
-    }
-    if (!newHead.querySelector(selector)) {
-      currentMeta.remove()
-    }
-  }
-
+  removeStaleMetas(currentHead, newHead)
   addMissingStylesheets(newHead)
 }

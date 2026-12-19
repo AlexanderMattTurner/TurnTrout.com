@@ -9,6 +9,7 @@ import { escapeHTML } from "../../util/escape"
 // 4K keeps the worst case around 25ms per line pair.
 export const MAX_CHAR_DIFF_LENGTH = 4_000
 
+/** Escapes `text` for HTML, rendering newlines as line breaks. */
 export function escapeForOutput(text: string): string {
   return escapeHTML(text).replace(/\n/g, "<br>")
 }
@@ -52,6 +53,7 @@ export function renderPrefixSuffixDiff(oldText: string, newText: string): string
   return html
 }
 
+/** Highlights what `newText` adds over `oldText`, by char diff when short enough. */
 export function renderChangedLinePair(oldText: string, newText: string): string {
   if (oldText.length + newText.length <= MAX_CHAR_DIFF_LENGTH) {
     return renderCharDiff(diffChars(oldText, newText))

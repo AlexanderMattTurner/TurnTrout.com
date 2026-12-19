@@ -15,7 +15,7 @@ import tempfile
 import unicodedata
 import urllib.parse
 from collections import Counter, defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
@@ -33,7 +33,6 @@ from bs4.element import NavigableString, PageElement
 # pylint: disable=C0413
 sys.path.append(str(Path(__file__).parent.parent))
 
-# skipcq: FLK-E402
 # skipcq: FLK-E402
 from scripts import compress, source_file_checks
 from scripts import utils as script_utils
@@ -63,27 +62,19 @@ RSS_XSD_PATH = _GIT_ROOT / "scripts" / ".rss-2.0.xsd"
 
 # CSS class the build pipeline applies to elements that should be inverted in
 # dark mode. Canonical source: config/constants.json (`invertInDarkModeClass`).
-INVERT_CLASS: str = script_utils.load_shared_constants()[
-    "invertInDarkModeClass"
-]
-FORCE_HSL_INVERT_CLASS: str = script_utils.load_shared_constants()[
-    "forceHslInvertClass"
-]
+_SHARED_CONSTANTS = script_utils.load_shared_constants()
+INVERT_CLASS: str = _SHARED_CONSTANTS["invertInDarkModeClass"]
+FORCE_HSL_INVERT_CLASS: str = _SHARED_CONSTANTS["forceHslInvertClass"]
 # Sentinel that opts a link into build-time title binding. If it survives into
 # the emitted HTML as link text, the binding never resolved.
-LINK_TITLE_SENTINEL: str = script_utils.load_shared_constants()[
-    "linkTitleSentinel"
-]
-LINK_TITLE_LOWER_SENTINEL: str = script_utils.load_shared_constants()[
-    "linkTitleLowerSentinel"
-]
+LINK_TITLE_SENTINEL: str = _SHARED_CONSTANTS["linkTitleSentinel"]
+LINK_TITLE_LOWER_SENTINEL: str = _SHARED_CONSTANTS["linkTitleLowerSentinel"]
 LINK_TITLE_SENTINELS: frozenset[str] = frozenset(
     {LINK_TITLE_SENTINEL, LINK_TITLE_LOWER_SENTINEL}
 )
 
 _IssuesDict = dict[str, list[str] | list[Tag] | bool]
 
-# Define the parser but don't parse immediately
 parser = argparse.ArgumentParser(
     description="Check the built static site for issues."
 )
@@ -98,6 +89,7 @@ parser.add_argument(
 def _tags_only(
     seq: Iterable[PageElement | Tag | NavigableString],
 ) -> list[Tag]:
+    """Keep only the Tag elements of ``seq``."""
     return [el for el in seq if isinstance(el, Tag)]
 
 
@@ -107,13 +99,11 @@ _css_variable_usage_pattern = re.compile(r"var\((--[\w-]+)\)")
 
 def _get_defined_css_variables(css_file_path: Path) -> set[str]:
     """Extract all defined CSS variable names from a CSS file."""
-    defined_vars: set[str] = set()
-
     css_content = css_file_path.read_text(encoding="utf-8")
-    for match in _css_variable_declaration_pattern.finditer(css_content):
-        defined_vars.add(match.group(1))
-
-    return defined_vars
+    return {
+        match.group(1)
+        for match in _css_variable_declaration_pattern.finditer(css_content)
+    }
 
 
 def check_inline_style_variables(
@@ -140,15 +130,14 @@ def check_inline_style_variables(
 
 def check_localhost_links(soup: BeautifulSoup) -> list[str]:
     """Check for localhost links in the HTML."""
-    localhost_links = []
-    links = _tags_only(soup.find_all("a", href=True))
-    for link in links:
-        href = str(link["href"])
+    hrefs = (str(link["href"]) for link in soup.find_all("a", href=True))
+    return [
+        href
+        for href in hrefs
         if href.startswith(
             ("localhost:", "http://localhost", "https://localhost")
-        ):
-            localhost_links.append(href)
-    return localhost_links
+        )
+    ]
 
 
 def check_favicons_missing(soup: BeautifulSoup) -> bool:
@@ -207,9 +196,6 @@ VALID_PARAGRAPH_ENDING_CHARACTERS = (
 TRIM_CHARACTERS_FROM_END_OF_PARAGRAPH = "↗✓∎"
 PRESENTATIONAL_TAGS = ("span", "br")
 CENTER_DOT = "\u00b7"
-# Minimum number of center dots for a paragraph to be considered a
-# separator-delimited list (e.g. "Smart quotes\u00B7Em dashes\u00B7Ellipses")
-_CENTER_DOT_LIST_THRESHOLD = 2
 
 
 def _should_skip_paragraph(p: Tag) -> bool:
@@ -227,8 +213,7 @@ def _should_skip_paragraph(p: Tag) -> bool:
         return True
 
     # Skip feature-list paragraphs (e.g. "Feature A · Feature B · Feature C")
-    text = p.get_text()
-    if "·" in text:
+    if CENTER_DOT in p.get_text():
         return True
 
     # Skip paragraphs that only contain inline styling elements
@@ -250,6 +235,17 @@ def strip_invisible_chars(text: str) -> str:
     return text
 
 
+def _remove_footnote_refs(element: Tag) -> None:
+    """Remove footnote reference links so the marker doesn't fuse with the
+    preceding word."""
+    for link in element.find_all("a", id=True):
+        link_id = link.get("id", "")
+        if isinstance(link_id, str) and link_id.startswith(
+            "user-content-fnref-"
+        ):
+            link.decompose()
+
+
 def _get_paragraph_text_for_punctuation_check(p: Tag) -> str:
     """
     Get cleaned text from a paragraph for punctuation checking.
@@ -260,17 +256,11 @@ def _get_paragraph_text_for_punctuation_check(p: Tag) -> str:
     p_copy = copy.copy(p)
     for select in p_copy.find_all("select"):
         select.decompose()
-    for link in p_copy.find_all("a", id=True):
-        link_id = link.get("id", "")
-        if isinstance(link_id, str) and link_id.startswith(
-            "user-content-fnref-"
-        ):
-            link.decompose()
+    _remove_footnote_refs(p_copy)
 
     text = p_copy.get_text(strip=True).rstrip(
         TRIM_CHARACTERS_FROM_END_OF_PARAGRAPH
     )
-    # Strip zero-width spaces and other invisible characters
     return strip_invisible_chars(text).strip()
 
 
@@ -288,14 +278,7 @@ def check_top_level_paragraphs_end_with_punctuation(
                 continue
 
             text = _get_paragraph_text_for_punctuation_check(p)
-            if not text:
-                continue
-
-            # Skip separator-delimited lists (e.g. "A·B·C·D")
-            if text.count(CENTER_DOT) >= _CENTER_DOT_LIST_THRESHOLD:
-                continue
-
-            if text[-1] not in VALID_PARAGRAPH_ENDING_CHARACTERS:
+            if text and text[-1] not in VALID_PARAGRAPH_ENDING_CHARACTERS:
                 _append_to_list(
                     issues,
                     text,
@@ -312,14 +295,11 @@ def check_unrendered_footnotes(soup: BeautifulSoup) -> list[str]:
     Returns a list of the footnote references themselves.
     """
     footnote_pattern = r"\[\^[a-zA-Z0-9-_]+\]"
-    unrendered_footnotes = []
-
-    for p in soup.find_all("p"):
-        matches = re.findall(footnote_pattern, p.text)
-        if matches:
-            unrendered_footnotes.extend(matches)
-
-    return unrendered_footnotes
+    return [
+        match
+        for p in soup.find_all("p")
+        for match in re.findall(footnote_pattern, p.text)
+    ]
 
 
 def check_footnote_refs_in_sup(soup: BeautifulSoup) -> list[str]:
@@ -431,14 +411,9 @@ def check_unrendered_title_sentinel(soup: BeautifulSoup) -> list[str]:
         if not should_skip(link):
             record(link.get_text())
 
-    for element in soup.find_all(string=True):
-        if (
-            not element.strip()
-            or should_skip(element)
-            or element.find_parent("a") is not None
-        ):
-            continue
-        record(str(element))
+    for element in _prose_text_nodes(soup):
+        if element.find_parent("a") is None:
+            record(str(element))
 
     return leaked
 
@@ -458,11 +433,7 @@ def check_unrendered_markdown_link_syntax(soup: BeautifulSoup) -> list[str]:
     excludes.
     """
     leaked: list[str] = []
-    for element in soup.find_all(string=True):
-        if not isinstance(element, NavigableString):  # pragma: no cover
-            continue
-        if not element.strip() or should_skip(element):
-            continue
+    for element in _prose_text_nodes(soup):
         if _MARKDOWN_LINK_SYNTAX_PATTERN.search(str(element)):
             _append_to_list(
                 leaked, str(element), prefix="Unrendered markdown link syntax: "
@@ -470,52 +441,39 @@ def check_unrendered_markdown_link_syntax(soup: BeautifulSoup) -> list[str]:
     return leaked
 
 
+def _cross_page_anchor_exists(href: str, base_dir: Path) -> bool:
+    """Whether ``page#anchor`` names an existing page holding that id."""
+    page_path, anchor = href.split("#", 1)
+    full_path = base_dir / page_path.lstrip("./")
+    if full_path.suffix != ".html":
+        full_path = full_path.with_suffix(".html")
+    if not full_path.is_file():
+        return False
+    with open(full_path, encoding="utf-8") as f:
+        page_soup = BeautifulSoup(f.read(), "html.parser")
+    return page_soup.find(id=anchor) is not None
+
+
 def check_invalid_anchors(soup: BeautifulSoup, base_dir: Path) -> list[str]:
     """Check for invalid internal anchor links in the HTML."""
     invalid_anchors: list[str] = []
-    links = _tags_only(soup.find_all("a", href=True))
-    for link in links:
+    for link in _tags_only(soup.find_all("a", href=True)):
         href = link["href"]
         if not isinstance(href, str):  # pragma: no cover
             raise ValueError(f"{href=} should be a str")
 
         if href.startswith("#"):
-            # Check anchor in current page
-            anchor_id = href[1:]
-            if not soup.find(id=anchor_id):
+            if not soup.find(id=href[1:]):
                 _append_to_list(
-                    invalid_anchors,
-                    href,
-                    prefix="Invalid anchor: ",
+                    invalid_anchors, href, prefix="Invalid anchor: "
                 )
-
             _check_anchor_classes(link, href, invalid_anchors)
-
-        elif (href.startswith("/") or href.startswith(".")) and "#" in href:
-            # Check anchor validity in other internal pages
-            page_path, anchor = href.split("#", 1)
-
-            # Remove leading ".." from page_path
-            page_path = page_path.lstrip("./")
-            full_path = base_dir / page_path
-            if not full_path.suffix == ".html":
-                full_path = full_path.with_suffix(".html")
-
-            if full_path.is_file():
-                with open(full_path, encoding="utf-8") as f:
-                    page_soup = BeautifulSoup(f.read(), "html.parser")
-                if not page_soup.find(id=anchor):
-                    _append_to_list(
-                        invalid_anchors,
-                        href,
-                        prefix="Invalid anchor: ",
-                    )
-            else:
-                _append_to_list(
-                    invalid_anchors,
-                    href,
-                    prefix="Invalid anchor: ",
-                )  # Page doesn't exist
+        elif (
+            href.startswith(("/", "."))
+            and "#" in href
+            and not _cross_page_anchor_exists(href, base_dir)
+        ):
+            _append_to_list(invalid_anchors, href, prefix="Invalid anchor: ")
     return invalid_anchors
 
 
@@ -554,18 +512,13 @@ def check_unrendered_html(soup: BeautifulSoup) -> list[str]:
     # Basic HTML tag pattern
     tag_pattern = r"(</?[a-zA-Z][a-zA-Z0-9]*(?: |/?>))"
 
-    for element in soup.find_all(string=True):
-        if isinstance(element, NavigableString) and not should_skip(element):
-            text = element.strip()
-            if text:
-                # Look for HTML-like patterns
-                matches = re.findall(tag_pattern, text)
-                if matches:
-                    _append_to_list(
-                        problematic_texts,
-                        text,
-                        prefix=f"Unrendered HTML {matches}: ",
-                    )
+    for element in _prose_text_nodes(soup):
+        text = element.strip()
+        matches = re.findall(tag_pattern, text)
+        if matches:
+            _append_to_list(
+                problematic_texts, text, prefix=f"Unrendered HTML {matches}: "
+            )
 
     return problematic_texts
 
@@ -648,16 +601,9 @@ def _append_canary_matches(
         )
 
 
-def paragraphs_contain_canary_phrases(soup: BeautifulSoup) -> list[str]:
-    """
-    Check for text-containing elements with specific canary phrases.
-
-    Checks complete text content of elements in the document. Ignores text
-    within <code> tags and <svg> tags.
-    """
-    problematic_paragraphs: list[str] = []
-
-    # Check complete text of paragraph-level elements
+def _paragraph_canary_matches(soup: BeautifulSoup) -> list[str]:
+    """Check the full text of each paragraph-level element, ignoring code."""
+    matches: list[str] = []
     for element in _tags_only(
         soup.find_all(["p", "li", "dd", "dt", "figcaption"])
     ):
@@ -665,53 +611,56 @@ def paragraphs_contain_canary_phrases(soup: BeautifulSoup) -> list[str]:
             continue
         if _in_backlink_excerpt(element):
             continue
-
-        # Check with placeholders, report without code
+        # Match against code placeholders, but report the text without code.
         check_text = script_utils.get_non_code_text(
             element, replace_with_placeholder=True
         )
         report_text = script_utils.get_non_code_text(
             element, replace_with_placeholder=False
         )
-        _append_canary_matches(check_text, problematic_paragraphs, report_text)
+        _append_canary_matches(check_text, matches, report_text)
+    return matches
 
-    # Check for loose text fragments in containers
-    # Example: (article, section, div, blockquote)
-    # that aren't inside proper paragraph-level elements
+
+def _loose_text_canary_matches(soup: BeautifulSoup) -> list[str]:
+    """Check text sitting directly in a container rather than in a paragraph-
+    level element."""
+    matches: list[str] = []
     for container in _tags_only(
         soup.find_all(["article", "section", "div", "blockquote"])
     ):
-        if _in_backlink_excerpt(container):
+        if _in_backlink_excerpt(container) or any(
+            parent.name in ("code", "svg", "script", "style")
+            for parent in container.parents
+        ):
             continue
         for child in container.children:
             if not isinstance(child, NavigableString):
                 continue
             text = str(child).strip()
-            if not text or any(
-                parent.name in ("code", "svg", "script", "style")
-                for parent in container.parents
-            ):
-                continue
-            _append_canary_matches(text, problematic_paragraphs)
+            if text:
+                _append_canary_matches(text, matches)
+    return matches
 
-    return problematic_paragraphs
+
+def paragraphs_contain_canary_phrases(soup: BeautifulSoup) -> list[str]:
+    """Flag text containing canary phrases that signal a rendering bug."""
+    return _paragraph_canary_matches(soup) + _loose_text_canary_matches(soup)
 
 
 def check_unrendered_spoilers(soup: BeautifulSoup) -> list[str]:
-    """Check for unrendered spoilers."""
+    """Check for blockquote paragraphs still starting with the spoiler
+    marker."""
     unrendered_spoilers: list[str] = []
-    blockquotes = _tags_only(soup.find_all("blockquote"))
-    for blockquote in blockquotes:
-        # Check each paragraph / text child in the blockquote
+    for blockquote in _tags_only(soup.find_all("blockquote")):
         for child in _tags_only(blockquote.children):
-            if child.name == "p":
-                text = child.get_text().strip()
-                if text.startswith("! "):
-                    _append_to_list(
-                        unrendered_spoilers,
-                        text,
-                        prefix="Unrendered spoiler: ",
-                    )
+            text = child.get_text().strip()
+            if child.name == "p" and text.startswith("! "):
+                _append_to_list(
+                    unrendered_spoilers,
+                    text,
+                    prefix="Unrendered spoiler: ",
+                )
     return unrendered_spoilers
 
 
@@ -748,17 +697,14 @@ def check_unrendered_emoticons(soup: BeautifulSoup) -> list[str]:
     """
     unrendered_emoticons: list[str] = []
 
-    for element in soup.find_all(string=True):
-        if not isinstance(element, NavigableString):  # pragma: no cover
-            continue
-        if element.strip() and not should_skip(element):
-            matches = _UNRENDERED_EMOTICON_PATTERN.findall(str(element))
-            if matches:
-                _append_to_list(
-                    unrendered_emoticons,
-                    str(element),
-                    prefix=f"Unrendered emoticon {matches}: ",
-                )
+    for element in _prose_text_nodes(soup):
+        matches = _UNRENDERED_EMOTICON_PATTERN.findall(str(element))
+        if matches:
+            _append_to_list(
+                unrendered_emoticons,
+                str(element),
+                prefix=f"Unrendered emoticon {matches}: ",
+            )
 
     return unrendered_emoticons
 
@@ -874,13 +820,12 @@ def check_local_media_files(soup: BeautifulSoup, base_dir: Path) -> list[str]:
 
     for tag in _tags_only(media_tags):
         src = str(tag.get("src") or tag.get("href"))
-        if src and not src.startswith(("http://", "https://")):
-            # It's a local file
-            file_extension = Path(src).suffix.lower()
-            if file_extension in _MEDIA_EXTENSIONS:
-                full_path = resolve_media_path(src, base_dir)
-                if not full_path.is_file():
-                    missing_files.append(f"{src} (resolved to {full_path})")
+        is_remote = src.startswith(("http://", "https://"))
+        if is_remote or Path(src).suffix.lower() not in _MEDIA_EXTENSIONS:
+            continue
+        full_path = resolve_media_path(src, base_dir)
+        if not full_path.is_file():
+            missing_files.append(f"{src} (resolved to {full_path})")
 
     return missing_files
 
@@ -1352,44 +1297,43 @@ def check_duplicate_ids(soup: BeautifulSoup) -> list[str]:
     - IDs existing with and without -\d suffix (e.g., 'intro' and 'intro-1')
     Excludes IDs within mermaid flowcharts.
     """
-    # Get all IDs except those in flowcharts
-    elements_with_ids = [
+    id_counts = Counter(
         element["id"]
         for element in _tags_only(soup.find_all(id=True))
         if not element.find_parent(class_="flowchart")
-    ]
-
-    # Count occurrences of each ID
-    id_counts = Counter(elements_with_ids)
+    )
     duplicates = []
-
-    # Check for both duplicates and numbered variants
     for id_, count in id_counts.items():
-        # It's ok for multiple fnrefs to reference the same note
+        # Multiple fnrefs may reference the same note.
         if not isinstance(id_, str) or id_.startswith("user-content-fnref-"):
             continue
 
         if count > 1:
             duplicates.append(f"{id_} (found {count} times)")
 
-        # Check if this is a base ID with numbered variants
-        if not re.search(r".*-\d+$", id_):  # If this is not a numbered ID
-            numbered_variants = [
-                other_id
-                for other_id in id_counts
-                if isinstance(other_id, str)
-                and other_id.startswith(id_ + "-")
-                and re.search(r".*-\d+$", other_id)
-            ]
-            if numbered_variants:
-                total = count + sum(
-                    id_counts[variant] for variant in numbered_variants
-                )
-                duplicates.append(
-                    f"{id_} (found {total} times, including numbered variants)"
-                )
+        numbered_variants = _numbered_variants(id_, id_counts)
+        if numbered_variants:
+            total = count + sum(
+                id_counts[variant] for variant in numbered_variants
+            )
+            duplicates.append(
+                f"{id_} (found {total} times, including numbered variants)"
+            )
 
     return duplicates
+
+
+def _numbered_variants(id_: str, ids: Iterable[object]) -> list[str]:
+    """Return the ``id_-N`` variants of an un-numbered ``id_`` among ``ids``."""
+    if re.search(r".*-\d+$", id_):
+        return []
+    return [
+        other_id
+        for other_id in ids
+        if isinstance(other_id, str)
+        and other_id.startswith(id_ + "-")
+        and re.search(r".*-\d+$", other_id)
+    ]
 
 
 EMPHASIS_ELEMENTS_TO_SEARCH = (
@@ -1478,6 +1422,13 @@ def should_skip(element: Tag | NavigableString) -> bool:
     return False
 
 
+def _prose_text_nodes(soup: BeautifulSoup) -> Iterator[NavigableString]:
+    """Non-blank text nodes outside the regions ``should_skip`` excludes."""
+    for element in soup.find_all(string=True):
+        if element.strip() and not should_skip(element):
+            yield element
+
+
 def check_unprocessed_quotes(soup: BeautifulSoup) -> list[str]:
     """
     Check for text nodes containing straight quotes (" or ') that should have
@@ -1490,17 +1441,14 @@ def check_unprocessed_quotes(soup: BeautifulSoup) -> list[str]:
     problematic_quotes: list[str] = []
 
     # Check all text nodes
-    for element in soup.find_all(string=True):
-        if not isinstance(element, NavigableString):  # pragma: no cover
-            continue
-        if element.strip() and not should_skip(element):
-            straight_quotes = re.findall(r'["\']', str(element))
-            if straight_quotes:
-                _append_to_list(
-                    problematic_quotes,
-                    str(element),
-                    prefix=f"Unprocessed quotes {straight_quotes}: ",
-                )
+    for element in _prose_text_nodes(soup):
+        straight_quotes = re.findall(r'["\']', str(element))
+        if straight_quotes:
+            _append_to_list(
+                problematic_quotes,
+                str(element),
+                prefix=f"Unprocessed quotes {straight_quotes}: ",
+            )
 
     return problematic_quotes
 
@@ -1521,13 +1469,10 @@ def check_consecutive_whitespace(soup: BeautifulSoup) -> list[str]:
     """
     issues: list[str] = []
 
-    for element in soup.find_all(string=True):
+    for element in _prose_text_nodes(soup):
         if isinstance(element, Comment):
             continue
         text = str(element)
-        if not text.strip() or should_skip(element):
-            continue
-
         for match in _CONSECUTIVE_WHITESPACE_PATTERN.finditer(text):
             context = text[max(0, match.start() - 30) : match.end() + 30]
             _append_to_list(
@@ -1544,79 +1489,44 @@ def check_unprocessed_dashes(soup: BeautifulSoup) -> list[str]:
     have been processed into em dashes by formatting_improvement_html."""
     problematic_dashes: list[str] = []
 
-    for element in soup.find_all(string=True):
-        if not isinstance(element, NavigableString):  # pragma: no cover
-            continue
-        if element.strip() and not should_skip(element):
-            # Look for two or more dashes in a row
-            if re.search(r"[~\–\—\-\–]{2,}", str(element)):
-                _append_to_list(
-                    problematic_dashes,
-                    str(element),
-                    prefix="Unprocessed dashes: ",
-                )
+    for element in _prose_text_nodes(soup):
+        if re.search(r"[~\–\—\-\–]{2,}", str(element)):
+            _append_to_list(
+                problematic_dashes, str(element), prefix="Unprocessed dashes: "
+            )
 
     return problematic_dashes
 
 
-# NOTE that this is in bytes, not characters
-MAX_META_HEAD_SIZE = 9 * 1024  # 9 instead of 10 to avoid splitting tags
+# In bytes. 9KB rather than 10KB leaves room so no tag straddles the limit.
+MAX_META_HEAD_SIZE = 9 * 1024
 
 
 def meta_tags_early(file_path: Path) -> list[str]:
-    """
-    Check that meta and title tags are NOT present between MAX_HEAD_SIZE and
-    </head>. EG Facebook only checks the first 10KB.
-
-    Args:
-        file_path: Path to the HTML file to check
-
-    Returns:
-        list of tags found after MAX_HEAD_SIZE but before </head>
-    """
-    issues: list[str] = []
-
-    # Read entire HTML content first.
+    """Flag <meta> and <title> tags past the first ``MAX_META_HEAD_SIZE`` bytes
+    but before </head>: crawlers such as Facebook's read only the first 10KB."""
     # skipcq: PTC-W6004 - Only used for checks, not user-facing
     with open(file_path, "rb") as f:
         content_bytes = f.read()
-
-    # If file is smaller than MAX_META_HEAD_SIZE, no issues possible
     if len(content_bytes) <= MAX_META_HEAD_SIZE:
         return []
 
-    # Convert the first chunk and remainder to strings
-    content = content_bytes.decode("utf-8")
-
     # ``errors="ignore"`` guards against the slice splitting a multi-byte
     # UTF-8 sequence; the character boundary is approximate by design.
-    boundary_content = content_bytes[:MAX_META_HEAD_SIZE].decode(
-        "utf-8", errors="ignore"
+    char_boundary = len(
+        content_bytes[:MAX_META_HEAD_SIZE].decode("utf-8", errors="ignore")
     )
-    char_boundary = len(boundary_content)
-
-    # Consider everything past the byte boundary
-    remainder = content[char_boundary:]
-
-    # If no </head>, our checks don't apply
+    remainder = content_bytes.decode("utf-8")[char_boundary:]
     if "</head>" not in remainder:
         return []
 
-    # Only look up to the closing </head>
-    head_content = remainder.split("</head>")[0]
-
-    # Look for <meta ...> or <title ...> within that region
-    for tag in ("meta", "title"):
-        # Matches <meta ...> or </meta>, similarly for <title ...> or </title>
-        pattern = rf"<{tag}[^>]*>"
-        for match in re.finditer(pattern, head_content):
-            tag_text = match.group(0)
-            issues.append(
-                f"<{tag}> tag found after first "
-                f"{MAX_META_HEAD_SIZE // 1024}KB: {tag_text}"
-            )
-
-    return issues
+    late_head = remainder.split("</head>")[0]
+    return [
+        f"<{tag}> tag found after first "
+        f"{MAX_META_HEAD_SIZE // 1024}KB: {match.group(0)}"
+        for tag in ("meta", "title")
+        for match in re.finditer(rf"<{tag}[^>]*>", late_head)
+    ]
 
 
 _http_session = script_utils.http_session()
@@ -1677,20 +1587,21 @@ def check_iframe_embeds(soup: BeautifulSoup) -> list[str]:
         if normalized_src.startswith("//"):
             normalized_src = "https:" + normalized_src
 
-        # Validate external endpoints when possible
-        if validators.url(normalized_src):
-            try:
-                response = _head_with_retry(normalized_src)
-                if not response.ok:
-                    problematic_embeds.append(
-                        f"Iframe embed returned status {response.status_code}"
-                        f": {normalized_src}"
-                    )
-            except requests.RequestException as exc:
-                problematic_embeds.append(
-                    f"Failed to load iframe embed {normalized_src}: {exc}"
-                )
-        # Relative or non-URL embeds are assumed to be internal and skipped
+        # Relative or non-URL embeds are internal and checked elsewhere.
+        if not validators.url(normalized_src):
+            continue
+        try:
+            response = _head_with_retry(normalized_src)
+        except requests.RequestException as exc:
+            problematic_embeds.append(
+                f"Failed to load iframe embed {normalized_src}: {exc}"
+            )
+            continue
+        if not response.ok:
+            problematic_embeds.append(
+                f"Iframe embed returned status {response.status_code}"
+                f": {normalized_src}"
+            )
 
     return problematic_embeds
 
@@ -1705,20 +1616,17 @@ def check_consecutive_periods(soup: BeautifulSoup) -> list[str]:
     """
     problematic_texts: list[str] = []
 
-    for element in soup.find_all(string=True):
-        if not isinstance(element, NavigableString):  # pragma: no cover
-            continue
-        if element.strip() and not should_skip(element):
-            # Look for two periods with optional quote marks between
-            if re.search(
-                rf'(?!\.\.\?)\.["{LEFT_DOUBLE_QUOTE}{RIGHT_DOUBLE_QUOTE}]*\.',
+    for element in _prose_text_nodes(soup):
+        # Two periods with optional quote marks between
+        if re.search(
+            rf'(?!\.\.\?)\.["{LEFT_DOUBLE_QUOTE}{RIGHT_DOUBLE_QUOTE}]*\.',
+            str(element),
+        ):
+            _append_to_list(
+                problematic_texts,
                 str(element),
-            ):
-                _append_to_list(
-                    problematic_texts,
-                    str(element),
-                    prefix="Consecutive periods found: ",
-                )
+                prefix="Consecutive periods found: ",
+            )
 
     return problematic_texts
 
@@ -1820,55 +1728,38 @@ def check_favicon_span(soup: BeautifulSoup) -> list[str]:
     return issues
 
 
+def _mask_favicon_issue(favicon: Tag) -> str | None:
+    """Describe what is wrong with an svg.favicon's ``--mask-url``, if
+    anything."""
+    style = favicon.get("style")
+    # skipcq: PTC-W0048
+    if not style or not isinstance(style, str) or not style.strip():
+        return f"SVG favicon missing style attribute: {favicon}"
+
+    mask_url_match = re.search(r"--mask-url:\s*url\(([^)]+)\)", style)
+    if not mask_url_match:
+        return f"SVG favicon missing --mask-url in style: {style}"
+
+    mask_url = mask_url_match.group(1).strip()
+    ext = Path(urllib.parse.urlparse(mask_url).path).suffix
+    if ext.lower() != ".svg":
+        return f"Non-SVG mask favicon found: {mask_url}"
+    return None
+
+
 def check_favicons_are_svgs(soup: BeautifulSoup) -> list[str]:
-    """
-    Check that all favicons are svg.favicon elements with mask-url pointing to
-    SVG.
-
-    Validates that:
-    1. No img.favicon elements exist (all should be svg.favicon with mask-url)
-    2. All svg.favicon elements have style attribute with --mask-url
-    3. All --mask-url values point to .svg files
-
-    Returns:
-        list of strings describing favicon issues.
-    """
-    non_svg_favicons: list[str] = []
-
-    # Check for any img.favicon elements (should not exist)
-    img_favicons = soup.select("img.favicon")
-    for favicon in img_favicons:
-        src = favicon.get("src", "")
-        non_svg_favicons.append(
-            f"img.favicon found (should be svg.favicon with mask-url): {src}"
-        )
-
-    # Check svg.favicon elements (mask-based)
-    svg_favicons = soup.select("svg.favicon:not(.no-mask)")
-    for favicon in svg_favicons:
-        style = favicon.get("style")
-        # skipcq: PTC-W0048
-        if not style or not isinstance(style, str) or not style.strip():
-            non_svg_favicons.append(
-                f"SVG favicon missing style attribute: {favicon}"
-            )
-            continue
-
-        # Extract URL from --mask-url: url(...)
-        mask_url_match = re.search(r"--mask-url:\s*url\(([^)]+)\)", style)
-        if not mask_url_match:
-            non_svg_favicons.append(
-                f"SVG favicon missing --mask-url in style: {style}"
-            )
-            continue
-
-        mask_url = mask_url_match.group(1).strip()
-        parsed_url = urllib.parse.urlparse(mask_url)
-        ext = Path(parsed_url.path).suffix
-        if ext.lower() != ".svg":
-            non_svg_favicons.append(f"Non-SVG mask favicon found: {mask_url}")
-
-    return non_svg_favicons
+    """Check that every favicon is an svg.favicon whose ``--mask-url`` points to
+    an SVG; img.favicon elements are not allowed."""
+    issues = [
+        "img.favicon found (should be svg.favicon with mask-url): "
+        f"{favicon.get('src', '')}"
+        for favicon in soup.select("img.favicon")
+    ]
+    for favicon in soup.select("svg.favicon:not(.no-mask)"):
+        issue = _mask_favicon_issue(favicon)
+        if issue is not None:
+            issues.append(issue)
+    return issues
 
 
 def _build_included_favicon_domains(
@@ -2016,12 +1907,18 @@ def _has_content(element: Tag) -> bool:
     return element.find(_SELF_CONTAINED_ELEMENTS) is not None
 
 
-def check_populate_elements_nonempty(soup: BeautifulSoup) -> list[str]:
-    """Check for issues with elements whose IDs or classes start with
-    `populate-`."""
-    issues: list[str] = []
+def _first_populate_class(element: Tag) -> str | None:
+    """Return the element's first ``populate-*`` class, if any."""
+    classes = element.get("class")
+    if not isinstance(classes, list):
+        return None
+    return next((c for c in classes if c.startswith("populate-")), None)
 
-    # Generic: any populate-* element must not be empty
+
+def check_populate_elements_nonempty(soup: BeautifulSoup) -> list[str]:
+    """Check that elements whose ID or class starts with ``populate-`` are non-
+    empty, and that the commit count was populated."""
+    issues: list[str] = []
     for element in _tags_only(soup.find_all()):
         element_id = element.get("id")
         if (
@@ -2033,20 +1930,13 @@ def check_populate_elements_nonempty(soup: BeautifulSoup) -> list[str]:
                 issues, f"<{element.name}> with id='{element_id}' is empty"
             )
 
-        element_classes = element.get("class")
-        if isinstance(element_classes, list):
-            for class_name in element_classes:
-                if class_name.startswith("populate-") and not _has_content(
-                    element
-                ):
-                    _append_to_list(
-                        issues,
-                        f"<{element.name}> with class='{class_name}' is empty",
-                    )
-                    break
+        class_name = _first_populate_class(element)
+        if class_name is not None and not _has_content(element):
+            _append_to_list(
+                issues, f"<{element.name}> with class='{class_name}' is empty"
+            )
 
     issues.extend(_check_populate_commit_count(soup, min_commit_count=5000))
-
     return issues
 
 
@@ -2368,43 +2258,18 @@ def check_toc_ordering(soup: BeautifulSoup) -> list[str]:
     return issues
 
 
-def check_file_for_issues(
-    soup: BeautifulSoup,
-    file_path: Path,
-    base_dir: Path,
-    md_path: Path | None,
-    opts: CheckOptions,
-) -> _IssuesDict:
-    """
-    Check a single HTML file for various issues.
-
-    Args:
-        soup: Pre-parsed BeautifulSoup object for the HTML file
-        file_path: Path to the HTML file to check
-        base_dir: Path to the base directory of the site
-        md_path: Path to the markdown file that generated the HTML file
-        opts: Shared configuration for all file checks.
-
-    Returns:
-        Dictionary of issues found in the HTML file
-    """
-    if script_utils.is_redirect(soup):
-        return {}
-    initial_soup_str = str(soup)
-
-    issues: _IssuesDict = {
+def _soup_issues(soup: BeautifulSoup) -> _IssuesDict:
+    """Run every check that needs only the parsed page."""
+    return {
         "localhost_links": check_localhost_links(soup),
         "invalid_internal_links": check_invalid_internal_links(soup),
         "unrendered_title_sentinel": check_unrendered_title_sentinel(soup),
         "unrendered_markdown_link_syntax": check_unrendered_markdown_link_syntax(
             soup
         ),
-        "invalid_anchors": check_invalid_anchors(soup, base_dir),
         "malformed_hrefs": check_malformed_hrefs(soup),
         "problematic_paragraphs": paragraphs_contain_canary_phrases(soup),
-        "missing_media_files": check_local_media_files(soup, base_dir),
         "trailing_blockquotes": check_blockquote_elements(soup),
-        "missing_assets": check_asset_references(soup, file_path, base_dir),
         "problematic_katex": check_katex_elements_for_errors(soup),
         "unrendered_subtitles": check_unrendered_subtitles(soup),
         "overlong_admonition_titles": check_overlong_admonition_titles(soup),
@@ -2427,7 +2292,6 @@ def check_file_for_issues(
         "inline_code_word_boundaries": check_inline_code_word_boundaries(soup),
         "inline_boundary_whitespace": check_inline_boundary_whitespace(soup),
         "long_description": check_description_length(soup),
-        "late_header_tags": meta_tags_early(file_path),
         "problematic_iframes": check_iframe_sources(soup),
         "consecutive_periods": check_consecutive_periods(soup),
         "consecutive_whitespace": check_consecutive_whitespace(soup),
@@ -2441,17 +2305,11 @@ def check_file_for_issues(
         "unrendered_emoticons": check_unrendered_emoticons(soup),
         "invalid_media_asset_sources": check_media_asset_sources(soup),
         "images_missing_dimensions": check_images_have_dimensions(soup),
-        "invert_label_mismatches": check_invert_labels(
-            soup, opts.invert_labels
-        ),
         "lcp_image_not_optimized": check_lcp_image_optimized(soup),
         "video_source_order_and_match": check_video_source_order_and_match(
             soup
         ),
         "video_missing_captions": check_video_caption_tracks(soup),
-        "inline_style_variables": check_inline_style_variables(
-            soup, opts.defined_css_variables
-        ),
         "problematic_iframe_embeds": check_iframe_embeds(soup),
         "empty_populate_elements": check_populate_elements_nonempty(soup),
         "invalid_dropcap_first_letter": check_article_dropcap_first_letter(
@@ -2468,30 +2326,83 @@ def check_file_for_issues(
         "toc_ordering": check_toc_ordering(soup),
     }
 
+
+def _site_issues(
+    soup: BeautifulSoup, file_path: Path, base_dir: Path, opts: CheckOptions
+) -> _IssuesDict:
+    """Run the checks that also need the page's path, the site root, or site-
+    wide options."""
+    issues: _IssuesDict = {
+        "invalid_anchors": check_invalid_anchors(soup, base_dir),
+        "missing_media_files": check_local_media_files(soup, base_dir),
+        "missing_assets": check_asset_references(soup, file_path, base_dir),
+        "late_header_tags": meta_tags_early(file_path),
+        "invert_label_mismatches": check_invert_labels(
+            soup, opts.invert_labels
+        ),
+        "inline_style_variables": check_inline_style_variables(
+            soup, opts.defined_css_variables
+        ),
+    }
     if opts.favicon_included_domains is not None:
         issues["missing_favicons"] = check_external_links_have_favicons(
             soup, opts.favicon_included_domains
         )
-
     if opts.should_check_fonts:
         issues["missing_preloaded_font"] = not check_preloaded_fonts(soup)
-
-    is_content_page = False
-    if md_path and md_path.is_file():
-        md_frontmatter, _ = script_utils.split_yaml(md_path)
-        is_content_page = script_utils.is_embeddable_article(md_frontmatter)
-    issues["related_posts"] = check_related_posts(
-        soup, is_content_page=is_content_page
-    )
-
-    if md_path and md_path.is_file():
-        issues["missing_markdown_assets"] = check_markdown_assets_in_html(
-            soup, md_path
-        )
-        issues["metadata_mismatch"] = check_metadata_matches(soup, md_path)
-
-    if file_path.name == "about.html":  # Not all pages need to be checked
+    if file_path.name == "about.html":
         issues["missing_favicon"] = check_favicons_missing(soup)
+    return issues
+
+
+def _markdown_issues(soup: BeautifulSoup, md_path: Path | None) -> _IssuesDict:
+    """Run the checks that compare the page against its markdown source."""
+    md_file = md_path if md_path is not None and md_path.is_file() else None
+    is_content_page = (
+        md_file is not None
+        and script_utils.is_embeddable_article(
+            script_utils.split_yaml(md_file)[0]
+        )
+    )
+    issues: _IssuesDict = {
+        "related_posts": check_related_posts(
+            soup, is_content_page=is_content_page
+        )
+    }
+    if md_file is not None:
+        issues["missing_markdown_assets"] = check_markdown_assets_in_html(
+            soup, md_file
+        )
+        issues["metadata_mismatch"] = check_metadata_matches(soup, md_file)
+    return issues
+
+
+def check_file_for_issues(
+    soup: BeautifulSoup,
+    file_path: Path,
+    base_dir: Path,
+    md_path: Path | None,
+    opts: CheckOptions,
+) -> _IssuesDict:
+    """
+    Run every per-page check on one built HTML file.
+
+    Args:
+        soup: The parsed page; checks must not modify it.
+        file_path: Path to the HTML file.
+        base_dir: The site root (``public/``).
+        md_path: The markdown source of the page, if any.
+        opts: Site-wide check configuration.
+    """
+    if script_utils.is_redirect(soup):
+        return {}
+    initial_soup_str = str(soup)
+
+    issues = {
+        **_soup_issues(soup),
+        **_site_issues(soup, file_path, base_dir, opts),
+        **_markdown_issues(soup, md_path),
+    }
 
     if str(soup) != initial_soup_str:
         raise RuntimeError(
@@ -2529,18 +2440,19 @@ def _print_issues(  # pragma: no cover
     issues: _IssuesDict,
 ) -> None:
     """Print issues found in a file."""
-    if any(lst for lst in issues.values()):
-        print(f"Issues found in {file_path}:")
-        for issue, lst in issues.items():
-            if lst:
-                if isinstance(lst, list):
-                    print(f"  {issue}:")
-                    for item in lst:
-                        print(f"    - {item}")
-                elif isinstance(lst, bool):
-                    print(f"  {issue}: {lst}")
-
-        print()  # Add a blank line between files with issues
+    if not any(issues.values()):
+        return
+    print(f"Issues found in {file_path}:")
+    for issue, lst in issues.items():
+        if not lst:
+            continue
+        if isinstance(lst, bool):
+            print(f"  {issue}: {lst}")
+            continue
+        print(f"  {issue}:")
+        for item in lst:
+            print(f"    - {item}")
+    print()  # Add a blank line between files with issues
 
 
 def _report_issues(path: Path, label: str, issues: list[str]) -> bool:
@@ -2839,7 +2751,7 @@ def check_inline_code_word_boundaries(soup: BeautifulSoup) -> list[str]:
 # the transform via ``config/constants.json:stripBoundaryWhitespaceTags`` —
 # this check verifies the transform's invariant held end-to-end.
 _STRIP_BOUNDARY_TAGS: tuple[str, ...] = tuple(
-    script_utils.load_shared_constants()["stripBoundaryWhitespaceTags"]
+    _SHARED_CONSTANTS["stripBoundaryWhitespaceTags"]
 )
 
 
@@ -2926,36 +2838,29 @@ ALLOWED_EMPHASIS_PATTERNS = frozenset(
 )
 
 
+def _is_allowed_emphasis(element: Tag) -> bool:
+    """Whether the element and its neighboring text match an
+    ``ALLOWED_EMPHASIS_PATTERNS`` entry."""
+    prev_sibling = element.previous_sibling
+    if not isinstance(prev_sibling, NavigableString):
+        return False
+    if not isinstance(element.next_sibling, NavigableString):
+        return False
+    prev_text = prev_sibling.strip()
+    current_text = element.get_text(strip=True)
+    return any(
+        prev_text.endswith(prev) and current_text.startswith(next_)
+        for prev, next_ in ALLOWED_EMPHASIS_PATTERNS
+    )
+
+
 def check_emphasis_spacing(soup: BeautifulSoup) -> list[str]:
-    """
-    Check for emphasis/strong elements that don't have proper spacing with
-    surrounding text.
-
-    Ignores specific allowed patterns.
-    """
+    """Check for emphasis/strong elements that don't have proper spacing with
+    surrounding text."""
     problematic_emphasis: list[str] = []
-
-    # Find all emphasis elements
     for element in _tags_only(soup.find_all(["em", "strong", "i", "b", "del"])):
-        if _in_backlink_excerpt(element):
+        if _in_backlink_excerpt(element) or _is_allowed_emphasis(element):
             continue
-        prev_sibling = element.previous_sibling
-        next_sibling = element.next_sibling
-
-        if isinstance(prev_sibling, NavigableString) and isinstance(
-            next_sibling, NavigableString
-        ):
-            prev_text = prev_sibling.strip()
-            current_text = element.get_text(strip=True)
-
-            is_allowed = False
-            for prev, next_ in ALLOWED_EMPHASIS_PATTERNS:
-                if prev_text.endswith(prev) and current_text.startswith(next_):
-                    is_allowed = True
-                    break
-            if is_allowed:
-                continue
-
         problematic_emphasis.extend(
             _check_element_spacing(
                 element,
@@ -2963,7 +2868,6 @@ def check_emphasis_spacing(soup: BeautifulSoup) -> list[str]:
                 ALLOWED_ELT_FOLLOWING_CHARS,
             )
         )
-
     return problematic_emphasis
 
 
@@ -3139,9 +3043,7 @@ def _check_single_video(
         )
         return issues  # Cannot proceed if sources are missing
 
-    all_sources_valid = True
     valid_srcs: list[str | None] = []
-
     for source_idx, (expected_type, expected_ext) in enumerate(
         expected_sources
     ):
@@ -3154,17 +3056,10 @@ def _check_single_video(
         )
         issues.extend(source_issues)
         valid_srcs.append(valid_src)
-        if not valid_src:
-            all_sources_valid = False
 
-    if all_sources_valid:
-        comparison_issues = _compare_base_paths(
-            valid_srcs[0] or "",
-            valid_srcs[1] or "",
-            open_tag,
-        )
-        issues.extend(comparison_issues)
-
+    first_src, second_src = valid_srcs[0], valid_srcs[1]
+    if first_src and second_src:
+        issues.extend(_compare_base_paths(first_src, second_src, open_tag))
     return issues
 
 
@@ -3569,34 +3464,28 @@ def _should_skip_spellcheck_paragraph(element: Tag) -> bool:
     )
 
 
+def _separate_inline_words(element: Tag) -> None:
+    """
+    Keep inline markup from gluing words together.
+
+    - <br> → space (prevents "state<br>while" → "statewhile")
+    - <sub> → space before (prevents "bounds<sub>x</sub>" → "boundsx")
+    - <sup> → unwrap (keeps "2<sup>nd</sup>" as "2nd")
+    """
+    for br in element.find_all("br"):
+        br.replace_with(" ")
+    for sub in element.find_all("sub"):
+        sub.insert_before(" ")
+    for sup in element.find_all("sup"):
+        sup.unwrap()
+
+
 def _normalize_paragraph_text(element: Tag) -> str:
     """Normalize a ``<p>`` element into spellchecker-friendly plain text."""
     el_copy = copy.copy(element)
-
     _normalize_smallcaps(el_copy)
-
-    # Fix inline element word boundaries:
-    # - <br> → space (prevents "state<br>while" → "statewhile")
-    # - <sub> → space before (prevents "bounds<sub>x</sub>" → "boundsx")
-    # - <sup> → unwrap (keeps "2<sup>nd</sup>" as "2nd")
-    for br in el_copy.find_all("br"):
-        br.replace_with(" ")
-    for sub in el_copy.find_all("sub"):
-        sub.insert_before(" ")
-    for sup in el_copy.find_all("sup"):
-        sup.unwrap()
-
-    # Remove footnote ref links to avoid "word1" concatenation
-    for link in el_copy.find_all("a", id=True):
-        link_id = link.get("id", "")
-        if isinstance(link_id, str) and link_id.startswith(
-            "user-content-fnref-"
-        ):
-            parent = link.parent
-            if isinstance(parent, Tag) and parent.name == "sup":
-                parent.decompose()
-            else:
-                link.decompose()
+    _separate_inline_words(el_copy)
+    _remove_footnote_refs(el_copy)
 
     text = script_utils.get_non_code_text(el_copy).strip()
     # Collapse internal whitespace (including newlines) into single spaces
@@ -3728,6 +3617,35 @@ def _augmented_wordlist(wordlist: Path) -> Path | None:
         return Path(aug.name)
 
 
+def _spellchecker_command(
+    pnpm: str, text_path: Path, wordlist_path: Path | None
+) -> list[str]:
+    """Build the ``spellchecker-cli`` invocation for one text file."""
+    dict_args = (
+        ["--dictionaries", str(wordlist_path)]
+        if wordlist_path is not None
+        else []
+    )
+    ignore_args = (
+        ["--ignore", *_SPELLCHECK_IGNORE_PATTERNS]
+        if _SPELLCHECK_IGNORE_PATTERNS
+        else []
+    )
+    return [
+        pnpm,
+        "exec",
+        "spellchecker",
+        "--no-suggestions",
+        "--quiet",
+        "--files",
+        str(text_path),
+        "--plugins",
+        "spell",
+        *dict_args,
+        *ignore_args,
+    ]
+
+
 def _spellcheck_flattened_paragraphs(
     paragraph_map: dict[str, list[str]],
 ) -> list[str]:
@@ -3755,29 +3673,9 @@ def _spellcheck_flattened_paragraphs(
     augmented_path = _augmented_wordlist(wordlist)
     tmp_path, line_to_source = _write_paragraphs_to_tempfile(paragraph_map)
 
-    dict_args = (
-        ["--dictionaries", str(augmented_path)]
-        if augmented_path is not None
-        else []
-    )
-    ignore_args: list[str] = []
-    if _SPELLCHECK_IGNORE_PATTERNS:
-        ignore_args = ["--ignore", *_SPELLCHECK_IGNORE_PATTERNS]
     try:
         result = subprocess.run(  # noqa: S603  # pylint: disable=subprocess-run-check
-            [
-                pnpm,
-                "exec",
-                "spellchecker",
-                "--no-suggestions",
-                "--quiet",
-                "--files",
-                str(tmp_path),
-                "--plugins",
-                "spell",
-                *dict_args,
-                *ignore_args,
-            ],
+            _spellchecker_command(pnpm, tmp_path, augmented_path),
             capture_output=True,
             text=True,
             check=False,
@@ -3875,62 +3773,28 @@ def _load_invert_labels(
     return labels
 
 
-def _process_html_files(  # pylint: disable=too-many-locals
-    public_dir: Path,
-    content_dir: Path,
-    check_fonts: bool,
-    defined_css_vars: set[str] | None = None,
-) -> bool:
-    """Processes all HTML files in the public directory and returns if issues
-    were found."""
-    issues_found_in_html = False
-    permalink_to_md_path_map = script_utils.build_html_to_md_map(content_dir)
-    files_to_skip: set[str] = script_utils.collect_aliases(content_dir)
-    citation_to_files: dict[str, list[str]] = defaultdict(list)
-    srcset_to_files: dict[str, list[str]] = defaultdict(list)
-    paragraph_map: dict[str, list[str]] = {}
-
-    included_domains = _build_included_favicon_domains(public_dir.parent)
-    invert_labels = _load_invert_labels(public_dir.parent)
-    check_opts = CheckOptions(
-        should_check_fonts=check_fonts,
-        defined_css_variables=defined_css_vars,
-        favicon_included_domains=included_domains,
-        invert_labels=invert_labels,
-    )
+def _html_files_to_check(
+    public_dir: Path, files_to_skip: Collection[str]
+) -> Iterator[tuple[Path, str]]:
+    """Yield ``(directory, filename)`` for each built page, skipping drafts,
+    partials and alias redirects."""
     for root, _, files in os.walk(public_dir):
         root_path = Path(root)
         if "drafts" in root_path.parts or "partials" in root_path.parts:
             continue
         for file in tqdm.tqdm(files, desc="Webpages checked"):
-            if not file.endswith(".html") or Path(file).stem in files_to_skip:
-                continue
+            if file.endswith(".html") and Path(file).stem not in files_to_skip:
+                yield root_path, file
 
-            file_path = root_path / file
-            md_path = _resolve_md_path(
-                file, root_path, public_dir, file_path, permalink_to_md_path_map
-            )
 
-            # Read and parse each HTML file exactly once, then thread the
-            # parsed soup through every per-page check below.
-            soup = script_utils.parse_html_file(file_path)
-
-            issues = check_file_for_issues(
-                soup, file_path, public_dir, md_path, check_opts
-            )
-            if any(lst for lst in issues.values()):
-                _print_issues(file_path, issues)
-                issues_found_in_html = True
-
-            _maybe_collect_citation_keys(
-                soup, file_path, public_dir, citation_to_files
-            )
-            collect_srcset_urls(soup, file_path, public_dir, srcset_to_files)
-            _collect_paragraphs_for_spellcheck(
-                soup, file, file_path, public_dir, paragraph_map
-            )
-
-    site_wide_reports = [
+def _report_site_wide_issues(
+    public_dir: Path,
+    citation_to_files: dict[str, list[str]],
+    srcset_to_files: dict[str, list[str]],
+    paragraph_map: dict[str, list[str]],
+) -> bool:
+    """Print the checks that span pages; ``True`` when any found issues."""
+    reports = [
         _report_issues(
             public_dir,
             "duplicate_citations",
@@ -3947,8 +3811,59 @@ def _process_html_files(  # pylint: disable=too-many-locals
             _spellcheck_flattened_paragraphs(paragraph_map),
         ),
     ]
+    return any(reports)
 
-    return issues_found_in_html or any(site_wide_reports)
+
+def _process_html_files(  # pylint: disable=too-many-locals
+    public_dir: Path,
+    content_dir: Path,
+    check_fonts: bool,
+    defined_css_vars: set[str] | None = None,
+) -> bool:
+    """Check every built page, then the cross-page invariants; return whether
+    any issues were found."""
+    permalink_to_md_path_map = script_utils.build_html_to_md_map(content_dir)
+    files_to_skip = script_utils.collect_aliases(content_dir)
+    check_opts = CheckOptions(
+        should_check_fonts=check_fonts,
+        defined_css_variables=defined_css_vars,
+        favicon_included_domains=_build_included_favicon_domains(
+            public_dir.parent
+        ),
+        invert_labels=_load_invert_labels(public_dir.parent),
+    )
+    citation_to_files: dict[str, list[str]] = defaultdict(list)
+    srcset_to_files: dict[str, list[str]] = defaultdict(list)
+    paragraph_map: dict[str, list[str]] = {}
+    issues_found_in_html = False
+
+    for root_path, file in _html_files_to_check(public_dir, files_to_skip):
+        file_path = root_path / file
+        md_path = _resolve_md_path(
+            file, root_path, public_dir, file_path, permalink_to_md_path_map
+        )
+        # Parse each page once and share the soup across every check.
+        soup = script_utils.parse_html_file(file_path)
+
+        issues = check_file_for_issues(
+            soup, file_path, public_dir, md_path, check_opts
+        )
+        if any(issues.values()):
+            _print_issues(file_path, issues)
+            issues_found_in_html = True
+
+        _maybe_collect_citation_keys(
+            soup, file_path, public_dir, citation_to_files
+        )
+        collect_srcset_urls(soup, file_path, public_dir, srcset_to_files)
+        _collect_paragraphs_for_spellcheck(
+            soup, file, file_path, public_dir, paragraph_map
+        )
+
+    site_wide_issues = _report_site_wide_issues(
+        public_dir, citation_to_files, srcset_to_files, paragraph_map
+    )
+    return issues_found_in_html or site_wide_issues
 
 
 def main() -> None:
