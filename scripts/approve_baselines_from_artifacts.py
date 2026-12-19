@@ -53,6 +53,14 @@ def _actual_entry(
     return baseline_name, path
 
 
+def _iter_zip_actuals(zf: zipfile.ZipFile) -> Iterator[tuple[str, str]]:
+    """Yield ``(baseline_name, entry_path)`` for each actual PNG in ``zf``."""
+    for attachment in _iter_attachments(zf):
+        entry = _actual_entry(attachment, zf)
+        if entry is not None:
+            yield entry
+
+
 def _iter_actuals(
     blob_reports_dir: Path,
 ) -> Iterator[tuple[str, zipfile.ZipFile, str]]:
@@ -66,11 +74,8 @@ def _iter_actuals(
     """
     for blob_zip in sorted(blob_reports_dir.rglob("*.zip")):
         with zipfile.ZipFile(blob_zip) as zf:
-            for attachment in _iter_attachments(zf):
-                entry = _actual_entry(attachment, zf)
-                if entry is not None:
-                    baseline_name, path = entry
-                    yield baseline_name, zf, path
+            for baseline_name, path in _iter_zip_actuals(zf):
+                yield baseline_name, zf, path
 
 
 def collect_from_blob_reports(blob_reports_dir: Path, staging_dir: Path) -> int:

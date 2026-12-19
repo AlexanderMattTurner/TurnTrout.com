@@ -280,14 +280,6 @@ def _video_entry(detail: dict, info: dict, src: str) -> dict:
     }
 
 
-def _build_media(raw: dict) -> list[dict]:
-    """Normalize photos and videos from a payload's ``mediaDetails``."""
-    entries = (
-        _media_entry(detail) for detail in raw.get("mediaDetails", []) or []
-    )
-    return [entry for entry in entries if entry is not None]
-
-
 def _media_entry(detail: dict) -> dict | None:
     """Normalize one ``mediaDetails`` item, or None if it has no usable
     media."""
@@ -298,6 +290,14 @@ def _media_entry(detail: dict) -> dict | None:
     variants = (detail.get("video_info", {}) or {}).get("variants", [])
     src = _best_video_variant(variants) if is_video else None
     return _video_entry(detail, info, src) if src else None
+
+
+def _build_media(raw: dict) -> list[dict]:
+    """Normalize photos and videos from a payload's ``mediaDetails``."""
+    entries = (
+        _media_entry(detail) for detail in raw.get("mediaDetails", []) or []
+    )
+    return [entry for entry in entries if entry is not None]
 
 
 def _display_text(raw: dict, entities: dict) -> str:
@@ -408,17 +408,22 @@ def normalize(raw: dict, tweet_id: str) -> dict:
     return snapshot
 
 
+def _stream_to_file(response: requests.Response, target: Path) -> None:
+    """Write a streamed response body to ``target``."""
+    # skipcq: PTC-W6004 — target is an internally-built staging path
+    # (staging_dir / a fixed role name like "avatar.jpg"), never user input.
+    with open(target, "wb") as out_file:
+        for chunk in response.iter_content(chunk_size=1 << 16):
+            out_file.write(chunk)
+
+
 def download_file(url: str, target: Path, session: requests.Session) -> None:
     """Stream ``url`` to ``target``, raising ``TweetUnavailableError`` on
     failure."""
     try:
         with session.get(url, stream=True, timeout=60) as response:
             response.raise_for_status()
-            # skipcq: PTC-W6004 — target is an internally-built staging path
-            # (staging_dir / a fixed role name like "avatar.jpg"), never user input.
-            with open(target, "wb") as out_file:
-                for chunk in response.iter_content(chunk_size=1 << 16):
-                    out_file.write(chunk)
+            _stream_to_file(response, target)
     except requests.RequestException as error:
         raise TweetUnavailableError(
             f"Failed to download tweet media {url}: {error}"
@@ -463,16 +468,17 @@ def localize_media(
         download_file(url, staging_dir / filename, session)
         return f"{cdn_prefix}/{filename}"
 
+    def localize_media_item(item: dict, index: int, prefix: str) -> None:
+        item["src"] = localize(item["src"], f"{prefix}media-{index}")
+        if item.get("poster"):
+            item["poster"] = localize(item["poster"], f"{prefix}poster-{index}")
+
     def localize_assets(tweet: dict, prefix: str) -> None:
         tweet["author"]["avatarSrc"] = localize(
             tweet["author"]["avatarSrc"], f"{prefix}avatar"
         )
         for index, item in enumerate(tweet["media"]):
-            item["src"] = localize(item["src"], f"{prefix}media-{index}")
-            if item.get("poster"):
-                item["poster"] = localize(
-                    item["poster"], f"{prefix}poster-{index}"
-                )
+            localize_media_item(item, index, prefix)
 
     localize_assets(snapshot, "")
     quoted = snapshot.get("quoted")
