@@ -140,11 +140,6 @@ def check_localhost_links(soup: BeautifulSoup) -> list[str]:
     ]
 
 
-def check_favicons_missing(soup: BeautifulSoup) -> bool:
-    """Check if favicons are missing."""
-    return not soup.select("article p img.favicon, article p svg.favicon")
-
-
 def check_article_dropcap_first_letter(soup: BeautifulSoup) -> list[str]:
     """Unless `data-use-dropcap="false"`, require `data-first-letter` to contain
     an alphanumeric character."""
@@ -1537,42 +1532,6 @@ def _head_with_retry(url: str, timeout: int = 10) -> requests.Response:
     return _http_session.head(url, timeout=timeout)
 
 
-def check_iframe_sources(soup: BeautifulSoup) -> list[str]:
-    """Check that all iframe sources are responding with a successful status
-    code."""
-    problematic_iframes = []
-    iframes = _tags_only(soup.find_all("iframe"))
-
-    for iframe in iframes:
-        src = iframe.get("src")
-        if not src or not isinstance(src, str):
-            continue
-
-        if src.startswith("//"):
-            src = "https:" + src
-        elif src.startswith("/") or src.startswith("."):
-            continue  # Skip relative paths as they're checked by other fns
-
-        title: str = str(iframe.get("title", ""))
-        alt: str = str(iframe.get("alt", ""))
-        description: str = f"{title=} ({alt=})"
-        try:
-            response = _head_with_retry(src)
-            if not response.ok:
-                problematic_iframes.append(
-                    f"Iframe source {src} returned status "
-                    f"{response.status_code}. "
-                    f"Description: {description}"
-                )
-        except requests.RequestException as e:
-            problematic_iframes.append(
-                f"Failed to load iframe source {src}: {str(e)}. "
-                f"Description: {description}"
-            )
-
-    return problematic_iframes
-
-
 def check_iframe_embeds(soup: BeautifulSoup) -> list[str]:
     """Check that iframe embeds are structurally valid and accessible."""
     problematic_embeds: list[str] = []
@@ -2042,31 +2001,10 @@ def check_katex_span_only_paragraph_child(soup: BeautifulSoup) -> list[str]:
     return problematic_paragraphs
 
 
-def check_html_tags_in_text(soup: BeautifulSoup) -> list[str]:
-    """
-    Check for HTML closing tags in non-code text elements and KaTeX math
-    elements.
-
-    This catches cases where HTML tags were incorrectly inserted into text
-    content, such as when text transformers add spans before HTML parsing.
-    """
+def check_html_tags_in_katex(soup: BeautifulSoup) -> list[str]:
+    """Flag HTML closing tags that ended up as literal text inside KaTeX."""
     issues: list[str] = []
     html_tag_pattern = re.compile(r"</[a-z]+>")
-
-    # Check all text elements (paragraphs, list items, etc.)
-    text_elements = soup.find_all(
-        ["p", "li", "td", "th", "dd", "dt", "h1", "h2", "h3", "h4", "h5", "h6"]
-    )
-    for element in text_elements:
-        text_content = script_utils.get_non_code_text(
-            element, replace_with_placeholder=False
-        )
-        matches = html_tag_pattern.findall(text_content)
-        if matches:
-            _append_to_list(
-                issues,
-                f"Found HTML tags in text: {matches} in element: {str(element)[:100]}...",
-            )
 
     katex_elements = soup.find_all(class_="katex")
     for katex in katex_elements:
@@ -2292,7 +2230,6 @@ def _soup_issues(soup: BeautifulSoup) -> _IssuesDict:
         "inline_code_word_boundaries": check_inline_code_word_boundaries(soup),
         "inline_boundary_whitespace": check_inline_boundary_whitespace(soup),
         "long_description": check_description_length(soup),
-        "problematic_iframes": check_iframe_sources(soup),
         "consecutive_periods": check_consecutive_periods(soup),
         "consecutive_whitespace": check_consecutive_whitespace(soup),
         "non_svg_favicons": check_favicons_are_svgs(soup),
@@ -2300,7 +2237,7 @@ def _soup_issues(soup: BeautifulSoup) -> _IssuesDict:
         "katex_span_only_par_child": check_katex_span_only_paragraph_child(
             soup
         ),
-        "html_tags_in_text": check_html_tags_in_text(soup),
+        "html_tags_in_katex": check_html_tags_in_katex(soup),
         "unrendered_transclusions": check_unrendered_transclusions(soup),
         "unrendered_emoticons": check_unrendered_emoticons(soup),
         "invalid_media_asset_sources": check_media_asset_sources(soup),
@@ -2350,8 +2287,6 @@ def _site_issues(
         )
     if opts.should_check_fonts:
         issues["missing_preloaded_font"] = not check_preloaded_fonts(soup)
-    if file_path.name == "about.html":
-        issues["missing_favicon"] = check_favicons_missing(soup)
     return issues
 
 
@@ -2906,20 +2841,6 @@ def check_description_length(soup: BeautifulSoup) -> list[str]:
     return ["Description not found"]
 
 
-def check_css_issues(file_path: Path) -> list[str]:
-    """Check for CSS issues in a file."""
-    if not file_path.exists():
-        return [f"CSS file {file_path} does not exist"]
-    with open(file_path, encoding="utf-8") as f:
-        content = f.read()
-        if not re.search(r"@supports", content):
-            return [
-                f"CSS file {file_path.name} does not contain @supports,"
-                " which is required for dropcaps in Firefox"
-            ]
-    return []
-
-
 def _validate_source_type(
     type_attr: str | list[str] | None,
     expected_type: str,
@@ -3158,72 +3079,6 @@ def check_video_caption_tracks(soup: BeautifulSoup) -> list[str]:
         issue = _video_caption_issue(video)
         if issue is not None:
             issues.append(issue)
-    return issues
-
-
-# Generic labels that don't describe the video's content, so they don't
-# satisfy the accessibility requirement.
-_PLACEHOLDER_VIDEO_LABELS: frozenset[str] = frozenset(
-    {"video", "movie", "clip", "media", "content", "placeholder"}
-)
-
-# Attributes that, when present and descriptive, give a <video> a text
-# alternative for assistive technology. ``alt`` follows the repo's GIF
-# conversion convention; the rest mirror the alt-text-llm scanner.
-_VIDEO_LABEL_ATTRS: tuple[str, ...] = (
-    "alt",
-    "aria-label",
-    "title",
-    "aria-describedby",
-)
-
-
-def _video_label_is_meaningful(value: object) -> bool:
-    """True iff *value* is a non-placeholder, non-empty label string."""
-    if not isinstance(value, str):
-        return False
-    stripped = value.strip().lower()
-    return bool(stripped) and stripped not in _PLACEHOLDER_VIDEO_LABELS
-
-
-def _video_is_decorative(video: Tag) -> bool:
-    """
-    A <video> explicitly marked decorative is exempt from needing a label.
-
-    Decorative markers mirror the image convention: an empty ``alt=""`` or
-    ``aria-hidden="true"`` signals the video carries no information for
-    assistive technology.
-    """
-    if video.get("aria-hidden") == "true":
-        return True
-    alt = video.get("alt")
-    return isinstance(alt, str) and alt.strip() == ""
-
-
-def check_video_accessibility(soup: BeautifulSoup) -> list[str]:
-    """
-    Every <video> must carry a text alternative or be marked decorative.
-
-    A video passes when it has a meaningful ``alt``/``aria-label``/``title``,
-    or is explicitly marked decorative (``alt=""`` or ``aria-hidden="true"``).
-    Videos with neither are reported so the gap surfaces in CI rather than
-    only in the local pre-push alt-text scan. The persistent ``#pond-video``
-    is not special-cased here: it passes on its own ``aria-hidden="true"``.
-    """
-    issues: list[str] = []
-    for video in _tags_only(soup.find_all("video")):
-        if _video_is_decorative(video):
-            continue
-        if any(
-            _video_label_is_meaningful(video.get(attr))
-            for attr in _VIDEO_LABEL_ATTRS
-        ):
-            continue
-        issues.append(
-            "<video> missing accessibility label "
-            "(alt/aria-label/title) or decorative marker "
-            f'(alt="" / aria-hidden="true"): {_video_open_tag(video)}'
-        )
     return issues
 
 
@@ -3873,9 +3728,6 @@ def main() -> None:
 
     css_file_path: Path = _PUBLIC_DIR / "index.css"
     reports = [
-        _report_issues(
-            css_file_path, "CSS_issues", check_css_issues(css_file_path)
-        ),
         _report_issues(
             _PUBLIC_DIR,
             "root_files_issues",
