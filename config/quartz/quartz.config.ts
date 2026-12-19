@@ -62,7 +62,6 @@ const config: QuartzConfig = {
   configuration: {
     pageTitle: "The Pond",
     enablePopovers: true,
-    analytics: null,
 
     baseUrl: "turntrout.com",
     ignorePatterns: ["private", "templates/**", ".obsidian"],
@@ -142,7 +141,6 @@ const config: QuartzConfig = {
       }),
       ObsidianFlavoredMarkdown({
         enableInHtmlEmbed: true,
-        parseArrows: false,
         enableCheckbox: true,
       }),
       GitHubFlavoredMarkdown({ enableSmartyPants: false }),

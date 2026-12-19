@@ -97,15 +97,6 @@ def valid_css_file(mock_environment) -> Path:
 
 
 @pytest.fixture
-def invalid_css_file(mock_environment) -> Path:
-    """Create an invalid CSS file (missing @supports)."""
-    public_dir = mock_environment["public_dir"]
-    index_css = public_dir / "index.css"
-    index_css.write_text("p::first-letter { float: left; font-size: 4em; }")
-    return index_css
-
-
-@pytest.fixture
 def robots_txt_file(mock_environment) -> Path:
     """Create a robots.txt file."""
     public_dir = mock_environment["public_dir"]
@@ -747,42 +738,6 @@ def test_check_file_for_issues_with_redirect(tmp_path):
         built_site_checks.CheckOptions(),
     )
     assert issues == {}
-
-
-@pytest.mark.parametrize(
-    "html,expected",
-    [
-        # Test favicon inside article and p tag (valid)
-        (
-            '<html><body><article><p><img class="favicon" src="favicon.ico"></p></article></body></html>',
-            False,
-        ),
-        # Test favicon missing article tag (invalid)
-        (
-            '<html><body><p><img class="favicon" src="favicon.ico"></p></body></html>',
-            True,
-        ),
-        # Test favicon missing p tag (invalid)
-        (
-            '<html><body><article><img class="favicon" src="favicon.ico"></article></body></html>',
-            True,
-        ),
-        # Test no favicon at all (invalid)
-        (
-            '<html><head><link rel="stylesheet" href="style.css"></head><body></body></html>',
-            True,
-        ),
-        # Test empty page (invalid)
-        (
-            "<html><head></head><body></body></html>",
-            True,
-        ),
-    ],
-)
-def test_check_favicons_missing(html, expected):
-    soup = BeautifulSoup(html, "html.parser")
-    result = built_site_checks.check_favicons_missing(soup)
-    assert result == expected
 
 
 def test_check_unrendered_subtitles():
@@ -2219,74 +2174,6 @@ def test_check_description_length(html: str, expected: list[str]):
 
 
 @pytest.mark.parametrize(
-    "css_content,expected",
-    [
-        # Test CSS with @supports
-        (
-            """
-            @supports (initial-letter: 4) {
-                p::first-letter {
-                    initial-letter: 4;
-                }
-            }
-            """,
-            [],
-        ),
-        # Test CSS without @supports
-        (
-            """
-            p::first-letter {
-                float: left;
-                font-size: 4em;
-            }
-            """,
-            [
-                "CSS file test.css does not contain @supports, which is "
-                "required for dropcaps in Firefox"
-            ],
-        ),
-        # Test empty CSS
-        (
-            "",
-            [
-                "CSS file test.css does not contain @supports, which is "
-                "required for dropcaps in Firefox"
-            ],
-        ),
-        # Test CSS with multiple @supports
-        (
-            """
-            @supports (display: grid) {
-                .grid { display: grid; }
-            }
-            @supports (initial-letter: 4) {
-                p::first-letter { initial-letter: 4; }
-            }
-            """,
-            [],
-        ),
-    ],
-)
-def test_check_css_issues(
-    tmp_path: Path, css_content: str, expected: list[str]
-):
-    """Test the check_css_issues function with various CSS contents."""
-    # Create a temporary CSS file
-    css_file = tmp_path / "test.css"
-    css_file.write_text(css_content)
-
-    result = built_site_checks.check_css_issues(css_file)
-    assert result == expected
-
-
-def test_check_css_issues_missing_file(tmp_path: Path):
-    """Test check_css_issues with a non-existent file."""
-    css_file = tmp_path / "nonexistent.css"
-    result = built_site_checks.check_css_issues(css_file)
-    assert result == [f"CSS file {css_file} does not exist"]
-
-
-@pytest.mark.parametrize(
     "html,expected",
     [
         # Single critical CSS - valid
@@ -2636,102 +2523,6 @@ def test_head_with_retry_propagates_exceptions(monkeypatch):
     monkeypatch.setattr(built_site_checks._http_session, "head", raise_error)
     with pytest.raises(requests.ConnectionError, match="fail"):
         built_site_checks._head_with_retry("https://example.com")
-
-
-@pytest.mark.parametrize(
-    "html,expected,mock_responses",
-    [
-        # Test successful response
-        (
-            '<iframe src="https://example.com" title="Example" alt="Alt text"></iframe>',
-            [],
-            [(True, 200)],
-        ),
-        # Test failed response
-        (
-            '<iframe src="https://fail.com" title="Fail Test" alt="Alt desc"></iframe>',
-            [
-                "Iframe source https://fail.com returned status 404. Description: title='Fail Test' (alt='Alt desc')"
-            ],
-            [(False, 404)],
-        ),
-        # Test request exception
-        (
-            '<iframe src="https://error.com" title="Error Test"></iframe>',
-            [
-                "Failed to load iframe source https://error.com: Connection error. Description: title='Error Test' (alt='')"
-            ],
-            [Exception("Connection error")],
-        ),
-        # Test multiple iframes
-        (
-            """
-            <iframe src="https://success.com" title="Success"></iframe>
-            <iframe src="https://fail.com" title="Fail"></iframe>
-            <iframe src="https://error.com" title="Error"></iframe>
-            """,
-            [
-                "Iframe source https://fail.com returned status 404. Description: title='Fail' (alt='')",
-                "Failed to load iframe source https://error.com: Connection error. Description: title='Error' (alt='')",
-            ],
-            [(True, 200), (False, 404), Exception("Connection error")],
-        ),
-        # Test protocol-relative URL
-        (
-            '<iframe src="//protocol-relative.com" title="Protocol"></iframe>',
-            [
-                "Iframe source https://protocol-relative.com returned status 404. Description: title='Protocol' (alt='')"
-            ],
-            [(False, 404)],
-        ),
-        # Test relative URL (should be skipped)
-        (
-            '<iframe src="/relative/path" title="Relative"></iframe>',
-            [],
-            [],
-        ),
-        # Test iframe without src
-        (
-            '<iframe title="No Src"></iframe>',
-            [],
-            [],
-        ),
-        # Test relative URL (should be skipped)
-        (
-            '<iframe src="./relative/path" title="Relative"></iframe>',
-            [],
-            [],
-        ),
-    ],
-)
-def test_check_iframe_sources(
-    monkeypatch, html: str, expected: list[str], mock_responses: list
-):
-    """Test the check_iframe_sources function with various scenarios."""
-    soup = BeautifulSoup(html, "html.parser")
-
-    # Counter to track which response to return
-    response_index = 0
-
-    def mock_head(url: str, timeout: int) -> object:
-        nonlocal response_index
-        if response_index >= len(mock_responses):
-            raise ValueError("Not enough mock responses provided")
-
-        response = mock_responses[response_index]
-        response_index += 1
-
-        if isinstance(response, Exception):
-            raise requests.RequestException(str(response))
-
-        ok, status_code = response
-        return type("MockResponse", (), {"ok": ok, "status_code": status_code})
-
-    # Patch the requests.head function
-    monkeypatch.setattr(built_site_checks._http_session, "head", mock_head)
-
-    result = built_site_checks.check_iframe_sources(soup)
-    assert sorted(result) == sorted(expected)
 
 
 @pytest.mark.parametrize(
@@ -4661,36 +4452,6 @@ def test_check_toc_ordering_flags_heading_deeper_than_max_depth():
 
 
 @pytest.mark.parametrize(
-    "filename, should_check_favicon",
-    [
-        ("about.html", True),
-        ("index.html", False),
-        ("other.html", False),
-    ],
-)
-def test_check_file_for_issues_favicon_check_called(
-    tmp_path, filename, should_check_favicon
-):
-    """Test that check_favicons_missing is called only for about.html."""
-    base_dir = tmp_path / "public"
-    base_dir.mkdir()
-    file_path = base_dir / filename
-    html_content = "<html><body>No favicon info</body></html>"
-    file_path.write_text(html_content)
-
-    # We don't need to mock check_favicons_missing, just check if the key is added
-    soup = BeautifulSoup(html_content, "html.parser")
-    issues = built_site_checks.check_file_for_issues(
-        soup, file_path, base_dir, None, built_site_checks.CheckOptions()
-    )
-
-    if should_check_favicon:
-        assert issues["missing_favicon"] is True
-    else:
-        assert "missing_favicon" not in issues
-
-
-@pytest.mark.parametrize(
     "test_args,expected_check_fonts",
     [
         ([], False),
@@ -4724,37 +4485,6 @@ def test_main_no_issues(
     with patch.object(sys, "exit") as mock_exit:
         built_site_checks.main()
         mock_exit.assert_not_called()
-
-
-def test_main_css_issues(
-    mock_environment,
-    invalid_css_file,
-    root_files,
-    html_file,
-    monkeypatch,
-    disable_md_requirement,
-):
-    monkeypatch.setattr(
-        built_site_checks, "check_file_for_issues", lambda *args, **kwargs: {}
-    )
-
-    monkeypatch.setattr(script_utils, "build_html_to_md_map", lambda md_dir: {})
-
-    with (
-        patch.object(built_site_checks, "_print_issues") as mock_print,
-        pytest.raises(SystemExit) as excinfo,
-    ):
-        built_site_checks.main()
-
-    assert excinfo.value.code == 1
-    mock_print.assert_any_call(
-        invalid_css_file,
-        {
-            "CSS_issues": [
-                "CSS file index.css does not contain @supports, which is required for dropcaps in Firefox"
-            ]
-        },
-    )
 
 
 def test_main_root_files_issues(
@@ -5342,82 +5072,6 @@ def test_check_video_caption_tracks(html: str, expected_issues: list[str]):
     soup = BeautifulSoup(html, "html.parser")
     result = built_site_checks.check_video_caption_tracks(soup)
     assert sorted(result) == sorted(expected_issues)
-
-
-@pytest.mark.parametrize(
-    "html, expected_count",
-    [
-        # Meaningful labels satisfy the requirement.
-        ('<video alt="A trout swimming"><source src="a.mp4"></video>', 0),
-        (
-            '<video aria-label="A trout swimming"><source src="a.mp4"></video>',
-            0,
-        ),
-        ('<video title="A trout swimming"><source src="a.mp4"></video>', 0),
-        (
-            '<video aria-describedby="A trout swimming">'
-            "<source src='a.mp4'></video>",
-            0,
-        ),
-        # Explicit decorative markers exempt the video.
-        ('<video alt=""><source src="a.mp4"></video>', 0),
-        ('<video aria-hidden="true"><source src="a.mp4"></video>', 0),
-        # Decorative marker short-circuits before the label check, so a
-        # placeholder label alongside it is still fine.
-        (
-            '<video aria-hidden="true" aria-label="video">'
-            "<source src='a.mp4'></video>",
-            0,
-        ),
-        # #pond-video is not special-cased: it passes only via its
-        # aria-hidden="true" decorative marker (as rendered in the navbar),
-        # and a bare id no longer exempts it.
-        (
-            '<video id="pond-video" aria-hidden="true">'
-            "<source src='a.mp4'></video>",
-            0,
-        ),
-        ('<video id="pond-video"><source src="a.mp4"></video>', 1),
-        # No label and no decorative marker -> flagged.
-        ("<video><source src='a.mp4'></video>", 1),
-        ("<video autoplay loop muted><source src='a.mp4'></video>", 1),
-        # aria-hidden="false" is not a decorative marker -> flagged.
-        ('<video aria-hidden="false"><source src="a.mp4"></video>', 1),
-        # Placeholder labels are not meaningful -> flagged.
-        ('<video alt="video"><source src="a.mp4"></video>', 1),
-        ('<video aria-label="  Clip "><source src="a.mp4"></video>', 1),
-        # Whitespace-only label is not meaningful -> flagged.
-        ('<video title="   "><source src="a.mp4"></video>', 1),
-        # Each offending video is reported independently.
-        (
-            "<video><source src='a.mp4'></video>"
-            '<video alt="ok"><source src="b.mp4"></video>'
-            "<video><source src='c.mp4'></video>",
-            2,
-        ),
-    ],
-)
-def test_check_video_accessibility(html: str, expected_count: int):
-    """Test that videos require a label or an explicit decorative marker."""
-    soup = BeautifulSoup(html, "html.parser")
-    result = built_site_checks.check_video_accessibility(soup)
-    assert len(result) == expected_count
-    for issue in result:
-        assert "missing accessibility label" in issue
-        # The offending opening tag is included for debugging.
-        assert "<video" in issue
-
-
-def test_check_video_accessibility_reports_offending_tag():
-    """The reported message includes the specific opening <video> tag."""
-    soup = BeautifulSoup(
-        '<video class="float-right"><source src="x.mp4"></video>',
-        "html.parser",
-    )
-    (issue,) = built_site_checks.check_video_accessibility(soup)
-    assert '<video class="float-right">' in issue
-    # Only the opening tag is reported, not the <source> children.
-    assert "<source" not in issue
 
 
 @pytest.mark.parametrize(
@@ -6748,40 +6402,15 @@ def test_has_content(html: str, expected: bool):
             "<p>This is normal text with arrows → and ← symbols</p>",
             [],
         ),
-        # HTML tags as escaped entities in text - should fail
-        (
-            "<p>Text with &lt;/span&gt; closing tag</p>",
-            ["Found HTML tags in text: ['</span>']"],
-        ),
         # HTML tags as escaped entities in KaTeX - should fail
         (
             '<p><span class="katex">f: X &lt;/span&gt; Y</span></p>',
             ["Found HTML tags in KaTeX: ['</span>']"],
         ),
-        # Multiple HTML tags as escaped entities
-        (
-            "<p>Text with &lt;/span&gt; and &lt;/div&gt; tags</p>",
-            ["Found HTML tags in text: ['</span>', '</div>']"],
-        ),
         # HTML tags in code blocks should be ignored (code is excluded)
         (
             "<p><code>function() { return &lt;/div&gt;; }</code></p>",
             [],
-        ),
-        # HTML tags as escaped entities in list items
-        (
-            "<ul><li>Item with &lt;/span&gt; tag</li></ul>",
-            ["Found HTML tags in text: ['</span>']"],
-        ),
-        # HTML tags as escaped entities in headers
-        (
-            "<h1>Header with &lt;/span&gt; tag</h1>",
-            ["Found HTML tags in text: ['</span>']"],
-        ),
-        # HTML tags as escaped entities in table cells
-        (
-            "<table><tr><td>Cell with &lt;/div&gt; tag</td></tr></table>",
-            ["Found HTML tags in text: ['</div>']"],
         ),
         # Nested KaTeX with HTML tags as escaped entities
         (
@@ -6795,9 +6424,9 @@ def test_has_content(html: str, expected: bool):
         ),
     ],
 )
-def test_check_html_tags_in_text(html, expected):
+def test_check_html_tags_in_katex(html, expected):
     """
-    Test the check_html_tags_in_text function.
+    Test the check_html_tags_in_katex function.
 
     Note: HTML closing tags like </span> must be escaped as &lt;/span&gt; in the test HTML
     so that BeautifulSoup doesn't parse them as actual HTML structure. When the HTML is
@@ -6805,7 +6434,7 @@ def test_check_html_tags_in_text(html, expected):
     the literal </span> string that we're checking for.
     """
     soup = BeautifulSoup(html, "html.parser")
-    result = built_site_checks.check_html_tags_in_text(soup)
+    result = built_site_checks.check_html_tags_in_katex(soup)
 
     # Check that we got the expected number of issues
     assert len(result) == len(expected)
@@ -6817,7 +6446,7 @@ def test_check_html_tags_in_text(html, expected):
         )
 
 
-def test_check_html_tags_in_text_real_world_katex():
+def test_check_html_tags_in_katex_real_world_katex():
     """Test with a real-world KaTeX example that should pass."""
     html = """
     <p>Consider the function
@@ -6843,7 +6472,7 @@ def test_check_html_tags_in_text_real_world_katex():
     which maps elements.</p>
     """
     soup = BeautifulSoup(html, "html.parser")
-    result = built_site_checks.check_html_tags_in_text(soup)
+    result = built_site_checks.check_html_tags_in_katex(soup)
     # Should pass - the spans are part of the HTML structure, not text content
     assert result == []
 
