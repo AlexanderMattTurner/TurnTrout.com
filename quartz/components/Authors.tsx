@@ -2,7 +2,7 @@ import React from "react"
 
 import type { QuartzComponent, QuartzComponentConstructor, QuartzComponentProps } from "./types"
 
-import { RenderPublicationInfo } from "./ContentMeta"
+import { renderPublicationInfo } from "./ContentMeta"
 
 /** Joins author names into a natural-language list (Oxford-comma style); defaults to "Alex Turner". */
 export function formatAuthors(authors: readonly string[]): string {
@@ -21,7 +21,7 @@ const Authors: QuartzComponent = ({ fileData, cfg }: QuartzComponentProps) => {
   const authorsText = `By ${formatAuthors(authorList)}`
 
   // Add the publication info
-  const publicationInfo = RenderPublicationInfo(cfg, fileData)
+  const publicationInfo = renderPublicationInfo(cfg, fileData)
 
   return (
     <div className="authors">

@@ -1,14 +1,13 @@
-import type { Element, ElementContent, Parent, Root } from "hast"
+import type { Element, Parent, Root, RootContent } from "hast"
 
-import { visit } from "unist-util-visit"
+import { h } from "hastscript"
+import { EXIT, visit } from "unist-util-visit"
 
 import type { QuartzTransformerPlugin } from "../types"
 
 import { specialFaviconPaths } from "../../components/constants"
 
 export const troutContainerId = "trout-ornament-container"
-
-import { h } from "hastscript"
 
 export function createOrnamentNode(): Element {
   return h("div", { id: troutContainerId, role: "separator" }, [
@@ -24,7 +23,7 @@ export function createOrnamentNode(): Element {
   ])
 }
 
-function startsWithAppendix(node: ElementContent | undefined): boolean {
+function startsWithAppendix(node: RootContent | undefined): boolean {
   return node?.type === "text" && node.value.toLowerCase().startsWith("appendix")
 }
 
@@ -50,7 +49,7 @@ function isFootnotesSection(node: Element): boolean {
   )
 }
 
-function isHr(node: Parent["children"][number] | undefined): boolean {
+function isHr(node: RootContent | undefined): boolean {
   return node?.type === "element" && node.tagName === "hr"
 }
 
@@ -105,9 +104,8 @@ export function insertOrnamentNode(tree: Root): void {
   let ornamentInserted = false
 
   visit(tree, "element", (node: Element, index: number | undefined, parent: Parent | undefined) => {
-    if (!ornamentInserted) {
-      ornamentInserted = maybeInsertOrnament(node, index, parent)
-    }
+    ornamentInserted = maybeInsertOrnament(node, index, parent)
+    return ornamentInserted ? EXIT : undefined
   })
 
   if (ornamentInserted) return
@@ -119,24 +117,11 @@ export function insertOrnamentNode(tree: Root): void {
   tree.children.push(createOrnamentNode())
 }
 
-type TreeTransformer = (tree: Root) => void
-type PluginReturn = {
-  name: string
-  htmlPlugins: () => TreeTransformer[]
-}
-
-/** Quartz transformer that inserts the trout-ornament `<hr>` before Appendix sections. */
-export const TroutOrnamentHr: QuartzTransformerPlugin = (): PluginReturn => {
-  return {
-    name: "TroutOrnamentHr",
-    htmlPlugins() {
-      return [
-        () => {
-          return (tree: Root) => {
-            insertOrnamentNode(tree)
-          }
-        },
-      ]
-    },
-  }
-}
+/**
+ * Inserts the trout ornament before the first Appendix heading or the
+ * footnotes, else at the end of the page.
+ */
+export const TroutOrnamentHr: QuartzTransformerPlugin = () => ({
+  name: "TroutOrnamentHr",
+  htmlPlugins: () => [() => insertOrnamentNode],
+})

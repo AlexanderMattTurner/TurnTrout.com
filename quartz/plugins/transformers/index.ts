@@ -1,5 +1,6 @@
 export { AfterArticle } from "./afterArticle"
 export { ArchiveLinks } from "./archiveLinks"
+export { LoweredArrows } from "./arrows"
 export { addAssetDimensionsFromSrc } from "./assetDimensions"
 export { AutoCode } from "./autoCode"
 export { Bibtex } from "./bibtex"
@@ -11,7 +12,6 @@ export { AddFavicons } from "./favicons"
 export { FixFootnotes } from "./fixFootnotes"
 export {
   HTMLFormattingImprovement,
-  LoweredArrows,
   NonBreakingHyphens,
   SetDropcapLetter,
   StripInlineBoundaryWhitespace,

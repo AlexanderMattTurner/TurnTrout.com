@@ -7,9 +7,6 @@ import type { QuartzTransformerPlugin } from "../types"
 import { maxWholeCodeTokenLength, maxWholeCodeTokenLengthWide } from "../../components/constants"
 
 /**
- * @module CodeBreaks
- *
- * @description
  * A long code token wraps only where the line breaker sees an opportunity, and
  * code's punctuation offers almost none: no break follows `/`, `=`, `(`, or `,`,
  * nor precedes a member-access `.`. Lacking one, the token wraps at an
@@ -86,6 +83,35 @@ export const breaksInCodeBlock: BreakRule = (text, index) => {
 }
 
 const wbr = (): Element => ({ type: "element", tagName: "wbr", properties: {}, children: [] })
+const isWbr = (node: ElementContent): boolean => node.type === "element" && node.tagName === "wbr"
+
+interface Leaf {
+  node: ElementContent
+  // The elements between the line and this leaf, outermost first.
+  chain: readonly Element[]
+}
+
+/** The leaves under `node`, each with the elements enclosing it. */
+function leavesOf(node: Element, chain: readonly Element[] = []): Leaf[] {
+  return node.children.flatMap((child) =>
+    child.type === "element" && child.children.length > 0
+      ? leavesOf(child, [...chain, child])
+      : [{ node: child, chain }],
+  )
+}
+
+/** `value` as text pieces with a `<wbr>` before each offset in `cuts`. */
+function splitAtCuts(value: string, cuts: readonly number[]): ElementContent[] {
+  const pieces: ElementContent[] = []
+  let from = 0
+  for (const cut of cuts) {
+    if (cut > from) pieces.push({ type: "text", value: value.slice(from, cut) })
+    pieces.push(wbr())
+    from = cut
+  }
+  pieces.push({ type: "text", value: value.slice(from) })
+  return pieces
+}
 
 /**
  * Insert a `<wbr>` at each boundary inside ``container`` where ``rule`` allows a
@@ -96,13 +122,13 @@ const wbr = (): Element => ({ type: "element", tagName: "wbr", properties: {}, c
  * @returns The number of `<wbr>` elements inserted.
  */
 export function insertCodeBreaks(container: Element, rule: BreakRule): number {
-  const nodes = leavesOf(container).flatMap(({ node, chain }) =>
-    node.type === "text" ? [{ parent: chain.at(-1) ?? container, text: node }] : [],
+  const textNodes = leavesOf(container).flatMap(({ node, chain }) =>
+    node.type === "text" ? [{ parent: chain.at(-1) ?? container, node }] : [],
   )
-  const text = nodes.map(({ text }) => text.value).join("")
+  const text = textNodes.map(({ node }) => node.value).join("")
   let inserted = 0
   let start = 0
-  for (const { parent, text: node } of nodes) {
+  for (const { parent, node } of textNodes) {
     const { value } = node
     const cuts: number[] = []
     for (let i = 0; i < value.length; i++) {
@@ -111,32 +137,10 @@ export function insertCodeBreaks(container: Element, rule: BreakRule): number {
     start += value.length
     if (cuts.length === 0) continue
 
-    const pieces: ElementContent[] = []
-    let from = 0
-    for (const cut of cuts) {
-      if (cut > from) pieces.push({ type: "text", value: value.slice(from, cut) })
-      pieces.push(wbr())
-      from = cut
-    }
-    pieces.push({ type: "text", value: value.slice(from) })
-    parent.children.splice(parent.children.indexOf(node), 1, ...pieces)
+    parent.children.splice(parent.children.indexOf(node), 1, ...splitAtCuts(value, cuts))
     inserted += cuts.length
   }
   return inserted
-}
-
-interface Leaf {
-  node: ElementContent
-  // The elements between the line and this leaf, outermost first.
-  chain: readonly Element[]
-}
-
-function leavesOf(node: Element, chain: readonly Element[] = []): Leaf[] {
-  return node.children.flatMap((child) =>
-    child.type === "element" && child.children.length > 0
-      ? leavesOf(child, [...chain, child])
-      : [{ node: child, chain }],
-  )
 }
 
 /** Rebuilds leaves under copies of their elements, sharing a copy between neighbors. */
@@ -186,8 +190,6 @@ function runsOf(leaves: readonly Leaf[]): Run[] {
   }
   return runs
 }
-
-const isWbr = (node: ElementContent): boolean => node.type === "element" && node.tagName === "wbr"
 
 /**
  * Classes for a token run that should move to the next row whole, or null to

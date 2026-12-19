@@ -1,5 +1,4 @@
-// SPA Inline Module
-// Handles navigation between pages without full page reloads
+// Handles navigation between pages without full page reloads.
 
 // @ts-expect-error: micromorph types not properly exported with bundler resolution
 import micromorph from "micromorph"
@@ -30,36 +29,33 @@ const { pondVideoId, spaFetchTimeoutMs } = simpleConstants
 // SPA accessibility announcement for screen readers
 const announcer = document.createElement("route-announcer")
 
-// FUNCTIONS
+let lastKnownPathname = window.location.pathname
 
-/**
- * Returns the current scroll position as an integer.
- */
+/** The current scroll position, rounded to an integer. */
 function getScrollPosition(): number {
   return Math.round(window.scrollY)
 }
 
-const updateScrollState = debounce(
-  (() => {
-    if (isPrinting()) return
+/**
+ * Records `scroll` in the current history entry, and in sessionStorage for
+ * reloads where Firefox drops history.state.
+ */
+function saveScrollToHistory(scroll: number): void {
+  history.replaceState({ ...history.state, scroll }, "")
+  sessionStorage.setItem(instantScrollRestoreKey, scroll.toString())
+}
 
-    const currentScroll = getScrollPosition()
-    console.debug(
-      `[updateScrollState] replaceState scroll: ${currentScroll}, current state:`,
-      history.state,
-    )
-    history.replaceState({ ...history.state, scroll: currentScroll }, "")
+const updateScrollState = debounce(() => {
+  if (isPrinting()) return
 
-    // Firefox fallback: also save to sessionStorage for reload cases
-    if (typeof Storage !== "undefined") {
-      sessionStorage.setItem(instantScrollRestoreKey, currentScroll.toString())
-    }
-
-    // Persist to localStorage for cross-session restoration
-    saveScrollToLocalStorage(window.location.pathname, currentScroll)
-  }) as () => void,
-  debounceWaitMs,
-)
+  const currentScroll = getScrollPosition()
+  console.debug(
+    `[updateScrollState] replaceState scroll: ${currentScroll}, current state:`,
+    history.state,
+  )
+  saveScrollToHistory(currentScroll)
+  saveScrollToLocalStorage(window.location.pathname, currentScroll)
+}, debounceWaitMs)
 
 /** Dispatches the `nav` CustomEvent so listeners can react to client-side navigation. */
 function dispatchNavEvent(url: FullSlug) {
@@ -68,12 +64,31 @@ function dispatchNavEvent(url: FullSlug) {
 }
 
 /**
- * Fetches page content and updates the DOM, head, title, etc.
+ * Strips every non-video sibling of the pond video in both the live page and
+ * the incoming one, so micromorph compares them positionally as [video] vs
+ * [video] and MODIFIES (keeps) the loaded element. Otherwise whitespace text
+ * nodes or extension-injected elements cause a position mismatch that
+ * REPLACEs the video, losing its readyState/currentTime.
  */
+function isolatePondVideo(html: Document): void {
+  const videoElement = document.getElementById(pondVideoId)
+  if (!videoElement?.parentElement) return
+
+  const containerId = videoElement.parentElement.id
+  for (const root of [document, html]) {
+    const container = root.getElementById(containerId)
+    const video = container?.querySelector(`#${pondVideoId}`)
+    if (!container || !video) continue
+    Array.from(container.childNodes).forEach((node) => {
+      if (node !== video) container.removeChild(node)
+    })
+  }
+}
+
+/** Morphs the parsed page into the live document and announces its title. */
 async function updatePage(html: Document, url: URL): Promise<void> {
   normalizeRelativeURLs(html, url)
 
-  // Extract title for accessibility announcer
   const title =
     html.querySelector("title")?.textContent ??
     html.querySelector("h1")?.textContent ??
@@ -83,28 +98,10 @@ async function updatePage(html: Document, url: URL): Promise<void> {
     announcer.textContent = title
   }
   announcer.dataset.persist = ""
-  // Append announcer to the *new* body before morph
-  // micromorph will merge it into the existing DOM structure
+  // Append announcer to the *new* body; micromorph merges it into the existing DOM.
   html.body.appendChild(announcer)
 
-  // Clean up non-video siblings in both old and new containers so micromorph
-  // compares them positionally as [video] vs [video] → MODIFY (preserves the
-  // existing loaded element).  Without this, whitespace text nodes or
-  // extension-injected elements cause a position mismatch that REPLACEs the
-  // video, losing its readyState/currentTime.
-  const videoElement = document.getElementById(pondVideoId)
-  if (videoElement?.parentElement) {
-    const containerId = videoElement.parentElement.id
-    for (const root of [document, html]) {
-      const container = root.getElementById(containerId)
-      const video = container?.querySelector(`#${pondVideoId}`)
-      if (container && video) {
-        Array.from(container.childNodes).forEach((node) => {
-          if (node !== video) container.removeChild(node)
-        })
-      }
-    }
-  }
+  isolatePondVideo(html)
 
   console.debug(`[updatePage] Starting DOM update for ${url.pathname}`)
   try {
@@ -119,99 +116,71 @@ async function updatePage(html: Document, url: URL): Promise<void> {
   }
 }
 
-interface FetchResult {
-  status: "success" | "error" | "fallback"
-  content?: string
-  finalUrl: URL
-  responseStatus?: number
-  contentType?: string | null
-}
-
 /**
- * Fetches content from the specified URL and returns the result or triggers a fallback.
- * @param url The URL to fetch content from.
- * @returns A promise that resolves to a FetchResult indicating success with content or fallback.
+ * Fetches `url` as HTML. On a failed, timed-out, or non-HTML response, falls
+ * back to a full page load and returns null.
  */
-async function fetchContent(url: URL): Promise<FetchResult> {
-  let responseStatus: number | undefined
-
+async function fetchHtml(url: URL): Promise<string | null> {
   const controller = new AbortController()
   const timeoutId = setTimeout(() => controller.abort(), spaFetchTimeoutMs)
 
   try {
     const res = await fetch(url.toString(), { signal: controller.signal })
     clearTimeout(timeoutId)
-    responseStatus = res.status
     const contentType = res.headers.get("content-type")
-
     if (res.ok && contentType?.startsWith("text/html")) {
-      const content = await res.text()
-      return { status: "success", content, finalUrl: url, responseStatus, contentType }
-    } else {
-      const sanitizedContentType = contentType ? escape(contentType) : "unknown"
-      const sanitizedResponseStatus = responseStatus ? escape(responseStatus.toString()) : "unknown"
-      console.warn(
-        `[fetchContent] Fetch failed or non-HTML. Status: ${sanitizedResponseStatus}, Type: ${sanitizedContentType}. Triggering fallback.`,
-      )
-      window.location.href = url.toString()
-      return { status: "fallback", finalUrl: url }
+      return await res.text()
     }
+
+    const sanitizedContentType = contentType ? escape(contentType) : "unknown"
+    const sanitizedResponseStatus = res.status ? escape(res.status.toString()) : "unknown"
+    console.warn(
+      `[fetchContent] Fetch failed or non-HTML. Status: ${sanitizedResponseStatus}, Type: ${sanitizedContentType}. Triggering fallback.`,
+    )
   } catch (e) {
     clearTimeout(timeoutId)
     console.error(`[fetchContent] Fetch error for ${url.toString()}:`, e)
-    window.location.href = url.toString()
-    return { status: "fallback", finalUrl: url }
   }
+  window.location.href = url.toString()
+  return null
+}
+
+interface FetchedPage {
+  content: string
+  finalUrl: URL
 }
 
 /**
- * Handles potential meta-refresh redirects found in the fetched content.
+ * Follows a fetched page's meta refresh to `target`. An off-origin target
+ * gets a full browser navigation instead, so cross-origin content never
+ * enters the in-place DOM morph. Returns null after any fallback.
  */
-async function handleRedirect(initialFetchResult: FetchResult): Promise<FetchResult> {
-  if (initialFetchResult.status !== "success" || typeof initialFetchResult.content !== "string") {
-    return initialFetchResult
+async function followMetaRefresh(target: string, fromUrl: URL): Promise<FetchedPage | null> {
+  let redirectUrl: URL
+  try {
+    redirectUrl = new URL(target, fromUrl)
+  } catch (e) {
+    console.error(
+      `[handleRedirect] Error processing meta refresh from ${fromUrl.pathname} to ${target}:`,
+      e,
+    )
+    window.location.href = fromUrl.toString()
+    return null
   }
 
-  const { content: initialContent, finalUrl: initialUrl } = initialFetchResult
-  let finalContent = initialContent
-  let finalUrl = initialUrl
-
-  const redirectTargetRaw = extractMetaRefreshUrl(initialContent)
-  if (redirectTargetRaw) {
-    try {
-      const redirectUrl = new URL(redirectTargetRaw, initialUrl)
-      if (!isLocalUrl(redirectUrl.href)) {
-        // A fetched page's meta-refresh must not pull cross-origin content into
-        // the in-place DOM morph; hand the off-origin destination to a full
-        // browser navigation instead.
-        window.location.href = redirectUrl.toString()
-        return { status: "fallback", finalUrl: initialUrl }
-      }
-      const redirectFetchResult = await fetchContent(redirectUrl)
-
-      if (
-        redirectFetchResult.status !== "success" ||
-        typeof redirectFetchResult.content !== "string"
-      ) {
-        console.warn(
-          `[handleRedirect] Failed to fetch redirect target ${redirectUrl.toString()}. Propagating fallback.`,
-        )
-        return redirectFetchResult
-      }
-
-      finalContent = redirectFetchResult.content
-      finalUrl = redirectFetchResult.finalUrl
-    } catch (e) {
-      console.error(
-        `[handleRedirect] Error processing meta refresh from ${initialUrl.pathname} to ${redirectTargetRaw}:`,
-        e,
-      )
-      window.location.href = initialUrl.toString()
-      return { status: "fallback", finalUrl: initialUrl }
-    }
+  if (!isLocalUrl(redirectUrl.href)) {
+    window.location.href = redirectUrl.toString()
+    return null
   }
 
-  return { status: "success", content: finalContent, finalUrl }
+  const content = await fetchHtml(redirectUrl)
+  if (content === null) {
+    console.warn(
+      `[handleRedirect] Failed to fetch redirect target ${redirectUrl.toString()}. Propagating fallback.`,
+    )
+    return null
+  }
+  return { content, finalUrl: redirectUrl }
 }
 
 /** Removes any rendered popover elements from the page. */
@@ -221,62 +190,48 @@ function removePopovers() {
 }
 
 /**
- * Fetches content for a given URL, handling potential redirects.
- * Returns the final content and URL, or null if fetching/redirect fails.
+ * Fetches `url`, following a meta refresh if the page has one. Returns null
+ * once a fallback full page load has been triggered.
  */
-async function fetchAndProcessContent(
-  url: URL,
-): Promise<{ content: string; finalUrl: URL } | null> {
-  const initialFetch = await fetchContent(url)
-  if (initialFetch.status !== "success") {
-    console.debug(
-      `[fetchAndProcessContent] Initial fetch failed or triggered fallback for ${url.toString()}.`,
-    )
-    // Fallback (window.location set) happened in fetchContent
-    return null
-  }
+async function fetchAndProcessContent(url: URL): Promise<FetchedPage | null> {
+  const content = await fetchHtml(url)
+  if (content === null) return null
 
-  const redirectResult = await handleRedirect(initialFetch)
-  if (redirectResult.status !== "success" || typeof redirectResult.content !== "string") {
-    console.debug(
-      `[fetchAndProcessContent] Redirect handling failed or triggered fallback for ${url.toString()}.`,
-    )
-    // Fallback (window.location set) happened in handleRedirect or fetchContent
-    return null
-  }
-
-  return { content: redirectResult.content, finalUrl: redirectResult.finalUrl }
+  const redirectTarget = extractMetaRefreshUrl(content)
+  if (!redirectTarget) return { content, finalUrl: url }
+  return followMetaRefresh(redirectTarget, url)
 }
 
-let parser: DOMParser
 /**
- * Parses HTML content and updates the DOM using micromorph.
- * Returns true on success, false on failure (triggering fallback).
+ * Parses `htmlContent` and morphs it into the page. On failure, falls back to
+ * a full load of `originalUrl` and returns false.
  */
 async function updateDOM(htmlContent: string, originalUrl: URL): Promise<boolean> {
-  parser = parser || new DOMParser()
-  let html: Document
-  try {
-    html = parser.parseFromString(htmlContent, "text/html")
-  } catch (e) {
-    console.error(`[updateDOM] Error parsing HTML for ${originalUrl.toString()}:`, e)
-    window.location.href = originalUrl.toString() // Fallback to original requested URL
-    return false
-  }
+  const html = new DOMParser().parseFromString(htmlContent, "text/html")
 
   console.debug(`[updateDOM] Calling updatePage for ${originalUrl.pathname}`)
   try {
-    await updatePage(html, originalUrl) // Pass original URL for consistency
+    await updatePage(html, originalUrl)
     console.debug(`[updateDOM] updatePage finished for ${originalUrl.pathname}`)
     return true
   } catch (e) {
     console.error(`[updateDOM] Error during updatePage for ${originalUrl.pathname}:`, e)
-    window.location.href = originalUrl.toString() // Fallback to original requested URL
+    window.location.href = originalUrl.toString()
     return false
   }
 }
 
-let lastKnownPathname = window.location.pathname
+/**
+ * Fetches `url` and morphs it into the page. Returns the URL the content came
+ * from (after any meta refresh), or null once a fallback full load has begun.
+ */
+async function loadPage(url: URL): Promise<URL | null> {
+  const fetched = await fetchAndProcessContent(url)
+  if (!fetched) return null
+  if (!(await updateDOM(fetched.content, url))) return null
+  return fetched.finalUrl
+}
+
 /**
  * Handles navigation triggered by clicking a link or programmatic call.
  * Updates history, maybe fetches new content, updates DOM, and handles scrolling.
@@ -292,57 +247,33 @@ async function navigate(url: URL, opts?: SpaNavigateOptions): Promise<void> {
     sessionStorage.setItem(sessionStoragePondVideoKey, videoElement.currentTime.toString())
   }
 
-  // 1. Persist the current scroll position in the *existing* history entry so that
-  // navigating back restores the correct position (e.g., top-of-page before an
-  // in-page anchor navigation).
-  const currentScroll = getScrollPosition()
-  history.replaceState({ ...history.state, scroll: currentScroll }, "")
+  // Persist the scroll position in the *existing* history entry so that
+  // navigating back restores it (e.g. top-of-page before an in-page anchor).
+  saveScrollToHistory(getScrollPosition())
 
-  // Firefox fallback: also save to sessionStorage for reload cases
-  if (typeof Storage !== "undefined") {
-    sessionStorage.setItem(instantScrollRestoreKey, currentScroll.toString())
-  }
-
-  // Only push a new history entry if the URL is actually changing. The new
-  // entry intentionally starts without a scroll position; it will be updated
-  // via `updateScrollState` after any subsequent scrolling.
+  // The new entry starts without a scroll position; `updateScrollState`
+  // records one after any subsequent scrolling.
   if (url.toString() !== window.location.href) {
     history.pushState({}, "", url)
   }
 
-  // 2. Fetch content, handling redirects
   let finalUrl = url
-  const doFetch = opts?.fetch ?? true
-  if (doFetch) {
-    const fetchResult = await fetchAndProcessContent(url)
-    if (!fetchResult) {
-      // Fetching or redirect handling failed and triggered a fallback (full page load)
-      return
-    }
-    const { content, finalUrl: redirectedUrl } = fetchResult
-    finalUrl = redirectedUrl
-
-    // 3. Parse and update the DOM
-    const updateSuccess = await updateDOM(content, url)
-    if (!updateSuccess) {
-      // DOM update failed and triggered a fallback (full page load)
-      return
-    }
+  if (opts?.fetch ?? true) {
+    const loadedUrl = await loadPage(url)
+    if (!loadedUrl) return
+    finalUrl = loadedUrl
     lastKnownPathname = finalUrl.pathname
   }
 
-  // 4. Handle scrolling *after* DOM update, based on the FINAL URL
+  // Scroll *after* the DOM update, based on the final URL
   handleNavigationScroll(finalUrl, opts)
-
-  // 5. Notify other components of navigation
   dispatchNavEvent(getFullSlug(window))
 }
 window.spaNavigate = navigate
 
 /**
- * Restores scroll position based on PopStateEvent state or URL hash.
- * Fallbacks to reloading the page on error.
- * @returns true if scroll was restored successfully, false on error/fallback.
+ * Restores the scroll position saved in history state, else scrolls to the
+ * URL hash.
  */
 function restoreScrollPosition(targetUrl: URL): void {
   // Some browsers may deliver null event.state on popstate in headless/mobile modes.
@@ -407,7 +338,6 @@ function guardScrollAgainstHashDrift(targetPos: number): void {
  * Fetches content for the target URL, updates DOM, and restores scroll position from state.
  */
 async function handlePopstate(event: PopStateEvent): Promise<void> {
-  // Cancel any pending scroll state updates
   updateScrollState.cancel()
 
   const targetUrl = new URL(window.location.toString())
@@ -416,23 +346,10 @@ async function handlePopstate(event: PopStateEvent): Promise<void> {
     event.state,
   )
 
-  // If we are on the same page, we don't need to fetch anything, just scroll
-  const newPathname = targetUrl.pathname
-  if (newPathname !== lastKnownPathname) {
-    const fetchResult = await fetchAndProcessContent(targetUrl)
-    if (!fetchResult) {
-      // Fetching or redirect handling failed and triggered a fallback (full page load)
-      return
-    }
-    const { content } = fetchResult
-
-    // Update DOM and head
-    const updateSuccess = await updateDOM(content, targetUrl)
-    if (!updateSuccess) {
-      // DOM update failed and triggered a fallback (full page load)
-      return
-    }
-    lastKnownPathname = newPathname
+  // On the same page, only the scroll position changes
+  if (targetUrl.pathname !== lastKnownPathname) {
+    if (!(await loadPage(targetUrl))) return
+    lastKnownPathname = targetUrl.pathname
   }
 
   // Restore scroll position *after* DOM update
@@ -469,46 +386,35 @@ async function handleClickNavigation(event: Event): Promise<void> {
   }
 }
 
-/**
- * Creates and configures the router instance
- * - Sets up click event listeners for link interception
- * - Handles browser back/forward navigation (popstate)
- * - Sets up state saving
- */
+/** Saves scroll position on scroll and intercepts link clicks and back/forward navigation. */
 function createRouter() {
-  if (typeof window !== "undefined" && !window.__routerInitialized) {
-    window.addEventListener(
-      "scroll",
-      () => {
-        if (isPrinting()) return
-        console.debug("Scroll event fired")
-        updateScrollState()
-      },
-      { passive: true },
-    )
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (isPrinting()) return
+      console.debug("Scroll event fired")
+      updateScrollState()
+    },
+    { passive: true },
+  )
 
-    document.addEventListener("click", (event) => {
-      // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-      void handleClickNavigation(event)
-    })
+  document.addEventListener("click", (event) => {
+    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
+    void handleClickNavigation(event)
+  })
 
-    // Listener for back/forward navigation
-    window.addEventListener("popstate", (event) => {
-      // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-      void handlePopstate(event)
-    })
+  window.addEventListener("popstate", (event) => {
+    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
+    void handlePopstate(event)
+  })
 
-    window.__routerInitialized = true
-  }
+  window.__routerInitialized = true
 }
-
-// INLINE MODULE CODE
 
 if (typeof window !== "undefined" && !window.__routerInitialized) {
   createRouter()
 
-  // Handle initial nav event after DOM is loaded
-  // Note: Scroll restoration is now handled by instantScrollRestoration.js in <head>
+  // Initial-load scroll restoration lives in instantScrollRestoration.js in <head>.
   const onReady = () => {
     dispatchNavEvent(getFullSlug(window))
   }

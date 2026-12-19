@@ -97,6 +97,9 @@ export function saveScrollToLocalStorage(pathname: string, scrollY: number): voi
   localStorage.setItem(timestampKey, Date.now().toString())
 }
 
+// How far down the viewport the first in-page search match is placed.
+const SEARCH_MATCH_VIEWPORT_FRACTION = 0.25
+
 /**
  * Scroll to the first in-page match for a search query by injecting
  * `.search-match` spans into the article and (optionally) the `#article-title`.
@@ -122,16 +125,16 @@ export function scrollToMatch(searchText: string): boolean {
     titleEl.replaceWith(matchedTitle)
   }
 
-  const bodyMatches = matchedArticle.querySelectorAll(`.${SEARCH_MATCH_CLASS}`)
-  if (bodyMatches.length === 0 && !hasTitleMatch) return false
-
-  // If the search term matched in the article title, stay at the top of the page
-  // — the title is already visible and scrolling down would be disorienting.
+  // A title match is already visible at the top of the page.
   if (hasTitleMatch) return true
 
-  const firstMatch = bodyMatches[0] as HTMLElement
+  const firstMatch = matchedArticle.querySelector<HTMLElement>(`.${SEARCH_MATCH_CLASS}`)
+  if (!firstMatch) return false
+
   const targetPos =
-    firstMatch.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.25
+    firstMatch.getBoundingClientRect().top +
+    window.scrollY -
+    window.innerHeight * SEARCH_MATCH_VIEWPORT_FRACTION
   window.scrollTo({ top: targetPos, behavior: "instant" })
   return true
 }
@@ -197,6 +200,7 @@ export function extractMetaRefreshUrl(html: string): string | null {
 }
 
 const SPA_PRESERVE_ATTR = "data-spa-preserve"
+const SYNCABLE_META = `meta:not([${SPA_PRESERVE_ATTR}])`
 const META_KEY_ATTRS = ["name", "property", "http-equiv"] as const
 
 /**
@@ -236,6 +240,16 @@ function syncMeta(newMeta: Element, head: HTMLHeadElement): void {
   }
 }
 
+/** Removes metas from `currentHead` that have no counterpart in `newHead`. */
+function removeStaleMetas(currentHead: HTMLHeadElement, newHead: HTMLHeadElement): void {
+  for (const currentMeta of currentHead.querySelectorAll(SYNCABLE_META)) {
+    const selector = metaSelector(currentMeta)
+    if (selector && !newHead.querySelector(selector)) {
+      currentMeta.remove()
+    }
+  }
+}
+
 /**
  * Syncs the document's title, meta tags, and stylesheets to a freshly fetched
  * document. Elements tagged `data-spa-preserve` are left alone, as is the
@@ -250,17 +264,10 @@ export function updateHeadElements(html: Document): void {
     document.title = newTitle
   }
 
-  const syncable = `meta:not([${SPA_PRESERVE_ATTR}])`
-  for (const newMeta of newHead.querySelectorAll(`${syncable}:not([charset])`)) {
+  for (const newMeta of newHead.querySelectorAll(`${SYNCABLE_META}:not([charset])`)) {
     syncMeta(newMeta, currentHead)
   }
 
-  for (const currentMeta of currentHead.querySelectorAll(syncable)) {
-    const selector = metaSelector(currentMeta)
-    if (selector && !newHead.querySelector(selector)) {
-      currentMeta.remove()
-    }
-  }
-
+  removeStaleMetas(currentHead, newHead)
   addMissingStylesheets(newHead)
 }

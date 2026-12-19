@@ -8,7 +8,7 @@ import { type GlobalConfiguration } from "../util/config"
 import { type FullSlug, resolveRelative } from "../util/path"
 import { formatTitle, renderTitleNodes } from "./component_utils"
 import { locale } from "./constants"
-import { getDate } from "./Date"
+import { getDate, toISODate } from "./Date"
 import { formatTag } from "./TagList"
 import { type QuartzComponent, type QuartzComponentProps } from "./types"
 
@@ -88,20 +88,6 @@ export function createTagsElement(tags: readonly string[], fileDataSlug: FullSlu
 }
 
 /**
- * Formats a Date into an ISO-8601 `YYYY-MM-DD` string using its local calendar
- * fields, matching how the visible date is rendered via `toLocaleDateString`.
- *
- * @param d - The Date to format.
- * @returns The `YYYY-MM-DD` string.
- */
-export function toISODate(d: Date): string {
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, "0")
-  const day = String(d.getDate()).padStart(2, "0")
-  return `${year}-${month}-${day}`
-}
-
-/**
  * Creates a complete page item element including title, date, and tags
  *
  * @param page - The page data to create an element for
@@ -119,8 +105,6 @@ export function createPageItemElement(
   const tags = [...(page.frontmatter?.tags ?? [])].sort((a, b) => b.length - a.length)
   const dateObj = getDate(cfg, page)
   const date = dateObj?.toLocaleDateString(locale) || ""
-  // Build a machine-readable `datetime` from the same Date's local calendar
-  // fields so it matches the locale-formatted visible text and stays valid HTML.
   const datetime = dateObj ? toISODate(dateObj) : ""
   const pageSlug = page.slug || ("" as FullSlug)
 
@@ -157,10 +141,8 @@ export function createPageListHast(
   allFiles: QuartzPluginData[],
   limit?: number,
 ): Element {
-  let list = [...allFiles].sort(byDateAndAlphabetical(cfg))
-  if (limit) {
-    list = list.slice(0, limit)
-  }
+  const sorted = [...allFiles].sort(byDateAndAlphabetical(cfg))
+  const list = limit ? sorted.slice(0, limit) : sorted
 
   const fileDataSlug = fileData.slug || ("" as FullSlug)
 

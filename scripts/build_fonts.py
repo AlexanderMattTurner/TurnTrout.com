@@ -223,15 +223,19 @@ _SPACE_CLEARANCE_QUANTUM: Final[int] = 25
 _GDEF_MARK_CLASS: Final[int] = 3
 
 
+def _glyph_overhang(font: TTFont, name: str) -> int:
+    """Ink extent past the advance width (positive when the glyph overhangs)."""
+    return font["glyf"][name].xMax - font["hmtx"][name][0]
+
+
 def _get_f_glyphs(font: TTFont) -> tuple[str, ...]:
     """Find all f-variant glyphs with positive overhang (xMax > advance
     width)."""
     glyf_table = font["glyf"]
     hmtx_table = font["hmtx"]
-    glyph_order = font.getGlyphOrder()
 
     f_glyphs = []
-    for name in glyph_order:
+    for name in font.getGlyphOrder():
         if not (name == "f" or name.startswith(("f_", "f."))):
             continue
         if name not in hmtx_table.metrics:
@@ -239,10 +243,8 @@ def _get_f_glyphs(font: TTFont) -> tuple[str, ...]:
         glyph = glyf_table[name]
         if glyph.numberOfContours == 0 and not glyph.isComposite():
             continue
-        overhang = glyph.xMax - hmtx_table[name][0]
-        if overhang > 0:
+        if _glyph_overhang(font, name) > 0:
             f_glyphs.append(name)
-
     return tuple(f_glyphs)
 
 
@@ -301,6 +303,7 @@ def _contour_spans(glyph: Any) -> tuple[tuple[int, int], ...]:
 def _scale_below_baseline(
     glyph: Any, start: int, end: int, scale_y: float
 ) -> None:
+    """Scale the below-baseline y coordinates of points ``start..end``."""
     coords = glyph.coordinates
     for i in range(start, end + 1):
         x, y = coords[i]
@@ -350,6 +353,7 @@ def _subst_mapping(lookup: Any) -> dict[str, Any]:
 
 
 def _gsub_feature_tags_using(gsub: Any, lookup_index: int) -> set[str]:
+    """Tags of the GSUB features that use the lookup at ``lookup_index``."""
     return {
         rec.FeatureTag
         for rec in gsub.FeatureList.FeatureRecord
@@ -404,17 +408,23 @@ def _find_style_decomposition(
     return decomposition, single
 
 
-def _multiple_subst_lookup(mapping: dict[str, list[str]]) -> Any:
+def _lookup(lookup_type: int, subtable: Any) -> Any:
+    """A flagless lookup holding the single ``subtable``."""
     # otTables builds these classes dynamically, so neither static tool sees them.
-    subtable = otTables.MultipleSubst()  # pylint: disable=no-member
-    subtable.Format = 1
-    subtable.mapping = mapping
     lookup = otTables.Lookup()  # pylint: disable=no-member # pyright: ignore[reportAttributeAccessIssue]
-    lookup.LookupType = 2
+    lookup.LookupType = lookup_type
     lookup.LookupFlag = 0
     lookup.SubTable = [subtable]
     lookup.SubTableCount = 1
     return lookup
+
+
+def _multiple_subst_lookup(mapping: dict[str, list[str]]) -> Any:
+    """A Multiple substitution lookup for ``mapping``."""
+    subtable = otTables.MultipleSubst()  # pylint: disable=no-member
+    subtable.Format = 1
+    subtable.mapping = mapping
+    return _lookup(2, subtable)
 
 
 def _merge_style_decompositions(font: TTFont) -> None:
@@ -507,6 +517,12 @@ def _fold_gsub_scripts_into_default(font: TTFont) -> None:
     script_list.ScriptCount = len(script_list.ScriptRecord)
 
 
+def _append_lookup(gpos: Any, lookup: Any) -> int:
+    """Append ``lookup`` to the GPOS lookup list and return its index."""
+    gpos.LookupList.Lookup.append(lookup)
+    return len(gpos.LookupList.Lookup) - 1
+
+
 def _register_kern_feature(gpos: Any, lookup_index: int) -> None:
     """Register a lookup in the kern feature, creating it if needed."""
     for feat_rec in gpos.FeatureList.FeatureRecord:
@@ -541,9 +557,8 @@ def _add_overhang_kern_pairs(
 ) -> None:
     """Add kern pairs computed from glyph overhang."""
     glyf_table = font["glyf"]
-    hmtx_table = font["hmtx"]
     for src in source_glyphs:
-        overhang = glyf_table[src].xMax - hmtx_table[src][0]
+        overhang = _glyph_overhang(font, src)
         for tgt in _TARGET_GLYPHS:
             kern = max(
                 overhang - glyf_table[tgt].xMin + _KERN_OFFSET,
@@ -585,11 +600,6 @@ def _add_lsb_tighten_pairs(
                 tgt,
                 None,
             )
-
-
-def _glyph_overhang(font: TTFont, name: str) -> int:
-    """Ink extent past the advance width (positive when the glyph overhangs)."""
-    return font["glyf"][name].xMax - font["hmtx"][name][0]
 
 
 def _banded_ink_xmax(
@@ -676,7 +686,7 @@ def _collect_space_clearance_groups(
 
 
 def _coverage(font: TTFont, glyphs: tuple[str, ...]) -> Any:
-    # Format 1 coverage is binary-searched, so glyph ids must be sorted.
+    """Format 1 coverage table, binary-searched, so sorted by glyph id."""
     cov = otTables.Coverage()
     cov.glyphs = sorted(glyphs, key=font.getGlyphID)
     return cov
@@ -691,13 +701,7 @@ def _build_space_widen_lookup(
     subtable.Coverage = _coverage(font, space_glyphs)
     subtable.Value = buildValue({"XAdvance": xadvance})
     subtable.ValueFormat = 0x0004  # XAdvance only
-
-    lookup = otTables.Lookup()  # pylint: disable=no-member # pyright: ignore[reportAttributeAccessIssue]
-    lookup.LookupType = 1
-    lookup.LookupFlag = 0
-    lookup.SubTable = [subtable]
-    lookup.SubTableCount = 1
-    return lookup
+    return _lookup(1, subtable)
 
 
 def _build_space_context_lookup(
@@ -722,13 +726,7 @@ def _build_space_context_lookup(
     record.LookupListIndex = inner_index
     subtable.PosLookupRecord = [record]
     subtable.PosCount = 1
-
-    lookup = otTables.Lookup()  # pylint: disable=no-member # pyright: ignore[reportAttributeAccessIssue]
-    lookup.LookupType = 8
-    lookup.LookupFlag = 0
-    lookup.SubTable = [subtable]
-    lookup.SubTableCount = 1
-    return lookup
+    return _lookup(8, subtable)
 
 
 def _add_space_overhang_clearance(gpos: Any, font: TTFont) -> None:
@@ -743,16 +741,13 @@ def _add_space_overhang_clearance(gpos: Any, font: TTFont) -> None:
     space_glyphs = _space_glyph_names(font)
     for lookahead, groups in _collect_space_clearance_groups(font):
         for clearance, sources in sorted(groups.items()):
-            inner = _build_space_widen_lookup(font, space_glyphs, clearance)
-            inner_index = len(gpos.LookupList.Lookup)
-            gpos.LookupList.Lookup.append(inner)
-
+            inner_index = _append_lookup(
+                gpos, _build_space_widen_lookup(font, space_glyphs, clearance)
+            )
             chain = _build_space_context_lookup(
                 font, tuple(sources), space_glyphs, lookahead, inner_index
             )
-            chain_index = len(gpos.LookupList.Lookup)
-            gpos.LookupList.Lookup.append(chain)
-            _register_kern_feature(gpos, chain_index)
+            _register_kern_feature(gpos, _append_lookup(gpos, chain))
 
 
 def _add_fixed_kern_pairs(
@@ -801,9 +796,7 @@ def _add_kerning(font: TTFont, f_glyphs: tuple[str, ...]) -> None:
     # the final entry in the list — readers key on it as Lookup[-1].
     _add_space_overhang_clearance(gpos, font)
 
-    lookup_index = len(gpos.LookupList.Lookup)
-    gpos.LookupList.Lookup.append(lookup)
-    _register_kern_feature(gpos, lookup_index)
+    _register_kern_feature(gpos, _append_lookup(gpos, lookup))
 
 
 def _build_font(
@@ -840,6 +833,24 @@ _AUTOHINT_ONLY_FILENAMES: Final[tuple[str, ...]] = (
 )
 
 
+def _mismatched_tables(built_path: Path, committed_path: Path) -> list[str]:
+    """Tags of the tables that differ between two fonts, ignoring ``head``
+    (which carries a timestamp)."""
+    built = TTFont(built_path)
+    committed = TTFont(committed_path)
+    try:
+        skip = {"head", "GlyphOrder"}
+        tags = sorted((set(built.keys()) | set(committed.keys())) - skip)
+        return [
+            tag
+            for tag in tags
+            if built.getTableData(tag) != committed.getTableData(tag)
+        ]
+    finally:
+        built.close()
+        committed.close()
+
+
 def build_all(output_dir: Path) -> bool:
     """
     Build every modified font.
@@ -864,22 +875,7 @@ def build_all(output_dir: Path) -> bool:
             autohint_only=filename in _AUTOHINT_ONLY_FILENAMES,
         )
 
-        built = TTFont(output)
-        committed_font = TTFont(committed)
-        try:
-            skip = {"head", "GlyphOrder"}
-            tags = sorted(
-                (set(built.keys()) | set(committed_font.keys())) - skip
-            )
-            mismatched = [
-                tag
-                for tag in tags
-                if built.getTableData(tag) != committed_font.getTableData(tag)
-            ]
-        finally:
-            built.close()
-            committed_font.close()
-
+        mismatched = _mismatched_tables(output, committed)
         if mismatched:
             print(f"  DIFFERS: {', '.join(mismatched)}")
             all_equivalent = False

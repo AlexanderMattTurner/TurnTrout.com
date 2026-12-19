@@ -28,19 +28,9 @@ import { mdLinkRegex } from "./utils"
 const nbspCharRegex = new RegExp(NBSP, "gu")
 
 /**
- * Character substitutions applied to prose text nodes.
- *
- * Each rule rewrites characters of running prose, so none of them has any
- * business inside a code sample: `n := f()`, `f(a , b)`, `GPT-4o` and `:)` are
- * source the author typed and must render verbatim. On the mdast that
- * guarantee is structural — a text-node pass cannot see into `inlineCode` or
- * `code` — whereas the source tier can only skip whole code *blocks*, since a
- * mid-line cut would let these rules' `^`/`$` anchors read a chunk edge as a
- * line boundary.
- *
- * An `&nbsp;` reaches this tier already decoded to a literal NBSP, and inside
- * a code sample it stays the entity it was written as — real markup in an HTML
- * example.
+ * Character substitutions applied to prose text nodes. They run on the mdast
+ * because there `inlineCode` and `code` are nodes a text pass cannot reach, so
+ * `n := f()` or `:)` inside a code sample renders as the author typed it.
  */
 const proseSubstitutions: [RegExp, string][] = [
   [nbspCharRegex, " "],
@@ -52,12 +42,17 @@ const proseSubstitutions: [RegExp, string][] = [
   [/GPT-4o\b/g, "GPT-4-o"],
 ]
 
-/** Applies every substitution to a bare string. */
-function substituteInString(value: string): string {
-  return proseSubstitutions.reduce(
-    (text, [pattern, replacement]) => text.replace(pattern, replacement),
-    value,
+/** Applies each `[pattern, replacement]` substitution to `text` in order. */
+function applyRegexList(text: string, substitutions: readonly [RegExp, string][]): string {
+  return substitutions.reduce(
+    (result, [pattern, replacement]) => result.replace(pattern, replacement),
+    text,
   )
+}
+
+/** Applies every prose substitution to a bare string. */
+function substituteInString(value: string): string {
+  return applyRegexList(value, proseSubstitutions)
 }
 
 /**
@@ -74,12 +69,8 @@ function substituteInMath(value: string): string {
 
 /**
  * Applies {@link proseSubstitutions} to the prose of the tree: text nodes, the
- * alt text and titles a reader sees on hover, and math.
- *
- * `inlineCode` and `code` are the point of running here rather than on the
- * source — they hold what the author typed, so they are skipped. Every rule
- * rewrites a node's value in place, leaving the node layout the later inline
- * passes read (which atoms neighbor which words) exactly as the prose has it.
+ * alt text and titles a reader sees on hover, and math. Values are rewritten in
+ * place, so the node layout later inline passes read is unchanged.
  */
 export function substituteProseCharacters(tree: Root): void {
   visit(tree, (node) => {
@@ -105,26 +96,22 @@ export function substituteProseCharacters(tree: Root): void {
   })
 }
 
-// Regular expression for footnotes not followed by a colon (definition) or opening parenthesis (md URL)
+// A footnote reference not followed by a colon (definition) or opening parenthesis (md URL)
 const footnoteSpacingRegex = /(?<content>\S) (?<footnote>\[\^[^\]]+\])(?![:(]) ?/g
 const footnoteSpacingReplacement = "$<content>$<footnote> "
 
-// New regex for moving footnotes after punctuation
+// A footnote reference directly before punctuation
 const footnotePunctuationRegex = /(?<content>\S)(?<footnote>\[\^[^\]]*\])(?<punct>[.,;!?]+)/g
 const footnotePunctuationReplacement = "$<content>$<punct>$<footnote>"
 
-/**
- * Adjusts the spacing around footnotes and moves them after punctuation.
- * @param text - The input text to process.
- * @returns The text with improved footnote formatting.
- */
-const improveFootnoteFormatting = (text: string) => {
-  let improvedText = text.replace(footnoteSpacingRegex, footnoteSpacingReplacement)
-  improvedText = improvedText.replace(footnotePunctuationRegex, footnotePunctuationReplacement)
-  return improvedText
+/** Removes the space before a footnote reference and moves it after punctuation. */
+function improveFootnoteFormatting(text: string): string {
+  return text
+    .replace(footnoteSpacingRegex, footnoteSpacingReplacement)
+    .replace(footnotePunctuationRegex, footnotePunctuationReplacement)
 }
 
-// Regular expression for edit/note patterns
+// "Edit 1/2/24: …" and similar edit/note lines
 const editPattern =
   /^\s*[*_]*(?:edit|eta|note),?\s*\(?(?<date>\d{1,2}[-/]\d{1,2}[-/]\d{2,4})\)?[*_]*:[*_]* (?<text>.*)/gim
 const editAdmonitionPattern = "\n> [!info] Edited on $<date>\n>\n> $<text>"
@@ -132,58 +119,47 @@ const editAdmonitionPattern = "\n> [!info] Edited on $<date>\n>\n> $<text>"
 const editPatternNoDate = /^\s*[*_]*(?:edit|eta)[*_]*:[*_]* (?<text>.*)/gim
 const editAdmonitionPatternNoDate = "\n> [!info] Edited after posting\n>\n> $<text>"
 
-/**
- * Converts edit/note patterns to admonition blocks.
- * @param text - The input text to process.
- * @returns The text with edit/note patterns converted to admonitions.
- */
+/** Converts "Edit:" and dated edit/note lines into info admonitions. */
 export function editAdmonition(text: string): string {
-  text = text.replaceAll(editPattern, editAdmonitionPattern)
-  text = text.replaceAll(editPatternNoDate, editAdmonitionPatternNoDate)
   return text
+    .replaceAll(editPattern, editAdmonitionPattern)
+    .replaceAll(editPatternNoDate, editAdmonitionPatternNoDate)
 }
 
 const CALLOUT_REGEX_NO_SPACE = /^(?<prefix> *(?:> )+)(?<callout>\[!.*$)/gm
 const TARGET_REGEX_WITH_SPACE = "$<prefix>$<callout>\n$<prefix>"
 
-/**
- * Adds a newline after admonitions without an empty second line (sans >).
- */
+/** Adds an empty quoted line after an admonition's first line when it lacks one. */
 export function spaceAdmonitions(text: string): string {
   return text.replaceAll(CALLOUT_REGEX_NO_SPACE, TARGET_REGEX_WITH_SPACE)
 }
 
-// Wrap e.g. header "# 10" in lining nums
+const LINING_NUMS_STYLE = "font-variant-numeric: lining-nums;"
+
+/** Sets a heading's leading number ("# 10") in lining figures. */
 export function wrapLeadingNumbers(text: string): string {
-  return text.replace(
-    /(?<=# )(?<num>\d+)/g,
-    '<span style="font-variant-numeric: lining-nums;">$<num></span>',
-  )
+  return text.replace(/(?<=# )(?<num>\d+)/g, `<span style="${LINING_NUMS_STYLE}">$<num></span>`)
 }
 
+/** Sets a single digit before a colon in a heading ("# Part 2:") in lining figures. */
 export function wrapNumbersBeforeColon(text: string): string {
   return text.replace(
     /(?<heading>#[\p{L}\d_ ]*)(?<!\d)(?<digit>\d):/gu,
-    '$<heading><span style="font-variant-numeric: lining-nums;">$<digit></span>:',
+    `$<heading><span style="${LINING_NUMS_STYLE}">$<digit></span>:`,
   )
 }
 
 const notePattern = /^\s*[*_]*note[*_]*:[*_]* (?<text>.*)(?<![*_])[*_]*/gim
 
-/**
- * Converts note patterns to admonition blocks.
- * @param text - The input text to process.
- * @returns The text with note patterns converted to admonitions.
- */
+/** Converts "Note:" lines into note admonitions. */
 export function noteAdmonition(text: string): string {
-  text = text.replaceAll(notePattern, "\n> [!note]\n>\n> $<text>")
-  return text
+  return text.replaceAll(notePattern, "\n> [!note]\n>\n> $<text>")
 }
 
 const subtitlePattern = /^(?<quote>(?:> *)*)(?<subtitle>Subtitle:[\S ]+\n)(?!\k<quote>\n)/gm
 const subtitleReplacement = "$<quote>$<subtitle>$<quote>\n"
 
-const massTransforms: [RegExp | string, string][] = [
+const massTransforms: readonly [RegExp, string][] = [
   [/^\$\$(?= *\S)/gm, "$$$$\n"], // Display mode math should be on a new line
   [/^(?! *>| +\S)(?<content>\S.*?)\$\$ *$/gm, "$<content>\n$$$$"],
   [subtitlePattern, subtitleReplacement],
@@ -194,15 +170,6 @@ const massTransforms: [RegExp | string, string][] = [
   [/MIRIx(?=\s|$)/g, 'MIRI<sub class="mirix-subscript">x</sub>'],
 ]
 
-/** Sequentially applies a list of `[pattern, replacement]` regex substitutions to `text`. */
-export function applyTextTransforms(text: string, transforms: [RegExp | string, string][]): string {
-  for (const [pattern, replacement] of transforms) {
-    const regex = pattern instanceof RegExp ? pattern : new RegExp(pattern, "g")
-    text = text.replace(regex, replacement)
-  }
-  return text
-}
-
 // A markdown link/image destination can't hold raw spaces unless it's wrapped
 // in angle brackets, so a path like `.../Why I left ....mp4` silently fails to
 // parse as a link and renders as literal text. Match only "plain" destinations
@@ -210,22 +177,13 @@ export function applyTextTransforms(text: string, transforms: [RegExp | string, 
 // link titles (`url "title"`) or balanced-paren URLs.
 const linkDestSpaceRegex = /(?<=\]\()[^()<>"'\s]*(?: [^()<>"'\s]*)+(?=\))/g
 
-/**
- * Percent-encodes spaces inside plain markdown link/image destinations so links
- * to space-containing asset paths still parse.
- * @param text - The input text to process.
- * @returns The text with spaces in link destinations encoded as `%20`.
- */
+/** Percent-encodes spaces in plain link/image destinations so those links still parse. */
 export function encodeLinkDestinationSpaces(text: string): string {
   return text.replace(linkDestSpaceRegex, (dest) => dest.replaceAll(" ", "%20"))
 }
 
-/**
- * Concentrates emphasis around links by moving asterisks or underscores inside the link brackets.
- * @param text - The input text to process.
- * @returns The text with emphasis concentrated around links.
- */
-const concentrateEmphasisAroundLinks = (text: string): string => {
+/** Moves whitespace inside emphasis around a link outside it: `* [a](b) *` → ` *[a](b)* `. */
+function concentrateEmphasisAroundLinks(text: string): string {
   const emphRegex = new RegExp(
     `(?<emph>[*_]+)(?<whitespace1>\\s*)(?<url>${mdLinkRegex.source})(?<whitespace2>\\s*)(\\k<emph>)`,
     "gm",
@@ -243,44 +201,27 @@ function improveProse(chunk: string): string {
   text = encodeLinkDestinationSpaces(text)
   text = wrapLeadingNumbers(text)
   text = wrapNumbersBeforeColon(text)
-  text = applyTextTransforms(text, massTransforms)
+  text = applyRegexList(text, massTransforms)
 
   // Ensure that bulleted lists display properly
   return text.replaceAll("\\-", "-")
 }
 
 /**
- * Applies formatting improvements to the input text.
- * @param text - The input text to process.
- * @returns The text with all formatting improvements applied.
+ * Applies the source-tier formatting rules to a markdown file, leaving its YAML
+ * frontmatter and its code blocks untouched.
  */
-export const formattingImprovement = (text: string) => {
-  const yamlHeaderMatch = text.match(/^\s*---\n.*?\n---\n/s)
-  let yamlHeader = ""
-  let content = text
-
-  if (yamlHeaderMatch) {
-    yamlHeader = yamlHeaderMatch[0]
-    content = text.substring(yamlHeader.length)
-  }
-
-  // Every rule below rewrites prose, so none may reach inside a fenced code
-  // block: a sample showing `<!-- -->` or `> [!note]` must render as the author
-  // typed it.
-  const newContent = transformOutsideCode(content.replaceAll(nbspCharRegex, " "), improveProse)
-
-  return yamlHeader + newContent // Concatenate YAML header and formatted content
+export function formattingImprovement(text: string): string {
+  const yamlHeader = text.match(/^\s*---\n.*?\n---\n/s)?.[0] ?? ""
+  const content = text.substring(yamlHeader.length)
+  return yamlHeader + transformOutsideCode(content.replaceAll(nbspCharRegex, " "), improveProse)
 }
 
-/**
- * Quartz transformer plugin for text formatting improvements.
- * @returns An object with the plugin name and text transform function.
- */
+/** Quartz transformer plugin for the source tier of the formatting rules. */
 export const TextFormattingImprovement: QuartzTransformerPlugin = () => {
   return {
     name: "textFormattingImprovement",
     textTransform(_ctx, src: string | Buffer) {
-      // Convert Buffer to string if needed
       // Stryker disable next-line ConditionalExpression,EqualityOperator: String#toString() is the identity, so forcing the toString branch is behaviorally equivalent
       const content = typeof src === "string" ? src : src.toString()
       return formattingImprovement(content)

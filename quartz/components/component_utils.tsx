@@ -1,7 +1,6 @@
 import { type Element, type Parent, type Root, type RootContent, type Text } from "hast"
 import { fromHtml } from "hast-util-from-html"
 import { h } from "hastscript"
-import { renderToString } from "katex"
 import { type JSX } from "preact"
 // skipcq: JS-W1028
 import React from "react"
@@ -12,33 +11,19 @@ import { visitParents } from "unist-util-visit-parents"
 import { applyTextTransforms } from "../plugins/transformers/formatting_improvement_html"
 import { replaceSCInNode } from "../plugins/transformers/tagSmallcaps"
 import { processTree as processTwemojiTree } from "../plugins/transformers/twemoji"
-import {
-  EMOJI_CLASS,
-  locale,
-  MONOSPACE_ARROW_CLASS,
-  TWEMOJI_INTRINSIC_DIMENSION,
-  WORK_TITLE_CLASS,
-} from "./constants"
+import { EMOJI_CLASS, locale, TWEMOJI_INTRINSIC_DIMENSION, WORK_TITLE_CLASS } from "./constants"
 
+/** Formats a page title: double quotes, the site's text transforms, then title case. */
 export function formatTitle(title: string): string {
-  // Replace single quotes with double quotes for consistency
-  title = title.replace(/(?<prefix> |^)'/g, '$<prefix>"')
-  title = title.replace(/'(?<suffix>[ ?!.]|$)/g, '"$<suffix>')
-  title = applyTextTransforms(title, { useNbsp: false })
-
-  title = titleCase(title, { locale })
-  return title
+  const doubleQuoted = title
+    .replace(/(?<prefix> |^)'/g, '$<prefix>"')
+    .replace(/'(?<suffix>[ ?!.]|$)/g, '"$<suffix>')
+  return titleCase(applyTextTransforms(doubleQuoted, { useNbsp: false }), { locale })
 }
 
 /**
- * Single source of truth for the site's node-producing inline transforms:
- * emoji → Twemoji `<img>` and acronym small-caps, applied in pipeline order
- * (Twemoji before TagSmallcaps) over an existing hast subtree in place.
- *
- * Content injected after those two passes have run (the "Similar posts" block,
- * sequence links, backlinks) must re-apply them here. Smart-quote / arrow /
- * nbsp transforms are string-level and belong upstream in the caller
- * (`formatTitle` for titles, `applyTextTransforms` for descriptions).
+ * Applies Twemoji, then acronym small-caps, to a hast subtree in place. Content
+ * injected after those pipeline passes have run must call this.
  *
  * `workTitle` marks text that names a work (a page or sequence title), whose
  * acronyms render as plain caps: the small-caps pass is skipped.
@@ -140,11 +125,9 @@ export function elementToJsx(elt: RootContent): JSX.Element {
 }
 
 /**
- * Parses an already-typography-formatted title string and applies the shared
- * inline-formatting pipeline (Twemoji; the small-caps pass is skipped for work
- * titles), returning the resulting hast inline nodes wrapped in a
- * {@link WORK_TITLE_CLASS} span. Titles may carry inline HTML (e.g. `<abbr>`),
- * so the string is parsed before transforming.
+ * Parses a formatted title, which may carry inline HTML such as `<abbr>`, into
+ * a {@link WORK_TITLE_CLASS} span. For plain-text titles, see
+ * {@link renderInlineFormatting}.
  */
 export function renderTitleNodes(formattedTitle: string): RootContent[] {
   const htmlAst = fromHtml(formattedTitle, { fragment: true }) as Root
@@ -156,61 +139,4 @@ export function renderTitleNodes(formattedTitle: string): RootContent[] {
 /** Like {@link renderTitleNodes} but rendered to JSX for component consumers. */
 export function renderTitleJsx(formattedTitle: string): JSX.Element[] {
   return renderTitleNodes(formattedTitle).map(elementToJsx)
-}
-
-/**
- * Processes small caps in the given text and adds it to the parent node.
- * @param text - The text to process.
- * @param parent - The parent node to add the processed text to.
- */
-export function processSmallCaps(text: string, parent: Parent): void {
-  const textNode = { type: "text", value: text } as Text
-  parent.children.push(textNode)
-  replaceSCInNode(textNode, [parent])
-}
-
-/**
- * Renders inline code as a code block.
- * @param text - The text to process.
- * @param parent - The parent node to add the processed text to.
- */
-export function processInlineCode(text: string, parent: Parent): void {
-  const codeBlock = {
-    type: "element",
-    tagName: "code",
-    properties: { className: ["inline-code"] },
-    children: [{ type: "text", value: text }],
-  } as Element
-  parent.children.push(codeBlock)
-}
-
-/**
- * Processes LaTeX content and adds it to the parent node as a KaTeX-rendered span.
- * @param latex - The LaTeX content to process.
- * @param parent - The parent node to add the processed LaTeX to.
- */
-export function processKatex(latex: string, parent: Parent): void {
-  const html = renderToString(latex, { throwOnError: false })
-  const katexNode: Element = {
-    type: "element",
-    tagName: "span",
-    properties: { className: ["katex-toc"] },
-    children: [{ type: "raw", value: html }],
-  } as Element
-  parent.children.push(katexNode)
-}
-
-/**
- * Wraps text in a span for arrows.
- * @param text The text to process (assumed to be an arrow).
- * @param parent The parent node to add the processed text to.
- */
-export function processTextWithArrows(text: string, parent: Parent): void {
-  const arrowSpan: Element = {
-    type: "element",
-    tagName: "span",
-    properties: { className: [MONOSPACE_ARROW_CLASS] },
-    children: [{ type: "text", value: text }],
-  }
-  parent.children.push(arrowSpan)
 }

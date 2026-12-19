@@ -22,30 +22,32 @@ const GHOST_INPUTS: Record<TransformMode, string> = {
   html: `<p>She said "I can't <em>believe</em> it --- we got the work <b>done</b>..."</p>`,
 }
 
-function getConfig(): TransformOptions {
-  return {
-    punctuationStyle:
-      (document.querySelector<HTMLSelectElement>("#opt-punctuation-style")?.value as
-        | "american"
-        | "british"
-        | "none") ?? "american",
-    dashStyle:
-      (document.querySelector<HTMLSelectElement>("#opt-dash-style")?.value as
-        | "american"
-        | "british"
-        | "none") ?? "american",
-    symbols: document.querySelector<HTMLInputElement>("#opt-symbols")?.checked ?? true,
-    fractions: document.querySelector<HTMLInputElement>("#opt-fractions")?.checked ?? false,
-    degrees: document.querySelector<HTMLInputElement>("#opt-degrees")?.checked ?? false,
-    superscript: document.querySelector<HTMLInputElement>("#opt-superscript")?.checked ?? false,
-    ligatures: document.querySelector<HTMLInputElement>("#opt-ligatures")?.checked ?? false,
-    nbsp: document.querySelector<HTMLInputElement>("#opt-nbsp")?.checked ?? true,
-    collapseSpaces:
-      document.querySelector<HTMLInputElement>("#opt-collapse-spaces")?.checked ?? true,
-  }
+type StyleOption = "american" | "british" | "none"
+
+/** Value of the `<select>` with `id`, or `fallback` when it's missing. */
+function selectValue(id: string, fallback: StyleOption): StyleOption {
+  return (document.querySelector<HTMLSelectElement>(`#${id}`)?.value as StyleOption) ?? fallback
 }
 
-// ─── HTML mode ───────────────────────────────────────────────────────
+/** Whether the checkbox with `id` is checked, or `fallback` when it's missing. */
+function isChecked(id: string, fallback: boolean): boolean {
+  return document.querySelector<HTMLInputElement>(`#${id}`)?.checked ?? fallback
+}
+
+/** Reads the demo's option controls into punctilio options. */
+function getConfig(): TransformOptions {
+  return {
+    punctuationStyle: selectValue("opt-punctuation-style", "american"),
+    dashStyle: selectValue("opt-dash-style", "american"),
+    symbols: isChecked("opt-symbols", true),
+    fractions: isChecked("opt-fractions", false),
+    degrees: isChecked("opt-degrees", false),
+    superscript: isChecked("opt-superscript", false),
+    ligatures: isChecked("opt-ligatures", false),
+    nbsp: isChecked("opt-nbsp", true),
+    collapseSpaces: isChecked("opt-collapse-spaces", true),
+  }
+}
 
 /**
  * Transform HTML using punctilio's rehype plugin pipeline.
@@ -61,6 +63,7 @@ function transformHtmlText(html: string, config: TransformOptions): string {
   return String(result)
 }
 
+/** Runs punctilio over `text` as plain text, Markdown, or HTML. */
 function doTransform(text: string, mode: TransformMode, config: TransformOptions): string {
   switch (mode) {
     case "plaintext":
@@ -76,7 +79,42 @@ function doTransform(text: string, mode: TransformMode, config: TransformOptions
   }
 }
 
-// ─── Main nav handler ────────────────────────────────────────────────
+/** Replaces an admonition title's text, keeping its icon in front. */
+function setAdmonitionTitle(titleInner: HTMLElement | null, html: string): void {
+  if (!titleInner) return
+  const icon = titleInner.querySelector(".admonition-icon")
+  titleInner.innerHTML = html
+  if (icon) titleInner.prepend(icon)
+}
+
+/** Retitles the input and output admonitions for `mode`. */
+function updateTitles(
+  mode: TransformMode,
+  inputTitleInner: HTMLElement | null,
+  outputTitleInner: HTMLElement | null,
+): void {
+  const outputTitles: Record<TransformMode, string> = {
+    plaintext: "Text output",
+    markdown: "Markdown source output",
+    html: '<abbr class="small-caps">Html</abbr> source output',
+  }
+  setAdmonitionTitle(outputTitleInner, outputTitles[mode])
+  setAdmonitionTitle(
+    inputTitleInner,
+    mode === "html" ? 'Input your <abbr class="small-caps">html</abbr> code' : "Input",
+  )
+}
+
+/** Restores each option `<select>` to its saved value, if that value is still offered. */
+function restoreSavedSelects(optionInputs: Iterable<HTMLInputElement | HTMLSelectElement>): void {
+  for (const opt of optionInputs) {
+    if (!(opt instanceof HTMLSelectElement)) continue
+    const saved = localStorage.getItem(STORAGE_KEY_OPT_PREFIX + opt.id)
+    if (saved && Array.from(opt.options).some((o) => o.value === saved)) {
+      opt.value = saved
+    }
+  }
+}
 
 let abortController: AbortController | null = null
 
@@ -113,17 +151,9 @@ document.addEventListener("nav", () => {
     OPTION_INPUTS_SELECTOR,
   )
 
-  // Restore select values from localStorage
-  for (const opt of optionInputs) {
-    if (!(opt instanceof HTMLSelectElement)) continue
-    const saved = localStorage.getItem(STORAGE_KEY_OPT_PREFIX + opt.id)
-    if (saved && Array.from(opt.options).some((o) => o.value === saved)) {
-      opt.value = saved
-    }
-  }
+  restoreSavedSelects(optionInputs)
 
-  function runTransform() {
-    if (!input || !outputContent) return
+  const runTransform = () => {
     const config = getConfig()
     const isEmpty = input.value === ""
 
@@ -145,27 +175,7 @@ document.addEventListener("nav", () => {
     sessionStorage.setItem(STORAGE_KEY_INPUT, input.value)
     localStorage.setItem(STORAGE_KEY_MODE, currentMode)
 
-    // Update admonition titles to reflect the active mode
-    if (outputTitleInner) {
-      const icon = outputTitleInner.querySelector(".admonition-icon")
-      if (currentMode === "html") {
-        outputTitleInner.innerHTML = '<abbr class="small-caps">Html</abbr> source output'
-      } else if (currentMode === "markdown") {
-        outputTitleInner.textContent = "Markdown source output"
-      } else {
-        outputTitleInner.textContent = "Text output"
-      }
-      if (icon) outputTitleInner.prepend(icon)
-    }
-    if (inputTitleInner) {
-      const icon = inputTitleInner.querySelector(".admonition-icon")
-      if (currentMode === "html") {
-        inputTitleInner.innerHTML = 'Input your <abbr class="small-caps">html</abbr> code'
-      } else {
-        inputTitleInner.textContent = "Input"
-      }
-      if (icon) inputTitleInner.prepend(icon)
-    }
+    updateTitles(currentMode, inputTitleInner, outputTitleInner)
     const isCodeMode = currentMode === "markdown" || currentMode === "html"
     outputContent.classList.toggle("monospace-output", isCodeMode)
 
@@ -196,8 +206,7 @@ document.addEventListener("nav", () => {
       () => {
         for (const b of modeButtons) b.classList.remove("active")
         btn.classList.add("active")
-        const newMode = (btn.dataset.mode ?? "plaintext") as TransformMode
-        currentMode = newMode
+        currentMode = (btn.dataset.mode ?? "plaintext") as TransformMode
         runTransform()
       },
       { signal },

@@ -9,20 +9,12 @@ import {
   sharedPageComponents,
 } from "../../../config/quartz/quartz.layout"
 import { Content } from "../../components"
-import PageShellConstructor from "../../components/PageShell"
-import { pageResources, renderPage } from "../../components/renderPage"
-import { type FullPageLayout, type QuartzComponentProps } from "../../components/types"
+import { type FullPageLayout } from "../../components/types"
 import DepGraph from "../../depgraph"
 import { type Argv } from "../../util/ctx"
-import {
-  type FilePath,
-  type FullSlug,
-  isRelativeURL,
-  joinSegments,
-  pathToRoot,
-} from "../../util/path"
+import { type FilePath, type FullSlug, isRelativeURL, joinSegments } from "../../util/path"
 import { type QuartzEmitterPlugin } from "../types"
-import { write } from "./helpers"
+import { layoutComponents, writePage } from "./writePage"
 
 // Walks the rendered tree to collect referenced local assets (images, scripts,
 // stylesheets, transclusions) so the dep graph can re-emit on changes.
@@ -62,6 +54,12 @@ const parseDependencies = (argv: Argv, hast: Root, file: VFile): string[] => {
   return dependencies
 }
 
+/** True if the page is served at the site root, by slug or by alias. */
+function isHomePage(file: VFile): boolean {
+  const aliases = (file.data.frontmatter?.aliases as FullSlug[]) ?? []
+  return [getSlug(file), ...aliases].includes("index" as FullSlug)
+}
+
 function getSlug(file: VFile): FullSlug {
   const permalink = file.data.frontmatter?.permalink
   return (
@@ -69,23 +67,21 @@ function getSlug(file: VFile): FullSlug {
   ) as FullSlug
 }
 
+/** Emits one HTML page per Markdown file, at its permalink if it has one. */
 export const ContentPage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOpts) => {
-  const opts: FullPageLayout = {
+  const layout: FullPageLayout = {
     ...sharedPageComponents,
     ...defaultContentPageLayout,
     pageBody: Content(),
     ...userOpts,
   }
 
-  const { head: Head, beforeBody, pageBody, left, right } = opts
-  const PageShell = PageShellConstructor()
-
   return {
     name: "ContentPage",
 
     // istanbul ignore next
     getQuartzComponents() {
-      return [Head, PageShell, ...beforeBody, pageBody, ...left, ...right]
+      return layoutComponents(layout)
     },
 
     getDependencyGraph(ctx, content) {
@@ -107,43 +103,24 @@ export const ContentPage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOp
     },
 
     async emit(ctx, content, resources): Promise<FilePath[]> {
-      const cfg = ctx.cfg.configuration
       const fps: FilePath[] = []
-      const allFiles = content.map((c) => c[1].data)
+      const allFiles = content.map(([, file]) => file.data)
 
-      let containsIndex = false
       for (const [tree, file] of content) {
-        const slug = getSlug(file)
-        const aliases = (file.data.frontmatter?.aliases as FullSlug[]) ?? []
-        if ([slug, ...aliases].includes("index" as FullSlug)) {
-          containsIndex = true
-        }
-
-        const externalResources = pageResources(pathToRoot(slug), resources)
-        // istanbul ignore next
-        const componentData: QuartzComponentProps = {
+        const fp = await writePage({
           ctx,
-          fileData: file.data ?? {},
-          externalResources,
-          cfg,
-          children: [],
+          layout,
+          resources,
+          slug: getSlug(file),
           tree,
+          fileData: file.data,
           allFiles,
-        }
-
-        const content = renderPage(cfg, slug as FullSlug, componentData, opts, externalResources)
-        const fp = await write({
-          ctx,
-          content,
-          slug,
-          ext: ".html",
         })
-
         fps.push(fp)
       }
 
       // istanbul ignore next
-      if (!containsIndex && !ctx.argv.fastRebuild) {
+      if (!ctx.argv.fastRebuild && !content.some(([, file]) => isHomePage(file))) {
         console.log(
           chalk.yellow(
             `\nWarning: you seem to be missing an \`index.md\` home page file at the root of your \`${ctx.argv.directory}\` folder. This may cause errors when deploying.`,

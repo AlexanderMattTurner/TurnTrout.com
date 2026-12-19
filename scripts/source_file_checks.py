@@ -101,23 +101,18 @@ def check_frontmatter_key_casing(metadata: dict) -> list[str]:
 
 def check_cover_image_alt(metadata: dict) -> list[str]:
     """If a card_image is specified, card_image_alt must also be provided."""
-    errors: list[str] = []
     card_url = metadata.get("card_image")
-    if not metadata or not metadata.get("card_image"):
-        return errors
-
-    # Check if there's a custom card_image
+    if not card_url:
+        return []
     card_image_alt = metadata.get("card_image_alt") or ""
     if not str(card_image_alt).strip():
-        errors.append(f"Custom card_image ({card_url}) requires card_image_alt")
-
-    return errors
+        return [f"Custom card_image ({card_url}) requires card_image_alt"]
+    return []
 
 
 def get_max_card_image_size_kb() -> int:
     """Get the max card image size from config."""
-    constants = script_utils.load_shared_constants()
-    return constants["maxCardImageSizeKb"]
+    return script_utils.load_shared_constants()["maxCardImageSizeKb"]
 
 
 def _check_card_image_domain(card_url: str) -> list[str]:
@@ -288,30 +283,18 @@ def check_url_uniqueness(
     return errors
 
 
+def _aliases(metadata: dict) -> list:
+    """The frontmatter ``aliases`` as a list (a scalar alias becomes a one-item
+    list, so it isn't iterated character by character)."""
+    aliases = metadata.get("aliases") or []
+    return [aliases] if isinstance(aliases, str) else list(aliases)
+
+
 def get_all_urls(metadata: dict) -> set[str]:
-    """
-    Extract all URLs (permalinks and aliases) from metadata.
-
-    Args:
-        metadata: The file's frontmatter metadata
-
-    Returns:
-        Set of all URLs defined in the metadata
-    """
-    urls = set()
-
-    # Add permalink if it exists
+    """Extract all URLs (the permalink and aliases) from metadata."""
+    urls = set(_aliases(metadata))
     if permalink := metadata.get("permalink"):
         urls.add(permalink)
-
-    # Add all aliases if they exist
-    if aliases := metadata.get("aliases", []):
-        # Handle both string and list aliases
-        if isinstance(aliases, str):
-            urls.add(aliases)
-        else:
-            urls.update(aliases)
-
     return urls
 
 
@@ -414,6 +397,10 @@ def _slug_in_metadata(slug: str, target_metadata: dict) -> bool:
 
 
 SequenceDirection = Literal["next", "prev"]
+_DIRECTION_PAIRS: tuple[tuple[SequenceDirection, SequenceDirection], ...] = (
+    ("next", "prev"),
+    ("prev", "next"),
+)
 
 
 def check_post_titles(
@@ -476,10 +463,7 @@ def check_sequence_relationships(
         key for key, value in sequence_data.items() if value is current_mapping
     }
 
-    direction_pairs: tuple[
-        tuple[SequenceDirection, str], tuple[SequenceDirection, str]
-    ] = (("next", "prev"), ("prev", "next"))
-    for key, target_field_prefix in direction_pairs:
+    for key, target_field_prefix in _DIRECTION_PAIRS:
         slug_field = f"{key}-post-slug"
         if slug_field not in current_mapping:
             continue
@@ -500,14 +484,8 @@ def check_sequence_relationships(
                 f"currently has {target_slug_value}"
             )
 
-        # Check titles match
         errors.extend(
-            check_post_titles(
-                current_mapping,
-                target_mapping,
-                target_slug,
-                key,
-            )
+            check_post_titles(current_mapping, target_mapping, target_slug, key)
         )
 
     return errors
@@ -558,55 +536,42 @@ def check_table_alignments(text: str) -> list[str]:
 _REPLACEMENT_CHAR = "\uffff"  # Private use area character
 
 
-def remove_code(text: str, mark_boundaries: bool = False) -> str:
+def _blank_spans(
+    text: str, block_pattern: str, inline_pattern: str, mark_boundaries: bool
+) -> str:
     """
-    Strip all code blocks and inline code from text.
+    Strip block spans and then inline spans from text.
 
-    Args:
-        text: The text to process
-        mark_boundaries: Whether to mark the boundaries of where code elements
-            were removed
+    A multi-line block leaves its newlines behind so later line numbers still
+    match the original text. Any other removed span becomes the boundary
+    marker when ``mark_boundaries`` is set, and nothing otherwise.
     """
     replacement_char = _REPLACEMENT_CHAR if mark_boundaries else ""
 
-    # Preserve newlines in code blocks to maintain line structure
     def replace_preserving_newlines(match: re.Match) -> str:
-        content = match.group(0)
-        newline_count = content.count("\n")
+        newline_count = match.group(0).count("\n")
         return "\n" * newline_count if newline_count > 0 else replacement_char
 
-    no_code_block_text = re.sub(
-        r"```.*?```", replace_preserving_newlines, text, flags=re.DOTALL
+    without_blocks = re.sub(
+        block_pattern, replace_preserving_newlines, text, flags=re.DOTALL
     )
-    # Match inline code but don't cross newlines
-    return re.sub(
-        r"(?<!\\)`[^`\n]*(?<!\\)`", replacement_char, no_code_block_text
+    return re.sub(inline_pattern, replacement_char, without_blocks)
+
+
+def remove_code(text: str, mark_boundaries: bool = False) -> str:
+    """Strip all code blocks and inline code (which never crosses a newline)."""
+    return _blank_spans(
+        text, r"```.*?```", r"(?<!\\)`[^`\n]*(?<!\\)`", mark_boundaries
     )
 
 
 def remove_math(text: str, mark_boundaries: bool = False) -> str:
-    """
-    Strip all math elements from text.
-
-    Args:
-        text: The text to process
-        mark_boundaries: Whether to mark the boundaries of where math elements
-            were removed
-    """
-    replacement_char = _REPLACEMENT_CHAR if mark_boundaries else ""
-
-    # Preserve newlines in math blocks to maintain line structure
-    def replace_preserving_newlines(match: re.Match) -> str:
-        content = match.group(0)
-        newline_count = content.count("\n")
-        return "\n" * newline_count if newline_count > 0 else replacement_char
-
-    no_math_block_text = re.sub(
-        r"\$\$.*?\$\$", replace_preserving_newlines, text, flags=re.DOTALL
-    )
-    # Match inline math but don't cross newlines
-    return re.sub(
-        r"(?<!\\)\$[^$\n]*?(?<!\\)\$", replacement_char, no_math_block_text
+    """Strip all math blocks and inline math (which never crosses a newline)."""
+    return _blank_spans(
+        text,
+        r"\$\$.*?\$\$",
+        r"(?<!\\)\$[^$\n]*?(?<!\\)\$",
+        mark_boundaries,
     )
 
 
@@ -617,16 +582,8 @@ _END_OF_LINE_BRACES_REGEX = r"{[^$`\\]*}\s*$"
 
 
 def check_unescaped_braces(text: str) -> list[str]:
-    """
-    Check for unescaped braces in markdown files that aren't at beginning/end of
-    line or inside of katex element.
-
-    Args:
-        file_path: Path to the markdown file to check
-
-    Returns:
-        List of error messages for unescaped braces found
-    """
+    """Check for unescaped braces outside code, math, and end-of-line brace
+    pairs."""
     content_no_eol_braces = re.sub(
         _END_OF_LINE_BRACES_REGEX,
         "",
@@ -1709,18 +1666,9 @@ def check_font_files(css_content: str, base_dir: Path) -> list[str]:
     return missing_fonts
 
 
-def check_font_families(css_content: str) -> list[str]:
-    """
-    Check if all referenced font families are properly declared.
-
-    Args:
-        css_content: Compiled CSS content
-
-    Returns:
-        List of undeclared font family names
-    """
-    # Common system and fallback fonts to ignore
-    system_fonts = {
+# System and fallback fonts that need no @font-face declaration.
+_SYSTEM_FONTS = frozenset(
+    {
         "serif",
         "sans-serif",
         "monospace",
@@ -1735,30 +1683,38 @@ def check_font_families(css_content: str) -> list[str]:
         "courier new",
         "jetbrains mono",
     }
+)
 
-    def clean_font_name(name: str) -> str:
-        """Clean font name by removing quotes and OpenType feature tags."""
-        name = name.strip().strip("\"'").lower()
-        # Remove OpenType feature tags (e.g., :+swsh, :smcp)
-        return name.split(":")[0]
+# A quoted font-family list assigned to a CSS custom property.
+_FONT_VARIABLE_PATTERN = re.compile(r'--[^:]*?:\s*["\'](.*?)["\']\s*(?:,|;)')
 
-    # Find all @font-face declarations and their font families
+
+def _clean_font_name(name: str) -> str:
+    """Lowercase a font name and drop its quotes and OpenType feature tags (e.g.
+    ``:+swsh``, ``:smcp``)."""
+    return name.strip().strip("\"'").lower().split(":")[0]
+
+
+def check_font_families(css_content: str) -> list[str]:
+    """
+    Check if all referenced font families are properly declared.
+
+    Args:
+        css_content: Compiled CSS content
+
+    Returns:
+        List of undeclared font family names
+    """
     declared_fonts = {
-        clean_font_name(match.group(1))
+        _clean_font_name(match.group(1))
         for match in _FONT_FACE_FAMILY_PATTERN.finditer(css_content)
     }
-
-    # Find all font-family references in CSS custom properties
     missing_fonts = []
-    font_ref_pattern = re.compile(r'--[^:]*?:\s*["\'](.*?)["\']\s*(?:,|;)')
-
-    for match in font_ref_pattern.finditer(css_content):
-        fonts = match.group(1).split(",")
-        for font in fonts:
-            font = clean_font_name(font)
-            if font not in system_fonts and font not in declared_fonts:
+    for match in _FONT_VARIABLE_PATTERN.finditer(css_content):
+        for font in match.group(1).split(","):
+            font = _clean_font_name(font)
+            if font not in _SYSTEM_FONTS and font not in declared_fonts:
                 missing_fonts.append(f"Undeclared font family: {font}")
-
     return missing_fonts
 
 
@@ -1786,36 +1742,29 @@ def check_scss_font_files(scss_file_path: Path, base_dir: Path) -> list[str]:
     return missing_files + undeclared_families
 
 
+_SEQUENCE_KEYS = (
+    "title",
+    "next-post-slug",
+    "prev-post-slug",
+    "next-post-title",
+    "prev-post-title",
+)
+
+
 def build_sequence_data(markdown_files: list[Path]) -> dict[str, dict]:
     """Build a mapping of post slugs to their forward and previous post
     slugs."""
     all_sequence_data: dict[str, dict] = {}
     for file_path in markdown_files:
         metadata, _ = script_utils.split_yaml(file_path)
-        if metadata:
-            # Build a mapping with only the forward and previous post slugs
-            slug_mapping: dict[str, str] = {}
-            for key in (
-                "title",
-                "next-post-slug",
-                "prev-post-slug",
-                "next-post-title",
-                "prev-post-title",
-            ):
-                if key in metadata:
-                    slug_mapping[key] = metadata[key]
-            if permalink := metadata.get("permalink", ""):
-                all_sequence_data[permalink] = slug_mapping
-            if aliases := metadata.get("aliases", []):
-                # ``aliases`` may be a single scalar string or a list; normalize
-                # to a list so a scalar isn't iterated character-by-character.
-                if isinstance(aliases, str):
-                    aliases = [aliases]
-                for alias in aliases:
-                    if not alias:
-                        continue
-                    all_sequence_data[alias] = slug_mapping
-
+        if not metadata:
+            continue
+        slug_mapping = {
+            key: metadata[key] for key in _SEQUENCE_KEYS if key in metadata
+        }
+        for slug in (metadata.get("permalink", ""), *_aliases(metadata)):
+            if slug:
+                all_sequence_data[slug] = slug_mapping
     return all_sequence_data
 
 
@@ -1828,12 +1777,11 @@ def build_slug_titles(markdown_files: list[Path]) -> dict[str, str]:
         title = metadata.get("title") if metadata else None
         if not title:
             continue
-        aliases = metadata.get("aliases") or []
-        # ``aliases`` may be a single scalar string or a list; normalize to a
-        # list so a scalar isn't iterated character-by-character.
-        if isinstance(aliases, str):
-            aliases = [aliases]
-        for slug in (file_path.stem, metadata.get("permalink"), *aliases):
+        for slug in (
+            file_path.stem,
+            metadata.get("permalink"),
+            *_aliases(metadata),
+        ):
             if slug:
                 slug_titles[str(slug).strip("/")] = str(title)
     return slug_titles

@@ -44,53 +44,78 @@ function setupTocTitleScrollToTop(signal: AbortSignal): void {
   )
 }
 
-function setupTocActiveHighlighting(signal: AbortSignal): void {
-  if (window.tocObserver) {
-    window.tocObserver.disconnect()
+/**
+ * Records when the reader last scrolled the sidebar by hand. Wheel or touch
+ * scrolling marks manual browsing; a pointerdown on the sidebar itself (its
+ * scrollbar, not a link) covers thumb-drags on platforms with classic scrollbars.
+ * Returns a getter for that timestamp.
+ */
+function trackManualSidebarScroll(sidebar: HTMLElement, signal: AbortSignal): () => number {
+  let lastManualSidebarScroll = -Infinity
+  const markManualScroll = () => {
+    lastManualSidebarScroll = performance.now()
   }
-
-  const allSections = document.querySelectorAll(
-    "#center-content article h1, #center-content article h2",
+  sidebar.addEventListener("wheel", markManualScroll, { passive: true, signal })
+  sidebar.addEventListener("touchmove", markManualScroll, { passive: true, signal })
+  sidebar.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.target === sidebar) markManualScroll()
+    },
+    { signal },
   )
-  const navLinks = document.querySelectorAll<HTMLAnchorElement>("#toc-content a")
-  const navLinkArray = Array.from(navLinks)
+  return () => lastManualSidebarScroll
+}
 
-  const navLinkSlugs = new Set(navLinkArray.map(slugOf))
-  const sections = Array.from(allSections).filter(
-    (section) => section.id && navLinkSlugs.has(section.id),
-  )
+/**
+ * The last heading scrolled above the detection band — the fallback when no
+ * heading sits in the band (e.g. on a fresh load scrolled partway down).
+ */
+function getActiveSectionByScroll(sections: readonly Element[]): string {
+  const boundary = window.innerHeight * TOC_DETECTION_BAND_FRACTION
+  let active = ""
+  for (const section of sections) {
+    if (section.getBoundingClientRect().top > boundary) break
+    active = section.id
+  }
+  return active
+}
+
+/** The last visible section, else the last section scrolled past, else the first section. */
+function resolveActiveSection(
+  sections: readonly Element[],
+  visibleSections: ReadonlySet<string>,
+): string {
+  for (let i = sections.length - 1; i >= 0; i--) {
+    if (visibleSections.has(sections[i].id)) return sections[i].id
+  }
+  return getActiveSectionByScroll(sections) || sections[0].id
+}
+
+/** Highlights the TOC link for the section in view and keeps it scrolled into the sidebar. */
+function setupTocActiveHighlighting(signal: AbortSignal): void {
+  window.tocObserver?.disconnect()
+
+  const navLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>("#toc-content a"))
+  const navLinkSlugs = new Set(navLinks.map(slugOf))
+  const sections = Array.from(
+    document.querySelectorAll("#center-content article h1, #center-content article h2"),
+  ).filter((section) => section.id && navLinkSlugs.has(section.id))
 
   if (sections.length === 0 || navLinks.length === 0) return
 
   const sidebar = document.getElementById("right-sidebar")
+  const lastManualSidebarScroll = sidebar
+    ? trackManualSidebarScroll(sidebar, signal)
+    : () => -Infinity
   let isInitialUpdate = true
-  let lastManualSidebarScroll = -Infinity
-
-  if (sidebar) {
-    const markManualScroll = () => {
-      lastManualSidebarScroll = performance.now()
-    }
-    // Wheel or touch scrolling within the sidebar marks manual browsing; a
-    // pointerdown on the sidebar itself (its scrollbar, not a link) covers
-    // thumb-drags where the platform exposes a classic scrollbar.
-    sidebar.addEventListener("wheel", markManualScroll, { passive: true, signal })
-    sidebar.addEventListener("touchmove", markManualScroll, { passive: true, signal })
-    sidebar.addEventListener(
-      "pointerdown",
-      (event) => {
-        if (event.target === sidebar) markManualScroll()
-      },
-      { signal },
-    )
-  }
-
   let currentSection = ""
 
   function updateActiveLink(newSection: string): void {
     if (newSection === currentSection) return
     currentSection = newSection
 
-    navLinkArray.forEach((link) => {
+    navLinks.forEach((link) => {
       link.classList.toggle("active", Boolean(currentSection && slugOf(link) === currentSection))
     })
 
@@ -99,63 +124,31 @@ function setupTocActiveHighlighting(signal: AbortSignal): void {
     const behavior: ScrollBehavior = isInitialUpdate ? "instant" : "auto"
     isInitialUpdate = false
     if (sidebar === null) return
-    if (performance.now() - lastManualSidebarScroll < TOC_MANUAL_SCROLL_GRACE_MS) return
-    const activeIndex = navLinkArray.findIndex((link) => slugOf(link) === currentSection)
+    if (performance.now() - lastManualSidebarScroll() < TOC_MANUAL_SCROLL_GRACE_MS) return
+    const activeIndex = navLinks.findIndex((link) => slugOf(link) === currentSection)
     if (activeIndex === -1) return
-    scrollActiveTocLinkIntoView(sidebar, navLinkArray, activeIndex, behavior)
+    scrollActiveTocLinkIntoView(sidebar, navLinks, activeIndex, behavior)
   }
 
   const visibleSections = new Set<string>()
-
-  const firstSectionId = sections[0]?.id
-
-  // When no heading sits in the detection band (e.g. on a fresh load scrolled
-  // partway down), fall back to the last heading scrolled above the band.
-  function getActiveSectionByScroll(): string {
-    const boundary = window.innerHeight * TOC_DETECTION_BAND_FRACTION
-    let active = ""
-    for (const section of sections) {
-      if (section.getBoundingClientRect().top > boundary) break
-      active = section.id
-    }
-    return active
-  }
-
-  function resolveActiveSection(): string {
-    if (visibleSections.size > 0) {
-      for (let i = sections.length - 1; i >= 0; i--) {
-        if (visibleSections.has(sections[i].id)) return sections[i].id
-      }
-    }
-    return getActiveSectionByScroll() || firstSectionId
-  }
-
-  const observerOptions: IntersectionObserverInit = {
-    rootMargin: TOC_DETECTION_ROOT_MARGIN,
-    threshold: 0,
-  }
-
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        visibleSections.add(entry.target.id)
-      } else {
-        visibleSections.delete(entry.target.id)
-      }
-    })
-
-    updateActiveLink(resolveActiveSection())
-  }, observerOptions)
+  const observer = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          visibleSections.add(entry.target.id)
+        } else {
+          visibleSections.delete(entry.target.id)
+        }
+      })
+      updateActiveLink(resolveActiveSection(sections, visibleSections))
+    },
+    { rootMargin: TOC_DETECTION_ROOT_MARGIN, threshold: 0 },
+  )
   window.tocObserver = observer
-
   sections.forEach((section) => observer.observe(section))
 
   const hash = window.location.hash.slice(1)
-  if (hash) {
-    updateActiveLink(hash)
-  } else if (firstSectionId) {
-    updateActiveLink(resolveActiveSection())
-  }
+  updateActiveLink(hash || resolveActiveSection(sections, visibleSections))
 }
 
 document.addEventListener("nav", () => {

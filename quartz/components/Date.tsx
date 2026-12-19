@@ -107,6 +107,17 @@ const parseDate = (date: Date | string): Date => {
 }
 
 // Render date element with proper datetime attribute
+/**
+ * Formats a Date as `YYYY-MM-DD` from its local calendar fields, matching how
+ * the visible date is rendered.
+ */
+export function toISODate(d: Date): string {
+  const year = d.getFullYear()
+  const month = String(d.getMonth() + 1).padStart(2, "0")
+  const day = String(d.getDate()).padStart(2, "0")
+  return `${year}-${month}-${day}`
+}
+
 export const DateElement = ({
   date,
   monthFormat,
@@ -119,13 +130,9 @@ export const DateElement = ({
     throw new Error(`date must be a valid Date object or date string: ${date}`)
   }
 
-  const year = dateObj.getFullYear()
-  const month = String(dateObj.getMonth() + 1).padStart(2, "0")
-  const day = String(dateObj.getDate()).padStart(2, "0")
-
   return (
     <time
-      dateTime={`${year}-${month}-${day}`}
+      dateTime={toISODate(dateObj)}
       // skipcq: JS-0440
       dangerouslySetInnerHTML={{
         __html: formatDate(dateObj, monthFormat, includeOrdinalSuffix, formatOrdinalSuffix, ""),

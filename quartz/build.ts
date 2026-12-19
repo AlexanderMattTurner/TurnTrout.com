@@ -56,6 +56,45 @@ function getFilePath(vfile: ProcessedContent[1]): FilePath {
   return vfile.data.filePath
 }
 
+/** Logs the loaded plugins by stage. */
+function logPlugins(): void {
+  const pluginNames = (key: "transformers" | "filters" | "emitters") =>
+    cfg.plugins[key].map((plugin) => plugin.name).join(", ")
+  console.log(`Loaded ${Object.values(cfg.plugins).flat().length} plugins`)
+  console.log(`  Transformers: ${pluginNames("transformers")}`)
+  console.log(`  Filters: ${pluginNames("filters")}`)
+  console.log(`  Emitters: ${pluginNames("emitters")}`)
+}
+
+/**
+ * Lists every file in the content directory, relative to it. Serve (dev) mode
+ * ignores .gitignore so gitignored drafts are previewed locally. With
+ * `INCLUDE_FIXTURES=true`, also lists the gitignored visual-test fixtures under
+ * `fixtures/`; `RemoveFixtures` still decides what publishes.
+ */
+async function discoverInputFiles(argv: Argv): Promise<FilePath[]> {
+  const { ignorePatterns } = cfg.configuration
+  const trackedFiles = await glob("**/*.*", argv.directory, ignorePatterns, !argv.serve)
+  if (process.env.INCLUDE_FIXTURES !== "true") return trackedFiles
+
+  const fixtures = await glob("fixtures/**/*.*", argv.directory, ignorePatterns, false)
+  return [...new Set([...trackedFiles, ...fixtures])]
+}
+
+/** Asks every emitter which outputs depend on which inputs, for fast rebuilds. */
+async function buildDependencyGraphs(
+  ctx: BuildCtx,
+  content: ProcessedContent[],
+): Promise<Dependencies> {
+  const staticResources = getStaticResourcesFromPlugins(ctx)
+  const dependencies: Dependencies = {}
+  for (const emitter of cfg.plugins.emitters) {
+    dependencies[emitter.name] =
+      (await emitter.getDependencyGraph?.(ctx, content, staticResources)) ?? null
+  }
+  return dependencies
+}
+
 /**
  * Builds the Quartz site.
  * @param argv - The command-line arguments.
@@ -74,19 +113,10 @@ async function buildQuartz(argv: Argv, mut: Mutex, clientRefresh: () => void) {
 
   const perf = new PerfTimer()
   const output = argv.output
-
-  const pluginCount = Object.values(cfg.plugins).flat().length
-  const pluginNames = (key: "transformers" | "filters" | "emitters") =>
-    cfg.plugins[key].map((plugin) => plugin.name)
-  if (argv.verbose) {
-    console.log(`Loaded ${pluginCount} plugins`)
-    console.log(`  Transformers: ${pluginNames("transformers").join(", ")}`)
-    console.log(`  Filters: ${pluginNames("filters").join(", ")}`)
-    console.log(`  Emitters: ${pluginNames("emitters").join(", ")}`)
-  }
+  if (argv.verbose) logPlugins()
 
   let parsedFiles: ProcessedContent[]
-  const dependencies: Record<string, DepGraph<FilePath> | null> = {}
+  let dependencies: Dependencies = {}
 
   const release = await mut.acquire()
   try {
@@ -95,33 +125,7 @@ async function buildQuartz(argv: Argv, mut: Mutex, clientRefresh: () => void) {
     console.log(`Cleaned output directory \`${output}\` in ${perf.timeSince("clean")}`)
 
     perf.addEvent("glob")
-    // In serve (dev) mode, ignore .gitignore so gitignored content such as
-    // `drafts/` is discovered and previewed locally.
-    const trackedFiles = await glob(
-      "**/*.*",
-      argv.directory,
-      cfg.configuration.ignorePatterns,
-      !argv.serve,
-    )
-    // The per-section visual fixtures under `fixtures/` are gitignored
-    // (regenerated from `test-page.md`, never committed), so the
-    // gitignore-aware glob above skips them in build mode. When building
-    // fixtures for the test suites, discover the `fixtures/` tree separately
-    // with .gitignore disabled; `RemoveFixtures` still decides what publishes.
-    const allFiles =
-      process.env.INCLUDE_FIXTURES === "true"
-        ? [
-            ...new Set([
-              ...trackedFiles,
-              ...(await glob(
-                "fixtures/**/*.*",
-                argv.directory,
-                cfg.configuration.ignorePatterns,
-                false,
-              )),
-            ]),
-          ]
-        : trackedFiles
+    const allFiles = await discoverInputFiles(argv)
     const fps = allFiles.filter((fp) => fp.endsWith(".md")).sort()
     console.log(
       `Found ${fps.length} input files from \`${argv.directory}\` in ${perf.timeSince("glob")}`,
@@ -147,13 +151,8 @@ async function buildQuartz(argv: Argv, mut: Mutex, clientRefresh: () => void) {
     parsedFiles = await parseMarkdown(ctx, filePaths)
     const filteredContent = filterContent(ctx, parsedFiles)
 
-    // Only build dependency graphs if we're doing a fast rebuild
     if (argv.fastRebuild) {
-      const staticResources = getStaticResourcesFromPlugins(ctx)
-      for (const emitter of cfg.plugins.emitters) {
-        dependencies[emitter.name] =
-          (await emitter.getDependencyGraph?.(ctx, filteredContent, staticResources)) ?? null
-      }
+      dependencies = await buildDependencyGraphs(ctx, filteredContent)
     }
 
     await emitContent(ctx, filteredContent)
@@ -229,14 +228,16 @@ async function startServing(
   }
 }
 
-/**
- * Performs a partial rebuild of the site when a file is changed, added, or deleted.
- * @param filepath - The path to the file that was changed.
- * @param action - The type of file change.
- * @param clientRefresh - A function to refresh the client.
- * @param buildData - The build data.
- */
 type StaticResources = ReturnType<typeof getStaticResourcesFromPlugins>
+
+/**
+ * True for watcher events to skip: gitignored files, except drafts, which live
+ * under a gitignored `drafts/` directory but must hot-rebuild in serve mode.
+ */
+function isIgnoredChange(filepath: string, buildData: BuildData): boolean {
+  const { ignored, ctx } = buildData
+  return ignored(filepath) && !(ctx.argv.serve && isDraftPath(toPosixPath(filepath)))
+}
 
 /**
  * Updates the dependency graphs in `buildData` to reflect a single file change.
@@ -251,55 +252,37 @@ async function updateDependencyGraphForAction(
   const { ctx, dependencies, contentMap, toRemove } = buildData
   const { cfg } = ctx
 
-  switch (action) {
-    case "add": {
-      // add to cache when new file is added
-      const processedFiles = await parseMarkdown(ctx, [fp])
-      processedFiles.forEach(([tree, vfile]) => contentMap.set(getFilePath(vfile), [tree, vfile]))
+  if (action === "delete") {
+    toRemove.add(fp)
+    return
+  }
+  if (action !== "add" && action !== "change") {
+    throw new Error(`Unknown action: ${action}`)
+  }
 
-      // update the dep graph by asking all emitters whether they depend on this file
-      for (const emitter of cfg.plugins.emitters) {
-        const emitterGraph =
-          (await emitter.getDependencyGraph?.(ctx, processedFiles, staticResources)) ?? null
+  const processedFiles = await parseMarkdown(ctx, [fp])
+  processedFiles.forEach(([tree, vfile]) => contentMap.set(getFilePath(vfile), [tree, vfile]))
 
-        if (emitterGraph) {
-          const existingGraph = dependencies[emitter.name]
-          if (existingGraph !== null) {
-            existingGraph.mergeGraph(emitterGraph)
-          } else {
-            // might be the first time we're adding a markdown file
-            dependencies[emitter.name] = emitterGraph
-          }
-        }
+  // Only content files can gain or lose dependencies (through transclusions).
+  if (action === "change" && path.extname(fp) !== ".md") return
+
+  for (const emitter of cfg.plugins.emitters) {
+    const emitterGraph =
+      (await emitter.getDependencyGraph?.(ctx, processedFiles, staticResources)) ?? null
+    if (!emitterGraph) continue
+
+    if (action === "add") {
+      // An emitter may get its first graph when the first Markdown file is added.
+      const existingGraph = dependencies[emitter.name]
+      if (existingGraph !== null) {
+        existingGraph.mergeGraph(emitterGraph)
+      } else {
+        dependencies[emitter.name] = emitterGraph
       }
-      break
+    } else if (emitterGraph.hasNode(fp)) {
+      // Only emitters that use the changed file need their graph updated.
+      dependencies[emitter.name]?.updateIncomingEdgesForNode(emitterGraph, fp)
     }
-    case "change": {
-      // invalidate cache when file is changed
-      const processedFiles = await parseMarkdown(ctx, [fp])
-      processedFiles.forEach(([tree, vfile]) => contentMap.set(getFilePath(vfile), [tree, vfile]))
-
-      // only content files can have added/removed dependencies because of transclusions
-      if (path.extname(fp) === ".md") {
-        for (const emitter of cfg.plugins.emitters) {
-          const emitterGraph =
-            (await emitter.getDependencyGraph?.(ctx, processedFiles, staticResources)) ?? null
-
-          // only update the graph if the emitter plugin uses the changed file
-          // eg. Assets plugin ignores md files, so we skip updating the graph
-          if (emitterGraph?.hasNode(fp)) {
-            // merge the new dependencies into the dep graph
-            dependencies[emitter.name]?.updateIncomingEdgesForNode(emitterGraph, fp)
-          }
-        }
-      }
-      break
-    }
-    case "delete":
-      toRemove.add(fp)
-      break
-    default:
-      throw new Error(`Unknown action: ${action}`)
   }
 }
 
@@ -317,63 +300,39 @@ async function emitChangedFiles(
 
   for (const emitter of cfg.plugins.emitters) {
     const depGraph = dependencies[emitter.name]
+    let files: ProcessedContent[]
 
-    // emitter hasn't defined a dependency graph. call it with all processed files
     if (depGraph === null) {
+      // Without a dependency graph, the emitter gets every live file.
       if (argv.verbose) {
         console.log(
           `Emitter ${emitter.name} doesn't define a dependency graph. Calling it with all files...`,
         )
       }
-
-      const files = [...contentMap.values()].filter(
+      files = [...contentMap.values()].filter(
         ([, vfile]) => vfile.data.filePath && !toRemove.has(vfile.data.filePath),
       )
-
-      const emittedFps = await emitter.emit(ctx, files, staticResources)
-
-      if (ctx.argv.verbose) {
-        for (const file of emittedFps) {
-          console.log(`[emit:${emitter.name}] ${file}`)
-        }
-      }
-
-      emittedFiles += emittedFps.length
+    } else if (depGraph.hasNode(fp)) {
+      // The emitter needs every live input upstream of the outputs `fp` feeds.
+      // E.g. if a.md and b.md both feed contentIndex.json, a change to a.md
+      // re-emits contentIndex.json from [a.md, b.md].
+      files = [...depGraph.getLeafNodeAncestors(fp)]
+        .filter((file) => !toRemove.has(file as FilePath))
+        .flatMap((file) => {
+          const content = contentMap.get(file as FilePath)
+          return content ? [content] : []
+        })
+    } else {
       continue
     }
 
-    // only call the emitter if it uses this file
-    if (depGraph.hasNode(fp)) {
-      // re-emit using all files that are needed for the downstream of this file
-      // eg. for ContentIndex, the dep graph could be:
-      // a.md --> contentIndex.json
-      // b.md ------^
-      //
-      // if a.md changes, we need to re-emit contentIndex.json,
-      // and supply [a.md, b.md] to the emitter
-      const upstreams = [...depGraph.getLeafNodeAncestors(fp)] as FilePath[]
-
-      const upstreamContent = upstreams
-        .filter((file) => contentMap.has(file))
-        // skip deleted files so the emitter doesn't see stale paths
-        .filter((file) => !toRemove.has(file))
-        .map((file) => contentMap.get(file) || [])
-        .filter((content) => content.length > 0)
-
-      const emittedFps = await emitter.emit(
-        ctx,
-        upstreamContent as ProcessedContent[],
-        staticResources,
-      )
-
-      if (ctx.argv.verbose) {
-        for (const file of emittedFps) {
-          console.log(`[emit:${emitter.name}] ${file}`)
-        }
+    const emittedFps = await emitter.emit(ctx, files, staticResources)
+    if (argv.verbose) {
+      for (const file of emittedFps) {
+        console.log(`[emit:${emitter.name}] ${file}`)
       }
-
-      emittedFiles += emittedFps.length
     }
+    emittedFiles += emittedFps.length
   }
 
   return emittedFiles
@@ -410,21 +369,23 @@ async function cleanupDeletedFiles(buildData: BuildData): Promise<void> {
   await rimraf([...destinationsToDelete])
 }
 
+/**
+ * Performs a partial rebuild of the site when a file is changed, added, or deleted.
+ * @param filepath - The path to the file that was changed.
+ * @param action - The type of file change.
+ * @param clientRefresh - A function to refresh the client.
+ * @param buildData - The build data.
+ */
 async function partialRebuildFromEntrypoint(
   filepath: string,
   action: FileEvent,
   clientRefresh: () => void,
   buildData: BuildData, // note: this function mutates buildData
 ) {
-  const { ctx, ignored, mut, toRemove } = buildData
+  const { ctx, mut, toRemove } = buildData
   const { argv } = ctx
 
-  // Drafts live under a gitignored `drafts/` directory but must still hot-rebuild
-  // in serve (dev) mode so the preview reflects edits; everything else that is
-  // gitignored stays ignored.
-  if (ignored(filepath) && !(argv.serve && isDraftPath(toPosixPath(filepath)))) {
-    return
-  }
+  if (isIgnoredChange(filepath, buildData)) return
 
   const buildStart = new Date().getTime()
   const release = await mut.acquire()
@@ -478,17 +439,10 @@ async function rebuildFromEntrypoint(
   clientRefresh: () => void,
   buildData: BuildData, // note: this function mutates buildData
 ) {
-  const { ctx, ignored, mut, initialSlugs, contentMap, toRebuild, toRemove, trackedAssets } =
-    buildData
-
+  const { ctx, mut, initialSlugs, contentMap, toRebuild, toRemove, trackedAssets } = buildData
   const { argv } = ctx
 
-  // Drafts live under a gitignored `drafts/` directory but must still hot-rebuild
-  // in serve (dev) mode so the preview reflects edits; everything else that is
-  // gitignored stays ignored.
-  if (ignored(fp) && !(argv.serve && isDraftPath(toPosixPath(fp)))) {
-    return
-  }
+  if (isIgnoredChange(fp, buildData)) return
 
   // dont bother rebuilding for non-content files, just track and refresh
   fp = toPosixPath(fp)

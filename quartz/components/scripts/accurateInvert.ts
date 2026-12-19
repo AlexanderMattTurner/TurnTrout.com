@@ -23,14 +23,17 @@ export function isDarkMode(): boolean {
   return document.documentElement.getAttribute("data-theme") === "dark"
 }
 
+/** Force-inverted images always invert; others only in dark mode. */
 export function shouldInvert(img: HTMLImageElement): boolean {
   return img.classList.contains(forceHslInvertClass) || isDarkMode()
 }
 
+/** Whether `img` sits directly inside a `<picture>`. */
 export function isInsidePicture(img: HTMLImageElement): boolean {
   return img.parentElement?.tagName === "PICTURE"
 }
 
+/** Points a `<picture>` image at its precomputed inverted variant. Always returns true. */
 export function invertPictureSrc(img: HTMLImageElement): boolean {
   img.dataset["invertOriginalSrc"] ??= img.src
   const inverted = invertedUrl(img.dataset["invertOriginalSrc"])
@@ -63,24 +66,26 @@ export function invertPictureSrc(img: HTMLImageElement): boolean {
   return true
 }
 
-function setPictureSourceSrcset(img: HTMLImageElement, srcset: string): void {
-  const source = img.parentElement?.querySelector("source")
-  if (source) source.srcset = srcset
+/** The `<source>` beside `img` inside its `<picture>`, if any. */
+function pictureSource(img: HTMLImageElement): HTMLSourceElement | null {
+  return img.parentElement?.querySelector("source") ?? null
 }
 
+/** Inverts a decoded, not-yet-inverted `<picture>` image when the theme calls for it. */
 export function invertImage(img: HTMLImageElement): boolean {
   if (!shouldInvert(img)) return false
   if (img.dataset["invertProcessed"]) return false
   if (!img.complete || img.naturalWidth === 0) return false
-  if (isInsidePicture(img)) return invertPictureSrc(img)
-  return false
+  return isInsidePicture(img) && invertPictureSrc(img)
 }
 
+/** Restores an image's original source. Returns false if it was never inverted. */
 export function revertImage(img: HTMLImageElement): boolean {
   const original = img.dataset["invertOriginalSrc"]
   if (!original) return false
   img.src = original
-  if (isInsidePicture(img)) setPictureSourceSrcset(img, original)
+  const source = isInsidePicture(img) ? pictureSource(img) : null
+  if (source) source.srcset = original
   delete img.dataset["invertProcessed"]
   return true
 }
@@ -90,21 +95,21 @@ export function revertImage(img: HTMLImageElement): boolean {
 export function handleLoadEvent(event: Event): void {
   const target = event.target
   if (target instanceof HTMLImageElement && target.matches(INVERT_SELECTOR)) {
-    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    void invertImage(target)
+    invertImage(target)
   }
 }
 
+/** Inverts every already-decoded invertible image under `root`. */
 export function invertDecodedImages(root: Document | Element = document): void {
   const images = root.querySelectorAll<HTMLImageElement>(INVERT_SELECTOR)
   for (const img of images) {
     if (img.complete && img.naturalWidth > 0) {
-      // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-      void invertImage(img)
+      invertImage(img)
     }
   }
 }
 
+/** Reverts every inverted image under `root`. */
 export function revertAllInverted(root: Document | Element = document): void {
   const images = root.querySelectorAll<HTMLImageElement>(REVERTABLE_SELECTOR)
   for (const img of images) {
@@ -128,7 +133,7 @@ export function syncPictureSources(
 
   for (const img of root.querySelectorAll<HTMLImageElement>(PICTURE_INVERT_SELECTOR)) {
     const original = img.dataset["invertOriginalSrc"] ?? img.src
-    const source = img.parentElement?.querySelector("source")
+    const source = pictureSource(img)
     if (!source) continue
     source.srcset = dark ? invertedUrl(original) : original
     if (disagrees) {
@@ -148,6 +153,7 @@ let preparedThisToggle = false
  *  Called by darkmode.ts before setting `data-theme` so that decoded
  *  pixels and CSS filters land in the same paint — no flash. */
 export async function prepareForThemeChange(dark: boolean): Promise<void> {
+  // Decode failures resolve rather than reject: a broken image must not block the theme flip.
   const decodes: Promise<void>[] = []
   if (dark) {
     for (const img of document.querySelectorAll<HTMLImageElement>(INVERT_SELECTOR)) {
@@ -167,6 +173,7 @@ export async function prepareForThemeChange(dark: boolean): Promise<void> {
   preparedThisToggle = true
 }
 
+/** Syncs images to a theme change that prepareForThemeChange didn't already handle. */
 export function onThemeChange(): void {
   if (preparedThisToggle) {
     preparedThisToggle = false

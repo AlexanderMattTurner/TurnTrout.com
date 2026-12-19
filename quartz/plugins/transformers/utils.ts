@@ -7,7 +7,7 @@ import { visit } from "unist-util-visit"
 
 import type { QuartzTransformerPlugin } from "../types"
 
-import { locale, NOWRAP_SPAN_CLASS } from "../../components/constants"
+import { HEADING_TAGS, locale, NOWRAP_SPAN_CLASS } from "../../components/constants"
 
 export const urlRegex = new RegExp(
   /(?<protocol>https?:\/\/)(?<domain>(?:[\da-z-]+\.)+)(?<path>[/?=\w.-]+(?:\([\w.\-,() ]*\))?)(?=\))/g,
@@ -47,8 +47,10 @@ function replacementNodes(result: ReplaceFnResult, newNodeStyle: string): RootCo
   if (before) {
     nodes.push({ type: "text", value: before })
   }
-  if (typeof replacedMatch !== "string") {
-    nodes.push(...[replacedMatch].flat())
+  if (Array.isArray(replacedMatch)) {
+    nodes.push(...replacedMatch)
+  } else if (typeof replacedMatch !== "string") {
+    nodes.push(replacedMatch)
   } else if (replacedMatch) {
     const props = originalText ? { "data-original-text": originalText } : {}
     nodes.push(h(newNodeStyle, props, replacedMatch))
@@ -185,31 +187,22 @@ export interface ElementMaybeWithParent extends Element {
   parent: ElementMaybeWithParent | null
 }
 
-/**
- * Check if a node or any of its ancestors satisfies the given predicate.
- *
- * @param node - The node to check
- * @param ancestorPredicate - Function to test each node/ancestor
- * @param ancestors - Array of ancestor nodes from visitParents
- * @returns true if the node or any ancestor satisfies the predicate
- */
+/** True when `node` or any of its `ancestors` (from visitParents) satisfies the predicate. */
 export function hasAncestor(
   node: Element,
   ancestorPredicate: (ancestor: Element) => boolean,
   ancestors: Parent[],
 ): boolean {
-  // Check the node itself first
-  if (ancestorPredicate(node)) return true
-
-  // Check all ancestors
-  return ancestors.some((ancestor) => ancestorPredicate(ancestor as Element))
+  return (
+    ancestorPredicate(node) || ancestors.some((ancestor) => ancestorPredicate(ancestor as Element))
+  )
 }
 
 /**
  * Maximum characters to splice from the end of a text node when wrapping
  * an inline icon (favicon, back arrow, etc.) in a nowrap span.
  */
-export const maxCharsToRead = 4
+const maxCharsToRead = 4
 
 /**
  * The single constructor for the site's nowrap span: `white-space: nowrap` on
@@ -256,6 +249,12 @@ export function spliceAndWrapLastChars(
   return createNowrapSpan([{ type: "text", value: lastChars }, elementToWrap])
 }
 
+/** A character offset within a text node and the class of the span that wraps it. */
+export interface CharSpan {
+  readonly offset: number
+  readonly className: string
+}
+
 /**
  * Lift the characters at `offsets` out of `textNode` (a child of `parent`),
  * each into its own `<span class={className}>`, splitting the surrounding text
@@ -265,11 +264,6 @@ export function spliceAndWrapLastChars(
  * `offsets` must be ascending and in range; an empty list or a detached node is
  * a no-op.
  */
-export interface CharSpan {
-  readonly offset: number
-  readonly className: string
-}
-
 export function wrapCharsInSpan(parent: Parent, textNode: Text, spans: readonly CharSpan[]): void {
   const nodeIndex = parent.children.indexOf(textNode)
   if (nodeIndex === -1 || spans.length === 0) return
@@ -295,89 +289,74 @@ export function wrapCharsInSpan(parent: Parent, textNode: Text, spans: readonly 
   parent.children.splice(nodeIndex, 1, ...replacement)
 }
 
-// Does node have a class that includes the given className?
-export function hasClass(node: Element, className: string): boolean {
-  // Check both className and class properties (hastscript uses class)
-  const classProp = node.properties?.className || node.properties?.class
-  if (typeof classProp === "string") {
-    return classProp.split(/\s+/).includes(className)
-  }
-  if (Array.isArray(classProp)) {
-    return classProp.includes(className)
-  }
-  return false
+/** The class names in a `className`/`class` property value, or undefined when it holds none. */
+function classList(value: unknown): string[] | undefined {
+  if (typeof value === "string") return value.split(/\s+/)
+  if (Array.isArray(value)) return value.map(String)
+  return undefined
 }
 
-// Append a class to a node, preserving any existing classes and their shape
-// (string-form className stays a string; array stays an array; absent becomes
-// an array). No-op when the class is already present.
+/** True when `node` carries `className` in either its `className` or `class` property. */
+export function hasClass(node: Element, className: string): boolean {
+  const classes = classList(node.properties?.className || node.properties?.class)
+  return classes?.includes(className) ?? false
+}
+
+/** Appends a class, keeping a string `className` a string and making an absent one an array. */
 export function addClass(node: Element, className: string): void {
   const existing = node.properties?.className
+  const list = classList(existing) ?? []
   if (typeof existing === "string") {
-    if (existing.split(/\s+/).filter(Boolean).includes(className)) return
+    if (list.filter(Boolean).includes(className)) return
     node.properties = { ...node.properties, className: `${existing} ${className}` }
     return
   }
-  const list = Array.isArray(existing) ? existing.map(String) : []
   if (!list.includes(className)) list.push(className)
   node.properties = { ...node.properties, className: list }
 }
 
-// Remove a class from a node, preserving the shape of any remaining classes
-// (string-form stays a string; array stays an array). Handles both the
-// `className` and `class` property forms that `hasClass` honors, so a class
-// found by `hasClass` is always strippable. No-op when the class is absent.
+/** Removes a class from both `className` and `class`, keeping each value's string or array shape. */
 export function removeClass(node: Element, className: string): void {
   for (const key of ["className", "class"] as const) {
     const existing = node.properties?.[key]
-    const kept =
-      typeof existing === "string"
-        ? existing
-            .split(/\s+/)
-            .filter(Boolean)
-            .filter((c) => c !== className)
-        : Array.isArray(existing)
-          ? existing.map(String).filter((c) => c !== className)
-          : undefined
-    if (kept === undefined) continue
+    const list = classList(existing)
+    if (list === undefined) continue
 
+    const isString = typeof existing === "string"
+    const kept = (isString ? list.filter(Boolean) : list).filter((c) => c !== className)
     const next = { ...node.properties }
     if (kept.length === 0) {
       // skipcq: JS-0320 -- key is one of the literal "className"/"class" tuple values above, not attacker-controlled
       delete next[key]
     } else {
-      next[key] = typeof existing === "string" ? kept.join(" ") : kept
+      next[key] = isString ? kept.join(" ") : kept
     }
     node.properties = next
   }
 }
 
-/**
- * Type guard to check if a node is a Text node.
- * @param node - The node to check
- * @returns True if the node is a Text node
- */
+/** True for a text node. */
 export function isTextNode(node: ElementContent): node is Text {
   return node.type === "text"
 }
 
-/**
- * Type guard to check if a node is an Element node.
- * @param node - The node to check
- * @returns True if the node is an Element node
- */
+/** True for an element node. */
 export function isElementNode(node: ElementContent): node is Element {
   return node.type === "element"
 }
 
-/**
- * Check if an element is a code element.
- * @param node - The element to check
- * @returns True if the element's tagName is "code"
- */
+/** True when the element is an `h1`–`h6` heading. */
+export function isHeading(node: Element): boolean {
+  return HEADING_TAGS.has(node.tagName)
+}
+
+/** True for a `<code>` element. */
 export function isCode(node: Element): boolean {
   return node.tagName === "code"
 }
+
+/** Tags rendered in the italic face, whose glyphs lean rightward. */
+export const ITALIC_TAGS: ReadonlySet<string> = new Set(["em", "i"])
 
 /**
  * Phrasing-content (inline) wrapper tags. Transforms treat these as inline
@@ -393,9 +372,6 @@ export function isCode(node: Element): boolean {
  * descends into `<code>` and excludes `<a>` (links are handled separately), so
  * its membership intentionally differs.
  */
-// Tags rendered in the italic face, whose glyphs lean rightward.
-export const ITALIC_TAGS: ReadonlySet<string> = new Set(["em", "i"])
-
 export const INLINE_PASSTHROUGH_TAGS: ReadonlySet<string> = new Set([
   "a",
   "b",

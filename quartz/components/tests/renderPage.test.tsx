@@ -12,12 +12,12 @@ import { type GlobalConfiguration } from "../../util/config"
 import { type FullSlug, type RelativeURL } from "../../util/path"
 import { type JSResource, type StaticResources } from "../../util/resources"
 import { locale, normalizeNbsp } from "../constants"
+import { optimizeLcpImage } from "../lcpImage"
 import { allSlug } from "../pages/AllPosts"
 import { allTagsSlug } from "../pages/AllTagsContent"
 import {
   addVirtualFileForSpecialTransclude,
   createTranscludeSourceAnchor,
-  optimizeLcpImage,
   pageResources,
   renderPage,
   setBlockTransclusion,

@@ -3,47 +3,40 @@
   const themeMode = localStorage.getItem(SAVED_THEME_KEY) || "auto"
   document.documentElement.setAttribute("data-theme-mode", themeMode)
 
-  // Determine the actual theme to apply
-  let actualTheme = themeMode
-  if (themeMode === "auto") {
-    const windowMatchMedia = window.matchMedia("(prefers-color-scheme: dark)")
-    actualTheme = windowMatchMedia.matches ? "dark" : "light"
-  }
-
+  const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+  const actualTheme = themeMode === "auto" ? systemTheme : themeMode
   document.documentElement.setAttribute("data-theme", actualTheme)
+
+  /** Points a themed <picture> <source> at the variant for `actualTheme`. */
+  const fixSource = (el) => {
+    if (el.tagName !== "SOURCE" || el.parentElement?.tagName !== "PICTURE") return
+    if (!el.media || !el.media.includes("prefers-color-scheme")) return
+    if (actualTheme === "light") {
+      el.setAttribute(
+        "srcset",
+        (el.getAttribute("srcset") || "").replace(/-inverted(\.[^.]+)$/, "$1"),
+      )
+    } else {
+      el.removeAttribute("media")
+    }
+  }
 
   // When the manual theme disagrees with system preference, the browser's
   // <picture> source selection would show the wrong variant during parse.
   // Intercept <source> elements as they're added and fix them before paint.
-  if (themeMode !== "auto") {
-    const systemIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches
-    const systemTheme = systemIsDark ? "dark" : "light"
-    if (actualTheme !== systemTheme) {
-      const fixSource = (el) => {
-        if (el.tagName !== "SOURCE" || el.parentElement?.tagName !== "PICTURE") return
-        if (!el.media || !el.media.includes("prefers-color-scheme")) return
-        if (actualTheme === "light") {
-          el.setAttribute(
-            "srcset",
-            (el.getAttribute("srcset") || "").replace(/-inverted(\.[^.]+)$/, "$1"),
-          )
-        } else {
-          el.removeAttribute("media")
+  if (actualTheme !== systemTheme) {
+    const srcObs = new MutationObserver((muts) => {
+      for (const m of muts) {
+        for (const n of m.addedNodes) {
+          if (n.nodeType !== 1) continue
+          if (n.tagName === "SOURCE") fixSource(n)
+          else if (n.querySelectorAll)
+            n.querySelectorAll("picture > source[media]").forEach(fixSource)
         }
       }
-      const srcObs = new MutationObserver((muts) => {
-        for (const m of muts) {
-          for (const n of m.addedNodes) {
-            if (n.nodeType !== 1) continue
-            if (n.tagName === "SOURCE") fixSource(n)
-            else if (n.querySelectorAll)
-              n.querySelectorAll("picture > source[media]").forEach(fixSource)
-          }
-        }
-      })
-      srcObs.observe(document.documentElement, { childList: true, subtree: true })
-      document.addEventListener("DOMContentLoaded", () => srcObs.disconnect(), { once: true })
-    }
+    })
+    srcObs.observe(document.documentElement, { childList: true, subtree: true })
+    document.addEventListener("DOMContentLoaded", () => srcObs.disconnect(), { once: true })
   }
 
   // Set theme label content in CSS custom property - show the mode, not the resolved theme
@@ -100,11 +93,11 @@
   window.__quartz_checkbox_states = loadBooleanStates("-checkbox-")
   window.__quartz_collapsible_states = loadBooleanStates("-collapsible-")
 
-  /** djb2 hash → 8-char hex. Exposed on window for reuse by other scripts. */
-  window.__quartz_hash = (str) => {
-    let hash = 5381
-    for (let i = 0; i < str.length; i++) hash = ((hash << 5) + hash) ^ str.charCodeAt(i)
-    return (hash >>> 0).toString(16).padStart(8, "0")
+  /** djb2 hash → 8-char hex. */
+  const hash = (str) => {
+    let h = 5381
+    for (let i = 0; i < str.length; i++) h = ((h << 5) + h) ^ str.charCodeAt(i)
+    return (h >>> 0).toString(16).padStart(8, "0")
   }
 
   const hashCounts = new Map()
@@ -112,11 +105,11 @@
 
   /** Generates collapsible ID from content hash with index tiebreaker for duplicates. */
   window.__quartz_collapsible_id = (slug, content) => {
-    const hash = window.__quartz_hash(content || "empty")
-    const key = `${slug}-${hash}`
+    const contentHash = hash(content || "empty")
+    const key = `${slug}-${contentHash}`
     const index = hashCounts.get(key) || 0
     hashCounts.set(key, index + 1)
-    return `${slug}-collapsible-${hash}-${index}`
+    return `${slug}-collapsible-${contentHash}-${index}`
   }
 
   /** Applies saved state immediately when element added to DOM (prevents layout shift). */
@@ -171,8 +164,7 @@
   }
 
   const restoreAllCheckboxes = () => {
-    const checkboxes = document.querySelectorAll("input.checkbox-toggle")
-    if (checkboxes.length > 0) checkboxes.forEach(restoreCheckboxState)
+    document.querySelectorAll("input.checkbox-toggle").forEach(restoreCheckboxState)
   }
 
   const checkboxObserver = new MutationObserver(restoreAllCheckboxes)

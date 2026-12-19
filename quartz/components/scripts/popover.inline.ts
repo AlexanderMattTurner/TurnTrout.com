@@ -5,7 +5,6 @@ import {
   escapeLeadingIdNumber,
   focusableSelector,
   footnoteForwardRefRegex,
-  PopoverOptions,
   setPopoverPosition,
   trapFocusInPopover,
 } from "./popover_helpers"
@@ -34,8 +33,8 @@ function clearPendingPopoverTimer(): void {
   }
 }
 
-function currentPopover(selector = ".popover"): HTMLElement | null {
-  return document.querySelector<HTMLElement>(selector)
+function currentPopover(): HTMLElement | null {
+  return document.querySelector<HTMLElement>(".popover")
 }
 
 function isPopoverOpenFor(link: HTMLLinkElement): boolean {
@@ -50,7 +49,8 @@ function focusPinnedPopover(popoverElement: HTMLElement): () => void {
     popoverElement.querySelector<HTMLElement>(focusableSelector)
   if (initialFocus) {
     // The popover opens by pointer, so this programmatic focus must not paint
-    // a `:focus-visible` ring until the user navigates by keyboard.
+    // a `:focus-visible` ring (WebKit resolves one non-deterministically)
+    // until the user navigates by keyboard.
     popoverElement.classList.add("suppress-focus-ring")
     popoverElement.addEventListener(
       "keydown",
@@ -71,8 +71,23 @@ function scrollPopoverToHash(popoverElement: HTMLElement, hash: string): void {
   )
   if (!heading) return
 
-  const popoverInner = popoverElement.querySelector(".popover-inner") as HTMLElement
-  popoverInner.scroll({ top: heading.offsetTop - popoverScrollOffset, behavior: "instant" })
+  const popoverInner = popoverElement.querySelector<HTMLElement>(".popover-inner")
+  popoverInner?.scroll({ top: heading.offsetTop - popoverScrollOffset, behavior: "instant" })
+}
+
+/** Starts the drop-in animation. */
+function revealPopover(popoverElement: HTMLElement): void {
+  // skipcq: JS-0098 - Force reflow so the browser commits the initial hidden
+  // state before the animation class is added.
+  void popoverElement.offsetWidth
+  popoverElement.classList.add("popover-visible")
+}
+
+function wireCloseButton(popoverElement: HTMLElement): void {
+  popoverElement.querySelector(".popover-close")?.addEventListener("click", (e) => {
+    e.stopPropagation()
+    removeActivePopover()
+  })
 }
 
 /**
@@ -122,15 +137,8 @@ function mountPopover(
   window.addEventListener("resize", updatePosition)
   window.addEventListener("scroll", closeUnpinnedOnScroll, { passive: true })
 
-  // skipcq: JS-0098 - Force reflow so the browser commits the initial hidden
-  // state before the drop-in animation class is added.
-  void popoverElement.offsetWidth
-  popoverElement.classList.add("popover-visible")
-
-  popoverElement.querySelector(".popover-close")?.addEventListener("click", (e) => {
-    e.stopPropagation()
-    removeActivePopover()
-  })
+  revealPopover(popoverElement)
+  wireCloseButton(popoverElement)
 
   if (pinned) {
     removeFocusTrap = focusPinnedPopover(popoverElement)
@@ -156,12 +164,11 @@ async function showPopover(link: HTMLLinkElement): Promise<void> {
   targetUrl.hash = ""
   targetUrl.search = ""
 
-  const popoverOptions: PopoverOptions = {
+  const popoverElement = await createPopover({
     parentElement: parentOfPopover,
     targetUrl,
     linkElement: link,
-  }
-  const popoverElement = await createPopover(popoverOptions)
+  })
   if (signal.aborted) {
     return
   }
@@ -195,6 +202,7 @@ function attachHoverListeners(link: HTMLLinkElement, signal: AbortSignal): void 
   const handleMouseEnter = () => {
     clearPendingPopoverTimer()
     if (isPopoverOpenFor(link)) return
+    // The show delay matches the removal delay, so moving between links swaps popovers in step.
     pendingPopoverTimer = window.setTimeout(showAfterDelay, popoverRemovalDelayMs)
   }
 
@@ -246,7 +254,7 @@ function attachDismissalListeners(signal: AbortSignal): void {
   document.addEventListener(
     "click",
     (e: MouseEvent) => {
-      const popover = currentPopover(".popover.footnote-popover")
+      const popover = document.querySelector(".popover.footnote-popover")
       if (popover && !popover.contains(e.target as Node)) {
         removeActivePopover()
       }

@@ -78,6 +78,21 @@ TWEET_ID_RE = re.compile(r"(?:status(?:es)?/)?(?P<id>\d{5,25})")
 DIRECTIVE_RE = re.compile(r"^(?:retweeted-by|unavailable):\s*\S", re.IGNORECASE)
 
 
+def _snapshot_json_remote(tweet_id: str) -> str:
+    """R2 location of a tweet's snapshot JSON."""
+    return f"r2:{r2_sync.R2_BUCKET}/{R2_TWEETS_PREFIX}/{tweet_id}.json"
+
+
+def _media_remote(tweet_id: str) -> str:
+    """R2 directory holding a tweet's media."""
+    return f"r2:{r2_sync.R2_BUCKET}/{R2_TWEETS_PREFIX}/{tweet_id}/"
+
+
+def _snapshot_cdn_url(tweet_id: str) -> str:
+    """Public CDN URL of a tweet's snapshot JSON."""
+    return f"{CDN_BASE_URL}/{R2_TWEETS_PREFIX}/{tweet_id}.json"
+
+
 class TweetUnavailableError(RuntimeError):
     """Raised when a tweet can be resolved from neither Twitter nor R2."""
 
@@ -135,8 +150,8 @@ def derive_token(tweet_id: str) -> str:
     """
     Reproduce the syndication API's request token.
 
-    The endpoint rejects requests
-    without it; the algorithm is the one ``react-tweet`` uses.
+    The endpoint rejects requests without it; the algorithm is the one
+    ``react-tweet`` uses.
     """
     value = (int(tweet_id) / 1e15) * math.pi
     # Base-36 of the fractional-scaled id, with zeros and the dot stripped.
@@ -357,8 +372,8 @@ def normalize(raw: dict, tweet_id: str) -> dict:
     """
     Convert a raw syndication payload into our snapshot schema.
 
-    Media URLs still
-    point at twimg here; ``localize_media`` rewrites them to the CDN.
+    Media URLs still point at twimg here; ``localize_media`` rewrites them to
+    the CDN.
     """
     handle = raw["user"]["screen_name"]
     entities = raw.get("entities", {}) or {}
@@ -387,7 +402,6 @@ def download_file(url: str, target: Path, session: requests.Session) -> None:
     try:
         with session.get(url, stream=True, timeout=60) as response:
             response.raise_for_status()
-            response.raw.decode_content = True
             # skipcq: PTC-W6004 — target is an internally-built staging path
             # (staging_dir / a fixed role name like "avatar.jpg"), never user input.
             with open(target, "wb") as out_file:
@@ -453,14 +467,6 @@ def localize_media(
         localize_assets(quoted, "quoted-")
 
 
-def _snapshot_json_remote(tweet_id: str) -> str:
-    return f"r2:{r2_sync.R2_BUCKET}/{R2_TWEETS_PREFIX}/{tweet_id}.json"
-
-
-def _media_remote(tweet_id: str) -> str:
-    return f"r2:{r2_sync.R2_BUCKET}/{R2_TWEETS_PREFIX}/{tweet_id}/"
-
-
 def upload_snapshot(
     snapshot: dict, snapshot_path: Path, staging_dir: Path
 ) -> None:
@@ -481,10 +487,6 @@ def upload_snapshot(
             ["copyto", str(snapshot_path), _snapshot_json_remote(tweet_id)],
             config,
         )
-
-
-def _snapshot_cdn_url(tweet_id: str) -> str:
-    return f"{CDN_BASE_URL}/{R2_TWEETS_PREFIX}/{tweet_id}.json"
 
 
 def download_snapshot(

@@ -11,7 +11,6 @@ import type { BuildCtx } from "../../util/ctx"
 import {
   cdnBaseUrl,
   defaultPath,
-  HEADING_TAGS,
   OVERHANG_KERN_CLASSES,
   simpleConstants,
   specialFaviconPaths,
@@ -24,7 +23,14 @@ import {
 } from "../../util/favicon-config"
 import { createWinstonLogger } from "../../util/log"
 import { isNowrapSpan } from "./inlineAtomGlue"
-import { addClass, createNowrapSpan, hasClass, ITALIC_TAGS, spliceAndWrapLastChars } from "./utils"
+import {
+  addClass,
+  createNowrapSpan,
+  hasClass,
+  isHeading,
+  ITALIC_TAGS,
+  spliceAndWrapLastChars,
+} from "./utils"
 
 const { minFaviconCount, faviconFolder } = simpleConstants
 
@@ -37,14 +43,20 @@ const logger = createWinstonLogger("linkFavicons")
  */
 export const faviconExistsCache = new Map<string, Promise<boolean>>()
 
-/** Maps a hostname to its favicon storage path (e.g. "example.com" → "/static/images/external-favicons/example_com.png"). */
+const stripWww = (hostname: string): string => hostname.replace(/^www\./, "")
+
+/** The SVG path for a hostname with its dots turned into underscores. */
+const svgPathFor = (hostname: string): string =>
+  `/${faviconFolder}/${hostname.replace(/\./g, "_")}.svg`
+
+/** Maps a hostname to its favicon storage path (e.g. "example.com" → "/static/images/external-favicons/example_com.svg"). */
 export function getQuartzPath(hostname: string): string {
-  hostname = hostname === "localhost" ? "turntrout.com" : hostname.replace(/^www\./, "")
-  hostname = normalizeHostname(hostname)
-  const sanitizedHostname = hostname.replace(/\./g, "_")
-  return sanitizedHostname.includes("turntrout_com")
+  const normalized = normalizeHostname(
+    hostname === "localhost" ? "turntrout.com" : stripWww(hostname),
+  )
+  return normalized.replace(/\./g, "_").includes("turntrout_com")
     ? specialFaviconPaths.turntrout
-    : `/${faviconFolder}/${sanitizedHostname}.svg`
+    : svgPathFor(normalized)
 }
 
 /**
@@ -99,21 +111,18 @@ export function getFaviconUrl(faviconPath: string): string {
   return `${cdnBaseUrl}${faviconPath}`
 }
 
-/**
- * Returns `defaultPath` for blocklisted paths, otherwise the original path.
- */
-export function transformUrl(faviconPath: string): string {
-  const isBlocklisted = faviconSubstringBlocklistComputed.some((entry: string) =>
-    faviconPath.includes(entry),
-  )
-  return isBlocklisted ? defaultPath : faviconPath
+function isBlocklisted(faviconPath: string): boolean {
+  return faviconSubstringBlocklistComputed.some((entry: string) => faviconPath.includes(entry))
 }
 
-/**
- * Checks whether an SVG exists on the CDN via HTTP fetch.
- */
+/** Returns `defaultPath` for blocklisted paths, otherwise the original path. */
+export function transformUrl(faviconPath: string): string {
+  return isBlocklisted(faviconPath) ? defaultPath : faviconPath
+}
+
+/** Checks whether an SVG exists on the CDN via HTTP fetch. */
 async function checkCdnSvg(svgPath: string): Promise<boolean> {
-  const url = svgPath.startsWith("http") ? svgPath : `${cdnBaseUrl}${svgPath}`
+  const url = getFaviconUrl(svgPath)
   return await pRetry(
     async () => {
       const response = await fetch(url)
@@ -163,8 +172,7 @@ export async function findFaviconPath(hostname: string): Promise<string | null> 
 
   if (await resolveSvgPath(normalizedPath)) return normalizedPath
 
-  const unnormalized = hostname.replace(/^www\./, "").replace(/\./g, "_")
-  const unnormalizedPath = `/${faviconFolder}/${unnormalized}.svg`
+  const unnormalizedPath = svgPathFor(stripWww(hostname))
   if (unnormalizedPath === normalizedPath) return null
 
   return (await resolveSvgPath(unnormalizedPath)) ? unnormalizedPath : null
@@ -438,21 +446,16 @@ export function maybeSpliceText(
 ): Element | null {
   const kerned = glueTrailingOverhangKern(node, imgNodeToAppend)
   if (kerned) return kerned
-  const isEmpty = (child: Element | Text) => child.type === "text" && child.value?.trim() === ""
   const lastChild = node.children.findLast(
-    (child) => child.type === "element" || !isEmpty(child as Element | Text),
+    (child) => !(child.type === "text" && child.value?.trim() === ""),
   )
-
-  if (!lastChild) {
-    return createNowrapSpan([{ type: "text", value: "" }, imgNodeToAppend])
-  }
 
   if (isNowrapSpan(lastChild)) {
     ;(lastChild as Element).children.push(imgNodeToAppend)
     return null
   }
 
-  if (lastChild.type === "element" && tagsToZoomInto.includes(lastChild.tagName)) {
+  if (lastChild?.type === "element" && tagsToZoomInto.includes(lastChild.tagName)) {
     const result = maybeSpliceText(
       lastChild as Element,
       imgNodeToAppend,
@@ -465,42 +468,27 @@ export function maybeSpliceText(
     return null
   }
 
-  if (lastChild.type !== "text" || !lastChild.value) {
+  if (lastChild?.type !== "text" || !lastChild.value) {
     return createNowrapSpan([{ type: "text", value: "" }, imgNodeToAppend])
   }
 
-  const lastChildText = lastChild as Text
-  const lastChar = lastChildText.value.slice(-1)
-  const nudgeClass = nudgeClassFor(lastChar, context)
+  const nudgeClass = nudgeClassFor(lastChild.value.slice(-1), context)
   if (nudgeClass) {
     imgNodeToAppend.properties.class = `favicon ${nudgeClass}`
   }
-
-  return spliceAndWrapLastChars(lastChildText, node, imgNodeToAppend)
+  return spliceAndWrapLastChars(lastChild, node, imgNodeToAppend)
 }
 
-function handleMailtoLink(node: Element, context: GlyphContext): void {
-  insertFavicon(specialFaviconPaths.mail, node, context)
-}
-
-/** True when the element is an `h1`–`h6` heading. */
-export function isHeading(node: Element): boolean {
-  return HEADING_TAGS.has(node.tagName)
-}
-
+/** Marks a same-page link and gives it the anchor favicon, except in footnote refs and headings. */
 function handleSamePageLink(
   node: Element,
   href: string,
   parent: Parent,
   context: GlyphContext,
-): boolean {
-  if (href.startsWith("#user-content-fn") || isHeading(parent as Element)) {
-    return false
-  }
-
+): void {
+  if (href.startsWith("#user-content-fn") || isHeading(parent as Element)) return
   addClass(node, "same-page-link")
   insertFavicon(specialFaviconPaths.anchor, node, context)
-  return true
 }
 
 export function isAssetLink(href: string): boolean {
@@ -571,10 +559,7 @@ export function shouldIncludeFavicon(
   countKey: string,
   faviconCounts: ReadonlyMap<string, number>,
 ): boolean {
-  const isBlocklisted = faviconSubstringBlocklistComputed.some((entry: string) =>
-    imgPath.includes(entry),
-  )
-  if (isBlocklisted) return false
+  if (isBlocklisted(imgPath)) return false
 
   const normalizedCountKey = normalizePathForCounting(countKey)
   const count = faviconCounts.get(normalizedCountKey) || 0
@@ -609,11 +594,7 @@ async function handleLink(
   }
 
   const faviconPath = getQuartzPath(finalURL.hostname)
-  const countKey = normalizePathForCounting(faviconPath)
-
-  if (!shouldIncludeFavicon(faviconPath, countKey, faviconCounts)) {
-    return
-  }
+  if (!shouldIncludeFavicon(faviconPath, faviconPath, faviconCounts)) return
 
   // When no SVG exists yet (locally or on the CDN), render the link without a
   // favicon rather than failing the build. The built-site checks
@@ -646,7 +627,7 @@ export async function ModifyNode(
   if (hasFavicon(node)) return
 
   if (href.startsWith("mailto:")) {
-    handleMailtoLink(node, context)
+    insertFavicon(specialFaviconPaths.mail, node, context)
     return
   }
 
@@ -740,13 +721,9 @@ export const AddFavicons = () => {
       const offline = ctx.argv.offline ?? false
       if (offline) return []
 
-      // Read the counts file once per processor and share the result across
-      // every page, mirroring RelatedPosts' lazy memoization. The read is
-      // created on first await (inside the per-file try context) rather than
-      // eagerly, so a corrupt/unreadable counts file fails per page via the
-      // parser's trace() instead of surfacing as an unhandled rejection.
-      // Reading inside the per-tree transformer would instead re-read and
-      // re-parse the same JSON for each of the hundreds of pages in a build.
+      // Read the counts file once per processor, lazily inside the first page's
+      // transform, so a corrupt counts file fails that page through the parser's
+      // trace() rather than as an unhandled rejection.
       let countsPromise: Promise<ReadonlyMap<string, number>> | null = null
       const counts = () => (countsPromise ??= readFaviconCounts())
       return [

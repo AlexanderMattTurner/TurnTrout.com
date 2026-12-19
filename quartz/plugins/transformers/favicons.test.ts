@@ -20,7 +20,7 @@ import {
   specialFaviconPaths,
 } from "../../components/constants"
 import { normalizeFaviconListEntry } from "../../util/favicon-config"
-import { hasClass } from "./utils"
+import { hasClass, isHeading } from "./utils"
 
 const { minFaviconCount, faviconSubstringBlocklist } = simpleConstants
 
@@ -1057,11 +1057,11 @@ describe("isHeading", () => {
     ["div", false],
     ["span", false],
   ])("identifies %s as heading=%s", (tagName, expected) => {
-    expect(favicons.isHeading({ tagName } as Element)).toBe(expected)
+    expect(isHeading({ tagName } as Element)).toBe(expected)
   })
 
   it("handles undefined tagName", () => {
-    expect(favicons.isHeading({} as Element)).toBe(false)
+    expect(isHeading({} as Element)).toBe(false)
   })
 })
 

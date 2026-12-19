@@ -97,30 +97,24 @@ class AssetProcessor {
     return this.assetDimensionsCache
   }
 
-  // Save asset dimensions if needed
+  /** Writes the dimension cache to disk when it has unsaved entries. */
   public async maybeSaveAssetDimensions(): Promise<void> {
-    if (this.assetDimensionsCache && this.needToSaveCache) {
-      // Use unique temp file to avoid race conditions with parallel workers
-      const tempFilePath = `${paths.assetDimensions}.tmp.${process.pid}.${crypto.randomUUID()}`
-      const data = `${JSON.stringify(this.assetDimensionsCache, null, 2)}\n`
+    if (!this.assetDimensionsCache || !this.needToSaveCache) return
 
-      await fs.writeFile(tempFilePath, data, "utf-8")
-      try {
-        await fs.rename(tempFilePath, paths.assetDimensions)
-      } catch (error) {
-        // Clean up temp file on failure (ignore errors - file may already be gone)
-        await fs.unlink(tempFilePath).catch(() => undefined)
-        // ENOENT means another worker may have saved successfully, or there was a race
-        // In either case, the cache should be saved, so we can continue
-        // istanbul ignore next -- race condition that's hard to reliably test
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-          this.needToSaveCache = false
-          return
-        }
-        throw error
-      }
-      this.needToSaveCache = false
+    // A unique temp file keeps parallel workers from clobbering each other's writes.
+    const tempFilePath = `${paths.assetDimensions}.tmp.${process.pid}.${crypto.randomUUID()}`
+    const data = `${JSON.stringify(this.assetDimensionsCache, null, 2)}\n`
+    await fs.writeFile(tempFilePath, data, "utf-8")
+    try {
+      await fs.rename(tempFilePath, paths.assetDimensions)
+    } catch (error) {
+      // The temp file may already be gone, so its removal may fail.
+      await fs.unlink(tempFilePath).catch(() => undefined)
+      // ENOENT means another worker's save raced this one, so the cache is on disk.
+      // istanbul ignore next -- race condition that's hard to reliably test
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
     }
+    this.needToSaveCache = false
   }
 
   /**
@@ -144,14 +138,13 @@ class AssetProcessor {
       ],
       { encoding: "utf-8" },
     )
+    if ((ffprobe.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+      throw new Error(
+        "ffprobe command not found. Please install ffmpeg to get dimensions for assets.",
+      )
+    }
     if (ffprobe.error) {
-      if ((ffprobe.error as NodeJS.ErrnoException).code === "ENOENT") {
-        throw new Error(
-          "ffprobe command not found. Please install ffmpeg to get dimensions for assets.",
-        )
-      } else {
-        throw new Error(`Error spawning ffprobe: ${ffprobe.error.message}`)
-      }
+      throw new Error(`Error spawning ffprobe: ${ffprobe.error.message}`)
     }
 
     const output = ffprobe.stdout.trim()
@@ -227,34 +220,35 @@ class AssetProcessor {
     ".mkv",
   ])
 
-  // Get dimensions for a local asset: use ffprobe for videos, image-size for images/SVGs
-  private static async getLocalAssetDimensions(assetSrc: string): Promise<AssetDimensions> {
-    const localPath = await AssetProcessor.resolveLocalAssetPath(assetSrc)
-    const ext = path.extname(localPath).toLowerCase()
-    const { videoExts } = AssetProcessor
-    if (videoExts.has(ext)) {
-      return await AssetProcessor.getAssetDimensionsFfprobe(localPath)
-    }
-
-    const buffer = await fs.readFile(localPath)
+  /** Reads an image's dimensions from its bytes; `location` ("local"/"remote") labels logs and errors. */
+  private static dimensionsFromBuffer(
+    buffer: Buffer,
+    assetSrc: string,
+    location: "local" | "remote",
+  ): AssetDimensions {
     const dimensions = sizeOf(buffer)
-    if (
-      dimensions &&
-      typeof dimensions.width === "number" &&
-      typeof dimensions.height === "number"
-    ) {
-      logger.debug(
-        `Local image dimensions for ${assetSrc}: ${dimensions.width}x${dimensions.height}`,
+    if (typeof dimensions?.width !== "number" || typeof dimensions.height !== "number") {
+      throw new Error(
+        `Unable to determine ${location} asset dimensions for ${assetSrc}. Type: ${dimensions?.type}`,
       )
-      return { width: dimensions.width, height: dimensions.height }
     }
-    /* istanbul ignore next */
-    throw new Error(
-      `Unable to determine local asset dimensions for ${assetSrc}. Type: ${dimensions?.type}`,
+    const label = location === "local" ? "Local" : "Remote"
+    logger.debug(
+      `${label} image dimensions for ${assetSrc}: ${dimensions.width}x${dimensions.height}`,
     )
+    return { width: dimensions.width, height: dimensions.height }
   }
 
-  // Get dimensions for a remote asset: fetch + ffprobe or image-size fallback
+  /** Dimensions of a local asset: ffprobe for videos, image-size for images and SVGs. */
+  private static async getLocalAssetDimensions(assetSrc: string): Promise<AssetDimensions> {
+    const localPath = await AssetProcessor.resolveLocalAssetPath(assetSrc)
+    if (AssetProcessor.videoExts.has(path.extname(localPath).toLowerCase())) {
+      return AssetProcessor.getAssetDimensionsFfprobe(localPath)
+    }
+    return AssetProcessor.dimensionsFromBuffer(await fs.readFile(localPath), assetSrc, "local")
+  }
+
+  /** Dimensions of a remote asset: ffprobe for raster media, else image-size on the fetched bytes. */
   private static async getRemoteAssetDimensions(
     assetSrc: string,
     /* istanbul ignore next */
@@ -279,25 +273,11 @@ class AssetProcessor {
         ) {
           // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
           void response.body?.cancel()
-          return await AssetProcessor.getAssetDimensionsFfprobe(assetSrc)
+          return AssetProcessor.getAssetDimensionsFfprobe(assetSrc)
         }
 
         const buffer = Buffer.from(await response.arrayBuffer())
-        const dimensions = sizeOf(buffer)
-        if (
-          dimensions &&
-          typeof dimensions.width === "number" &&
-          typeof dimensions.height === "number"
-        ) {
-          logger.debug(
-            `Remote image dimensions for ${assetSrc}: ${dimensions.width}x${dimensions.height}`,
-          )
-          return { width: dimensions.width, height: dimensions.height }
-        }
-        /* istanbul ignore next */
-        throw new Error(
-          `Unable to determine remote asset dimensions for ${assetSrc}. Type: ${dimensions?.type}`,
-        )
+        return AssetProcessor.dimensionsFromBuffer(buffer, assetSrc, "remote")
       } catch (error) {
         if (i === retries - 1) throw error
         await new Promise((resolve) => setTimeout(resolve, delay * (i + 1)))
@@ -401,45 +381,37 @@ class AssetProcessor {
   ): Promise<void> {
     const { node, src } = assetInfo
     let dims = currentDimensionsCache[src]
-
     if (!dims) {
-      // In offline mode, skip fetching uncached remote assets
       if (offline && AssetProcessor.isRemoteUrl(src)) {
         logger.debug(`Skipping remote asset in offline mode: ${src}`)
         return
       }
-      let fetchedDims: AssetDimensions | null
-      try {
-        fetchedDims = await AssetProcessor.fetchAndParseAssetDimensions(src, retries)
-      } catch (error) {
-        if (tolerateRemoteFailure && AssetProcessor.isRemoteUrl(src)) {
-          logger.warn(
-            `Skipping dimensions for external README asset ${src}: ${(error as Error).message}`,
-          )
-          return
-        }
-        throw error
-      }
-      if (fetchedDims) {
-        dims = fetchedDims
-        currentDimensionsCache[src] = fetchedDims
-        this.needToSaveCache = true
-      }
+      const fetched = await this.fetchDimensions(src, retries, tolerateRemoteFailure)
+      if (!fetched) return
+      dims = fetched
+      currentDimensionsCache[src] = fetched
+      this.needToSaveCache = true
     }
+    if (dims.width > 0 && dims.height > 0) applyDimensions(node, dims)
+  }
 
-    if (dims && dims.width > 0 && dims.height > 0) {
-      node.properties = node.properties || {}
-      node.properties.width = dims.width
-      node.properties.height = dims.height
-      let styles = `aspect-ratio: ${dims.width} / ${dims.height};`
-      // A video reports no usable intrinsic width until its resource loads, so a
-      // shrink-to-fit float-right figure sizes to the 300px default object width
-      // and then jumps to the real width on load. Expose the known width so CSS
-      // can give such figures a definite width up front.
-      if (node.tagName === "video") {
-        styles += ` --natural-width: ${dims.width}px;`
-      }
-      prependStyles(node, styles)
+  /**
+   * Fetches an asset's dimensions, or returns null for a failed remote fetch
+   * when `tolerateRemoteFailure` is set.
+   */
+  private async fetchDimensions(
+    src: string,
+    retries: number,
+    tolerateRemoteFailure: boolean,
+  ): Promise<AssetDimensions | null> {
+    try {
+      return await AssetProcessor.fetchAndParseAssetDimensions(src, retries)
+    } catch (error) {
+      if (!tolerateRemoteFailure || !AssetProcessor.isRemoteUrl(src)) throw error
+      logger.warn(
+        `Skipping dimensions for external README asset ${src}: ${(error as Error).message}`,
+      )
+      return null
     }
   }
 }
@@ -449,8 +421,23 @@ export const assetProcessor = new AssetProcessor()
 export { AssetProcessor }
 
 /**
- * Prepends CSS declarations to an element's inline style.
+ * Stamps `width`, `height`, and an `aspect-ratio` style on an image or video.
+ * A video reports no usable intrinsic width until its resource loads, so a
+ * shrink-to-fit float-right figure would size to the 300px default and then
+ * jump; `--natural-width` gives CSS the real width up front.
  */
+function applyDimensions(node: Element, dims: AssetDimensions): void {
+  node.properties = node.properties || {}
+  node.properties.width = dims.width
+  node.properties.height = dims.height
+  let styles = `aspect-ratio: ${dims.width} / ${dims.height};`
+  if (node.tagName === "video") {
+    styles += ` --natural-width: ${dims.width}px;`
+  }
+  prependStyles(node, styles)
+}
+
+/** Prepends CSS declarations to an element's inline style. */
 export function prependStyles(node: Element, newStyles: string): void {
   node.properties = node.properties || {}
   const existingStyle = (
@@ -504,14 +491,14 @@ export function constrainSliderHeight(tree: Root): void {
       throw new Error("img-comparison-slider must have at least 2 child <img> elements")
     }
 
-    const shortest = findWidestAspectRatio(images)
+    const widest = findWidestAspectRatio(images)
 
     // overflow:hidden is required on the element itself so that aspect-ratio
     // is authoritative for non-replaced elements: e.g. a slider 800px wide with
     // aspect-ratio 16/9 has a preferred height of 450px, but the shadow DOM's
     // .second div may contain a 2700px-tall image whose content height would
     // stretch the box beyond 450px without overflow:hidden to enforce the cap.
-    prependStyles(node, `aspect-ratio: ${shortest.width} / ${shortest.height}; overflow: hidden;`)
+    prependStyles(node, `aspect-ratio: ${widest.width} / ${widest.height}; overflow: hidden;`)
   })
 }
 
@@ -564,10 +551,7 @@ export const addAssetDimensionsFromSrc = () => {
                 externalReadmeNodes.has(assetInfo.node),
               )
             }
-            if (assetProcessor["needToSaveCache"]) {
-              await assetProcessor.maybeSaveAssetDimensions()
-              assetProcessor["needToSaveCache"] = false
-            }
+            await assetProcessor.maybeSaveAssetDimensions()
 
             constrainSliderHeight(tree)
           }

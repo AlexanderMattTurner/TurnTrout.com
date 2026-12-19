@@ -80,13 +80,6 @@ const INTERACTIVE_DROP_TAGS: ReadonlySet<string> = new Set(["button", "select", 
 const CHECKBOX_MARKER_CHECKED = "☑"
 const CHECKBOX_MARKER_UNCHECKED = "☐"
 
-/** Recursively collects the visible text of a hast node. */
-export function textOf(node: ElementContent): string {
-  if (node.type === "text") return node.value
-  if (node.type === "element") return node.children.map(textOf).join("")
-  return ""
-}
-
 /**
  * Placeholder standing in for one inline atom (twemoji/KaTeX) in the visible-text
  * coordinate model. Non-whitespace so word-boundary trimming treats an atom as
@@ -214,8 +207,16 @@ function isFootnoteRef(node: Element): boolean {
   return found
 }
 
+/** Sanitizes each of `children`; see {@link sanitizeNode}. */
+function sanitizeChildren(
+  children: readonly ElementContent[],
+  highlightId: string,
+): ElementContent[] {
+  return children.flatMap((child) => sanitizeNode(child, highlightId))
+}
+
 /**
- * Rewrites a cloned block's children into an excerpt-safe inline fragment that
+ * Rewrites one node of a cloned block into an excerpt-safe inline fragment that
  * reuses the pipeline's rendered output as the single source of truth: twemoji
  * images, KaTeX, and small-caps are preserved verbatim (never re-rendered).
  * Favicons, media, footnote refs, and footnote back-arrows are dropped, the
@@ -226,13 +227,6 @@ function isFootnoteRef(node: Element): boolean {
  * other `<input>`/`<button>`/`<select>`/`<textarea>` is dropped—the fragment
  * ends up inside a backlink `<a>`, which may not contain interactive descendants.
  */
-function sanitizeChildren(
-  children: readonly ElementContent[],
-  highlightId: string,
-): ElementContent[] {
-  return children.flatMap((child) => sanitizeNode(child, highlightId))
-}
-
 function sanitizeNode(node: ElementContent, highlightId: string): ElementContent[] {
   if (node.type === "text") return [{ type: "text", value: node.value }]
   if (node.type !== "element") return []
@@ -383,31 +377,39 @@ export function trimWindow(
   return { winStart, winEnd }
 }
 
+/**
+ * Splits the excerpt's spare characters between the two sides of the
+ * highlight, evenly where both sides have text and otherwise to whichever does.
+ */
+function allocateWindow(
+  hlStart: number,
+  hlEnd: number,
+  total: number,
+): { left: number; right: number } {
+  const avail = Math.max(0, BACKLINK_EXCERPT_MAX_CHARS - (hlEnd - hlStart))
+  const half = Math.floor(avail / 2)
+  let left = Math.min(hlStart, half)
+  let right = Math.min(total - hlEnd, half)
+  const leftover = avail - left - right
+  if (leftover > 0) {
+    const addLeft = Math.min(leftover, hlStart - left)
+    left += addLeft
+    right += Math.min(leftover - addLeft, total - hlEnd - right)
+  }
+  return { left, right }
+}
+
 /** Truncates a sanitized fragment to ~{@link BACKLINK_EXCERPT_MAX_CHARS} around the highlight. */
 export function truncateFragment(nodes: readonly ElementContent[]): ElementContent[] {
-  const { total, hlStart: rawStart, hlLen: rawLen, found } = measureFragment(nodes)
+  const { total, hlStart, hlLen, found } = measureFragment(nodes)
   // The highlight span is stamped on the citing link before sanitization; if it
   // is gone the excerpt would center on offset 0 with no visible highlight, so
   // fail loudly rather than ship a silently-degraded snippet.
   if (!found) throw new Error("backlink excerpt lost its highlight span during sanitization")
   if (total <= BACKLINK_EXCERPT_MAX_CHARS) return [...nodes]
 
-  const hlStart = Math.max(0, rawStart)
-  const hlLen = Math.max(0, rawLen)
   const hlEnd = hlStart + hlLen
-  const avail = Math.max(0, BACKLINK_EXCERPT_MAX_CHARS - hlLen)
-  const half = Math.floor(avail / 2)
-
-  let left = Math.min(hlStart, half)
-  let right = Math.min(total - hlEnd, half)
-  let leftover = avail - left - right
-  if (leftover > 0) {
-    const addLeft = Math.min(leftover, hlStart - left)
-    left += addLeft
-    leftover -= addLeft
-    right += Math.min(leftover, total - hlEnd - right)
-  }
-
+  const { left, right } = allocateWindow(hlStart, hlEnd, total)
   const full = fragmentText(nodes)
   const { winStart, winEnd } = trimWindow(full, hlStart, hlEnd, total, left, right)
 

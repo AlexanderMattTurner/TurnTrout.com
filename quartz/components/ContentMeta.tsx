@@ -16,7 +16,20 @@ import { type QuartzComponentConstructor, type QuartzComponentProps } from "./ty
 // skipcq: JS-W1042 -- TagList's type annotation requires an opts argument; passing undefined is the canonical no-options form
 const TagListComponent = TagList(undefined)
 
-export function RenderPublicationInfo(
+const GITHUB_CONTENT_URL =
+  "https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/website_content/"
+
+/** Parses a URL from frontmatter `field`, throwing if it is malformed. */
+function parseFrontmatterUrl(value: string, field: string): URL {
+  try {
+    return new URL(value)
+  } catch {
+    throw new Error(`Invalid ${field} in frontmatter: ${value}`)
+  }
+}
+
+/** "Published on <date>", linking to the original URL for crossposts. */
+export function renderPublicationInfo(
   cfg: GlobalConfiguration,
   fileData: QuartzPluginData,
 ): JSX.Element | null {
@@ -38,13 +51,7 @@ export function RenderPublicationInfo(
 
   const originalUrl = frontmatter?.original_url
   if (typeof originalUrl === "string") {
-    let url: URL
-    try {
-      url = new URL(originalUrl)
-    } catch {
-      throw new Error(`Invalid original_url in frontmatter: ${originalUrl}`)
-    }
-
+    const url = parseFrontmatterUrl(originalUrl, "original_url")
     return (
       <span className="publication-str">
         <a href={url.toString()} className="external" target="_blank" rel="noopener noreferrer">
@@ -59,6 +66,7 @@ export function RenderPublicationInfo(
   return <span className="publication-str">Published on {dateElement}</span>
 }
 
+/** "Updated on <date>", linking to the page's source on GitHub. */
 export function renderLastUpdated(
   cfg: GlobalConfiguration,
   fileData: QuartzPluginData,
@@ -68,9 +76,7 @@ export function renderLastUpdated(
     return null
   }
 
-  const githubStem =
-    "https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/website_content/"
-  const githubUrl = `${githubStem}${fileData.relativePath}`
+  const githubUrl = `${GITHUB_CONTENT_URL}${fileData.relativePath}`
   const githubLink = (
     <a href={githubUrl} className="external" target="_blank" rel="noopener noreferrer">
       Updated
@@ -148,30 +154,25 @@ export const renderReadingTime = (fileData: QuartzPluginData): JSX.Element => {
   return <span className="reading-time">Read time: {displayedTime}</span>
 }
 
+/** "Originally posted on <host>" for LessWrong linkposts. */
 export const renderLinkpostInfo = (fileData: QuartzPluginData): JSX.Element | null => {
   const linkpostUrl = fileData.frontmatter?.["lw-linkpost-url"]
   if (typeof linkpostUrl !== "string") return null
 
-  let url: URL
-  try {
-    url = new URL(linkpostUrl)
-  } catch {
-    throw new Error(`Invalid lw-linkpost-url in frontmatter: ${linkpostUrl}`)
-  }
-  const displayText = url.hostname.replace(/^(?:https?:\/\/)?(?:www\.)?/, "")
+  const url = parseFrontmatterUrl(linkpostUrl, "lw-linkpost-url")
+  const displayText = url.hostname.replace(/^www\./, "")
 
   return (
     <span className="linkpost-info">
       Originally posted on{" "}
-      {
-        <a href={linkpostUrl} className="external" target="_blank" rel="noopener noreferrer">
-          <code>{displayText}</code>
-        </a>
-      }
+      <a href={linkpostUrl} className="external" target="_blank" rel="noopener noreferrer">
+        <code>{displayText}</code>
+      </a>
     </span>
   )
 }
 
+/** The "Tags" admonition, or an empty fragment for untagged pages. */
 export const renderTags = (props: QuartzComponentProps): JSX.Element => {
   const tags = props.fileData.frontmatter?.tags
   if (!tags || tags.length === 0) {
@@ -212,43 +213,41 @@ export const renderSequenceTitleJsx = (fileData: QuartzPluginData) => {
     </span>
   )
 }
-/**
- * Renders the previous post in a sequence as a JSX element.
- */
-export const renderPreviousPostJsx = (fileData: QuartzPluginData) => {
-  const prevPostSlug: string = (fileData.frontmatter?.["prev-post-slug"] as string) || ""
-  const prevPostTitle: string = (fileData.frontmatter?.["prev-post-title"] as string) || ""
-  const prevPostTitleFormatted = formatTitle(prevPostTitle)
-  if (!prevPostSlug) return null
-
+/** A "Previous:" or "Next:" line linking to a neighboring post in a sequence. */
+function renderSequenceNeighbor(
+  label: string,
+  slug: string,
+  title: string,
+  style: JSX.CSSProperties,
+): JSX.Element | null {
+  if (!slug) return null
   return (
-    <p style={{ margin: 0 }}>
-      <b>Previous:</b>{" "}
-      <a href={prevPostSlug} className="internal can-trigger-popover">
-        {renderTitleJsx(prevPostTitleFormatted)}
+    <p style={style}>
+      <b>{label}:</b>{" "}
+      <a href={slug} className="internal can-trigger-popover">
+        {renderTitleJsx(formatTitle(title))}
       </a>
     </p>
   )
 }
 
-/**
- * Renders the next post in a sequence as a JSX element.
- */
-export const renderNextPostJsx = (fileData: QuartzPluginData) => {
-  const nextPostSlug: string = (fileData.frontmatter?.["next-post-slug"] as string) || ""
-  const nextPostTitle: string = (fileData.frontmatter?.["next-post-title"] as string) || ""
-  const nextPostTitleFormatted = formatTitle(nextPostTitle)
-  if (!nextPostSlug) return null
-
-  return (
-    <p style={{ marginTop: ".5rem" }}>
-      <b>Next:</b>{" "}
-      <a href={nextPostSlug} className="internal can-trigger-popover">
-        {renderTitleJsx(nextPostTitleFormatted)}
-      </a>
-    </p>
+/** Renders the previous post in a sequence. */
+export const renderPreviousPostJsx = (fileData: QuartzPluginData) =>
+  renderSequenceNeighbor(
+    "Previous",
+    (fileData.frontmatter?.["prev-post-slug"] as string) || "",
+    (fileData.frontmatter?.["prev-post-title"] as string) || "",
+    { margin: 0 },
   )
-}
+
+/** Renders the next post in a sequence. */
+export const renderNextPostJsx = (fileData: QuartzPluginData) =>
+  renderSequenceNeighbor(
+    "Next",
+    (fileData.frontmatter?.["next-post-slug"] as string) || "",
+    (fileData.frontmatter?.["next-post-title"] as string) || "",
+    { marginTop: ".5rem" },
+  )
 
 /**
  * Renders sequence information, including title, previous, and next posts.
@@ -282,7 +281,7 @@ export const renderSequenceInfo = (fileData: QuartzPluginData): JSX.Element | nu
 export function renderPostStatistics(props: QuartzComponentProps): JSX.Element | null {
   const readingTime = renderReadingTime(props.fileData)
   const linkpostInfo = renderLinkpostInfo(props.fileData)
-  const publicationInfo = RenderPublicationInfo(props.cfg, props.fileData)
+  const publicationInfo = renderPublicationInfo(props.cfg, props.fileData)
   const lastUpdated = renderLastUpdated(props.cfg, props.fileData)
 
   return (
@@ -317,25 +316,15 @@ export const ContentMetadata = (props: QuartzComponentProps) => {
     return <div id="content-meta" />
   }
 
-  let metadataElements: Array<JSX.Element | null>
   const text = props.fileData.text
-  if (text) {
-    metadataElements = [
-      renderSequenceInfo(props.fileData),
-      renderTags(props),
-      renderPostStatistics(props),
-    ]
-  } else {
-    metadataElements = []
-  }
-  const filteredElements = metadataElements.filter(Boolean)
-
-  const backlinkProps = text ? <Backlinks {...props} /> : null
+  const metadataElements = text
+    ? [renderSequenceInfo(props.fileData), renderTags(props), renderPostStatistics(props)]
+    : []
 
   return (
     <div id="content-meta">
-      {filteredElements}
-      {backlinkProps}
+      {metadataElements.filter(Boolean)}
+      {text ? <Backlinks {...props} /> : null}
     </div>
   )
 }

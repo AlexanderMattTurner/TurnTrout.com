@@ -7,19 +7,22 @@ import { setupSearch } from "./search"
 
 let pondVideoCleanupController: AbortController | null = null
 
-function getAutoplayEnabled(): boolean {
-  const saved = localStorage.getItem(autoplayStorageKey)
-  return saved !== null ? saved === "true" : false // Default to disabled
-}
-
-// WebKit's decode pipeline can accept a play() request, report no error, yet
-// never advance past HAVE_METADATA — the playhead stays frozen at 0. Re-issuing
-// play() unsticks it. After requesting playback, poll a few times and retry
-// until the playhead advances, stopping early if the user turns autoplay back
-// off so we never fight a deliberate pause.
+const VIDEO_TOGGLE_ID = "video-toggle"
 const VIDEO_WATCHDOG_INTERVAL_MS = 500
 const VIDEO_WATCHDOG_MAX_RETRIES = 3
+// How long Firefox gets to finish source selection before a stalled loader is kicked.
+const VIDEO_LOAD_KICK_DELAY_MS = 200
 
+/** Autoplay is off unless the reader has turned it on. */
+function getAutoplayEnabled(): boolean {
+  return localStorage.getItem(autoplayStorageKey) === "true"
+}
+
+/**
+ * Plays the video, re-issuing play() until the playhead advances: WebKit's
+ * decode pipeline can accept a play() request, report no error, yet stay
+ * frozen at 0. Retries stop once the reader turns autoplay off or pauses.
+ */
 function playVideoWithWatchdog(videoElement: HTMLVideoElement): void {
   const attempt = (retriesLeft: number): void => {
     videoElement.play().catch((error: Error) => {
@@ -35,35 +38,29 @@ function playVideoWithWatchdog(videoElement: HTMLVideoElement): void {
 }
 
 function updatePlayPauseButton(): void {
-  const button = document.getElementById("video-toggle") as HTMLButtonElement | null
+  const button = document.getElementById(VIDEO_TOGGLE_ID)
+  if (!button) return
 
-  if (button) {
-    const autoplayEnabled = getAutoplayEnabled()
-    button.setAttribute(
-      "aria-label",
-      autoplayEnabled ? "Disable video autoplay" : "Enable video autoplay",
-    )
+  const autoplayEnabled = getAutoplayEnabled()
+  button.setAttribute(
+    "aria-label",
+    autoplayEnabled ? "Disable video autoplay" : "Enable video autoplay",
+  )
 
-    // Update CSS custom properties to control icon visibility
-    document.documentElement.style.setProperty(
-      "--video-play-display",
-      autoplayEnabled ? "none" : "block",
-    )
-    document.documentElement.style.setProperty(
-      "--video-pause-display",
-      autoplayEnabled ? "block" : "none",
-    )
-  }
+  // These custom properties control which icon is visible.
+  const rootStyle = document.documentElement.style
+  rootStyle.setProperty("--video-play-display", autoplayEnabled ? "none" : "block")
+  rootStyle.setProperty("--video-pause-display", autoplayEnabled ? "block" : "none")
 }
 
 function setupAutoplayToggle(): void {
-  const button = document.getElementById("video-toggle") as HTMLButtonElement | null
+  const button = document.getElementById(VIDEO_TOGGLE_ID)
+  if (!button) return
 
-  if (button) {
-    button.removeEventListener("click", handleVideoToggle) // Remove first to avoid duplicates
-    button.addEventListener("click", handleVideoToggle)
-    updatePlayPauseButton()
-  }
+  // The button survives SPA navigation, so any previous listener is removed first.
+  button.removeEventListener("click", handleVideoToggle)
+  button.addEventListener("click", handleVideoToggle)
+  updatePlayPauseButton()
 }
 
 function handleVideoToggle(): void {
@@ -71,16 +68,13 @@ function handleVideoToggle(): void {
   localStorage.setItem(autoplayStorageKey, (!autoplayEnabled).toString())
   updatePlayPauseButton()
 
-  // Immediately apply the new autoplay state to the video
   const videoElement = document.getElementById(pondVideoId) as HTMLVideoElement | null
-  if (videoElement) {
-    if (!autoplayEnabled) {
-      // If we're enabling autoplay
-      playVideoWithWatchdog(videoElement)
-    } else {
-      // If we're disabling autoplay
-      videoElement.pause()
-    }
+  if (!videoElement) return
+
+  if (autoplayEnabled) {
+    videoElement.pause()
+  } else {
+    playVideoWithWatchdog(videoElement)
   }
 }
 
@@ -192,7 +186,7 @@ function whenVideoHasMetadata(
     if (!ready && videoElement.readyState < HTMLMediaElement.HAVE_METADATA) {
       videoElement.load()
     }
-  }, 200)
+  }, VIDEO_LOAD_KICK_DELAY_MS)
 }
 
 /** Persists the playback position during playback and before the page unloads. */
@@ -226,8 +220,8 @@ function setupPondVideo(): void {
       }
       playVideoWithWatchdog(videoElement)
     } else if (savedTime > 0) {
-      // Seeking to 0 would briefly advance the video, so only non-zero
-      // positions are restored.
+      // Only non-zero positions are restored: a video with nothing to seek
+      // to must not advance.
       restorePausedTimestamp(videoElement, savedTime, signal)
     }
   }

@@ -5,26 +5,21 @@ import rfdc from "rfdc"
 
 import { specialFaviconPaths } from "../components/constants"
 
-export const clone = rfdc()
+// This file runs in the browser too, so it can't use Node libraries such as `path`.
 
-// this file must be isomorphic so it can't use node libs (e.g. path)
+export const clone = rfdc()
 
 export const QUARTZ = "quartz"
 
 const HEADING_TAGS: ReadonlySet<string> = new Set(["h1", "h2", "h3", "h4", "h5", "h6"])
 
-/// Utility type to simulate nominal types in TypeScript
+/** Brands a string to simulate a nominal type. */
 type SlugLike<T> = string & { __brand: T }
 
 /** A string that is a valid filepath. It cannot be relative and must have a file extension. */
 export type FilePath = SlugLike<"filepath">
-/** Type guard for {@link FilePath}: not relative and has a file extension. */
-export function isFilePath(s: string): s is FilePath {
-  const validStart = !s.startsWith(".")
-  return validStart && _hasFileExtension(s)
-}
 
-/** Cannot be relative and may not have leading or trailing slashes. It can have `index` as it's last segment. Use this wherever possible is it's the most 'general' interpretation of a slug. */
+/** Cannot be relative and may not have leading or trailing slashes. It can have `index` as its last segment. Use this wherever possible, as it's the most general interpretation of a slug. */
 export type FullSlug = SlugLike<"full">
 /** Type guard for {@link FullSlug}: not relative/absolute, no trailing slash, no forbidden chars. */
 export function isFullSlug(s: string): s is FullSlug {
@@ -39,7 +34,7 @@ export type SimpleSlug = SlugLike<"simple">
 export function isSimpleSlug(s: string): s is SimpleSlug {
   const validStart = !(s.startsWith(".") || (s.length > 1 && s.startsWith("/")))
   const validEnding = !endsWith(s, "index")
-  return validStart && !containsForbiddenCharacters(s) && validEnding && !_hasFileExtension(s)
+  return validStart && !containsForbiddenCharacters(s) && validEnding && !hasFileExtension(s)
 }
 
 /** Can be found on `href`s but can also be constructed for client-side navigation (e.g. search and graph) */
@@ -48,7 +43,7 @@ export type RelativeURL = SlugLike<"relative">
 export function isRelativeURL(s: string): s is RelativeURL {
   const validStart = /^\.{1,2}/.test(s)
   const validEnding = !endsWith(s, "index")
-  return validStart && validEnding && ![".html", ".md"].includes(_getFileExtension(s) ?? "")
+  return validStart && validEnding && ![".html", ".md"].includes(getFileExtension(s) ?? "")
 }
 
 /**
@@ -57,8 +52,7 @@ export function isRelativeURL(s: string): s is RelativeURL {
  * @returns The FullSlug of the current page.
  */
 export function getFullSlug(window: Window): FullSlug {
-  const res = window.document.body.dataset.slug as FullSlug
-  return res
+  return window.document.body.dataset.slug as FullSlug
 }
 
 /**
@@ -91,7 +85,7 @@ function slugify(s: string): string {
  */
 export function slugifyFilePath(fp: FilePath, excludeExt?: boolean): FullSlug {
   fp = stripSlashes(fp) as FilePath
-  let ext = _getFileExtension(fp)
+  let ext = getFileExtension(fp)
   const withoutFileExt = ext ? fp.slice(0, -ext.length) : fp
   if (excludeExt || [".html", ".md", undefined].includes(ext)) {
     ext = ""
@@ -139,19 +133,14 @@ export function transformInternalLink(link: string): RelativeURL {
   const simpleSlug = simplifySlug(slugifyFilePath(fp as FilePath))
   const joined = joinSegments(stripSlashes(prefix), stripSlashes(simpleSlug))
   const trail = folderPath ? "/" : ""
-  const res = (_addRelativeToStart(joined) + trail + anchor) as RelativeURL
-  return res
+  return (addRelativeToStart(joined) + trail + anchor) as RelativeURL
 }
 
-// from micromorph/src/utils.ts
-// https://github.com/natemoo-re/micromorph/blob/main/src/utils.ts#L5
 /**
  * Rebases the URL of an element's attribute to a new base.
- * @param el The element to modify.
- * @param attr The attribute containing the URL to rebase.
- * @param newBase The new base URL.
+ * Adapted from https://github.com/natemoo-re/micromorph/blob/main/src/utils.ts#L5
  */
-const _rebaseHtmlElement = (el: Element, attr: string, newBase: string | URL) => {
+const rebaseHtmlElement = (el: Element, attr: string, newBase: string | URL) => {
   const rebased = new URL(el.getAttribute(attr) ?? "", newBase)
   el.setAttribute(attr, rebased.pathname + rebased.hash)
 }
@@ -166,10 +155,10 @@ const _rebaseHtmlElement = (el: Element, attr: string, newBase: string | URL) =>
  */
 export function normalizeRelativeURLs(el: Element | Document, destination: string | URL) {
   el.querySelectorAll('[href^="./"], [href^="../"]').forEach((item) =>
-    _rebaseHtmlElement(item, "href", destination),
+    rebaseHtmlElement(item, "href", destination),
   )
   el.querySelectorAll('[src^="./"], [src^="../"]').forEach((item) =>
-    _rebaseHtmlElement(item, "src", destination),
+    rebaseHtmlElement(item, "src", destination),
   )
 }
 
@@ -210,42 +199,29 @@ function demoteRebasedAnchorLink(el: HastElement): void {
 }
 
 /**
- * Rebases a HAST element's attribute to a new base slug
- *
- * @param el - HAST element to rebase
- * @param attr - Attribute to rebase
- * @param curBase - Current base slug where element originates
- * @param newBase - New base slug where element will be transcluded
+ * Rebases a HAST element's `attr` link from the page at `curBase` so that it
+ * works when transcluded into the page at `newBase`.
  */
-const _rebaseHastElement = (
+const rebaseHastElement = (
   el: HastElement,
   attr: string,
   curBase: FullSlug,
   newBase: FullSlug,
 ): void => {
-  if (el.properties?.[attr]) {
-    const attrValue = String(el.properties[attr])
+  if (!el.properties?.[attr]) return
+  const attrValue = String(el.properties[attr])
 
-    // Handle anchor-only links (e.g., #section)
-    if (attrValue.startsWith("#")) {
-      // A same-page transclusion keeps the link on its own page, so the anchor
-      // still resolves there: leave it (and its within-page favicon) untouched.
-      if (curBase === newBase) {
-        return
-      }
-      const relativeToOriginal = resolveRelative(curBase, newBase)
-      el.properties[attr] = relativeToOriginal + attrValue
-      demoteRebasedAnchorLink(el)
-      return
-    }
-
-    if (!isRelativeURL(attrValue)) {
-      return
-    }
-
-    const rel = joinSegments(resolveRelative(curBase, newBase), "..", attrValue)
-    el.properties[attr] = rel
+  if (attrValue.startsWith("#")) {
+    // A same-page transclusion keeps the link on its own page, so the anchor
+    // still resolves there: leave it (and its within-page favicon) untouched.
+    if (curBase === newBase) return
+    el.properties[attr] = resolveRelative(curBase, newBase) + attrValue
+    demoteRebasedAnchorLink(el)
+    return
   }
+
+  if (!isRelativeURL(attrValue)) return
+  el.properties[attr] = joinSegments(resolveRelative(curBase, newBase), "..", attrValue)
 }
 
 /**
@@ -253,44 +229,29 @@ const _rebaseHastElement = (
  * skipHref suppresses href rebasing for the element itself (used for heading
  * autolink anchors whose href has already been updated to the prefixed id).
  */
-function _rebaseTree(
-  el: HastElement,
-  curBase: FullSlug,
-  newBase: FullSlug,
-  skipHref = false,
-): void {
-  _rebaseHastElement(el, "src", curBase, newBase)
+function rebaseTree(el: HastElement, curBase: FullSlug, newBase: FullSlug, skipHref = false): void {
+  rebaseHastElement(el, "src", curBase, newBase)
   if (!skipHref) {
-    _rebaseHastElement(el, "href", curBase, newBase)
+    rebaseHastElement(el, "href", curBase, newBase)
   }
+
   const isHeading = HEADING_TAGS.has(el.tagName)
   const oldId = isHeading && el.properties?.id ? String(el.properties.id) : ""
+  // Prefix the id with the source-page slug (slashes → hyphens) so it stays
+  // unique on the host page even if the same slug exists there.
+  const newId = oldId ? `${newBase.replaceAll("/", "-")}-${oldId}` : ""
+  if (newId) el.properties.id = newId
 
-  if (oldId) {
-    // Prefix the id with the source-page slug (slashes → hyphens) so it stays
-    // unique on the host page even if the same slug exists there.
-    const prefix = newBase.replaceAll("/", "-")
-    el.properties.id = `${prefix}-${oldId}`
-  }
-
-  const newId = isHeading && el.properties?.id ? String(el.properties.id) : ""
-
-  if (el.children) {
-    for (const child of el.children) {
-      if ((child as HastElement).type === "element") {
-        const childEl = child as HastElement
-        // The rehype-autolink-headings wrapper matches href="#oldId". Point it
-        // at the prefixed id so it scrolls to the heading on the host page.
-        const isAutolinkWrapper =
-          isHeading &&
-          childEl.tagName === "a" &&
-          String(childEl.properties?.href ?? "") === `#${oldId}`
-        if (isAutolinkWrapper) {
-          childEl.properties.href = `#${newId}`
-        }
-        _rebaseTree(childEl, curBase, newBase, isAutolinkWrapper)
-      }
+  for (const child of el.children ?? []) {
+    if (child.type !== "element") continue
+    // The rehype-autolink-headings wrapper matches href="#oldId". Point it
+    // at the prefixed id so it scrolls to the heading on the host page.
+    const isAutolinkWrapper =
+      isHeading && child.tagName === "a" && String(child.properties?.href ?? "") === `#${oldId}`
+    if (isAutolinkWrapper) {
+      child.properties.href = `#${newId}`
     }
+    rebaseTree(child, curBase, newBase, isAutolinkWrapper)
   }
 }
 
@@ -305,8 +266,8 @@ function _rebaseTree(
  * @returns Normalized HAST element with rebased links
  */
 export function normalizeHastElement(rawEl: HastElement, curBase: FullSlug, newBase: FullSlug) {
-  const el = clone(rawEl) // clone so we dont modify the original page
-  _rebaseTree(el, curBase, newBase)
+  const el = clone(rawEl) // clone so we don't modify the original page
+  rebaseTree(el, curBase, newBase)
   return el
 }
 
@@ -332,10 +293,9 @@ export function pathToRoot(slug: FullSlug): RelativeURL {
   return rootPath as RelativeURL
 }
 
-// Resolves a relative path between two slugs
+/** The relative URL from the page at `current` to `target`. */
 export function resolveRelative(current: FullSlug, target: FullSlug | SimpleSlug): RelativeURL {
-  const res = joinSegments(pathToRoot(current), simplifySlug(target as FullSlug)) as RelativeURL
-  return res
+  return joinSegments(pathToRoot(current), simplifySlug(target as FullSlug)) as RelativeURL
 }
 
 /**
@@ -346,13 +306,10 @@ export function resolveRelative(current: FullSlug, target: FullSlug | SimpleSlug
  * splitAnchor("/a/b/c#anchor") // ["/a/b/c", "#anchor"]
  */
 export function splitAnchor(link: string): [string, string] {
-  const fp = link.split("#", 2)[0]
-  let anchor = link.split("#", 2)[1]
-  if (fp.endsWith(".pdf")) {
-    return [fp, anchor === undefined ? "" : `#${anchor}`]
-  }
-  anchor = anchor === undefined ? "" : `#${slugAnchor(anchor)}`
-  return [fp, anchor]
+  const [fp, anchor] = link.split("#", 2)
+  if (anchor === undefined) return [fp, ""]
+  // PDF viewers interpret the fragment themselves (e.g. `#page=3`), so keep it verbatim.
+  return [fp, fp.endsWith(".pdf") ? `#${anchor}` : `#${slugAnchor(anchor)}`]
 }
 
 /**
@@ -389,11 +346,7 @@ export function joinSegments(...args: string[]): string {
  */
 export function getAllSegmentPrefixes(tags: string): string[] {
   const segments = tags.split("/")
-  const results: string[] = []
-  for (let i = 0; i < segments.length; i++) {
-    results.push(segments.slice(0, i + 1).join("/"))
-  }
-  return results
+  return segments.map((_, i) => segments.slice(0, i + 1).join("/"))
 }
 
 export interface TransformOptions {
@@ -410,32 +363,22 @@ export interface TransformOptions {
  */
 export function transformLink(src: FullSlug, target: string, opts: TransformOptions): RelativeURL {
   const targetSlug = transformInternalLink(target)
+  if (opts.strategy === "relative") return targetSlug
 
-  if (opts.strategy === "relative") {
-    return targetSlug as RelativeURL
-  } else {
-    const folderTail = isFolderPath(targetSlug) ? "/" : ""
-    const canonicalSlug = stripSlashes(targetSlug.slice(".".length))
-    const [targetCanonical, targetAnchor] = splitAnchor(canonicalSlug)
+  const folderTail = isFolderPath(targetSlug) ? "/" : ""
+  const canonicalSlug = stripSlashes(targetSlug.slice(".".length))
+  const [targetCanonical, targetAnchor] = splitAnchor(canonicalSlug)
 
-    if (opts.strategy === "shortest") {
-      // if the file name is unique, then it's just the filename
-      const matchingFileNames = opts.allSlugs.filter((slug) => {
-        const parts = slug.split("/")
-        const fileName = parts.at(-1)
-        return targetCanonical === fileName
-      })
-
-      // only match, just use it
-      if (matchingFileNames.length === 1) {
-        const targetSlug = matchingFileNames[0]
-        return (resolveRelative(src, targetSlug) + targetAnchor) as RelativeURL
-      }
+  if (opts.strategy === "shortest") {
+    // A unique file name resolves to that file.
+    const matches = opts.allSlugs.filter((slug) => slug.split("/").at(-1) === targetCanonical)
+    if (matches.length === 1) {
+      return (resolveRelative(src, matches[0]) + targetAnchor) as RelativeURL
     }
-
-    // if it's not unique, then it's the absolute path from the vault root
-    return (joinSegments(pathToRoot(src), canonicalSlug) + folderTail) as RelativeURL
   }
+
+  // Otherwise, use the absolute path from the vault root.
+  return (joinSegments(pathToRoot(src), canonicalSlug) + folderTail) as RelativeURL
 }
 
 /** True for paths that point at a directory (trailing slash or `index` page). */
@@ -466,9 +409,9 @@ function containsForbiddenCharacters(s: string): boolean {
   return s.includes(" ") || s.includes("#") || s.includes("?") || s.includes("&")
 }
 
-/** True if `s` has a recognized file extension (see {@link _getFileExtension}). */
-function _hasFileExtension(s: string): boolean {
-  return _getFileExtension(s) !== undefined
+/** True if `s` has a recognized file extension (see {@link getFileExtension}). */
+function hasFileExtension(s: string): boolean {
+  return getFileExtension(s) !== undefined
 }
 
 /**
@@ -476,7 +419,7 @@ function _hasFileExtension(s: string): boolean {
  * @param s The string to parse.
  * @returns The file extension (including the "."), or undefined if not found.
  */
-function _getFileExtension(s: string): string | undefined {
+function getFileExtension(s: string): string | undefined {
   const match = /\.[A-Z0-9]+$/i.exec(s)
   return match?.[0]
 }
@@ -513,7 +456,7 @@ export function stripSlashes(s: string, onlyStripPrefix?: boolean): string {
  * @param s The path string.
  * @returns The path with a relative prefix.
  */
-function _addRelativeToStart(s: string): string {
+function addRelativeToStart(s: string): string {
   if (s === "") {
     s = "."
   }

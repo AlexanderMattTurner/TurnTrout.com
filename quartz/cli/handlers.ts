@@ -8,7 +8,7 @@ import { watch } from "chokidar"
 // @ts-expect-error no critical types
 import { generate } from "critical"
 import { randomUUID } from "crypto"
-import { analyzeMetafile, context, build as esBuild } from "esbuild"
+import { analyzeMetafile, context, build as esBuild, type Metafile, type Plugin } from "esbuild"
 import { sassPlugin } from "esbuild-sass-plugin"
 import fs, { promises as fsPromises } from "fs"
 import http from "http"
@@ -69,22 +69,122 @@ export async function checkPortAvailability(port: number): Promise<void> {
 }
 
 /**
- * Handles `npx quartz build`
+ * Bundles each `*.inline.ts` client script and imports it as a string, so the
+ * build can inline it into pages.
  */
-export async function handleBuild(argv: BuildArguments): Promise<void> {
-  console.log(chalk.bgGreen.black("\n turntrout.com \n"))
+const inlineScriptLoader: Plugin = {
+  name: "inline-script-loader",
+  setup(build) {
+    build.onLoad({ filter: /\.inline\.(?:ts|js)$/ }, async (args) => {
+      let pathText: string = await fsPromises.readFile(args.path, "utf8")
 
-  if (argv.serve) {
-    await checkPortAvailability(argv.port)
+      // Remove default exports that we manually inserted
+      pathText = pathText.replace("export default", "")
+      pathText = pathText.replace("export", "")
+
+      const sourcefile: string = path.relative(path.resolve("."), args.path)
+      const resolveDir: string = path.dirname(sourcefile)
+      const transpiled = await esBuild({
+        stdin: {
+          contents: pathText,
+          loader: "ts",
+          resolveDir,
+          sourcefile,
+        },
+        write: false,
+        bundle: true,
+        minify: true,
+        platform: "browser",
+        format: "esm",
+      })
+      const rawMod: string = transpiled.outputFiles[0].text
+      return {
+        contents: rawMod,
+        loader: "text",
+      }
+    })
+  },
+}
+
+/** Serves a request from `publicDir` under the build mutex, logging the response status. */
+async function serveAndLog(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  publicDir: string,
+  buildMutex: Mutex,
+  baseDir: string,
+): Promise<void> {
+  const release = await buildMutex.acquire()
+  try {
+    await serveHandler(req, res, {
+      public: publicDir,
+      directoryListing: false,
+      headers: [
+        {
+          source: "**/*.*",
+          headers: [{ key: "Content-Disposition", value: "inline" }],
+        },
+      ],
+    })
+    const status: number = res.statusCode
+    const statusString: string =
+      status >= 200 && status < 300 ? chalk.green(`[${status}]`) : chalk.red(`[${status}]`)
+    console.log(statusString + chalk.grey(` ${baseDir}${req.url}`))
+  } finally {
+    release()
   }
+}
 
-  // Generate SCSS files before building
-  await generateScss()
-  await generatePalette()
-  await generateCritical()
-  console.log("SCSS files generated successfully!")
+/**
+ * Wikilinked staged assets arrive slug-cased (spaces → dashes), but files on
+ * disk keep their original names. Returns the URL of the literal file when the
+ * slugged path doesn't exist, else `url` unchanged.
+ */
+function resolveStagedAssetUrl(url: string, directory: string): string {
+  const rawPath = decodeURIComponent(url.split("?")[0])
+  if (fs.existsSync(path.posix.join(directory, rawPath))) return url
 
-  const ctx: Context = await context({
+  const stagingDir = path.posix.join(directory, "asset_staging")
+  const wanted = path.posix.basename(rawPath)
+  try {
+    const match = fs.readdirSync(stagingDir).find((f) => slugifyFilePath(f as FilePath) === wanted)
+    return match ? `/asset_staging/${encodeURIComponent(match)}` : url
+  } catch {
+    // asset_staging missing or unreadable; serve() returns 404
+    return url
+  }
+}
+
+/** True if `urlPath` (with `.html` added when it has no extension) exists in `output`. */
+function htmlExists(output: string, urlPath: string): boolean {
+  const file = path.extname(urlPath) === "" ? `${urlPath}.html` : urlPath
+  return fs.existsSync(path.posix.join(output, file))
+}
+
+/**
+ * Resolves clean URLs: serves `/x` from `x.html` and `/x/` from `x/index.html`,
+ * and redirects between `/x` and `/x/` when only the other form exists.
+ * Returns `null` to serve the request as is.
+ */
+function routeCleanUrl(
+  filepath: string,
+  output: string,
+): { serve: string } | { redirect: string } | null {
+  const indexExists = fs.existsSync(path.posix.join(output, filepath, "index.html"))
+  if (filepath.endsWith("/")) {
+    if (indexExists) return { serve: filepath }
+    const withoutSlash = filepath.slice(0, -1)
+    if (htmlExists(output, withoutSlash)) return { redirect: withoutSlash }
+    return null
+  }
+  if (htmlExists(output, filepath)) return { serve: filepath }
+  if (indexExists) return { redirect: `${filepath}/` }
+  return null
+}
+
+/** An esbuild context that bundles the Quartz build script into the cache file. */
+function createBundleContext(): Promise<Context> {
+  return context({
     entryPoints: [fp],
     outfile: cacheFile,
     bundle: true,
@@ -103,41 +203,59 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
         type: "css-text",
         cssImports: true,
       }),
-      {
-        name: "inline-script-loader",
-        setup(build) {
-          build.onLoad({ filter: /\.inline\.(?:ts|js)$/ }, async (args) => {
-            let pathText: string = await fsPromises.readFile(args.path, "utf8")
-
-            // Remove default exports that we manually inserted
-            pathText = pathText.replace("export default", "")
-            pathText = pathText.replace("export", "")
-
-            const sourcefile: string = path.relative(path.resolve("."), args.path)
-            const resolveDir: string = path.dirname(sourcefile)
-            const transpiled = await esBuild({
-              stdin: {
-                contents: pathText,
-                loader: "ts",
-                resolveDir,
-                sourcefile,
-              },
-              write: false,
-              bundle: true,
-              minify: true,
-              platform: "browser",
-              format: "esm",
-            })
-            const rawMod: string = transpiled.outputFiles[0].text
-            return {
-              contents: rawMod,
-              loader: "text",
-            }
-          })
-        },
-      },
+      inlineScriptLoader,
     ],
   })
+}
+
+/** Logs the bundled build script's size and a per-input breakdown. */
+async function logBundleInfo(metafile: Metafile): Promise<void> {
+  const meta = metafile.outputs["quartz/.quartz-cache/transpiled-build.mjs"]
+  console.log(
+    `Successfully transpiled ${Object.keys(meta.inputs).length} files (${prettyBytes(meta.bytes)})`,
+  )
+  console.log(await analyzeMetafile(metafile, { color: true }))
+}
+
+/** Rebuilds on any source change, dropping the cached critical CSS when styles change. */
+function watchSourceChanges(rebuild: () => Promise<void>): void {
+  watch(["**/*.ts", "**/*.tsx", "**/*.scss", "package.json"], {
+    ignoreInitial: true,
+    ignored: [
+      "**/test/**",
+      "**/tests/**",
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "**/*.spec.ts",
+      "**/*.spec.tsx",
+    ],
+  }).on("all", (_event, fp) => {
+    if (fp.endsWith(".scss")) {
+      cachedCriticalCSS = ""
+      console.log(chalk.yellow("SCSS change detected, invalidating critical CSS cache."))
+    }
+    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
+    void rebuild()
+  })
+}
+
+/**
+ * Handles `npx quartz build`
+ */
+export async function handleBuild(argv: BuildArguments): Promise<void> {
+  console.log(chalk.bgGreen.black("\n turntrout.com \n"))
+
+  if (argv.serve) {
+    await checkPortAvailability(argv.port)
+  }
+
+  // Generate SCSS files before building
+  await generateScss()
+  await generatePalette()
+  await generateCritical()
+  console.log("SCSS files generated successfully!")
+
+  const ctx = await createBundleContext()
 
   const buildMutex = new Mutex()
   let lastBuildMs = 0
@@ -169,14 +287,7 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
     }
 
     if (argv.bundleInfo) {
-      const outputFileName = "quartz/.quartz-cache/transpiled-build.mjs"
-      const meta = result.metafile.outputs[outputFileName]
-      console.log(
-        `Successfully transpiled ${Object.keys(meta.inputs).length} files (${prettyBytes(
-          meta.bytes,
-        )})`,
-      )
-      console.log(await analyzeMetafile(result.metafile, { color: true }))
+      await logBundleInfo(result.metafile)
     }
 
     // Construct the module path dynamically
@@ -232,108 +343,30 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
     // Strip baseDir prefix
     req.url = req.url?.slice(argv.baseDir.length)
 
-    // Serve the site while logging requests
-    const serve = async (publicDir: string = argv.output) => {
-      const release = await buildMutex.acquire()
-      try {
-        await serveHandler(req, res, {
-          public: publicDir,
-          directoryListing: false,
-          headers: [
-            {
-              source: "**/*.*",
-              headers: [{ key: "Content-Disposition", value: "inline" }],
-            },
-          ],
-        })
-        const status: number = res.statusCode
-        const statusString: string =
-          status >= 200 && status < 300 ? chalk.green(`[${status}]`) : chalk.red(`[${status}]`)
-        console.log(statusString + chalk.grey(` ${argv.baseDir}${req.url}`))
-      } finally {
-        release()
-      }
-    }
+    const serve = (publicDir: string = argv.output) =>
+      serveAndLog(req, res, publicDir, buildMutex, argv.baseDir)
 
     // Staged assets live under <contentDir>/asset_staging/ until the pre-push
-    // pipeline uploads them to R2 and rewrites refs to /static/images/posts/.
-    // Serve them directly from the content tree so drafts preview in dev.
-    // Wikilinked references arrive slug-cased (spaces → dashes), but files on
-    // disk keep their original names — rewrite to the literal filename when
-    // the slugged path isn't present.
+    // pipeline uploads them to R2; serve them from the content tree so drafts preview in dev.
     if (req.url?.startsWith("/asset_staging/")) {
-      const rawPath = decodeURIComponent(req.url.split("?")[0])
-      const literal = path.posix.join(argv.directory, rawPath)
-      if (!fs.existsSync(literal)) {
-        const stagingDir = path.posix.join(argv.directory, "asset_staging")
-        const wanted = path.posix.basename(rawPath)
-        try {
-          const match = fs
-            .readdirSync(stagingDir)
-            .find((f) => slugifyFilePath(f as FilePath) === wanted)
-          if (match) {
-            req.url = `/asset_staging/${encodeURIComponent(match)}`
-          }
-        } catch {
-          // asset_staging missing or unreadable; let serve() return 404
-        }
-      }
+      req.url = resolveStagedAssetUrl(req.url, argv.directory)
       // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
       void serve(argv.directory)
       return
     }
 
-    // Handle and log redirects
-    const redirect = (newFp: string) => {
-      newFp = argv.baseDir + newFp
-      res.writeHead(302, {
-        Location: newFp,
-      })
-      console.log(chalk.yellow("[302]") + chalk.grey(` ${argv.baseDir}${req.url} -> ${newFp}`))
-      res.end()
-      return true
-    }
-
     const filepath: string = req.url?.split("?")[0] ?? "/"
-
-    if (filepath.endsWith("/")) {
-      // Does /trailing/index.html exist? If so, serve it
-      const indexFp: string = path.posix.join(filepath, "index.html")
-      if (fs.existsSync(path.posix.join(argv.output, indexFp))) {
-        req.url = filepath
-        // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-        void serve()
-        return
-      }
-
-      // Does /trailing.html exist? If so, redirect to /trailing
-      let base: string = filepath.slice(0, -1)
-      if (path.extname(base) === "") {
-        base += ".html"
-      }
-      if (fs.existsSync(path.posix.join(argv.output, base))) {
-        if (redirect(filepath.slice(0, -1))) return
-      }
-    } else {
-      // Does /regular.html exist? If so, serve it
-      let base: string = filepath
-      if (path.extname(base) === "") {
-        base += ".html"
-      }
-      if (fs.existsSync(path.posix.join(argv.output, base))) {
-        req.url = filepath
-        // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-        void serve()
-        return
-      }
-
-      // Does /regular/index.html exist? If so, redirect to /regular/
-      const indexFp: string = path.posix.join(filepath, "index.html")
-      if (fs.existsSync(path.posix.join(argv.output, indexFp))) {
-        if (redirect(`${filepath}/`)) return
-      }
+    const route = routeCleanUrl(filepath, argv.output)
+    if (route && "redirect" in route) {
+      const location = argv.baseDir + route.redirect
+      res.writeHead(302, { Location: location })
+      console.log(chalk.yellow("[302]") + chalk.grey(` ${argv.baseDir}${req.url} -> ${location}`))
+      res.end()
+      return
     }
-
+    if (route && "serve" in route) {
+      req.url = route.serve
+    }
     // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
     void serve()
   })
@@ -352,38 +385,16 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
   )
   console.log("Hint: exit with Ctrl+C")
 
-  watch(["**/*.ts", "**/*.tsx", "**/*.scss", "package.json"], {
-    ignoreInitial: true,
-    ignored: [
-      "**/test/**",
-      "**/tests/**",
-      "**/*.test.ts",
-      "**/*.test.tsx",
-      "**/*.spec.ts",
-      "**/*.spec.tsx",
-    ],
-  }).on("all", (_event, fp) => {
-    if (fp.endsWith(".scss")) {
-      cachedCriticalCSS = ""
-      console.log(chalk.yellow("SCSS change detected, invalidating critical CSS cache."))
-    }
-    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    void build(clientRefresh)
-  })
+  watchSourceChanges(() => build(clientRefresh))
 }
 
-/**
- * Cheerio load settings for parsing HTML.
- */
+/** Cheerio load settings for parsing HTML. */
 export const loadSettings = {
   xml: false,
   decodeEntities: false,
   _useHtmlParser2: true,
 }
-/**
- * Handles critical CSS injection into HTML files
- * Prevents emitting files until critical CSS is successfully generated
- */
+/** Inlines the critical CSS into each HTML file's `<head>`, generating it first if needed. */
 export async function injectCriticalCSSIntoHTMLFiles(
   htmlFiles: string[],
   outputDir: string,
@@ -398,18 +409,10 @@ export async function injectCriticalCSSIntoHTMLFiles(
     try {
       const htmlContent: string = await fsPromises.readFile(file, "utf-8")
       const querier = cheerioLoad(htmlContent, loadSettings)
-
-      // Remove existing critical CSS
       querier("style#critical-css").remove()
-
-      // Insert the new critical CSS at the end of the head
-      const styleTag = `<style id="critical-css">${cachedCriticalCSS}</style>`
-      querier("head").append(styleTag)
-
-      // Reorder the head elements if needed
-      const updatedQuerier: CheerioAPI = reorderHead(querier)
-
-      await fsPromises.writeFile(file, updatedQuerier.html(loadSettings))
+      querier("head").append(`<style id="critical-css">${cachedCriticalCSS}</style>`)
+      reorderHead(querier)
+      await fsPromises.writeFile(file, querier.html(loadSettings))
     } catch (err) {
       // A failed injection ships a page with no critical CSS (FOUC), so abort
       // the build rather than continuing.
@@ -418,138 +421,136 @@ export async function injectCriticalCSSIntoHTMLFiles(
   }
 }
 
-/**
- * Generates and caches critical CSS if not already cached
- * Throws an error if generation fails
- */
+const CRITICAL_CSS_MAX_ATTEMPTS = 5
+const CRITICAL_CSS_RETRY_DELAY_MS = 2000
+
+/** Extracts the CSS that test-page.html needs above the fold, using a headless browser. */
+async function generatePenthouseCss(outputDir: string): Promise<string> {
+  const { css } = await generate({
+    inline: false,
+    base: outputDir,
+    src: "test-page.html",
+    width: 1700,
+    height: 900,
+    css: [
+      path.join(outputDir, "index.css"),
+      path.join(outputDir, "static", "styles", "katex.min.css"),
+    ],
+    penthouse: {
+      timeout: 120000,
+      blockJSRequests: false,
+      waitForStatus: "networkidle0",
+      renderWaitTime: 2000,
+      puppeteer: {
+        getBrowser: launchCriticalCssBrowser,
+      },
+    },
+  })
+  return css
+}
+
+/** Replaces SCSS variables, written as `#{$var}` or bare `$var`, with their values. */
+function fillScssVariables(scss: string): string {
+  let css = scss
+  for (const [key, value] of Object.entries(generateScssRecord())) {
+    css = css.replaceAll(`#{$${key}}`, value)
+    // Match `$key` only as a whole token: not followed by an identifier
+    // continuation char, so replacing `$color` never touches `$color-light`.
+    const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+    css = css.replace(new RegExp(`\\$${escapedKey}(?![\\w-])`, "g"), value)
+  }
+  return css
+}
+
+/** Generates and caches critical CSS if not already cached, retrying on failure. */
 export async function maybeGenerateCriticalCSS(outputDir: string): Promise<void> {
   if (cachedCriticalCSS !== "") {
     return
   }
 
-  let attempts = 0
-  const maxAttempts = 5 // Maximum number of retry attempts
-  const retryDelayMs = 2000 // Delay between retries in milliseconds
-
-  while (cachedCriticalCSS === "" && attempts < maxAttempts) {
-    attempts++
-    if (attempts > 1) {
-      console.log(`Retrying critical CSS generation (attempt ${attempts}/${maxAttempts})...`)
-      await new Promise((resolve) => setTimeout(resolve, retryDelayMs))
+  for (let attempt = 1; attempt <= CRITICAL_CSS_MAX_ATTEMPTS; attempt++) {
+    if (attempt > 1) {
+      console.log(
+        `Retrying critical CSS generation (attempt ${attempt}/${CRITICAL_CSS_MAX_ATTEMPTS})...`,
+      )
+      await new Promise((resolve) => setTimeout(resolve, CRITICAL_CSS_RETRY_DELAY_MS))
     } else {
       console.log("Computing and caching critical CSS...")
     }
 
     try {
-      const { css } = await generate({
-        inline: false,
-        base: outputDir,
-        src: "test-page.html",
-        width: 1700,
-        height: 900,
-        css: [
-          path.join(outputDir, "index.css"),
-          path.join(outputDir, "static", "styles", "katex.min.css"),
-        ],
-        penthouse: {
-          timeout: 120000,
-          blockJSRequests: false,
-          waitForStatus: "networkidle0",
-          renderWaitTime: 2000,
-          puppeteer: {
-            getBrowser: launchCriticalCssBrowser,
-          },
-        },
-      })
-
-      // Append essential theme variables
+      const css = await generatePenthouseCss(outputDir)
       const manualCriticalCss = await fsPromises.readFile(
         path.resolve("quartz/styles/critical.scss"),
         "utf-8",
       )
-      let replacedCss = manualCriticalCss
-      const scssVars: Record<string, string> = generateScssRecord()
-      // Fill in the SCSS variables since they are not in the CSS
-      // Handle both SCSS interpolation syntax #{$var} and bare $var references
-      for (const [key, value] of Object.entries(scssVars)) {
-        replacedCss = replacedCss.replaceAll(`#{$${key}}`, value)
-        // Match `$key` only as a whole token: not followed by an identifier
-        // continuation char, so replacing `$color` never touches `$color-light`.
-        const escapedKey = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-        replacedCss = replacedCss.replace(new RegExp(`\\$${escapedKey}(?![\\w-])`, "g"), value)
-      }
-
-      cachedCriticalCSS = css + replacedCss
+      cachedCriticalCSS = css + fillScssVariables(manualCriticalCss)
       console.log("Cached critical CSS with manually-provided styles")
+      return
     } catch (error) {
-      console.error(`Error generating critical CSS (attempt ${attempts}/${maxAttempts}):`, error)
-      cachedCriticalCSS = "" // Ensure it's reset on failure
-      if (attempts >= maxAttempts) {
-        throw new Error(`Critical CSS generation failed after ${maxAttempts} attempts.`, {
-          cause: error,
-        })
+      console.error(
+        `Error generating critical CSS (attempt ${attempt}/${CRITICAL_CSS_MAX_ATTEMPTS}):`,
+        error,
+      )
+      if (attempt >= CRITICAL_CSS_MAX_ATTEMPTS) {
+        throw new Error(
+          `Critical CSS generation failed after ${CRITICAL_CSS_MAX_ATTEMPTS} attempts.`,
+          { cause: error },
+        )
       }
     }
   }
 }
 
 /**
- * Sorts <head> contents to optimize metadata and CSS loading
+ * Orders `<head>` children for fast first paint: metadata, then preloads and
+ * preconnects, the blocking theme scripts, favicons, critical CSS, the other
+ * links, and everything else. Throws if any element was gained or lost.
  */
 export function reorderHead(querier: CheerioAPI): CheerioAPI {
   const head = querier("head")
-  const originalChildren = new Set(head.children())
-
-  // Group <head> children by type
   const headChildren = head.children()
+  const originalChildren = new Set(headChildren)
+
   // These scripts should load first to avoid FOUC
   const scriptNamesToPutAtTop = ["detect-initial-state", "instant-scroll-restoration"]
-  /** Cheerio filter predicate: matches `<script>` elements whose id is in `scriptNamesToPutAtTop`. */
-  const isScriptToPutAtTop = (_i: number, el: CheerioElement): boolean =>
-    el.type === "script" && scriptNamesToPutAtTop.includes(el.attribs.id)
-  const scriptsToPutAtTop = headChildren.filter(isScriptToPutAtTop)
-
-  // Meta and title tags
+  const scriptsToPutAtTop = headChildren.filter(
+    (_i: number, el: CheerioElement): boolean =>
+      el.type === "script" && scriptNamesToPutAtTop.includes(el.attribs.id),
+  )
   const metaAndTitle = headChildren.filter(
     (_i: number, el: CheerioElement): boolean =>
       el.type === "tag" && (el.tagName === "meta" || el.tagName === "title"),
   )
-
-  const isCriticalCSS = (_i: number, el: CheerioElement): boolean =>
-    el.type === "style" && el.attribs.id === "critical-css"
-  const criticalCSS = headChildren.filter(isCriticalCSS)
+  const criticalCSS = headChildren.filter(
+    (_i: number, el: CheerioElement): boolean =>
+      el.type === "style" && el.attribs.id === "critical-css",
+  )
 
   // Links cause Firefox FOUC, so we need to move them before scripts
-  const isLink = (_i: number, el: CheerioElement): boolean =>
-    el.type === "tag" && el.tagName === "link"
-  const allLinks = headChildren.filter(isLink)
-
+  const allLinks = headChildren.filter(
+    (_i: number, el: CheerioElement): boolean => el.type === "tag" && el.tagName === "link",
+  )
   // Preloads and preconnects must come before sync scripts so the browser
   // starts downloading CSS/fonts and establishing connections while the
   // parser-blocking scripts execute.
   const isPreloadOrPreconnect = (_i: number, el: CheerioElement): boolean =>
     el.attribs.rel === "preload" || el.attribs.rel === "preconnect"
+  const isFavicon = (_i: number, el: CheerioElement): boolean =>
+    el.attribs.rel === "icon" || el.attribs.rel === "apple-touch-icon"
   const preloadAndPreconnect = allLinks.filter(isPreloadOrPreconnect)
-
-  // Check if an element is a favicon
-  const isFavicon = (_i: number, el: CheerioElement): boolean => {
-    if (el.type !== "tag" || el.tagName !== "link") return false
-    const rel = el.attribs.rel
-    return rel === "icon" || rel === "apple-touch-icon"
-  }
   const faviconLinks = allLinks.filter(isFavicon)
   const otherLinks = allLinks.filter((i, el) => !isFavicon(i, el) && !isPreloadOrPreconnect(i, el))
 
-  // Anything else (scripts, etc.)
   const elementsSoFar = new Set([
     ...scriptsToPutAtTop,
     ...metaAndTitle,
     ...criticalCSS,
     ...allLinks,
   ])
-  // Filter to elements that are not already in the set
-  const notAlreadySeen = (_i: number, el: CheerioElement): boolean => !elementsSoFar.has(el)
-  const otherElements = headChildren.filter(notAlreadySeen)
+  const otherElements = headChildren.filter(
+    (_i: number, el: CheerioElement): boolean => !elementsSoFar.has(el),
+  )
 
   head
     .empty()
@@ -561,13 +562,19 @@ export function reorderHead(querier: CheerioAPI): CheerioAPI {
     .append(otherLinks)
     .append(otherElements)
 
-  // Ensure we haven't gained any child elements
-  const finalChildren = new Set(head.children())
+  assertSameChildren(originalChildren, new Set(head.children()))
+  return querier
+}
+
+/** Throws if reordering gained or lost any `<head>` element. */
+function assertSameChildren(
+  originalChildren: ReadonlySet<unknown>,
+  finalChildren: ReadonlySet<unknown>,
+): void {
   if (!finalChildren.isSubsetOf(originalChildren)) {
     throw new Error("New elements were added to the head")
   }
 
-  // If we've lost any elements, throw an error
   if (!finalChildren.isSupersetOf(originalChildren)) {
     const lostElements = originalChildren.difference(finalChildren)
     const lostTags: string[] = Array.from(lostElements).map(
@@ -577,6 +584,4 @@ export function reorderHead(querier: CheerioAPI): CheerioAPI {
       `Head reordering changed number of elements: ${originalChildren.size} -> ${finalChildren.size}. Specifically, the elements ${lostTags.join(", ")} were lost.`,
     )
   }
-
-  return querier
 }

@@ -1,97 +1,32 @@
 /**
- * Limits how often a function can be called. Once called, subsequent calls within
- * the delay period will be ignored or queued for the next frame.
+ * Delays calling `func` until `wait` ms pass with no further calls; each call
+ * restarts the wait. Polls once per animation frame, so the call lands on a frame.
  *
  * Example:
- * const throttledScroll = throttle(() => console.log('Scrolled!'), 100)
- * // Will only log once every 100ms no matter how often called
- */
-export function throttle(func: () => void, delay: number) {
-  // Track the animation frame ID to cancel if needed
-  let frameId: number | null = null
-  // Track when we last ran the function
-  let lastRun = 0
-
-  return () => {
-    // If we're already waiting to run in next frame, skip
-    if (frameId) return
-
-    const now = performance.now()
-    const timeSinceLastRun = now - lastRun
-
-    // If enough time has passed, run immediately
-    if (timeSinceLastRun >= delay) {
-      func()
-      lastRun = now
-    } else {
-      // Otherwise, schedule to run in next animation frame
-      frameId = requestAnimationFrame(() => {
-        frameId = null
-        func()
-        lastRun = performance.now()
-      })
-    }
-  }
-}
-
-/**
- * Delays executing a function until after a period of no calls.
- * Useful for functions that shouldn't run until input has "settled".
- *
- * Example:
- * const debouncedSearch = debounce((e) => console.log('Searching...'), 500)
- * // Only runs after 500ms of no calls, cancelling previous pending calls
- *
- * @param func The function to debounce
- * @param wait Milliseconds to wait after last call before executing
- * @param immediate If true, execute on the first call instead of last
+ * const debouncedSearch = debounce(() => console.log("Searching..."), 500)
  */
 export function debounce<Args extends unknown[], R>(
   func: (...args: Args) => R,
   wait: number,
-  immediate = false,
 ): ((...args: Args) => void) & { cancel: () => void } {
-  // Track the animation frame ID to cancel pending executions
   let frameId: number | null = null
-  // Track the time of the last *invocation attempt*
   let lastCallTime = 0
 
-  /** Wrapped callable: schedules the trailing-edge call and may fire immediately on the leading edge. */
-  const debounced = function (this: unknown, ...args: Args) {
-    const now = performance.now()
-    const shouldCallImmediately = immediate && (lastCallTime === 0 || now - lastCallTime >= wait)
-
-    // Always update the time of the last invocation attempt
-    lastCallTime = now
-
-    // Cancel any previously scheduled trailing edge call
+  const debounced = (...args: Args) => {
+    lastCallTime = performance.now()
     if (frameId !== null) {
       cancelAnimationFrame(frameId)
-      frameId = null
     }
 
-    if (shouldCallImmediately) {
-      // Execute immediately
-      func.apply(this, args)
-    } else if (!immediate) {
-      // Schedule a trailing edge call only if immediate is false
-      frameId = requestAnimationFrame(
-        function checkTime(this: unknown) {
-          // Use the lastCallTime captured in the outer scope
-          const elapsed = performance.now() - lastCallTime
-          if (elapsed < wait) {
-            // Not enough time passed, check again next frame
-            frameId = requestAnimationFrame(checkTime.bind(this))
-          } else {
-            // Enough time passed, execute the function
-            frameId = null
-            func.apply(this, args)
-          }
-        }.bind(this),
-      )
+    const checkTime = () => {
+      if (performance.now() - lastCallTime < wait) {
+        frameId = requestAnimationFrame(checkTime)
+        return
+      }
+      frameId = null
+      func(...args)
     }
-    // If immediate is true and shouldCallImmediately is false, we do nothing.
-    // The function was called too recently, so we just wait for the next invocation attempt.
+    frameId = requestAnimationFrame(checkTime)
   }
 
   debounced.cancel = () => {
@@ -161,16 +96,12 @@ export const COPY_BUTTON_RESET_DELAY_MS = 2000
 /**
  * Reconstructs a code block's source text for copying.
  *
- * `rehype-pretty-code` renders each source line as a `display: grid` child
- * `[data-line]` span. Reading `innerText` over that layout yields a spurious
- * blank line between every row, so joining each `[data-line]`'s text with a
- * single newline is the reconstruction that preserves every source line —
- * including intentional blank lines that a blanket `\n\n`→`\n` collapse erases.
- * (The highlighter renders an empty source line as a lone-space row, so a blank
- * line copies back as a single space rather than nothing.)
+ * `rehype-pretty-code` renders each source line as a grid-row `[data-line]`
+ * span, and `innerText` over that layout adds a blank line between rows, so
+ * join each row's text with one newline instead. An empty source line renders
+ * as a lone-space row and so copies back as a single space.
  *
- * Falls back to the element's own text when no `[data-line]` rows are present
- * (a code block that did not pass through the syntax highlighter).
+ * Falls back to the element's own text when the block has no `[data-line]` rows.
  */
 export function getCodeBlockCopyText(codeBlock: HTMLElement): string {
   const lines = codeBlock.querySelectorAll("[data-line]")

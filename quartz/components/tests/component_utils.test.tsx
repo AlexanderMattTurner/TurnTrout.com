@@ -12,15 +12,17 @@ import { render } from "preact-render-to-string"
 import {
   applyInlineFormattingTransforms,
   elementToJsx,
-  processInlineCode,
-  processKatex,
-  processSmallCaps,
-  processTextWithArrows,
   renderInlineFormatting,
   renderTitleJsx,
   renderTitleNodes,
 } from "../component_utils"
 import { debounce } from "../scripts/component_script_utils"
+import {
+  processInlineCode,
+  processKatex,
+  processSmallCaps,
+  processTextWithArrows,
+} from "../TableOfContents"
 
 const createParent = (): Parent => ({ type: "element", tagName: "div", children: [] }) as Parent
 
@@ -315,31 +317,6 @@ describe("debounce", () => {
     debouncedFunc() // Schedules RAF3
     waitWithRAF(debounceMs) // RAF3 runs, executes func
     expect(func).toHaveBeenCalledTimes(1)
-  })
-
-  it("should call immediately if immediate is true", () => {
-    // Need to create a specific debounced function for this test
-    const immediateDebouncedFunc = debounce(func, debounceMs, true)
-
-    immediateDebouncedFunc()
-    expect(func).toHaveBeenCalledTimes(1) // Called immediately
-
-    // Further calls within wait period are ignored
-    immediateDebouncedFunc()
-    // Advance time slightly, still within wait period
-    waitWithRAF(debounceMs / 2)
-    expect(func).toHaveBeenCalledTimes(1)
-
-    // Call after wait period is allowed again
-    // Advance time past the wait period *since the first immediate call*
-    waitWithRAF(debounceMs)
-
-    immediateDebouncedFunc()
-    expect(func).toHaveBeenCalledTimes(2)
-
-    // Advance time again and check it wasn't called spuriously
-    waitWithRAF(debounceMs)
-    expect(func).toHaveBeenCalledTimes(2)
   })
 })
 

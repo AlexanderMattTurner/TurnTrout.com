@@ -4,26 +4,19 @@
  * supporting small caps and LaTeX rendering in headings.
  */
 
-import type { Element, Parent, Root, RootContent } from "hast"
+import type { Element, Parent, Root, RootContent, Text } from "hast"
 import type { JSX } from "preact"
 
 import { fromHtml } from "hast-util-from-html"
+import { renderToString } from "katex"
 // skipcq: JS-W1028
 import React from "react"
 
-import {
-  arrowsToWrap,
-  lowerArrowsBeforeShortRuns,
-} from "../plugins/transformers/formatting_improvement_html"
+import { arrowsToWrap, lowerArrowsBeforeShortRuns } from "../plugins/transformers/arrows"
+import { replaceSCInNode } from "../plugins/transformers/tagSmallcaps"
 import { type TocEntry } from "../plugins/vfile"
 import { createWinstonLogger, getLogLevel } from "../util/log"
-import {
-  formatTitle,
-  processInlineCode,
-  processKatex,
-  processSmallCaps,
-  processTextWithArrows,
-} from "./component_utils"
+import { formatTitle } from "./component_utils"
 import { CAN_TRIGGER_POPOVER_CLASS, MONOSPACE_ARROW_CLASS } from "./constants"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
@@ -173,6 +166,47 @@ const arrowRegex = new RegExp(`(?<arrow>${arrowsToWrap.join("|")})`)
 const latexRegex = /(?<latex>\$[^$]+\$)/u
 const inlineCodeRegex = /(?<code>`[^`]+`)/u
 const regexSource = [arrowRegex, latexRegex, inlineCodeRegex].map((r) => r.source).join("|")
+/** Appends `text` to `parent`, tagging its acronyms as small caps. */
+export function processSmallCaps(text: string, parent: Parent): void {
+  const textNode = { type: "text", value: text } as Text
+  parent.children.push(textNode)
+  replaceSCInNode(textNode, [parent])
+}
+
+/** Appends `text` to `parent` as inline code. */
+export function processInlineCode(text: string, parent: Parent): void {
+  const codeBlock = {
+    type: "element",
+    tagName: "code",
+    properties: { className: ["inline-code"] },
+    children: [{ type: "text", value: text }],
+  } as Element
+  parent.children.push(codeBlock)
+}
+
+/** Appends LaTeX to `parent` as a KaTeX-rendered span. */
+export function processKatex(latex: string, parent: Parent): void {
+  const html = renderToString(latex, { throwOnError: false })
+  const katexNode: Element = {
+    type: "element",
+    tagName: "span",
+    properties: { className: ["katex-toc"] },
+    children: [{ type: "raw", value: html }],
+  } as Element
+  parent.children.push(katexNode)
+}
+
+/** Appends an arrow to `parent`, wrapped in a monospace span. */
+export function processTextWithArrows(text: string, parent: Parent): void {
+  const arrowSpan: Element = {
+    type: "element",
+    tagName: "span",
+    properties: { className: [MONOSPACE_ARROW_CLASS] },
+    children: [{ type: "text", value: text }],
+  }
+  parent.children.push(arrowSpan)
+}
+
 /**
  * Processes small caps, LaTeX, arrows, and inline code in a TOC entry.
  *

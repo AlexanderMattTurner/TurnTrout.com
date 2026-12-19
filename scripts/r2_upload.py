@@ -8,7 +8,6 @@ Expected environment variables:
 """
 
 import argparse
-import os
 import re
 import shutil
 import subprocess
@@ -23,16 +22,36 @@ except ImportError:
 
 R2_BASE_URL: str = script_utils.CDN_BASE_URL
 R2_BUCKET_NAME: str = "turntrout"
-_HOME_DIR = Path(os.environ.get("HOME", os.path.expanduser("~")))
+_HOME_DIR = Path.home()
 R2_MEDIA_DIR: Path = _HOME_DIR / "Downloads" / "website-media-r2"
 
 
+# Content types for extensions rclone may not map correctly.
+_RED = "\033[91m"
+_RESET = "\033[0m"
+
+_CONTENT_TYPES = {".svg": "image/svg+xml", ".vtt": "text/vtt"}
+
+
 def get_r2_key(filepath: Path) -> str:
-    """Convert Path to string and remove everything up to and including
-    'quartz/'."""
-    key = re.sub(r".*quartz/", "", str(filepath))
-    # Remove leading '/' if present
-    return re.sub(r"^/", "", key)
+    """Drop everything up to and including 'quartz/', and any leading '/'."""
+    return re.sub(r".*quartz/", "", str(filepath)).removeprefix("/")
+
+
+def _is_missing_target_error(result: subprocess.CompletedProcess) -> bool:
+    """
+    Whether a failed ``rclone lsf`` means only that the target is absent.
+
+    Rclone uses exit code 3 for a missing directory/object, and the message is
+    stable across versions ("directory not found"); either signal is a clean
+    miss.
+    """
+    stderr_lower = result.stderr.lower()
+    return (
+        result.returncode == 3
+        or "not found" in stderr_lower
+        or "no such" in stderr_lower
+    )
 
 
 def check_exists_on_r2(upload_target: str, verbose: bool = False) -> bool:
@@ -65,35 +84,24 @@ def check_exists_on_r2(upload_target: str, verbose: bool = False) -> bool:
         check=False,
     )
 
-    key_basename = key.rsplit("/", 1)[-1]
     if result.returncode == 0:
         # Match the basename exactly so a prefix-listing whose entries share
         # our key's leading path doesn't spuriously count as a hit.
-        if key_basename in result.stdout.splitlines():
-            if verbose:
-                print(f"File found in R2: {upload_target}")
-            return True
-        if verbose:
-            print(f"No existing file found in R2: {upload_target}")
-        return False
+        found = key.rsplit("/", 1)[-1] in result.stdout.splitlines()
+    elif _is_missing_target_error(result):
+        found = False
+    else:
+        raise RuntimeError(
+            f"Failed to check existence of file in R2 "
+            f"(exit {result.returncode}): {result.stderr.strip()[:300]}"
+        )
 
-    # Distinguish "target absent" from a real subprocess failure. Rclone uses
-    # exit code 3 for a missing directory/object, and the message is stable
-    # across versions ("directory not found") — either signal is a clean miss.
-    stderr_lower = result.stderr.lower()
-    if (
-        result.returncode == 3
-        or "not found" in stderr_lower
-        or "no such" in stderr_lower
-    ):
-        if verbose:
+    if verbose:
+        if found:
+            print(f"File found in R2: {upload_target}")
+        else:
             print(f"No existing file found in R2: {upload_target}")
-        return False
-
-    raise RuntimeError(
-        f"Failed to check existence of file in R2 "
-        f"(exit {result.returncode}): {result.stderr.strip()[:300]}"
-    )
+    return found
 
 
 def update_markdown_references(
@@ -152,7 +160,6 @@ def upload_to_r2(
     Args:
         file_path (Path): The file to upload.
         verbose (bool): Whether to print verbose output.
-        references_dir (Path): Dir to search for files to update references.
         overwrite_existing (bool): Whether to overwrite existing files in R2.
 
     Returns:
@@ -185,11 +192,8 @@ def upload_to_r2(
         )
         return f"{R2_BASE_URL}/{r2_key}"
 
-    if file_exists and overwrite_existing:
-        # ANSI escape code for red text
-        red_start = "\033[91m"
-        red_end = "\033[0m"
-        print(f"{red_start}Overwriting existing file in R2: {r2_key}{red_end}")
+    if file_exists:
+        print(f"{_RED}Overwriting existing file in R2: {r2_key}{_RESET}")
 
         temp_file = Path(tempfile.gettempdir()) / file_path.name
         _download_from_r2(upload_target, temp_file)
@@ -199,18 +203,15 @@ def upload_to_r2(
         print(f"Uploading {file_path} to R2 with key: {r2_key}")
 
     rclone_args = ["rclone", "copyto", str(file_path), upload_target]
-    # Set content-type for files whose extension rclone may not map correctly.
-    suffix = file_path.suffix.lower()
-    if suffix == ".svg":
-        rclone_args.extend(["--metadata-set", "content-type=image/svg+xml"])
-    elif suffix == ".vtt":
-        rclone_args.extend(["--metadata-set", "content-type=text/vtt"])
+    content_type = _CONTENT_TYPES.get(file_path.suffix.lower())
+    if content_type:
+        rclone_args.extend(["--metadata-set", f"content-type={content_type}"])
     try:
         subprocess.run(rclone_args, check=True)
     except subprocess.CalledProcessError as e:
         raise RuntimeError(f"Failed to upload file to R2: {e}") from e
 
-    return f"{R2_BASE_URL}/{r2_key}"  # The r2 address
+    return f"{R2_BASE_URL}/{r2_key}"
 
 
 def move_uploaded_file(

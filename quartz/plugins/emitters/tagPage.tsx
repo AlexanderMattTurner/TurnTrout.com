@@ -1,131 +1,95 @@
-import type { FullPageLayout, QuartzComponentProps } from "../../components/types"
+import type { FullPageLayout } from "../../components/types"
 import type { QuartzEmitterPlugin } from "../types"
 
 import { defaultListPageLayout, sharedPageComponents } from "../../../config/quartz/quartz.layout"
 import { TagContent } from "../../components"
 import { uiStrings } from "../../components/constants"
-import PageShellConstructor from "../../components/PageShell"
-import { pageResources, renderPage } from "../../components/renderPage"
 import DepGraph from "../../depgraph"
-import {
-  type FilePath,
-  type FullSlug,
-  getAllSegmentPrefixes,
-  joinSegments,
-  pathToRoot,
-} from "../../util/path"
-import { defaultProcessedContent, type ProcessedContent } from "../vfile"
-import { write } from "./helpers"
+import { type FilePath, type FullSlug, getAllSegmentPrefixes, joinSegments } from "../../util/path"
+import { defaultProcessedContent, type ProcessedContent, type QuartzPluginData } from "../vfile"
+import { layoutComponents, writePage } from "./writePage"
 
-/**
- * TagPage plugin for Quartz
- * Generates pages for each tag and a tag index page
- */
+const TAG_INDEX = "index"
+
+/** Every tag and tag prefix (`a/b` yields `a` and `a/b`) used by a page. */
+function tagsOf(data: QuartzPluginData): string[] {
+  return (data.frontmatter?.tags ?? []).flatMap(getAllSegmentPrefixes)
+}
+
+/** The placeholder page for a tag that has no user-written `tags/<tag>.md`. */
+function defaultTagPage(tag: string): ProcessedContent {
+  const title =
+    tag === TAG_INDEX
+      ? uiStrings.pages.tagContent.tagIndex
+      : `${uiStrings.pages.tagContent.tag}: ${tag}`
+  return defaultProcessedContent({
+    slug: joinSegments("tags", tag) as FullSlug,
+    frontmatter: { title, tags: [] },
+    description: "",
+    text: "",
+  })
+}
+
+/** Maps each tag to its page: the user-written `tags/<tag>` page if one exists, else a default. */
+function tagPages(
+  tags: ReadonlySet<string>,
+  content: readonly ProcessedContent[],
+): Map<string, ProcessedContent> {
+  const pages = new Map([...tags].map((tag) => [tag, defaultTagPage(tag)]))
+  for (const page of content) {
+    const slug = page[1].data.slug ?? ""
+    if (!slug.startsWith("tags/")) continue
+    const tag = slug.slice("tags/".length)
+    if (tags.has(tag)) pages.set(tag, page)
+  }
+  return pages
+}
+
+/** Emits a page for each tag, plus the tag index page. */
 export const TagPage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOpts) => {
-  // Merge user options with default options
-  const opts: FullPageLayout = {
+  const layout: FullPageLayout = {
     ...defaultListPageLayout,
     ...sharedPageComponents,
     pageBody: TagContent(),
     ...userOpts,
   }
 
-  const { head: Head, beforeBody, pageBody, left, right } = opts
-  const PageShell = PageShellConstructor()
-
   return {
     name: "TagPage",
     getQuartzComponents() {
-      return [Head, PageShell, ...beforeBody, pageBody, ...left, ...right]
+      return layoutComponents(layout)
     },
     getDependencyGraph(ctx, content) {
       const graph = new DepGraph<FilePath>()
-
-      // Build dependency graph for tag pages
       for (const [, file] of content) {
-        const sourcePath = file.data.filePath || ("" as FilePath)
-        const tags = (file.data.frontmatter?.tags ?? []).flatMap(getAllSegmentPrefixes)
-        // If the file has at least one tag, it is used in the tag index page
-        if (tags.length > 0) {
-          tags.push("index")
-        }
+        const tags = tagsOf(file.data)
+        // Any tagged page appears on the tag index page.
+        if (tags.length > 0) tags.push(TAG_INDEX)
 
         for (const tag of tags) {
           graph.addEdge(
-            sourcePath,
+            file.data.filePath || ("" as FilePath),
             joinSegments(ctx.argv.output, "tags", `${tag}.html`) as FilePath,
           )
         }
       }
-
       return graph
     },
     async emit(ctx, content, resources): Promise<FilePath[]> {
+      const allFiles = content.map(([, file]) => file.data)
+      const tags = new Set([...allFiles.flatMap(tagsOf), TAG_INDEX])
+
       const fps: FilePath[] = []
-      const allFiles = content.map((c) => c[1].data)
-      const cfg = ctx.cfg.configuration
-
-      // Collect all unique tags
-      const tags: Set<string> = new Set(
-        allFiles.flatMap((data) => data.frontmatter?.tags ?? []).flatMap(getAllSegmentPrefixes),
-      )
-
-      // Add base tag for index page
-      tags.add("index")
-
-      // Create tag descriptions
-      const tagDescriptions: Record<string, ProcessedContent> = Object.fromEntries(
-        [...tags].map((tag) => {
-          const title =
-            tag === "index"
-              ? uiStrings.pages.tagContent.tagIndex
-              : `${uiStrings.pages.tagContent.tag}: ${tag}`
-          return [
-            tag,
-            defaultProcessedContent({
-              slug: joinSegments("tags", tag) as FullSlug,
-              frontmatter: { title, tags: [] },
-              description: "",
-              text: "",
-            }),
-          ]
-        }),
-      )
-
-      // Override tag descriptions with user-defined content
-      for (const [tree, file] of content) {
-        const slug = file.data.slug || ("" as FullSlug)
-        if (slug.startsWith("tags/")) {
-          const tag = slug.slice("tags/".length)
-          if (tags.has(tag)) {
-            tagDescriptions[tag] = [tree, file]
-          }
-        }
-      }
-
-      // Generate pages for each tag
-      for (const tag of tags) {
-        const slug = joinSegments("tags", tag) as FullSlug
-        const externalResources = pageResources(pathToRoot(slug), resources)
-        const [tree, file] = tagDescriptions[tag]
-        const componentData: QuartzComponentProps = {
+      for (const [tag, [tree, file]] of tagPages(tags, content)) {
+        const fp = await writePage({
           ctx,
-          fileData: file.data,
-          externalResources,
-          cfg,
-          children: [],
+          layout,
+          resources,
+          slug: joinSegments("tags", tag) as FullSlug,
           tree,
+          fileData: file.data,
           allFiles,
-        }
-
-        const content = renderPage(cfg, slug, componentData, opts, externalResources)
-        const fp = await write({
-          ctx,
-          content,
-          slug: file.data.slug || ("" as FullSlug),
-          ext: ".html",
         })
-
         fps.push(fp)
       }
       return fps
