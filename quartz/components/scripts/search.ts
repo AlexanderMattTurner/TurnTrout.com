@@ -1010,39 +1010,23 @@ function rescrollCardPreviews(): void {
 }
 
 /**
- * Builds the result card for one search hit. `content` is already-escaped
- * snippet HTML with match spans; the title is plain text highlighted here.
+ * The title span for a result card, with the current search terms highlighted
+ * through DOM text nodes so the title is never parsed as HTML.
  */
 /* istanbul ignore next */
-const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) => {
-  const itemTile = document.createElement("a")
-  itemTile.classList.add("result-card")
-  itemTile.id = slug
-  itemTile.setAttribute("role", "option")
-  itemTile.href = resolveSlug(slug, currentSlug).toString()
-
-  // Highlight the title through DOM text nodes so its text is never parsed as HTML.
+function highlightedTitle(title: string): HTMLSpanElement {
   const titleSpan = document.createElement("span")
   titleSpan.className = "h4"
   titleSpan.textContent = title
   for (const term of tokenizeTerm(currentSearchTerm)) {
     matchTextNodes(titleSpan, term)
   }
-  itemTile.appendChild(titleSpan)
-  itemTile.appendChild(document.createElement("br"))
+  return titleSpan
+}
 
-  if (!enablePreview) {
-    const contentPreview = document.createElement("p")
-    contentPreview.innerHTML = replaceEmojiConvertArrows(content)
-    itemTile.appendChild(contentPreview)
-  }
-
-  // CSS hides .card-preview above the tablet breakpoint; handleResizeForCardPreviews
-  // adds previews to cards rendered at desktop width once the viewport narrows.
-  if (enablePreview && window.innerWidth <= tabletBreakpoint) {
-    addCardPreview(itemTile, slug)
-  }
-
+/** Wires a result card's hover, focus, and click handling. */
+/* istanbul ignore next */
+function addCardListeners(itemTile: HTMLAnchorElement): void {
   itemTile.addEventListener("mouseenter", (ev) => {
     if (performance.now() < ignoreMouseUntil) return
     if (!ev.currentTarget) return
@@ -1063,7 +1047,35 @@ const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) =>
     e.preventDefault()
     navigateWithSearchTerm(itemTile.href, currentSearchTerm)
   })
+}
 
+/**
+ * Builds the result card for one search hit. `content` is already-escaped
+ * snippet HTML with match spans; the title is plain text highlighted here.
+ */
+/* istanbul ignore next */
+const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) => {
+  const itemTile = document.createElement("a")
+  itemTile.classList.add("result-card")
+  itemTile.id = slug
+  itemTile.setAttribute("role", "option")
+  itemTile.href = resolveSlug(slug, currentSlug).toString()
+  itemTile.appendChild(highlightedTitle(title))
+  itemTile.appendChild(document.createElement("br"))
+
+  if (!enablePreview) {
+    const contentPreview = document.createElement("p")
+    contentPreview.innerHTML = replaceEmojiConvertArrows(content)
+    itemTile.appendChild(contentPreview)
+  }
+
+  // CSS hides .card-preview above the tablet breakpoint; handleResizeForCardPreviews
+  // adds previews to cards rendered at desktop width once the viewport narrows.
+  if (enablePreview && window.innerWidth <= tabletBreakpoint) {
+    addCardPreview(itemTile, slug)
+  }
+
+  addCardListeners(itemTile)
   return itemTile
 }
 

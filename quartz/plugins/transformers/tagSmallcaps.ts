@@ -327,6 +327,16 @@ export function shouldIgnoreNumericAbbreviation(matchText: string): boolean {
   return /^\d/.test(lowerCaseValue) && ignoreList.some((item) => lowerCaseValue.includes(item))
 }
 
+/** A replacement that small-caps `text`, followed by `after` unchanged. */
+function smallcapped(text: string, capitalize: boolean, after = ""): ReplaceFnResult {
+  return {
+    before: "",
+    replacedMatch: processMatchedText(text, capitalize),
+    after,
+    originalText: text,
+  }
+}
+
 /**
  * The replacement for one match of `combinedRegex`, read from its named groups.
  * Those groups carry the exact boundaries the combined match found.
@@ -342,23 +352,10 @@ function smallcapsReplacement(
 
   const groups = match.groups ?? /* istanbul ignore next */ {}
   if (groups.phrase !== undefined) {
-    const { phrase } = groups
-    return {
-      before: "",
-      replacedMatch: processMatchedText(phrase, shouldCapitalize()),
-      after: "",
-      originalText: phrase,
-    }
+    return smallcapped(groups.phrase, shouldCapitalize())
   }
-
   if (groups.acronym !== undefined) {
-    const { acronym, suffix } = groups
-    return {
-      before: "",
-      replacedMatch: processMatchedText(acronym, shouldCapitalize()),
-      after: suffix || "",
-      originalText: acronym,
-    }
+    return smallcapped(groups.acronym, shouldCapitalize(), groups.suffix || "")
   }
 
   if (groups.number !== undefined) {

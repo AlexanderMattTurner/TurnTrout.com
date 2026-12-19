@@ -93,16 +93,51 @@ function resolveActiveSection(
   return getActiveSectionByScroll(sections) || sections[0].id
 }
 
+/** The article's h1 and h2 headings that the TOC links to, in document order. */
+function linkedSections(navLinks: readonly HTMLAnchorElement[]): Element[] {
+  const navLinkSlugs = new Set(navLinks.map(slugOf))
+  return Array.from(
+    document.querySelectorAll("#center-content article h1, #center-content article h2"),
+  ).filter((section) => section.id && navLinkSlugs.has(section.id))
+}
+
+/**
+ * Scrolls the sidebar to keep the active TOC link in view, unless the reader
+ * scrolled the sidebar by hand within the grace period.
+ */
+function followActiveLink(
+  sidebar: HTMLElement,
+  navLinks: readonly HTMLAnchorElement[],
+  activeSlug: string,
+  behavior: ScrollBehavior,
+  lastManualSidebarScroll: () => number,
+): void {
+  if (performance.now() - lastManualSidebarScroll() < TOC_MANUAL_SCROLL_GRACE_MS) return
+  const activeIndex = navLinks.findIndex((link) => slugOf(link) === activeSlug)
+  if (activeIndex === -1) return
+  scrollActiveTocLinkIntoView(sidebar, navLinks, activeIndex, behavior)
+}
+
+/** Adds intersecting sections to `visibleSections` and removes the rest. */
+function recordVisibility(
+  entries: readonly IntersectionObserverEntry[],
+  visibleSections: Set<string>,
+): void {
+  entries.forEach((entry) => {
+    if (entry.isIntersecting) {
+      visibleSections.add(entry.target.id)
+    } else {
+      visibleSections.delete(entry.target.id)
+    }
+  })
+}
+
 /** Highlights the TOC link for the section in view and keeps it scrolled into the sidebar. */
 function setupTocActiveHighlighting(signal: AbortSignal): void {
   window.tocObserver?.disconnect()
 
   const navLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>("#toc-content a"))
-  const navLinkSlugs = new Set(navLinks.map(slugOf))
-  const sections = Array.from(
-    document.querySelectorAll("#center-content article h1, #center-content article h2"),
-  ).filter((section) => section.id && navLinkSlugs.has(section.id))
-
+  const sections = linkedSections(navLinks)
   if (sections.length === 0 || navLinks.length === 0) return
 
   const sidebar = document.getElementById("right-sidebar")
@@ -120,27 +155,18 @@ function setupTocActiveHighlighting(signal: AbortSignal): void {
       link.classList.toggle("active", Boolean(currentSection && slugOf(link) === currentSection))
     })
 
-    // Follow the active link with the sidebar. Instant only on the first update
-    // after a nav (nothing on screen to snap from); a smooth glide thereafter.
+    // Instant only on the first update after a nav (nothing on screen to snap
+    // from); a smooth glide thereafter.
     const behavior: ScrollBehavior = isInitialUpdate ? "instant" : "auto"
     isInitialUpdate = false
     if (sidebar === null) return
-    if (performance.now() - lastManualSidebarScroll() < TOC_MANUAL_SCROLL_GRACE_MS) return
-    const activeIndex = navLinks.findIndex((link) => slugOf(link) === currentSection)
-    if (activeIndex === -1) return
-    scrollActiveTocLinkIntoView(sidebar, navLinks, activeIndex, behavior)
+    followActiveLink(sidebar, navLinks, currentSection, behavior, lastManualSidebarScroll)
   }
 
   const visibleSections = new Set<string>()
   const observer = new IntersectionObserver(
     (entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          visibleSections.add(entry.target.id)
-        } else {
-          visibleSections.delete(entry.target.id)
-        }
-      })
+      recordVisibility(entries, visibleSections)
       updateActiveLink(resolveActiveSection(sections, visibleSections))
     },
     { rootMargin: TOC_DETECTION_ROOT_MARGIN, threshold: 0 },

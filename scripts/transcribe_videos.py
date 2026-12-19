@@ -375,8 +375,8 @@ def _videos_to_transcribe(args: argparse.Namespace) -> list[Path]:
     return list(args.videos)
 
 
-def main() -> None:
-    """Transcribe every eligible ``.mp4`` in the asset directory."""
+def _build_parser() -> argparse.ArgumentParser:
+    """The command-line parser for :func:`main`."""
     parser = argparse.ArgumentParser(
         description="Transcribe videos with real audio via Scriberr."
     )
@@ -407,6 +407,21 @@ def main() -> None:
         default=[],
         help="List of filenames to ignore during transcription",
     )
+    return parser
+
+
+def _skip_message(video: Path, ignore_files: list[str]) -> str | None:
+    """Why ``video`` is left untranscribed, or ``None`` to transcribe it."""
+    if video.name in ignore_files:
+        return f"Ignoring file: {video}"
+    if video.name.startswith("."):
+        return f"Skipping hidden file: {video}"
+    return None
+
+
+def main() -> None:
+    """Transcribe every eligible ``.mp4`` in the asset directory."""
+    parser = _build_parser()
     args = parser.parse_args()
 
     base_url, api_key = _config()
@@ -422,11 +437,9 @@ def main() -> None:
         parser.error("Provide --videos or --asset-directory.")
 
     for video in _videos_to_transcribe(args):
-        if video.name in args.ignore_files:
-            print(f"Ignoring file: {video}")
-            continue
-        if video.name.startswith("."):
-            print(f"Skipping hidden file: {video}")
+        skip_message = _skip_message(video, args.ignore_files)
+        if skip_message:
+            print(skip_message)
             continue
         transcribe_video_asset(video, args.references_dir)
 

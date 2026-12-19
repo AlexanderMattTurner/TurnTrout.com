@@ -14,6 +14,7 @@ import DepGraph from "../../depgraph"
 import { type Argv } from "../../util/ctx"
 import { type FilePath, type FullSlug, isRelativeURL, joinSegments } from "../../util/path"
 import { type QuartzEmitterPlugin } from "../types"
+import { type ProcessedContent } from "../vfile"
 import { layoutComponents, writePage } from "./writePage"
 
 const SRC_TAGS: ReadonlySet<string> = new Set([
@@ -75,6 +76,39 @@ function isHomePage(file: VFile): boolean {
   return [getSlug(file), ...aliases].includes("index" as FullSlug)
 }
 
+/**
+ * Makes each page's HTML output depend on its Markdown source, and the source
+ * depend on every local file the page references.
+ */
+function buildDependencyGraph(
+  argv: Argv,
+  content: readonly ProcessedContent[],
+): DepGraph<FilePath> {
+  const graph = new DepGraph<FilePath>()
+  for (const [tree, file] of content) {
+    // istanbul ignore next
+    if (!file.data.filePath) continue
+    const sourcePath = file.data.filePath
+    graph.addEdge(sourcePath, joinSegments(argv.output, `${getSlug(file)}.html`) as FilePath)
+
+    parseDependencies(argv, tree as Root, file).forEach((dep) => {
+      graph.addEdge(dep as FilePath, sourcePath)
+    })
+  }
+  return graph
+}
+
+// istanbul ignore next
+/** Warns when no page is served at the site root; skipped during fast rebuilds. */
+function warnIfNoHomePage(argv: Argv, content: readonly ProcessedContent[]): void {
+  if (argv.fastRebuild || content.some(([, file]) => isHomePage(file))) return
+  console.log(
+    chalk.yellow(
+      `\nWarning: you seem to be missing an \`index.md\` home page file at the root of your \`${argv.directory}\` folder. This may cause errors when deploying.`,
+    ),
+  )
+}
+
 /** Emits one HTML page per Markdown file, at its permalink if it has one. */
 export const ContentPage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOpts) => {
   const layout: FullPageLayout = {
@@ -92,23 +126,7 @@ export const ContentPage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOp
       return layoutComponents(layout)
     },
 
-    getDependencyGraph(ctx, content) {
-      const graph = new DepGraph<FilePath>()
-
-      for (const [tree, file] of content) {
-        // istanbul ignore next
-        if (!file.data.filePath) continue
-        const sourcePath = file.data.filePath
-        const slug = getSlug(file)
-        graph.addEdge(sourcePath, joinSegments(ctx.argv.output, `${slug}.html`) as FilePath)
-
-        parseDependencies(ctx.argv, tree as Root, file).forEach((dep) => {
-          graph.addEdge(dep as FilePath, sourcePath)
-        })
-      }
-
-      return graph
-    },
+    getDependencyGraph: (ctx, content) => buildDependencyGraph(ctx.argv, content),
 
     async emit(ctx, content, resources): Promise<FilePath[]> {
       const fps: FilePath[] = []
@@ -127,15 +145,7 @@ export const ContentPage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOp
         fps.push(fp)
       }
 
-      // istanbul ignore next
-      if (!ctx.argv.fastRebuild && !content.some(([, file]) => isHomePage(file))) {
-        console.log(
-          chalk.yellow(
-            `\nWarning: you seem to be missing an \`index.md\` home page file at the root of your \`${ctx.argv.directory}\` folder. This may cause errors when deploying.`,
-          ),
-        )
-      }
-
+      warnIfNoHomePage(ctx.argv, content)
       return fps
     },
   }

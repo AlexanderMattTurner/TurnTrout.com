@@ -222,64 +222,70 @@ function sanitizeChildren(
   return children.flatMap((child) => sanitizeNode(child, highlightId))
 }
 
+/** The citing link, rewritten as a highlight span around its sanitized contents. */
+function highlightSpan(node: Element, highlightId: string): Element {
+  return {
+    type: "element",
+    tagName: "span",
+    properties: { className: [BACKLINK_HIGHLIGHT_CLASS] },
+    children: sanitizeChildren(node.children, highlightId),
+  }
+}
+
 /**
- * Rewrites one node of a cloned block into an excerpt-safe inline fragment that
- * reuses the pipeline's rendered output as the single source of truth: twemoji
- * images, KaTeX, and small-caps are preserved verbatim (never re-rendered).
- * Favicons, media, footnote refs, and footnote back-arrows are dropped, the
- * citing link becomes a highlight span, non-citing links are unwrapped, and
- * every `id` is removed so the excerpt can't collide with page anchors.
- * Interactive form controls never survive: a task-list checkbox becomes an inert
- * ballot-glyph marker, its `<label>` is unwrapped to plain inline text, and any
- * other `<input>`/`<button>`/`<select>`/`<textarea>` is dropped—the fragment
- * ends up inside a backlink `<a>`, which may not contain interactive descendants.
+ * A nowrap span glues an inline atom to its neighbors. Excerpts drop favicons,
+ * so a span that held one has nothing left to glue and unwraps to its text; a
+ * span around an emoji or sprite keeps its wrapper.
+ */
+function sanitizeNowrapSpan(node: Element, highlightId: string): ElementContent[] {
+  const children = sanitizeChildren(node.children, highlightId)
+  if (!children.some((child) => child.type === "element" && isInlineAtom(child))) return children
+  return [cloneWithoutId(node, children)]
+}
+
+/** True for form controls and their labels. */
+function isFormControl(node: Element): boolean {
+  return (
+    node.tagName === "input" || node.tagName === "label" || INTERACTIVE_DROP_TAGS.has(node.tagName)
+  )
+}
+
+/**
+ * Interactive/labelable controls can't live inside the backlink `<a>`. A task
+ * list checkbox becomes an inert marker, its `<label>` unwraps to plain text,
+ * and every other form control is dropped.
+ */
+function sanitizeFormControl(node: Element, highlightId: string): ElementContent[] {
+  if (isTaskListCheckbox(node)) return [checkboxMarker(node)]
+  if (node.tagName === "label") return sanitizeChildren(node.children, highlightId)
+  return []
+}
+
+/**
+ * Rewrites one node of a cloned block into an excerpt-safe inline fragment:
+ * the citing link becomes a highlight span, other links unwrap, favicons,
+ * media, footnote marks, and form controls drop, and every `id` is removed so
+ * the excerpt can't collide with page anchors. Rendered inline atoms (twemoji,
+ * KaTeX, small-caps) are kept verbatim rather than re-rendered.
  */
 function sanitizeNode(node: ElementContent, highlightId: string): ElementContent[] {
   if (node.type === "text") return [{ type: "text", value: node.value }]
   if (node.type !== "element") return []
 
   if (node.tagName === "a" && node.properties?.id === highlightId) {
-    return [
-      {
-        type: "element",
-        tagName: "span",
-        properties: { className: [BACKLINK_HIGHLIGHT_CLASS] },
-        children: sanitizeChildren(node.children, highlightId),
-      },
-    ]
+    return [highlightSpan(node, highlightId)]
   }
 
   // Footnote back-reference arrow (↩): links out of a footnote body, useless
   // in an excerpt. Matched by class so the check is robust to hast's
   // camel-cased `data-*` property names.
   if (node.tagName === "a" && hasClass(node, "data-footnote-backref")) return []
-
   if (hasClass(node, FAVICON_CLASS)) return []
+  if (hasClass(node, NOWRAP_SPAN_CLASS)) return sanitizeNowrapSpan(node, highlightId)
 
-  // A nowrap span glues an inline atom to its neighbors. Excerpts drop
-  // favicons, so a span that held one has nothing left to glue and unwraps to
-  // its text; a span around an emoji or sprite keeps its wrapper.
-  if (hasClass(node, NOWRAP_SPAN_CLASS)) {
-    const children = sanitizeChildren(node.children, highlightId)
-    if (!children.some((child) => child.type === "element" && isInlineAtom(child))) return children
-    return [cloneWithoutId(node, children)]
-  }
-
-  // Preserve the pipeline's rendered inline atoms verbatim rather than
-  // reconstructing them downstream.
   if (isInlineAtom(node)) return [stripIdsDeep(node)]
-
-  if (isFootnoteRef(node)) return []
-  if (DROP_TAGS.has(node.tagName)) return []
-
-  // Interactive/labelable controls can't live inside the backlink <a>. Keep a
-  // task list's meaning via an inert marker, unwrap its <label> to plain text,
-  // and drop every other form control.
-  if (isTaskListCheckbox(node)) return [checkboxMarker(node)]
-  if (node.tagName === "input") return []
-  if (node.tagName === "label") return sanitizeChildren(node.children, highlightId)
-  if (INTERACTIVE_DROP_TAGS.has(node.tagName)) return []
-
+  if (isFootnoteRef(node) || DROP_TAGS.has(node.tagName)) return []
+  if (isFormControl(node)) return sanitizeFormControl(node, highlightId)
   if (node.tagName === "a") return sanitizeChildren(node.children, highlightId)
 
   return [cloneWithoutId(node, sanitizeChildren(node.children, highlightId))]

@@ -154,6 +154,44 @@ function renderOutput(
   return isEmpty ? "" : result
 }
 
+/** Clicking a mode button makes it the only active one, then calls `onSelect` with its mode. */
+function bindModeButtons(
+  modeButtons: NodeListOf<HTMLButtonElement>,
+  onSelect: (mode: TransformMode) => void,
+  signal: AbortSignal,
+): void {
+  for (const btn of modeButtons) {
+    btn.addEventListener(
+      "click",
+      () => {
+        for (const b of modeButtons) b.classList.toggle("active", b === btn)
+        onSelect((btn.dataset.mode ?? "plaintext") as TransformMode)
+      },
+      { signal },
+    )
+  }
+}
+
+/** Changing an option saves a `<select>`'s value, then calls `onChange`. */
+function bindOptionInputs(
+  optionInputs: NodeListOf<HTMLInputElement | HTMLSelectElement>,
+  onChange: () => void,
+  signal: AbortSignal,
+): void {
+  for (const opt of optionInputs) {
+    opt.addEventListener(
+      "change",
+      () => {
+        if (opt instanceof HTMLSelectElement) {
+          localStorage.setItem(STORAGE_KEY_OPT_PREFIX + opt.id, opt.value)
+        }
+        onChange()
+      },
+      { signal },
+    )
+  }
+}
+
 let abortController: AbortController | null = null
 
 document.addEventListener("nav", () => {
@@ -195,31 +233,15 @@ document.addEventListener("nav", () => {
   queueMicrotask(runTransform)
 
   input.addEventListener("input", debounce(runTransform, TRANSFORM_DEBOUNCE_MS), { signal })
-
-  for (const btn of modeButtons) {
-    btn.addEventListener(
-      "click",
-      () => {
-        for (const b of modeButtons) b.classList.toggle("active", b === btn)
-        currentMode = (btn.dataset.mode ?? "plaintext") as TransformMode
-        runTransform()
-      },
-      { signal },
-    )
-  }
-
-  for (const opt of optionInputs) {
-    opt.addEventListener(
-      "change",
-      () => {
-        if (opt instanceof HTMLSelectElement) {
-          localStorage.setItem(STORAGE_KEY_OPT_PREFIX + opt.id, opt.value)
-        }
-        runTransform()
-      },
-      { signal },
-    )
-  }
+  bindModeButtons(
+    modeButtons,
+    (mode) => {
+      currentMode = mode
+      runTransform()
+    },
+    signal,
+  )
+  bindOptionInputs(optionInputs, runTransform, signal)
 
   const copyBtn = document.getElementById("punctilio-copy-btn") as HTMLButtonElement | null
   if (copyBtn) {

@@ -7,6 +7,7 @@ import { uiStrings } from "../../components/constants"
 import { getDate } from "../../components/Date"
 import DepGraph from "../../depgraph"
 import { type GlobalConfiguration } from "../../util/config"
+import { type BuildCtx } from "../../util/ctx"
 import { escapeHTML } from "../../util/escape"
 import {
   type FilePath,
@@ -149,6 +150,37 @@ function toClientIndex(index: BuildContentIndex): Record<string, ContentDetails>
   )
 }
 
+/** Output paths this emitter writes, relative to the output directory. */
+function outputPaths(opts: ContentIndexOptions): string[] {
+  const outputs = ["static/contentIndex.json"]
+  if (opts.enableSiteMap) outputs.push("sitemap.xml")
+  if (opts.enableRSS) outputs.push("rss.xml")
+  return outputs
+}
+
+/** Makes every output depend on every input file, since each output lists all pages. */
+function buildDependencyGraph(
+  ctx: BuildCtx,
+  content: readonly ProcessedContent[],
+  opts: ContentIndexOptions,
+): DepGraph<FilePath> {
+  const graph = new DepGraph<FilePath>()
+  const outputs = outputPaths(opts)
+  for (const [, file] of content) {
+    for (const output of outputs) {
+      graph.addEdge(
+        file.data.filePath as FilePath,
+        joinSegments(ctx.argv.output, output) as FilePath,
+      )
+    }
+  }
+  return graph
+}
+
+/** Writes `content` to `<output>/<slug>.xml`. */
+const writeXml = (ctx: BuildCtx, slug: string, content: string): Promise<FilePath> =>
+  write({ ctx, content, slug: slug as FullSlug, ext: ".xml" })
+
 /**
  * Emits `static/contentIndex.json` (title, links, tags, and text of every page,
  * for search and popovers), plus an optional sitemap and RSS feed.
@@ -157,47 +189,17 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<ContentIndexOptions>> = (
   const opts: ContentIndexOptions = { ...defaultOptions, ...userOpts }
   return {
     name: "ContentIndex",
-    getDependencyGraph(ctx, content) {
-      const graph = new DepGraph<FilePath>()
-      const outputs = ["static/contentIndex.json"]
-      if (opts.enableSiteMap) outputs.push("sitemap.xml")
-      if (opts.enableRSS) outputs.push("rss.xml")
-
-      for (const [, file] of content) {
-        for (const output of outputs) {
-          graph.addEdge(
-            file.data.filePath as FilePath,
-            joinSegments(ctx.argv.output, output) as FilePath,
-          )
-        }
-      }
-      return graph
-    },
+    getDependencyGraph: (ctx, content) => buildDependencyGraph(ctx, content, opts),
     async emit(ctx, content) {
       const cfg = ctx.cfg.configuration
       const index = buildContentIndex(cfg, content, opts)
       const emitted: FilePath[] = []
 
       if (opts.enableSiteMap) {
-        emitted.push(
-          await write({
-            ctx,
-            content: generateSiteMap(cfg, index),
-            slug: "sitemap" as FullSlug,
-            ext: ".xml",
-          }),
-        )
+        emitted.push(await writeXml(ctx, "sitemap", generateSiteMap(cfg, index)))
       }
-
       if (opts.enableRSS) {
-        emitted.push(
-          await write({
-            ctx,
-            content: generateRSSFeed(cfg, index, opts.rssLimit),
-            slug: "rss" as FullSlug,
-            ext: ".xml",
-          }),
-        )
+        emitted.push(await writeXml(ctx, "rss", generateRSSFeed(cfg, index, opts.rssLimit)))
       }
 
       emitted.push(

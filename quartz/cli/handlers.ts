@@ -535,6 +535,48 @@ export async function maybeGenerateCriticalCSS(outputDir: string): Promise<void>
   }
 }
 
+/** Scripts that must run before anything renders, to avoid a flash of unstyled content. */
+const TOP_SCRIPT_IDS: readonly string[] = ["detect-initial-state", "instant-scroll-restoration"]
+
+const isTopScript = (el: CheerioElement): boolean =>
+  el.type === "script" && TOP_SCRIPT_IDS.includes(el.attribs.id)
+
+const isMetaOrTitle = (el: CheerioElement): boolean =>
+  el.type === "tag" && (el.tagName === "meta" || el.tagName === "title")
+
+const isCriticalCSS = (el: CheerioElement): boolean =>
+  el.type === "style" && el.attribs.id === "critical-css"
+
+const isLink = (el: CheerioElement): boolean => el.type === "tag" && el.tagName === "link"
+
+const isPreloadOrPreconnect = (el: CheerioElement): boolean =>
+  isLink(el) && (el.attribs.rel === "preload" || el.attribs.rel === "preconnect")
+
+const isFavicon = (el: CheerioElement): boolean =>
+  isLink(el) && (el.attribs.rel === "icon" || el.attribs.rel === "apple-touch-icon")
+
+const isOtherLink = (el: CheerioElement): boolean =>
+  isLink(el) && !isFavicon(el) && !isPreloadOrPreconnect(el)
+
+const isUngrouped = (el: CheerioElement): boolean =>
+  !isTopScript(el) && !isMetaOrTitle(el) && !isCriticalCSS(el) && !isLink(el)
+
+/**
+ * `<head>` element groups in the order they are written back. Preloads and
+ * preconnects precede the parser-blocking scripts so CSS, font, and connection
+ * work starts while those scripts run. Links precede the remaining scripts,
+ * since links placed after them cause a flash of unstyled content in Firefox.
+ */
+const HEAD_ORDER: readonly ((el: CheerioElement) => boolean)[] = [
+  isMetaOrTitle,
+  isPreloadOrPreconnect,
+  isTopScript,
+  isFavicon,
+  isCriticalCSS,
+  isOtherLink,
+  isUngrouped,
+]
+
 /**
  * Orders `<head>` children for fast first paint: metadata, then preloads and
  * preconnects, the blocking theme scripts, favicons, critical CSS, the other
@@ -545,55 +587,11 @@ export function reorderHead(querier: CheerioAPI): CheerioAPI {
   const headChildren = head.children()
   const originalChildren = new Set(headChildren)
 
-  // These scripts should load first to avoid FOUC
-  const scriptNamesToPutAtTop = ["detect-initial-state", "instant-scroll-restoration"]
-  const scriptsToPutAtTop = headChildren.filter(
-    (_i: number, el: CheerioElement): boolean =>
-      el.type === "script" && scriptNamesToPutAtTop.includes(el.attribs.id),
+  const groups = HEAD_ORDER.map((belongs) =>
+    headChildren.filter((_i: number, el: CheerioElement): boolean => belongs(el)),
   )
-  const metaAndTitle = headChildren.filter(
-    (_i: number, el: CheerioElement): boolean =>
-      el.type === "tag" && (el.tagName === "meta" || el.tagName === "title"),
-  )
-  const criticalCSS = headChildren.filter(
-    (_i: number, el: CheerioElement): boolean =>
-      el.type === "style" && el.attribs.id === "critical-css",
-  )
-
-  // Links cause Firefox FOUC, so we need to move them before scripts
-  const allLinks = headChildren.filter(
-    (_i: number, el: CheerioElement): boolean => el.type === "tag" && el.tagName === "link",
-  )
-  // Preloads and preconnects must come before sync scripts so the browser
-  // starts downloading CSS/fonts and establishing connections while the
-  // parser-blocking scripts execute.
-  const isPreloadOrPreconnect = (_i: number, el: CheerioElement): boolean =>
-    el.attribs.rel === "preload" || el.attribs.rel === "preconnect"
-  const isFavicon = (_i: number, el: CheerioElement): boolean =>
-    el.attribs.rel === "icon" || el.attribs.rel === "apple-touch-icon"
-  const preloadAndPreconnect = allLinks.filter(isPreloadOrPreconnect)
-  const faviconLinks = allLinks.filter(isFavicon)
-  const otherLinks = allLinks.filter((i, el) => !isFavicon(i, el) && !isPreloadOrPreconnect(i, el))
-
-  const elementsSoFar = new Set([
-    ...scriptsToPutAtTop,
-    ...metaAndTitle,
-    ...criticalCSS,
-    ...allLinks,
-  ])
-  const otherElements = headChildren.filter(
-    (_i: number, el: CheerioElement): boolean => !elementsSoFar.has(el),
-  )
-
-  head
-    .empty()
-    .append(metaAndTitle)
-    .append(preloadAndPreconnect)
-    .append(scriptsToPutAtTop)
-    .append(faviconLinks)
-    .append(criticalCSS)
-    .append(otherLinks)
-    .append(otherElements)
+  head.empty()
+  for (const group of groups) head.append(group)
 
   assertSameChildren(originalChildren, new Set(head.children()))
   return querier

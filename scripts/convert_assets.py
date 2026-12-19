@@ -369,8 +369,8 @@ def convert_asset(
         input_file.unlink()
 
 
-def main() -> None:
-    """Convert assets to optimized formats."""
+def _parse_args() -> argparse.Namespace:
+    """Parse the command line, turning ``--asset-directory`` into a path."""
     parser = argparse.ArgumentParser(
         description="Convert assets to optimized formats."
     )
@@ -397,7 +397,26 @@ def main() -> None:
     args.asset_directory = (
         Path(args.asset_directory) if args.asset_directory else None
     )
+    return args
 
+
+def _skip_message(asset: Path, ignore_files: list[str] | None) -> str | None:
+    """Why ``asset`` is left unconverted, or ``None`` to convert it."""
+    if ignore_files and asset.name in ignore_files:
+        return f"Ignoring file: {asset}"
+    if asset.name.startswith("."):
+        return f"Skipping hidden file: {asset}"
+    # Social-card images must stay JPEG for scrapers (X, Slack, Signal);
+    # AVIF is poorly supported there. convert_markdown_yaml.py owns their
+    # pipeline, so never let the AVIF sweep touch them.
+    if "card_images" in asset.parts:
+        return f"Skipping card image (kept as JPEG): {asset}"
+    return None
+
+
+def main() -> None:
+    """Convert assets to optimized formats."""
+    args = _parse_args()
     assets = script_utils.get_files(
         dir_to_search=args.asset_directory,
         filetypes_to_match=compress.ALLOWED_EXTENSIONS,
@@ -405,19 +424,10 @@ def main() -> None:
     )
 
     for asset in assets:
-        if args.ignore_files and asset.name in args.ignore_files:
-            print(f"Ignoring file: {asset}")
+        skip_message = _skip_message(asset, args.ignore_files)
+        if skip_message:
+            print(skip_message)
             continue
-        if asset.name.startswith("."):
-            print(f"Skipping hidden file: {asset}")
-            continue
-        # Social-card images must stay JPEG for scrapers (X, Slack, Signal);
-        # AVIF is poorly supported there. convert_markdown_yaml.py owns their
-        # pipeline, so never let the AVIF sweep touch them.
-        if "card_images" in asset.parts:
-            print(f"Skipping card image (kept as JPEG): {asset}")
-            continue
-
         convert_asset(
             asset,
             remove_originals=args.remove_originals,

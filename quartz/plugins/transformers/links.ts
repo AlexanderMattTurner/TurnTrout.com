@@ -101,54 +101,48 @@ function resolveInternalLink(dest: RelativeURL, node: Element, ctx: CrawlContext
   node.properties["data-slug"] = full
 }
 
+/** Marks an external link, giving bare domains like "example.com" an https:// protocol. */
+function processExternalLink(
+  node: Element,
+  dest: RelativeURL,
+  classes: string[],
+  ctx: CrawlContext,
+): void {
+  classes.push("external")
+  // Absolute URLs and scheme links (mailto:, tel:, data:, …) already have one.
+  if (!isNonRewritableUrl(dest)) {
+    node.properties.href = `https://${dest}`
+  }
+  if (ctx.opts.openLinksInNewTab) {
+    node.properties.target = "_blank"
+  }
+  node.properties.rel = EXTERNAL_LINK_REL
+  node.properties.className = classes
+}
+
 /**
- * Classify and rewrite an `<a>` element:
- *  1. Tag it as "external" or "internal" (+ popover class for non-header internals).
- *  2. Normalize bare external domains to https:// and set target/rel attributes.
- *  3. Resolve internal links via `transformLink` and record them as outgoing.
- *  4. Apply prettyLinks (strip folder prefix from display text).
+ * Marks an internal link, which can trigger a popover unless it sits in a
+ * heading. Unless it is an anchor or absolute URL, resolves it via
+ * `transformLink`, records it as outgoing, and applies prettyLinks.
  */
-function processAnchor(node: Element, parent: Element | null, ctx: CrawlContext): void {
-  if (typeof node.properties.href !== "string") return
-
-  let dest = node.properties.href as RelativeURL
-  const classes = (node.properties.className ?? []) as string[]
-  const isExternal = isExternalLink(dest)
-
-  if (dest.startsWith("#")) {
-    classes.push("same-page-link")
+function processInternalLink(
+  node: Element,
+  dest: RelativeURL,
+  classes: string[],
+  parent: Element | null,
+  ctx: CrawlContext,
+): void {
+  classes.push("internal")
+  const isLinkInsideHeader = parent?.type === "element" && HEADING_TAGS.has(parent.tagName)
+  if (!isLinkInsideHeader) {
+    classes.push(CAN_TRIGGER_POPOVER_CLASS)
   }
-
-  if (isExternal) {
-    classes.push("external")
-
-    // Ensure bare domains like "example.com" get a protocol, while leaving
-    // already-absolute URLs and scheme links (mailto:, tel:, data:, …) alone.
-    if (!isNonRewritableUrl(dest)) {
-      dest = `https://${dest}` as RelativeURL
-      node.properties.href = dest
-    }
-    if (ctx.opts.openLinksInNewTab) {
-      node.properties.target = "_blank"
-    }
-    node.properties.rel = EXTERNAL_LINK_REL
-  } else {
-    classes.push("internal")
-
-    // Header links (e.g. clickable section titles) shouldn't trigger popovers
-    const isLinkInsideHeader = parent?.type === "element" && HEADING_TAGS.has(parent.tagName)
-    if (!isLinkInsideHeader) {
-      classes.push(CAN_TRIGGER_POPOVER_CLASS)
-    }
-  }
-
   node.properties.className = classes
 
-  // Anchors (#foo) and absolute URLs that happen to be internal are not resolved.
-  const isResolvableInternal = !isExternal && !isNonRewritableUrl(dest)
-  if (!isResolvableInternal) return
+  if (isNonRewritableUrl(dest)) return
   resolveInternalLink(dest, node, ctx)
 
+  // prettyLinks: a link whose sole child is non-anchor text shows only its last path segment.
   const [onlyChild] = node.children
   if (
     ctx.opts.prettyLinks &&
@@ -157,6 +151,23 @@ function processAnchor(node: Element, parent: Element | null, ctx: CrawlContext)
     !onlyChild.value.startsWith("#")
   ) {
     onlyChild.value = path.basename(onlyChild.value)
+  }
+}
+
+/** Classifies and rewrites an `<a>` element as a same-page, external, or internal link. */
+function processAnchor(node: Element, parent: Element | null, ctx: CrawlContext): void {
+  if (typeof node.properties.href !== "string") return
+
+  const dest = node.properties.href as RelativeURL
+  const classes = (node.properties.className ?? []) as string[]
+  if (dest.startsWith("#")) {
+    classes.push("same-page-link")
+  }
+
+  if (isExternalLink(dest)) {
+    processExternalLink(node, dest, classes, ctx)
+  } else {
+    processInternalLink(node, dest, classes, parent, ctx)
   }
 }
 

@@ -258,6 +258,17 @@ export function attachPopoverEventListeners(
   }
 }
 
+/** Calls `onEnter` and `onLeave` as the pointer enters and leaves `element`. */
+function onHoverChange(
+  element: HTMLElement,
+  onEnter: () => void,
+  onLeave: () => void,
+  signal: AbortSignal,
+): void {
+  element.addEventListener("mouseenter", onEnter, { signal })
+  element.addEventListener("mouseleave", onLeave, { signal })
+}
+
 /**
  * Shows the popover while the pointer is on its link, and removes it once the
  * pointer has been off both link and popover for `popoverRemovalDelayMs`.
@@ -285,37 +296,28 @@ function removeWhenHoverLeaves(
   }
   signal.addEventListener("abort", () => clearTimeout(pendingRemovalTimer), { once: true })
 
-  const opts = { signal }
-  linkElement.addEventListener(
-    "mouseenter",
+  onHoverChange(
+    linkElement,
     () => {
       isMouseOverLink = true
       popoverElement.classList.add("popover-visible")
     },
-    opts,
-  )
-  linkElement.addEventListener(
-    "mouseleave",
     () => {
       isMouseOverLink = false
       scheduleRemoval()
     },
-    opts,
+    signal,
   )
-  popoverElement.addEventListener(
-    "mouseenter",
+  onHoverChange(
+    popoverElement,
     () => {
       isMouseOverPopover = true
     },
-    opts,
-  )
-  popoverElement.addEventListener(
-    "mouseleave",
     () => {
       isMouseOverPopover = false
       scheduleRemoval()
     },
-    opts,
+    signal,
   )
 }
 

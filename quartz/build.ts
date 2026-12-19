@@ -96,72 +96,94 @@ async function buildDependencyGraphs(
   return dependencies
 }
 
+/** Empties the output directory. */
+async function cleanOutput(output: string, perf: PerfTimer): Promise<void> {
+  perf.addEvent("clean")
+  await rimraf(path.join(output, "*"), { glob: true })
+  console.log(`Cleaned output directory \`${output}\` in ${perf.timeSince("clean")}`)
+}
+
+/** Lists the markdown sources to build, recording every input file's slug on `ctx`. */
+async function collectMarkdownPaths(ctx: BuildCtx, perf: PerfTimer): Promise<FilePath[]> {
+  const { argv } = ctx
+  perf.addEvent("glob")
+  const allFiles = await discoverInputFiles(argv)
+  const fps = allFiles.filter((fp) => fp.endsWith(".md")).sort()
+  console.log(
+    `Found ${fps.length} input files from \`${argv.directory}\` in ${perf.timeSince("glob")}`,
+  )
+
+  ctx.allSlugs = allFiles.map((fp) => slugifyFilePath(fp as FilePath))
+  return fps.map((fp) => joinSegments(argv.directory, fp) as FilePath)
+}
+
+/** Counts links across all files before any HTML processing; skipped offline. */
+async function countFaviconsUnlessOffline(
+  ctx: BuildCtx,
+  filePaths: FilePath[],
+  perf: PerfTimer,
+): Promise<void> {
+  if (ctx.argv.offline) {
+    console.log(chalk.yellow("Skipping link counting (offline mode)"))
+    return
+  }
+
+  perf.addEvent("count-links")
+  await countAllFavicons(ctx, filePaths)
+  console.log(`Counted links in ${perf.timeSince("count-links")}`)
+}
+
+/** Builds the title index that link-title binding reads, clearing its cache. */
+async function indexTitles(ctx: BuildCtx, filePaths: FilePath[], perf: PerfTimer): Promise<void> {
+  perf.addEvent("title-index")
+  await buildTitleIndex(ctx, filePaths)
+  resetTitleIndexCache()
+  console.log(`Built title index in ${perf.timeSince("title-index")}`)
+}
+
+/** What a full build hands to serve mode. */
+type BuildResult = { parsedFiles: ProcessedContent[]; dependencies: Dependencies }
+
+/**
+ * Cleans the output, then parses, filters, and emits every markdown file. With
+ * `--fastRebuild`, also returns each emitter's dependency graph.
+ */
+async function runBuild(ctx: BuildCtx, perf: PerfTimer): Promise<BuildResult> {
+  await cleanOutput(ctx.argv.output, perf)
+  const filePaths = await collectMarkdownPaths(ctx, perf)
+  await countFaviconsUnlessOffline(ctx, filePaths, perf)
+  await indexTitles(ctx, filePaths, perf)
+
+  const parsedFiles = await parseMarkdown(ctx, filePaths)
+  const filteredContent = filterContent(ctx, parsedFiles)
+  const dependencies = ctx.argv.fastRebuild ? await buildDependencyGraphs(ctx, filteredContent) : {}
+
+  await emitContent(ctx, filteredContent)
+  console.log(chalk.green(`Done processing ${filePaths.length} files in ${perf.timeSince()} 🔔`))
+  beep.default(1)
+  return { parsedFiles, dependencies }
+}
+
 /**
  * Builds the site while holding `mut`. In serve mode, then watches for changes
  * and returns a function that stops watching.
  */
 async function buildQuartz(argv: Argv, mut: Mutex, clientRefresh: () => void) {
   setLogLevelFromArgv(argv)
-
-  const ctx: BuildCtx = {
-    argv,
-    cfg,
-    allSlugs: [],
-  }
-
+  const ctx: BuildCtx = { argv, cfg, allSlugs: [] }
   const perf = new PerfTimer()
-  const output = argv.output
   if (argv.verbose) logPlugins()
 
-  let parsedFiles: ProcessedContent[]
-  let dependencies: Dependencies = {}
-
+  let built: BuildResult
   const release = await mut.acquire()
   try {
-    perf.addEvent("clean")
-    await rimraf(path.join(output, "*"), { glob: true })
-    console.log(`Cleaned output directory \`${output}\` in ${perf.timeSince("clean")}`)
-
-    perf.addEvent("glob")
-    const allFiles = await discoverInputFiles(argv)
-    const fps = allFiles.filter((fp) => fp.endsWith(".md")).sort()
-    console.log(
-      `Found ${fps.length} input files from \`${argv.directory}\` in ${perf.timeSince("glob")}`,
-    )
-
-    const filePaths = fps.map((fp) => joinSegments(argv.directory, fp) as FilePath)
-    ctx.allSlugs = allFiles.map((fp) => slugifyFilePath(fp as FilePath))
-
-    // Count links across all files before any HTML processing (skip if offline)
-    if (!argv.offline) {
-      perf.addEvent("count-links")
-      await countAllFavicons(ctx, filePaths)
-      console.log(`Counted links in ${perf.timeSince("count-links")}`)
-    } else {
-      console.log(chalk.yellow("Skipping link counting (offline mode)"))
-    }
-
-    perf.addEvent("title-index")
-    await buildTitleIndex(ctx, filePaths)
-    resetTitleIndexCache()
-    console.log(`Built title index in ${perf.timeSince("title-index")}`)
-
-    parsedFiles = await parseMarkdown(ctx, filePaths)
-    const filteredContent = filterContent(ctx, parsedFiles)
-
-    if (argv.fastRebuild) {
-      dependencies = await buildDependencyGraphs(ctx, filteredContent)
-    }
-
-    await emitContent(ctx, filteredContent)
-    console.log(chalk.green(`Done processing ${fps.length} files in ${perf.timeSince()} 🔔`))
-    beep.default(1)
+    built = await runBuild(ctx, perf)
   } finally {
     release()
   }
 
   if (argv.serve) {
-    return startServing(ctx, mut, parsedFiles, clientRefresh, dependencies)
+    return startServing(ctx, mut, built.parsedFiles, clientRefresh, built.dependencies)
   }
   return () => {
     // No cleanup needed in build-only mode (no resources to clean up)
