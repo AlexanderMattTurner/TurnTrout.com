@@ -7,18 +7,15 @@ import type { QuartzTransformerPlugin } from "../types"
 import { maxWholeCodeTokenLength, maxWholeCodeTokenLengthWide } from "../../components/constants"
 
 /**
- * A long code token wraps only where the line breaker sees an opportunity, and
- * code's punctuation offers almost none: no break follows `/`, `=`, `(`, or `,`,
- * nor precedes a member-access `.`. Lacking one, the token wraps at an
- * arbitrary character through `overflow-wrap`, stranding a fragment like `)` or
- * `onc` on its own row. A `<wbr>` at the token's seams gives the line breaker a
- * readable place to break first, and adds nothing to the text a reader selects,
- * copies, or searches.
+ * Code punctuation offers the line breaker almost no break opportunities, so a
+ * long token would wrap at an arbitrary character and strand a fragment like
+ * `)` on its own row. A `<wbr>` at the token's seams gives it readable places to
+ * break, without changing the text a reader selects, copies, or searches.
  *
- * The line breaker takes the last opportunity that fits, so a `<wbr>` inside
- * the next token would win over the space before it. Each such token is
- * therefore an inline-block: it moves to the next row whole when it fits there,
- * and breaks at its seams only when wider than a row.
+ * The breaker takes the last opportunity that fits, so a `<wbr>` inside the next
+ * token would beat the space before it. Each such token is therefore an
+ * inline-block: it moves to the next row whole when it fits, and breaks at its
+ * seams only when wider than a row.
  */
 
 /** Decides whether a line may break before `text[index]`. */

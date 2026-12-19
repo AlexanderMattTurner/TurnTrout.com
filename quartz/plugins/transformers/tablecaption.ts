@@ -65,23 +65,7 @@ function processNode(node: Element, index: number | undefined, parent: Parent | 
 }
 
 /**
- * TableCaption transformer plugin for Quartz.
- *
- * This plugin converts special paragraph markers into proper HTML table captions.
- * It looks for paragraphs that start with "^Table: " and converts them into
- * figcaption elements, wrapping the preceding table in a figure element.
- *
- * Example transformation:
- * ```html
- * <table>...</table>
- * <p>^Table: My table caption</p>
- * ```
- * becomes:
- * ```html
- * <figure>
- *   <table>...</table>
- *   <figcaption>My table caption</figcaption>
- * </figure>
- * ```
+ * Converts a `<p>^Table: caption</p>` that follows a `<table>` into
+ * `<figure><table>…</table><figcaption>caption</figcaption></figure>`.
  */
 export const TableCaption = createElementVisitorPlugin("TableCaption", processNode)

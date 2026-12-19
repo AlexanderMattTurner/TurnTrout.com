@@ -88,17 +88,11 @@ const CHECKBOX_MARKER_UNCHECKED = "☐"
 const ATOM_PLACEHOLDER = "￼"
 
 /**
- * Inline atoms preserved verbatim from the rendered pipeline output — a KaTeX
- * span, a twemoji image, or an authored glyph-sized inline image (`inline-img`,
- * e.g. the SafeLife sprites and agent chevron). Each renders as a single glyph,
- * so measurement and slicing treat it as one visible character and never descend
- * into or split it (KaTeX's duplicated MathML/HTML text would otherwise wreck
- * both). Their width/height are already stamped by `addAssetDimensionsFromSrc`,
- * which runs before this pass, so the preserved `<img>` satisfies the
- * `images_missing_dimensions` check.
- *
- * Narrower than `isGlyphAtom` in `inlineAtomGlue`: excerpts drop favicons, so a
- * favicon is not an atom worth preserving here.
+ * Inline atoms kept verbatim from the rendered output: a KaTeX span, a twemoji
+ * image, or an authored glyph-sized `inline-img`. Each counts as one visible
+ * character and is never descended into or split (KaTeX's duplicated
+ * MathML/HTML text would wreck measuring and slicing). Narrower than
+ * `isGlyphAtom` in `inlineAtomGlue`: excerpts drop favicons.
  */
 function isInlineAtom(node: Element): boolean {
   if (hasClass(node, KATEX_CLASS)) return true
@@ -115,12 +109,10 @@ function fragmentText(nodes: readonly ElementContent[]): string {
   let out = ""
   const walk = (children: readonly ElementContent[]): void => {
     for (const node of children) {
-      if (node.type === "text") {
-        out += node.value
-      } else if (node.type === "element") {
-        if (isInlineAtom(node)) out += ATOM_PLACEHOLDER
-        else walk(node.children)
-      }
+      if (node.type === "text") out += node.value
+      else if (node.type !== "element") continue
+      else if (isInlineAtom(node)) out += ATOM_PLACEHOLDER
+      else walk(node.children)
     }
   }
   walk(nodes)
@@ -261,6 +253,25 @@ function sanitizeFormControl(node: Element, highlightId: string): ElementContent
   return []
 }
 
+/** Footnote back-reference arrows and favicons never belong in an excerpt. */
+function isDroppedDecoration(node: Element): boolean {
+  // The ↩ arrow links out of a footnote body; matched by class so the check is
+  // robust to hast's camel-cased `data-*` property names.
+  const isBackref = node.tagName === "a" && hasClass(node, "data-footnote-backref")
+  return isBackref || hasClass(node, FAVICON_CLASS)
+}
+
+/** Sanitizes an element that is not the citing link; see {@link sanitizeNode}. */
+function sanitizeElement(node: Element, highlightId: string): ElementContent[] {
+  if (isDroppedDecoration(node)) return []
+  if (hasClass(node, NOWRAP_SPAN_CLASS)) return sanitizeNowrapSpan(node, highlightId)
+  if (isInlineAtom(node)) return [stripIdsDeep(node)]
+  if (isFootnoteRef(node) || DROP_TAGS.has(node.tagName)) return []
+  if (isFormControl(node)) return sanitizeFormControl(node, highlightId)
+  if (node.tagName === "a") return sanitizeChildren(node.children, highlightId)
+  return [cloneWithoutId(node, sanitizeChildren(node.children, highlightId))]
+}
+
 /**
  * Rewrites one node of a cloned block into an excerpt-safe inline fragment:
  * the citing link becomes a highlight span, other links unwrap, favicons,
@@ -271,24 +282,10 @@ function sanitizeFormControl(node: Element, highlightId: string): ElementContent
 function sanitizeNode(node: ElementContent, highlightId: string): ElementContent[] {
   if (node.type === "text") return [{ type: "text", value: node.value }]
   if (node.type !== "element") return []
-
   if (node.tagName === "a" && node.properties?.id === highlightId) {
     return [highlightSpan(node, highlightId)]
   }
-
-  // Footnote back-reference arrow (↩): links out of a footnote body, useless
-  // in an excerpt. Matched by class so the check is robust to hast's
-  // camel-cased `data-*` property names.
-  if (node.tagName === "a" && hasClass(node, "data-footnote-backref")) return []
-  if (hasClass(node, FAVICON_CLASS)) return []
-  if (hasClass(node, NOWRAP_SPAN_CLASS)) return sanitizeNowrapSpan(node, highlightId)
-
-  if (isInlineAtom(node)) return [stripIdsDeep(node)]
-  if (isFootnoteRef(node) || DROP_TAGS.has(node.tagName)) return []
-  if (isFormControl(node)) return sanitizeFormControl(node, highlightId)
-  if (node.tagName === "a") return sanitizeChildren(node.children, highlightId)
-
-  return [cloneWithoutId(node, sanitizeChildren(node.children, highlightId))]
+  return sanitizeElement(node, highlightId)
 }
 
 interface Measurement {

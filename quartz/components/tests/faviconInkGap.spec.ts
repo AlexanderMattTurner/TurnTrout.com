@@ -9,7 +9,7 @@ import {
   charsToSpaceMostItalic,
   EMPTY_GLYPH_CONTEXT,
   nudgeClassFor,
-} from "../../plugins/transformers/favicons"
+} from "../../plugins/transformers/faviconGlyphNudges"
 import { fauxBoldOffset } from "../../styles/variables"
 import { type ContextWrapper, FAUX_BOLD_WRAPPERS } from "./fauxBoldContexts"
 import { expect, test } from "./fixtures"

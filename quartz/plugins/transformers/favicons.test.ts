@@ -20,6 +20,19 @@ import {
   specialFaviconPaths,
 } from "../../components/constants"
 import { normalizeFaviconListEntry } from "../../util/favicon-config"
+import {
+  broadenContext,
+  charsToSpace,
+  charsToSpaceCode,
+  charsToSpaceItalic,
+  charsToSpaceMost,
+  charsToSpaceMostCode,
+  charsToSpaceMostItalic,
+  contextFromAncestors,
+  EMPTY_GLYPH_CONTEXT,
+  type GlyphContext,
+  nudgeClassFor,
+} from "./faviconGlyphNudges"
 import { hasClass, isHeading } from "./utils"
 
 const { minFaviconCount, faviconSubstringBlocklist } = simpleConstants
@@ -32,7 +45,7 @@ const faviconSpanNode = {
 
 const createExpectedFavicon = (
   imgPath: string,
-  nudgeClass?: ReturnType<typeof favicons.nudgeClassFor>,
+  nudgeClass?: ReturnType<typeof nudgeClassFor>,
 ): Record<string, unknown> => {
   const faviconElement = favicons.createFaviconElement(imgPath)
   faviconElement.properties.class = `favicon${nudgeClass ? ` ${nudgeClass}` : ""}`
@@ -499,8 +512,8 @@ describe("insertFavicon", () => {
     })
 
     it.each([
-      ...favicons.charsToSpace.map((char) => [char, "close-text"] as const),
-      ...favicons.charsToSpaceMost.map((char) => [char, "closer-text"] as const),
+      ...charsToSpace.map((char) => [char, "close-text"] as const),
+      ...charsToSpaceMost.map((char) => [char, "closer-text"] as const),
     ])("trailing %s gets the %s nudge class", (char, nudgeClass) => {
       const node = h("p", {}, [`Test${char}`])
       favicons.insertFavicon(imgPath, node)
@@ -509,9 +522,9 @@ describe("insertFavicon", () => {
     })
 
     it.each([
-      ["serif sets", favicons.charsToSpace, favicons.charsToSpaceMost],
-      ["italic sets", favicons.charsToSpaceItalic, favicons.charsToSpaceMostItalic],
-      ["code sets", favicons.charsToSpaceCode, favicons.charsToSpaceMostCode],
+      ["serif sets", charsToSpace, charsToSpaceMost],
+      ["italic sets", charsToSpaceItalic, charsToSpaceMostItalic],
+      ["code sets", charsToSpaceCode, charsToSpaceMostCode],
     ])("keeps the %s disjoint", (_label, close, most) => {
       const overlap = close.filter((char) => most.includes(char))
       expect(overlap).toEqual([])
@@ -529,8 +542,8 @@ describe("insertFavicon", () => {
   })
 
   describe("glyph context", () => {
-    const ctx = (overrides: Partial<favicons.GlyphContext>): favicons.GlyphContext => ({
-      ...favicons.EMPTY_GLYPH_CONTEXT,
+    const ctx = (overrides: Partial<GlyphContext>): GlyphContext => ({
+      ...EMPTY_GLYPH_CONTEXT,
       ...overrides,
     })
 
@@ -582,7 +595,7 @@ describe("insertFavicon", () => {
         ["W", {}, null],
         ["6", {}, null],
       ] as const)("%s in %o gets %s", (char, overrides, expected) => {
-        expect(favicons.nudgeClassFor(char, ctx(overrides))).toBe(expected)
+        expect(nudgeClassFor(char, ctx(overrides))).toBe(expected)
       })
     })
 
@@ -592,15 +605,15 @@ describe("insertFavicon", () => {
         [h("i"), { italic: true, smallCaps: false, code: false }],
         [h("abbr", { className: "small-caps" }), { italic: false, smallCaps: true, code: false }],
         [h("code"), { italic: false, smallCaps: false, code: true }],
-        [h("strong"), favicons.EMPTY_GLYPH_CONTEXT],
+        [h("strong"), EMPTY_GLYPH_CONTEXT],
       ])("broadens over %o", (element, expected) => {
-        expect(favicons.broadenContext(element, favicons.EMPTY_GLYPH_CONTEXT)).toEqual(expected)
+        expect(broadenContext(element, EMPTY_GLYPH_CONTEXT)).toEqual(expected)
       })
 
       it("folds element ancestors and skips non-elements", () => {
         const root = { type: "root", children: [] } as Parent
         const ancestors = [root, h("p"), h("em")]
-        expect(favicons.contextFromAncestors(ancestors)).toEqual(ctx({ italic: true }))
+        expect(contextFromAncestors(ancestors)).toEqual(ctx({ italic: true }))
       })
     })
 

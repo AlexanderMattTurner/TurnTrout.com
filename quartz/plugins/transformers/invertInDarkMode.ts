@@ -109,16 +109,11 @@ export function wrapInDarkModePicture(node: Element, parent: Parent, index: numb
 }
 
 /**
- * Adds `crossorigin="anonymous"` to every CDN-hosted `<img>`. Needed
- * because `renderPage.tsx` emits `<link rel="preload" as="image"
- * crossorigin="anonymous">` for the LCP image — preload and img must
- * share a CORS mode or the browser silently re-fetches, defeating the
- * preload and logging a console warning. `built_site_checks` already
- * enforces that every media src is relative or on `cdnBaseUrl`, and the
- * CDN sends `Access-Control-Allow-Origin: *`. Assert that invariant
- * here so a non-CDN absolute src never silently ships `crossorigin`
- * (which would block loading entirely if the third-party host has no
- * CORS).
+ * Adds `crossorigin="anonymous"` to every CDN-hosted `<img>`. `renderPage.tsx`
+ * preloads the LCP image with `crossorigin="anonymous"`, and a preload and its
+ * img must share a CORS mode or the browser re-fetches. The CDN sends
+ * `Access-Control-Allow-Origin: *`; a non-CDN absolute src throws, since it may
+ * lack CORS and `crossorigin` would then block the load.
  */
 export function addCrossOriginToImages(tree: Root): void {
   visit(tree, "element", (node: Element) => {
@@ -134,17 +129,11 @@ export function addCrossOriginToImages(tree: Root): void {
 }
 
 /**
- * Adds `crossorigin="anonymous"` to every `<video>` that carries a
- * captions `<track>` with a `src`. A text track is fetched in the media
- * element's CORS mode; with no `crossorigin` the browser uses no-cors,
- * gets an opaque cross-origin response it cannot read, and drops the
- * track — the CC control appears but vanishes on activation with no cues.
- * The CDN sends `Access-Control-Allow-Origin: *` on both the `.vtt` and
- * the media, so an anonymous CORS fetch succeeds and cues load. Tracks
- * with no `src` (the `label="No audio"` markers) need no fetch and are
- * left alone. Assert the CDN invariant so a non-CDN absolute track src
- * never silently ships `crossorigin` (which would block a host with no
- * CORS).
+ * Adds `crossorigin="anonymous"` to every `<video>` with a captions `<track>`
+ * that has a `src`. A text track is fetched in the media element's CORS mode;
+ * without `crossorigin` the browser gets an opaque response and drops the
+ * track. Tracks with no `src` (the `label="No audio"` markers) are left alone.
+ * A non-CDN absolute track src throws, as for images.
  */
 export function addCrossOriginToCaptionedVideos(tree: Root): void {
   visit(tree, "element", (node: Element) => {
@@ -185,16 +174,10 @@ export function applyLabelsToTree(tree: Root, labels: InvertLabelMap): void {
 }
 
 /**
- * Tags `<img>` and inline looping muted `<video>` elements whose src is
- * labeled `true` in `.invert_labels.json` with the `invert-in-dark-mode`
- * class. Labeled rasters are wrapped in `<picture>` so the browser
- * fetches the precomputed inverted variant in dark mode. Inline videos
- * still rely on the dark-mode CSS filter. Force-hsl-invert rasters get
- * their `<img src>` rewritten to the inverted variant directly. The
- * persistent `#pond-video` is excluded by `isInlineLoopingVideo`.
- *
- * Labels are read once per plugin instance and shared across every page in
- * the build.
+ * Tags `<img>` and inline looping muted `<video>` elements labeled `true` in
+ * `.invert_labels.json` with `invert-in-dark-mode`, and wraps labeled rasters in
+ * `<picture>` so dark mode fetches the precomputed inverted variant. Labels are
+ * read once per plugin instance and shared across every page in the build.
  */
 export const InvertInDarkMode = () => {
   let labelsPromise: Promise<InvertLabelMap> | null = null

@@ -40,12 +40,12 @@ import {
   replaceFractions,
   SetDropcapLetter,
   setFirstLetterAttribute,
-  spacesAroundSlashes,
   stripInlineBoundaryWhitespace,
   StripInlineBoundaryWhitespace,
   timeTransform,
 } from "../formatting_improvement_html"
 import { FRACTION_SKIP_TAGS, SKIP_CLASSES, SKIP_TAGS, toSkip } from "../formattingSkip"
+import { spacesAroundSlashes } from "../slashSpacing"
 import { rehypeTagSmallcaps } from "../tagSmallcaps"
 
 const MULTIPLICATION = "\u00D7" // ×
