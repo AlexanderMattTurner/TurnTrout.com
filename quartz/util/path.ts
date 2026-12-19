@@ -199,6 +199,19 @@ const rebaseHastElement = (
 }
 
 /**
+ * Gives a heading a source-page-prefixed id (slashes become hyphens) so it stays
+ * unique on the host page. Returns the old and new ids; both are "" for non-headings.
+ */
+function prefixHeadingId(el: HastElement, newBase: FullSlug): { oldId: string; newId: string } {
+  const oldId = HEADING_TAGS.has(el.tagName) && el.properties?.id ? String(el.properties.id) : ""
+  if (!oldId) return { oldId, newId: "" }
+
+  const newId = `${newBase.replaceAll("/", "-")}-${oldId}`
+  el.properties.id = newId
+  return { oldId, newId }
+}
+
+/**
  * Rebases all links in a HAST element tree (mutates in place).
  * skipHref suppresses href rebasing for the element itself (used for heading
  * autolink anchors whose href has already been updated to the prefixed id).
@@ -210,11 +223,7 @@ function rebaseTree(el: HastElement, curBase: FullSlug, newBase: FullSlug, skipH
   }
 
   const isHeading = HEADING_TAGS.has(el.tagName)
-  const oldId = isHeading && el.properties?.id ? String(el.properties.id) : ""
-  // Prefix the id with the source-page slug (slashes → hyphens) so it stays
-  // unique on the host page even if the same slug exists there.
-  const newId = oldId ? `${newBase.replaceAll("/", "-")}-${oldId}` : ""
-  if (newId) el.properties.id = newId
+  const { oldId, newId } = prefixHeadingId(el, newBase)
 
   for (const child of el.children ?? []) {
     if (child.type !== "element") continue
