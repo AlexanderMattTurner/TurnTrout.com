@@ -192,20 +192,13 @@ function bindOptionInputs(
   }
 }
 
-let abortController: AbortController | null = null
-
-document.addEventListener("nav", () => {
-  abortController?.abort()
-
-  const container = document.getElementById("punctilio-demo")
-  if (!container) return
-  const input = document.getElementById("punctilio-input") as HTMLTextAreaElement | null
-  const outputContent = container.querySelector<HTMLElement>(".punctilio-output-content")
-  if (!input || !outputContent) return
-
-  abortController = new AbortController()
-  const { signal } = abortController
-
+/** Restores saved state into the demo, renders it, and binds its listeners to `signal`. */
+function setUpDemo(
+  container: HTMLElement,
+  input: HTMLTextAreaElement,
+  outputContent: HTMLElement,
+  signal: AbortSignal,
+): void {
   const modeButtons = container.querySelectorAll<HTMLButtonElement>(".punctilio-mode-btn")
   const optionInputs = container.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
     OPTION_INPUTS_SELECTOR,
@@ -247,4 +240,19 @@ document.addEventListener("nav", () => {
   if (copyBtn) {
     setupCopyButton(copyBtn, () => lastResult, { signal })
   }
+}
+
+let abortController: AbortController | null = null
+
+document.addEventListener("nav", () => {
+  abortController?.abort()
+
+  const container = document.getElementById("punctilio-demo")
+  if (!container) return
+  const input = document.getElementById("punctilio-input") as HTMLTextAreaElement | null
+  const outputContent = container.querySelector<HTMLElement>(".punctilio-output-content")
+  if (!input || !outputContent) return
+
+  abortController = new AbortController()
+  setUpDemo(container, input, outputContent, abortController.signal)
 })

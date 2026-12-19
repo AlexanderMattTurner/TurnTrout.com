@@ -90,6 +90,34 @@ function renderFontPreloads(): JSX.Element[] {
   ))
 }
 
+/** The deferred Umami analytics script. */
+function renderAnalyticsScript(): JSX.Element {
+  return (
+    <script
+      defer
+      src="https://cloud.umami.is/script.js"
+      data-website-id="fa8c3e1c-3a3c-4f6d-a913-6f580765bfae"
+      data-spa-preserve
+    />
+  )
+}
+
+/** The JSON blob that client scripts read frontmatter flags from. */
+function renderFrontmatterScript(fileData: QuartzPluginData): JSX.Element {
+  const exposedFrontmatter = {
+    no_dropcap: fileData.frontmatter?.no_dropcap,
+    no_dropcap_color: fileData.frontmatter?.no_dropcap_color,
+  }
+  return (
+    <script
+      type="application/json"
+      id="page-frontmatter"
+      // skipcq: JS-0440
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(exposedFrontmatter) }}
+    />
+  )
+}
+
 /** The page's meta tags (title, description, social cards), as JSX. */
 export function renderMetaJsx(cfg: GlobalConfiguration, fileData: QuartzPluginData): JSX.Element {
   const headHtml = renderHead({
@@ -118,10 +146,6 @@ export default (() => {
     externalResources,
   }: QuartzComponentProps) => {
     const headJsx = renderMetaJsx(cfg, fileData)
-    const exposedFrontmatter = {
-      no_dropcap: fileData.frontmatter?.no_dropcap,
-      no_dropcap_color: fileData.frontmatter?.no_dropcap_color,
-    }
 
     return (
       <head>
@@ -152,21 +176,11 @@ export default (() => {
             dangerouslySetInnerHTML={{ __html: NOSCRIPT_CSS }}
           />
         </noscript>
-        <script
-          defer
-          src="https://cloud.umami.is/script.js"
-          data-website-id="fa8c3e1c-3a3c-4f6d-a913-6f580765bfae"
-          data-spa-preserve
-        />
+        {renderAnalyticsScript()}
         {externalResources.js
           .filter((resource) => resource.loadTime === "beforeDOMReady")
           .map((res) => JSResourceToScriptElement(res))}
-        <script
-          type="application/json"
-          id="page-frontmatter"
-          // skipcq: JS-0440
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(exposedFrontmatter) }}
-        />
+        {renderFrontmatterScript(fileData)}
       </head>
     )
   }

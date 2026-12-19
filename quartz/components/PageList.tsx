@@ -91,15 +91,7 @@ export function createPageItemElement(
 
 /**
  * The page list: pages sorted newest first (then alphabetically), optionally
- * limited to `limit`, with a divider between rows. Shaped as:
- * <div class="page-listing">
- *   <ul class="page-listing-list">
- *     <li class="page-listing-item">
- *       <div class="page-listing-row">...</div>
- *       <hr class="page-divider" />
- *     </li>
- *   </ul>
- * </div>
+ * limited to `limit`, as `.page-listing-item` rows separated by `hr.page-divider`.
  */
 export function createPageListHast(
   cfg: GlobalConfiguration,

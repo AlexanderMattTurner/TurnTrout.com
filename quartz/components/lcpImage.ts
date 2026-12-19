@@ -79,17 +79,10 @@ function addImagePreloads(html: string, srcs: readonly string[]): string {
 }
 
 /**
- * Post-processes rendered HTML to ensure the LCP image has `loading="eager"`,
- * `fetchpriority="high"`, and a matching `<link rel="preload">` in `<head>`.
- *
- * The LCP candidate is the first content image in the article. Inside an
- * `<img-comparison-slider>`, two equally sized images overlap and the browser
- * can pick the second (overlay) image as the LCP element, so every image in the
- * slider is promoted.
- *
- * Catches images from React components that bypass the CrawlLinks transformer
- * pipeline. Idempotent: pages already optimized by the transformer are
- * unchanged.
+ * Marks the article's first content image (or every image in its enclosing
+ * `<img-comparison-slider>`, whose overlapping images could each be the LCP
+ * element) as `loading="eager"`, `fetchpriority="high"`, and preloaded in `<head>`.
+ * Idempotent.
  */
 export function optimizeLcpImage(html: string): string {
   const articleIdx = html.indexOf("<article")

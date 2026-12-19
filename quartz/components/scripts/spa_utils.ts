@@ -28,6 +28,29 @@ export const isElement = (target: EventTarget | null): target is Element =>
   (target as Node)?.nodeType === nodeTypeElement
 
 /**
+ * Whether a modifier key is held. Modified clicks carry native intent
+ * (shift: new window; ctrl/meta/alt: background tab or download) that must not
+ * be hijacked into an in-place SPA navigation.
+ */
+function hasModifierKey(event: Event): boolean {
+  const { metaKey, ctrlKey, shiftKey, altKey } = event as MouseEvent
+  return metaKey || ctrlKey || shiftKey || altKey
+}
+
+/**
+ * Whether the browser must handle this anchor itself: `target="_blank"` (checked
+ * on the ancestor anchor so clicks on nested children still open a new tab),
+ * `data-router-ignore`, or `download` (the SPA fetch can't honor the filename).
+ */
+function isNativeOnlyLink(link: HTMLAnchorElement): boolean {
+  return (
+    link.getAttribute("target") === "_blank" ||
+    "routerIgnore" in link.dataset ||
+    link.hasAttribute("download")
+  )
+}
+
+/**
  * Extracts navigation options from a click event.
  * Returns URL and scroll behavior settings, or `undefined` when the click
  * should not be intercepted by the SPA router (e.g. external links,
@@ -41,32 +64,14 @@ export const getNavigationOpts = (event: Event): { url: URL; scroll?: boolean } 
   const closestLink = target.closest("a")
   if (!closestLink) return undefined
 
-  // Check target="_blank" on the ancestor anchor, not just the clicked node,
-  // so clicks on nested children (e.g. <span> inside <a target="_blank">) still
-  // open in a new tab.
-  if (closestLink.getAttribute("target") === "_blank") return undefined
-
-  const dataset = closestLink.dataset
-  if ("routerIgnore" in dataset) return undefined
-
-  // A `download` anchor saves the target to disk with the given filename; the
-  // SPA fetch path can't honor that, so let the browser handle it natively.
-  if (closestLink.hasAttribute("download")) return undefined
-
-  // Modified clicks carry native intent — open-in-new-window (shift),
-  // open-in-background-tab / download (ctrl/meta/alt) — that must not be
-  // hijacked into an in-place SPA navigation.
-  const mouseEvent = event as MouseEvent
-  if (mouseEvent.metaKey || mouseEvent.ctrlKey || mouseEvent.shiftKey || mouseEvent.altKey) {
-    return undefined
-  }
+  if (isNativeOnlyLink(closestLink) || hasModifierKey(event)) return undefined
 
   const href = closestLink.href
   if (!href || !isLocalUrl(href)) return undefined
 
   return {
     url: new URL(href),
-    scroll: "routerNoScroll" in dataset ? false : undefined,
+    scroll: "routerNoScroll" in closestLink.dataset ? false : undefined,
   }
 }
 
