@@ -73,6 +73,63 @@ def _swap_tags(content: str, first: str, second: str) -> str:
     return content.replace(placeholder2, second, 1)
 
 
+def _first_of_type(
+    sources: list[dict[str, str]], base_type: str
+) -> dict[str, str] | None:
+    """The first source with ``base_type``, or None."""
+    return next((s for s in sources if s["base_type"] == base_type), None)
+
+
+def _normalize_mp4_type(
+    content: str, sources: list[dict[str, str]]
+) -> tuple[str, str, bool]:
+    """
+    Give the MP4 source the desired ``type``.
+
+    Returns the content, the MP4 tag to use for ordering (empty when there is no
+    MP4 source), and whether the content changed.
+    """
+    mp4_source = _first_of_type(sources, "video/mp4")
+    if mp4_source is None:
+        return content, "", False
+    mp4_tag = _last_tag_of_type(sources, "video/mp4")
+    if mp4_source["type"] == DESIRED_MP4_TYPE:
+        return content, mp4_tag, False
+
+    print(
+        f"      Updating MP4 type from '{mp4_source['type']}' to '{DESIRED_MP4_TYPE}'"
+    )
+    content, mp4_tag = _with_desired_mp4_type(content, mp4_source["full_tag"])
+    return content, mp4_tag, True
+
+
+def _put_mp4_first(
+    content: str, sources: list[dict[str, str]], mp4_tag: str
+) -> tuple[str, bool]:
+    """Swap the MP4 and WEBM sources when WEBM comes first; returns the content
+    and whether it changed."""
+    if not (
+        _first_of_type(sources, "video/webm")
+        and _first_of_type(sources, "video/mp4")
+    ):
+        return content, False
+
+    webm_tag = _last_tag_of_type(sources, "video/webm")
+    webm_pos = content.find(webm_tag)
+    mp4_pos = content.find(mp4_tag)
+    if webm_pos == -1 or mp4_pos == -1:
+        print(
+            "      Warning: Could not find original source tag positions for reordering check.",
+            file=sys.stderr,
+        )
+        return content, False
+    if webm_pos >= mp4_pos:
+        return content, False
+
+    print("      Ensuring MP4 source comes before WEBM source.")
+    return _swap_tags(content, webm_tag, mp4_tag), True
+
+
 def _process_video_content(
     video_content: str,
 ) -> tuple[str, bool]:
@@ -86,38 +143,10 @@ def _process_video_content(
         The potentially modified video content and whether it changed.
     """
     sources = _find_sources(video_content)
-    webm_source = next(
-        (s for s in sources if s["base_type"] == "video/webm"), None
+    new_content, mp4_tag, type_fixed = _normalize_mp4_type(
+        video_content, sources
     )
-    mp4_source = next(
-        (s for s in sources if s["base_type"] == "video/mp4"), None
-    )
-    new_content = video_content
-    modified = False
-
-    mp4_tag = _last_tag_of_type(sources, "video/mp4") if mp4_source else ""
-    if mp4_source and mp4_source["type"] != DESIRED_MP4_TYPE:
-        print(
-            f"      Updating MP4 type from '{mp4_source['type']}' to '{DESIRED_MP4_TYPE}'"
-        )
-        new_content, mp4_tag = _with_desired_mp4_type(
-            new_content, mp4_source["full_tag"]
-        )
-        modified = True
-
-    if webm_source and mp4_source:
-        webm_tag = _last_tag_of_type(sources, "video/webm")
-        webm_pos = new_content.find(webm_tag)
-        mp4_pos = new_content.find(mp4_tag)
-        if webm_pos == -1 or mp4_pos == -1:
-            print(
-                "      Warning: Could not find original source tag positions for reordering check.",
-                file=sys.stderr,
-            )
-        elif webm_pos < mp4_pos:
-            print("      Ensuring MP4 source comes before WEBM source.")
-            new_content = _swap_tags(new_content, webm_tag, mp4_tag)
-            modified = True
+    new_content, reordered = _put_mp4_first(new_content, sources, mp4_tag)
 
     other_sources = [
         s for s in sources if s["base_type"] not in ("video/webm", "video/mp4")
@@ -128,7 +157,7 @@ def _process_video_content(
             file=sys.stderr,
         )
 
-    return new_content, modified
+    return new_content, type_fixed or reordered
 
 
 def process_markdown_file(md_path: Path) -> None:

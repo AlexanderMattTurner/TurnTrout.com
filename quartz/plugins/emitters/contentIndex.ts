@@ -112,6 +112,34 @@ function generateRSSFeed(
   </rss>`
 }
 
+/** True unless the page opts out of indexing or is empty (and empty pages are excluded). */
+function isIndexable(file: ProcessedContent[1], opts: ContentIndexOptions): boolean {
+  // `avoidIndexing` pages stay out of search, sitemap, and RSS.
+  if (file.data.frontmatter?.avoidIndexing) return false
+  return opts.includeEmptyFiles || Boolean(file.data.text)
+}
+
+/** The index entry for one page. */
+function toIndexEntry(
+  cfg: GlobalConfiguration,
+  tree: ProcessedContent[0],
+  file: ProcessedContent[1],
+  opts: ContentIndexOptions,
+): BuildContentDetails {
+  return {
+    title: formatTitle(file.data.frontmatter?.title ?? ""),
+    links: file.data.links ?? [],
+    tags: file.data.frontmatter?.tags ?? [],
+    content: (file.data.text as string) ?? "",
+    richContent: opts.rssFullHtml
+      ? escapeHTML(toHtml(tree as Root, { allowDangerousHtml: true }))
+      : undefined,
+    date: getDate(cfg, file.data) ?? new Date(),
+    description: (file.data.description as string) ?? undefined,
+    authors: file.data.frontmatter?.authors ?? [],
+  }
+}
+
 /** Collects index entries for every indexable page, keyed by slug. */
 function buildContentIndex(
   cfg: GlobalConfiguration,
@@ -120,22 +148,8 @@ function buildContentIndex(
 ): BuildContentIndex {
   const index: BuildContentIndex = new Map()
   for (const [tree, file] of content) {
-    // `avoidIndexing` pages stay out of search, sitemap, and RSS.
-    if (file.data.frontmatter?.avoidIndexing) continue
-    if (!opts.includeEmptyFiles && !file.data.text) continue
-
-    index.set(file.data.slug as FullSlug, {
-      title: formatTitle(file.data.frontmatter?.title ?? ""),
-      links: file.data.links ?? [],
-      tags: file.data.frontmatter?.tags ?? [],
-      content: (file.data.text as string) ?? "",
-      richContent: opts.rssFullHtml
-        ? escapeHTML(toHtml(tree as Root, { allowDangerousHtml: true }))
-        : undefined,
-      date: getDate(cfg, file.data) ?? new Date(),
-      description: (file.data.description as string) ?? undefined,
-      authors: file.data.frontmatter?.authors ?? [],
-    })
+    if (!isIndexable(file, opts)) continue
+    index.set(file.data.slug as FullSlug, toIndexEntry(cfg, tree, file, opts))
   }
   return index
 }

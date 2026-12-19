@@ -871,17 +871,23 @@ def _load_heading_case_config() -> tuple[frozenset[str], frozenset[str]]:
 _HEADING_PROPER_NOUNS, _HEADING_ALLOWLIST = _load_heading_case_config()
 
 
+def _is_acronym_like(bare: str) -> bool:
+    """Whether ``bare`` is an acronym (optionally pluralized or possessive) or
+    an ACRONYM-prefixed compound such as POWER-seeking."""
+    leading_segment = bare.split("-")[0]
+    if leading_segment.isalpha() and leading_segment.isupper():
+        return True
+    core = bare.replace("-", "").rstrip("s")
+    return bare.isupper() or (core.isalpha() and core.isupper())
+
+
 def _heading_word_keeps_caps(word: str, proper_nouns: frozenset[str]) -> bool:
     """Whether a non-initial heading word may legitimately stay capitalized."""
     if any(char.isdigit() for char in word):
         return True  # model / version identifiers, e.g. GPT-2-XL, Llama-2-13B
     bare = _POSSESSIVE_RE.sub("", word.rstrip(".,?!:;"))
-    leading_segment = bare.split("-")[0]
-    if leading_segment.isalpha() and leading_segment.isupper():
-        return True  # ACRONYM-prefixed compound, e.g. POWER-seeking, VNM-incoherence
-    core = bare.replace("-", "").rstrip("s")
-    if bare.isupper() or (core.isalpha() and core.isupper()):
-        return True  # acronym, optionally pluralized: CSS, LLMs, AI's
+    if _is_acronym_like(bare):
+        return True  # CSS, LLMs, AI's, POWER-seeking
     if not (word[0].isupper() and any(char.islower() for char in word)):
         return True  # not a Title-Case word in the first place
     return bare in proper_nouns

@@ -1,5 +1,5 @@
 /* global SAVED_THEME_KEY, AUTOPLAY_STORAGE_KEY, DROPCAP_COLORS, COLOR_DROPCAP_PROBABILITY -- injected at build time by Static emitter (see buildStaticScriptDefines) */
-;(() => {
+;(function applyTheme() {
   const themeMode = localStorage.getItem(SAVED_THEME_KEY) || "auto"
   document.documentElement.setAttribute("data-theme-mode", themeMode)
 
@@ -25,15 +25,13 @@
   // <picture> source selection would show the wrong variant during parse.
   // Intercept <source> elements as they're added and fix them before paint.
   if (actualTheme !== systemTheme) {
+    const fixAddedNode = (n) => {
+      if (n.nodeType !== 1) return
+      if (n.tagName === "SOURCE") fixSource(n)
+      else if (n.querySelectorAll) n.querySelectorAll("picture > source[media]").forEach(fixSource)
+    }
     const srcObs = new MutationObserver((muts) => {
-      for (const m of muts) {
-        for (const n of m.addedNodes) {
-          if (n.nodeType !== 1) continue
-          if (n.tagName === "SOURCE") fixSource(n)
-          else if (n.querySelectorAll)
-            n.querySelectorAll("picture > source[media]").forEach(fixSource)
-        }
-      }
+      for (const m of muts) m.addedNodes.forEach(fixAddedNode)
     })
     srcObs.observe(document.documentElement, { childList: true, subtree: true })
     document.addEventListener("DOMContentLoaded", () => srcObs.disconnect(), { once: true })
@@ -44,7 +42,8 @@
     "--theme-label-content",
     `"${themeMode[0].toUpperCase()}${themeMode.slice(1)}"`,
   )
-
+})()
+;(function setUpRandomDropcapColor() {
   // Random chance of a colored dropcap (keep in sync with --dropcap-background-* in colors.scss)
   // Re-rolls on every SPA navigation via the "nav" event listener below.
   function rollDropcapColor() {
@@ -59,7 +58,7 @@
     )
   }
   rollDropcapColor()
-  // Skip the first "nav" event (initial page load) since the IIFE already
+  // Skip the first "nav" event (initial page load) since we already
   // rolled above. Only re-roll on subsequent SPA navigations.
   let isInitialNav = true
   document.addEventListener("nav", () => {
@@ -69,7 +68,8 @@
     }
     rollDropcapColor()
   })
-
+})()
+;(function applyVideoAutoplayState() {
   // Set video autoplay button state in CSS custom properties
   const autoplayEnabled = localStorage.getItem(AUTOPLAY_STORAGE_KEY) === "true"
   document.documentElement.style.setProperty(
@@ -80,7 +80,8 @@
     "--video-pause-display",
     autoplayEnabled ? "block" : "none",
   )
-
+})()
+;(function preloadBooleanStates() {
   // Pre-load boolean states from localStorage into Maps
   const loadBooleanStates = (keyPattern) => {
     const states = new Map()
@@ -91,7 +92,8 @@
   }
   window.__quartz_checkbox_states = loadBooleanStates("-checkbox-")
   window.__quartz_collapsible_states = loadBooleanStates("-collapsible-")
-
+})()
+;(function setUpCollapsibleState() {
   /** djb2 hash → 8-char hex. */
   const hash = (str) => {
     let h = 5381
@@ -140,7 +142,8 @@
   })
   collapsibleObserver.observe(document.documentElement, { childList: true, subtree: true })
   window.addEventListener("load", () => collapsibleObserver.disconnect(), { once: true })
-
+})()
+;(function restoreCheckboxStates() {
   // Restore checkbox states as soon as they appear in the DOM (before first paint).
   // Reads from the pre-loaded cache first, then falls back to localStorage directly
   // (handles edge cases where the cache was populated before values were available).

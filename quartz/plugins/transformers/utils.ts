@@ -349,18 +349,13 @@ export function isCode(node: Element): boolean {
 export const ITALIC_TAGS: ReadonlySet<string> = new Set(["em", "i"])
 
 /**
- * Phrasing-content (inline) wrapper tags. Transforms treat these as inline
- * context: tagSmallcaps ascends through them when deciding sentence-initial
- * capitalization, and inlineCodeSpacing ascends out of them to find the
- * character preceding inline code.
+ * Phrasing-content (inline) wrapper tags: tagSmallcaps ascends through them to
+ * decide sentence-initial capitalization, and inlineCodeSpacing ascends out of
+ * them to find the character preceding inline code.
  *
- * `<abbr>` is intentionally excluded: tagSmallcaps emits `<abbr class="small-caps">`
- * as its own output and skips text inside `<abbr>`, so it is a processing
- * terminal rather than a passthrough wrapper.
- *
- * `favicons.ts` keeps its own `tagsToZoomInto` instead: favicon placement
- * descends into `<code>` and excludes `<a>` (links are handled separately), so
- * its membership intentionally differs.
+ * `<abbr>` is excluded because tagSmallcaps emits it and skips its text.
+ * `favicons.ts` keeps its own `tagsToZoomInto`: it descends into `<code>` and
+ * excludes `<a>`.
  */
 export const INLINE_PASSTHROUGH_TAGS: ReadonlySet<string> = new Set([
   "a",
@@ -381,19 +376,10 @@ export const INLINE_PASSTHROUGH_TAGS: ReadonlySet<string> = new Set([
 ])
 
 /**
- * Factory function to create a Quartz transformer plugin that visits all elements in the HTML AST.
- * Reduces boilerplate for simple transformer plugins that just need to visit and modify elements.
+ * Creates a Quartz transformer plugin that runs `visitor` on every element of the HTML AST.
  *
- * @param name - The name of the plugin (e.g., "customSpoiler")
- * @param visitor - A function that processes each element node in the tree
- * @returns A QuartzTransformerPlugin that applies the visitor to all elements
- *
- * @example
- * export const MyPlugin = createElementVisitorPlugin("MyPlugin", (node, index, parent) => {
- *   if (node.tagName === "p") {
- *     // Modify paragraph elements
- *   }
- * })
+ * @param name - The plugin's name (e.g., "customSpoiler")
+ * @param visitor - Processes each element node in the tree
  */
 export function createElementVisitorPlugin(
   name: string,

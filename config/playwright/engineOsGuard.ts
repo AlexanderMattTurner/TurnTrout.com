@@ -1,9 +1,6 @@
-// Visual baselines are named by browser engine (Playwright's `project.name`),
-// not by OS, so the single global R2 baseline set is collision-free only while
-// each engine renders on exactly one OS: WebKit on macOS, Chromium and Firefox
-// in the Linux container. This guard enforces that mapping on CI test shards,
-// so a future config change that schedules (say) WebKit on Linux can't silently
-// overwrite the macOS WebKit baselines with same-named Linux captures.
+// Visual baselines are named by engine, not OS, so each engine must render on
+// exactly one OS (WebKit on macOS; Chromium and Firefox on Linux) or captures
+// from different OSes would overwrite each other.
 
 export type Engine = "chromium" | "firefox" | "webkit"
 

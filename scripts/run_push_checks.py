@@ -374,6 +374,40 @@ def _record_success(step_name: str, auto_commit: bool) -> None:
         commit_step_changes(_GIT_ROOT, step_name)
 
 
+def _execute_group(
+    group: Sequence[CheckStep], progress: Progress
+) -> dict[str, CommandResult | None]:
+    """Run every step of ``group`` concurrently, keyed by step name."""
+    results: dict[str, CommandResult | None] = {}
+    with ThreadPoolExecutor(max_workers=len(group)) as pool:
+        futures = {
+            pool.submit(_execute_step, step, progress): step for step in group
+        }
+        for future in as_completed(futures):
+            results[futures[future].name] = future.result()
+    return results
+
+
+def _report_group(
+    group: Sequence[CheckStep],
+    results: dict[str, CommandResult | None],
+    auto_commit: bool,
+) -> tuple[str, CommandResult] | None:
+    """Log each step's outcome in order; return the first failure, if any."""
+    first_failure: tuple[str, CommandResult] | None = None
+    for step in group:
+        result = results[step.name]
+        if result is None:
+            continue  # Skipped (missing requires).
+        if result.success:
+            _record_success(step.name, auto_commit)
+            continue
+        _print_failure(step.name, result)
+        if first_failure is None:
+            first_failure = (step.name, result)
+    return first_failure
+
+
 def _run_parallel_group(
     group: Sequence[CheckStep],
     progress: Progress,
@@ -391,29 +425,11 @@ def _run_parallel_group(
         f"[cyan]Running {len(group)} checks in parallel: "
         f"{', '.join(s.name for s in group)}[/cyan]"
     )
-    results: dict[str, CommandResult | None] = {}
-    with ThreadPoolExecutor(max_workers=len(group)) as pool:
-        futures = {
-            pool.submit(_execute_step, step, progress): step for step in group
-        }
-        for future in as_completed(futures):
-            step = futures[future]
-            results[step.name] = future.result()
+    results = _execute_group(group, progress)
+    first_failure = _report_group(group, results, auto_commit)
 
-    first_failure: tuple[str, CommandResult] | None = None
-    for step in group:
-        result = results[step.name]
-        if result is None:
-            continue  # Skipped (missing requires).
-        if result.success:
-            _record_success(step.name, auto_commit)
-        else:
-            _print_failure(step.name, result)
-            if first_failure is None:
-                first_failure = (step.name, result)
-
-    # Advance resume state unless a failure is about to halt the run; a halted
-    # group must re-run in full on --resume rather than be skipped.
+    # A halted group must re-run in full on --resume, so state only advances
+    # when no failure is about to halt the run.
     if first_failure is None or continue_on_failure:
         save_state(group[-1].name)
 

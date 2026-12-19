@@ -681,6 +681,16 @@ function openSelectedResult(): void {
   }
 }
 
+/** Whether arrow/Tab keys act on results: focus is in the search bar or a card, or a card is hovered. */
+/* istanbul ignore next */
+function canNavigateResults(searchBar: HTMLInputElement | null): boolean {
+  return (
+    document.activeElement === searchBar ||
+    Boolean(document.activeElement?.classList.contains("result-card")) ||
+    currentHover !== null
+  )
+}
+
 /** Handles Enter, arrow keys, and Tab while the search UI is open. */
 /* istanbul ignore next */
 function handleResultNavigation(
@@ -690,10 +700,7 @@ function handleResultNavigation(
 ): void {
   if (!container?.classList.contains("active")) return
 
-  const canNavigate =
-    document.activeElement === searchBar ||
-    document.activeElement?.classList.contains("result-card") ||
-    currentHover !== null
+  const canNavigate = canNavigateResults(searchBar)
 
   switch (e.key) {
     case "Enter":
@@ -816,9 +823,9 @@ function registerResizeHandler(signal: AbortSignal): void {
   signal.addEventListener("abort", () => debouncedResizeHandler.cancel(), { once: true })
 }
 
-/** Rebinds every search listener to the page an SPA navigation just loaded. */
+/** Drops the previous page's search state and listeners; returns the signal for the new ones. */
 /* istanbul ignore next */
-function onNav(e: CustomEventMap["nav"]) {
+function teardownPreviousNav(): AbortSignal {
   window.__searchHandlersReady = false
   searchListenerController?.abort()
   searchListenerController = new AbortController()
@@ -830,6 +837,40 @@ function onNav(e: CustomEventMap["nav"]) {
 
   // Ensure body scroll is restored if search was open during navigation
   document.body.style.overflow = ""
+  return signal
+}
+
+/** Binds every search listener on the new page, all removed when `signal` aborts. */
+/* istanbul ignore next */
+function registerSearchListeners(
+  container: HTMLElement | null,
+  searchIcon: HTMLElement | null,
+  searchBar: HTMLInputElement | null,
+  signal: AbortSignal,
+): void {
+  const openSearch = () => {
+    showSearch(container, searchBar).catch((error) => {
+      console.error("Failed to show search:", error)
+    })
+  }
+  const closeSearch = () => hideSearch(previewManager)
+
+  registerKeyboardShortcuts(container, searchBar, openSearch, closeSearch, signal)
+  searchIcon?.addEventListener("click", openSearch, { signal })
+  if (searchBar) {
+    registerSearchBarListeners(searchBar, signal)
+  }
+  document.addEventListener("visibilitychange", syncSearchLayoutState, { signal })
+  registerResizeHandler(signal)
+
+  const detachEscape = registerEscapeHandler(container, closeSearch)
+  signal.addEventListener("abort", detachEscape, { once: true })
+}
+
+/** Rebinds every search listener to the page an SPA navigation just loaded. */
+/* istanbul ignore next */
+function onNav(e: CustomEventMap["nav"]) {
+  const signal = teardownPreviousNav()
 
   currentSlug = e.detail.url
 
@@ -849,23 +890,7 @@ function onNav(e: CustomEventMap["nav"]) {
   searchLayout = document.getElementById("search-layout")
   mountResultContainers()
 
-  const openSearch = () => {
-    showSearch(container, searchBar).catch((error) => {
-      console.error("Failed to show search:", error)
-    })
-  }
-  const closeSearch = () => hideSearch(previewManager)
-
-  registerKeyboardShortcuts(container, searchBar, openSearch, closeSearch, signal)
-  searchIcon?.addEventListener("click", openSearch, { signal })
-  if (searchBar) {
-    registerSearchBarListeners(searchBar, signal)
-  }
-  document.addEventListener("visibilitychange", syncSearchLayoutState, { signal })
-  registerResizeHandler(signal)
-
-  const detachEscape = registerEscapeHandler(container, closeSearch)
-  signal.addEventListener("abort", detachEscape, { once: true })
+  registerSearchListeners(container, searchIcon, searchBar, signal)
 
   window.__searchHandlersReady = true
 }

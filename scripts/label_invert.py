@@ -285,6 +285,15 @@ def save_luminances(
     script_utils.atomic_write_json(dict(sorted(luminances.items())), path)
 
 
+def _try_luminance(url: str, fetch: FetchFn) -> tuple[str, float | None]:
+    """Fetch ``url`` and return its luminance, or None (logged) on failure."""
+    try:
+        return url, compute_luminance(fetch(url))
+    except (OSError, ValueError) as exc:
+        logger.warning("luminance failed for %s: %s", url, exc)
+        return url, None
+
+
 def ensure_luminances(
     candidates: Iterable[str],
     *,
@@ -316,16 +325,10 @@ def ensure_luminances(
 
     fetch_fn: FetchFn = fetch if fetch is not None else _default_fetch
 
-    def _one(url: str) -> tuple[str, float | None]:
-        try:
-            return url, compute_luminance(fetch_fn(url))
-        except (OSError, ValueError) as exc:
-            logger.warning("luminance failed for %s: %s", url, exc)
-            return url, None
-
     logger.info("Computing luminance for %d assets...", len(missing))
     with ThreadPoolExecutor(max_workers=max_workers) as ex:
-        for future in as_completed(ex.submit(_one, u) for u in missing):
+        futures = [ex.submit(_try_luminance, u, fetch_fn) for u in missing]
+        for future in as_completed(futures):
             url, lum = future.result()
             if lum is not None:
                 cache[url] = lum

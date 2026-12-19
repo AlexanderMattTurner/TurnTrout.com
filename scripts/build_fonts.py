@@ -197,20 +197,13 @@ _TIGHTEN_TARGET_GLYPHS: Final[tuple[str, ...]] = (
     "semicolon",
 )
 
-# A glyph whose ink overhangs its advance (f's hook, Q's tail, ...) reaches
-# across a following word space toward an opening mark, so "of “…”", "if (…)"
-# read cramped even though the space's advance is ordinary. The direct
-# overhang kern only fires when the mark abuts the glyph ("f“"); once a space
-# intervenes it never applies. Widen the space in exactly that 3-glyph
-# context — overhanging glyph · space · open-mark — so the mark clears the
-# ink by the same margin a non-overhanging letter would give it.
-#
-# Sources are found by scanning every spacing glyph's outline, but only ink
-# inside the marks' vertical band counts: Q's tail overhangs at the baseline,
-# where a high quote has no ink, so "Q “" needs no clearance while "Q (" does.
-# The marks are therefore grouped by the band their ink occupies. Only
-# opening marks qualify at all: a preceding word + space introduces them,
-# whereas closing marks hug the word they follow.
+# A glyph whose ink overhangs its advance (f's hook, Q's tail) crowds an
+# opening mark across a word space ("of “…”", "if (…)"). The direct overhang
+# kern only fires when the mark abuts the glyph, so the space is widened in the
+# 3-glyph context overhanging glyph · space · open-mark. Only ink inside the
+# marks' vertical band counts (Q's tail sits at the baseline, clear of a high
+# quote but not of a paren), so marks are grouped by band. Closing marks hug
+# the word they follow and need no clearance.
 _SPACE_CLEARANCE_TARGET_GROUPS: Final[tuple[tuple[str, ...], ...]] = (
     ("quotedblleft", "quoteleft"),
     ("parenleft", "bracketleft", "braceleft"),
@@ -361,14 +354,9 @@ def _gsub_feature_tags_using(gsub: Any, lookup_index: int) -> set[str]:
     }
 
 
-def _find_style_decomposition(
-    gsub: Any, tag: str, encoded_bases: set[str]
-) -> tuple[int, int] | None:
-    """Return the indices of a style feature's decomposition lookup and of the
-    single substitution after it, or None if no lookup outputs an encoded base
-    glyph."""
-    lookups = gsub.LookupList.Lookup
-    indices = sorted(
+def _feature_lookup_indices(gsub: Any, tag: str) -> list[int]:
+    """Sorted indices of the lookups used by GSUB features tagged ``tag``."""
+    return sorted(
         {
             index
             for rec in gsub.FeatureList.FeatureRecord
@@ -376,16 +364,32 @@ def _find_style_decomposition(
             for index in rec.Feature.LookupListIndex
         }
     )
+
+
+def _outputs_encoded_base(lookup: Any, encoded_bases: set[str]) -> bool:
+    """Whether a Multiple substitution lookup outputs an encoded base glyph."""
+    if lookup.LookupType != 2:
+        return False
+    outputs = {
+        glyph
+        for sequence in _subst_mapping(lookup).values()
+        for glyph in sequence
+    }
+    return bool(encoded_bases & outputs)
+
+
+def _find_style_decomposition(
+    gsub: Any, tag: str, encoded_bases: set[str]
+) -> tuple[int, int] | None:
+    """Return the indices of a style feature's decomposition lookup and of the
+    single substitution after it, or None if no lookup outputs an encoded base
+    glyph."""
+    lookups = gsub.LookupList.Lookup
+    indices = _feature_lookup_indices(gsub, tag)
     decompositions = [
         index
         for index in indices
-        if lookups[index].LookupType == 2
-        and encoded_bases
-        & {
-            glyph
-            for sequence in _subst_mapping(lookups[index]).values()
-            for glyph in sequence
-        }
+        if _outputs_encoded_base(lookups[index], encoded_bases)
     ]
     if not decompositions:
         return None

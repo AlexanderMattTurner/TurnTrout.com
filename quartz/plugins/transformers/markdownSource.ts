@@ -1,17 +1,11 @@
 /**
- * Helpers for the few source-level (pre-parse) transforms that cannot run on
- * the mdast.
+ * Source-level (pre-parse) transforms that cannot run on the mdast because they
+ * repair markdown that would parse into the wrong nodes. An HTML comment, for
+ * one, opens an HTML block that ends the enclosing list or footnote and
+ * re-parses the remainder as indented code.
  *
- * A transform belongs here only when it repairs the *input to the parser* —
- * markdown that would otherwise parse into the wrong nodes. Comments are the
- * clearest case: left in the source, an HTML comment opens an HTML block, which
- * ends the enclosing list or footnote and re-parses the remainder as indented
- * code. Once an mdast exists that damage is already done, and undoing it means
- * guessing which sibling blocks were meant to be one.
- *
- * Deciding *where* such a transform may write is still the parser's job:
- * {@link transformOutsideCode} parses the source and skips the span every
- * `code` node occupies.
+ * {@link transformOutsideCode} lets the parser decide where a transform may
+ * write: it skips the span every `code` node occupies.
  */
 
 import type { Root } from "mdast"
@@ -44,16 +38,11 @@ interface CodeSpan {
 /**
  * Source offsets of every code *block* in `src`, in document order.
  *
- * Only the parser knows these: four leading spaces are code or a list
- * continuation depending on what encloses them, and a fence ends at the first
- * line of the same marker that is at least as long.
- *
- * Inline code is deliberately not included. A `code` node always spans whole
- * lines, so skipping one leaves the surrounding prose line-aligned and the
- * `^`/`$` anchors these transforms rely on keep their meaning. An `inlineCode`
- * node sits mid-line, and cutting there would turn one line into two chunks
- * whose edges those anchors would read as line boundaries. Protecting inline
- * code is the job of the mdast passes, where it is a node rather than a range.
+ * Inline code is deliberately excluded. A `code` node always spans whole lines,
+ * so skipping one leaves the surrounding prose line-aligned and the `^`/`$`
+ * anchors these transforms rely on keep their meaning; cutting at an
+ * `inlineCode` node would split a line into chunks whose edges those anchors
+ * read as line boundaries.
  */
 function findCodeSpans(src: string): CodeSpan[] {
   const tree = sourceParser.parse(src) as Root

@@ -1,3 +1,5 @@
+import type { JSX } from "react"
+
 import { type Element, type ElementContent, type Root, type RootContent } from "hast"
 import { render } from "preact-render-to-string"
 // skipcq: JS-W1028
@@ -281,6 +283,57 @@ function resolveTransclusions(slug: FullSlug, componentData: QuartzComponentProp
   return root
 }
 
+/** Renders each layout component with the page's props. */
+function renderAll(list: QuartzComponent[], componentData: QuartzComponentProps): JSX.Element[] {
+  return list.map((LayoutComponent) => (
+    <LayoutComponent {...componentData} key={LayoutComponent.name} />
+  ))
+}
+
+/** The `<body>`: sidebars, page header, content, and the afterDOMReady scripts. */
+function renderBody(
+  slug: FullSlug,
+  componentData: QuartzComponentProps,
+  { beforeBody, pageBody: Content, left, right }: RenderComponents,
+  pageResources: StaticResources,
+): JSX.Element {
+  const PageShell = PageShellConstructor()
+
+  // Scripts must live inside <body> (or <head>); content between </body> and
+  // </html> is not conforming, so the afterDOMReady scripts render as the
+  // final children of the body element.
+  const afterDOMReadyScripts = pageResources.js
+    .filter((resource) => resource.loadTime === "afterDOMReady")
+    .map((res) => JSResourceToScriptElement(res))
+
+  return (
+    <body data-slug={slug}>
+      <a
+        href="#center-content"
+        className="skip-to-content internal same-page-link"
+        aria-label="Skip to main content"
+      />
+      <div id="site-root" className="page">
+        <PageShell {...componentData}>
+          <aside id="left-sidebar" className="sidebar" aria-label="Site navigation">
+            {renderAll(left, componentData)}
+          </aside>
+          <aside id="right-sidebar" className="sidebar" aria-label="Supplementary content">
+            {renderAll(right, componentData)}
+          </aside>
+          <main id="center-content">
+            <div className="page-header">
+              <div className={PREVIEWABLE_CLASS}>{renderAll(beforeBody, componentData)}</div>
+            </div>
+            <Content {...componentData} />
+          </main>
+        </PageShell>
+      </div>
+      {afterDOMReadyScripts}
+    </body>
+  )
+}
+
 /** Renders a complete HTML page: resolves transclusions, then lays out every component. */
 export function renderPage(
   slug: FullSlug,
@@ -290,62 +343,11 @@ export function renderPage(
 ): string {
   componentData.tree = resolveTransclusions(slug, componentData)
 
-  const { head: Head, beforeBody, pageBody: Content, left, right } = components
-  const PageShell = PageShellConstructor()
-
-  const renderAll = (list: QuartzComponent[]) =>
-    list.map((LayoutComponent) => <LayoutComponent {...componentData} key={LayoutComponent.name} />)
-
-  const LeftComponent = (
-    <aside id="left-sidebar" className="sidebar" aria-label="Site navigation">
-      {renderAll(left)}
-    </aside>
-  )
-
-  const RightComponent = (
-    <aside id="right-sidebar" className="sidebar" aria-label="Supplementary content">
-      {renderAll(right)}
-    </aside>
-  )
-
-  const pageHeader = (
-    <div className="page-header">
-      <div className={PREVIEWABLE_CLASS}>{renderAll(beforeBody)}</div>
-    </div>
-  )
-
-  // Scripts must live inside <body> (or <head>); content between </body> and
-  // </html> is not conforming, so the afterDOMReady scripts render as the
-  // final children of the body element.
-  const afterDOMReadyScripts = pageResources.js
-    .filter((resource) => resource.loadTime === "afterDOMReady")
-    .map((res) => JSResourceToScriptElement(res))
-
-  const body = (
-    <body data-slug={slug}>
-      <a
-        href="#center-content"
-        className="skip-to-content internal same-page-link"
-        aria-label="Skip to main content"
-      />
-      <div id="site-root" className="page">
-        <PageShell {...componentData}>
-          {LeftComponent}
-          {RightComponent}
-          <main id="center-content">
-            {pageHeader}
-            <Content {...componentData} />
-          </main>
-        </PageShell>
-      </div>
-      {afterDOMReadyScripts}
-    </body>
-  )
-
+  const { head: Head } = components
   const doc = (
     <html lang={locale}>
       <Head {...componentData} />
-      {body}
+      {renderBody(slug, componentData, components, pageResources)}
     </html>
   )
 

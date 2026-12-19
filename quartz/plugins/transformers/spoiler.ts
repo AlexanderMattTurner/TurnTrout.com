@@ -119,6 +119,27 @@ function isEmptySpoilerLine(node: Text): boolean {
 }
 
 /**
+ * The processed paragraphs (plus a blank paragraph per lone "!" line) of a
+ * blockquote, or null when anything in it is not spoiler-marked.
+ */
+function collectSpoilerContent(blockquote: Element): Element[] | null {
+  const spoilerContent: Element[] = []
+
+  for (const child of blockquote.children) {
+    if (child.type === "element" && child.tagName === "p") {
+      const processedParagraph = processParagraph(child)
+      if (!processedParagraph) return null
+      spoilerContent.push(processedParagraph)
+    } else if (child.type === "text" && isEmptySpoilerLine(child)) {
+      spoilerContent.push(h("p", {}))
+    } else if (child.type !== "text" || child.value.trim() !== "") {
+      return null
+    }
+  }
+  return spoilerContent
+}
+
+/**
  * Replaces a blockquote with a spoiler container when every paragraph in it
  * is spoiler-marked; any other blockquote is left alone.
  */
@@ -126,32 +147,9 @@ export function modifyNode(node: Element, index: number | undefined, parent: Par
   if (index === undefined || parent === undefined) return
   if (node?.tagName !== "blockquote") return
 
-  const spoilerContent: Element[] = []
-
-  for (const child of node.children) {
-    if (child.type === "element" && child.tagName === "p") {
-      const processedParagraph = processParagraph(child)
-      if (!processedParagraph) {
-        return
-      }
-      spoilerContent.push(processedParagraph)
-      continue
-    }
-
-    if (child.type === "text" && isEmptySpoilerLine(child)) {
-      spoilerContent.push(h("p", {}))
-      continue
-    }
-
-    if (child.type === "text" && child.value.trim() === "") {
-      continue
-    }
-
-    return
-  }
-
+  const spoilerContent = collectSpoilerContent(node)
   /* istanbul ignore next -- spoilerContent is always non-empty when all children pass spoiler checks */
-  if (spoilerContent.length > 0) {
+  if (spoilerContent !== null && spoilerContent.length > 0) {
     parent.children[index] = createSpoilerNode(spoilerContent)
   }
 }

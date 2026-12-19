@@ -142,6 +142,22 @@
   }
 
   /**
+   * Late layout shifts (e.g. Safari after images load) also emit scroll events,
+   * so a large delta counts as user scrolling only after a real wheel, touch,
+   * pointer, or key interaction. Returns a getter for whether one has happened.
+   */
+  function trackUserInteraction() {
+    let interacted = false
+    const markInteraction = () => {
+      interacted = true
+    }
+    for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+      window.addEventListener(event, markInteraction, { passive: true, once: true })
+    }
+    return () => interacted
+  }
+
+  /**
    * Re-applies `targetPos` for a few frames to undo late layout drift (Firefox)
    * and late native hash-scrolls (WebKit), stopping as soon as the user scrolls.
    */
@@ -149,17 +165,7 @@
     let frameCount = 0
     const MAX_MONITOR_FRAMES = expectHashConflict ? 60 : 15
     let userHasScrolled = false
-
-    // Late layout shifts (e.g. Safari after images load) also emit scroll
-    // events, so a large delta counts as user scrolling only after a real
-    // wheel, touch, pointer, or key interaction.
-    let userInteracted = false
-    const markInteraction = () => {
-      userInteracted = true
-    }
-    for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
-      window.addEventListener(event, markInteraction, { passive: true, once: true })
-    }
+    const hasUserInteracted = trackUserInteraction()
 
     // Safari can briefly jump by a large amount while layout settles after
     // reload, so one large drift within the first few frames is forgiven.
@@ -181,7 +187,7 @@
         return
       }
 
-      if (userInteracted) {
+      if (hasUserInteracted()) {
         stopMonitoring()
         return
       }
@@ -211,7 +217,7 @@
       if (Math.abs(currentScroll - targetPos) > SUBPIXEL_TOLERANCE_PX) {
         // Scroll events fire after rAF callbacks, so scrollHandler may not have
         // seen this drift yet—but the interaction flag is set synchronously.
-        if (userInteracted) {
+        if (hasUserInteracted()) {
           stopMonitoring()
           return
         }

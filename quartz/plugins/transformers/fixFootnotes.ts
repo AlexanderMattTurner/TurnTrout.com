@@ -132,17 +132,9 @@ export function cleanupIframeFootnoteText(tree: Root): void {
 }
 
 /**
- * Fixes malformed footnotes sections that can occur when raw HTML (like iframes)
- * appears at the end of a document. The issue manifests as:
- * 1. Missing <section data-footnotes> wrapper
- * 2. Missing or wrong-level heading (remark-gfm generates h2 instead of h1)
- * 3. Footnotes text content appearing inside iframe tags
- *
- * This plugin:
- * 1. Finds footnote lists (ol elements with li children that have user-content-fn- ids)
- * 2. Ensures they're wrapped in a proper section with data-footnotes attribute
- * 3. Adds the footnotes heading if missing
- * 4. Cleans up any text nodes that were placed incorrectly in iframes
+ * Repairs the footnotes section when raw HTML (like an iframe) ends a document:
+ * wraps the footnote list in `<section data-footnotes>`, gives it an h1 heading
+ * (remark-gfm emits h2), and removes footnote text stranded inside iframes.
  */
 export const FixFootnotes: QuartzTransformerPlugin = () => {
   return {

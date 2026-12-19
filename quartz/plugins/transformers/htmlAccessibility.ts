@@ -100,17 +100,9 @@ export function isValidDlStructure(children: Element["children"]): boolean {
 }
 
 /**
- * When a <dl> has only orphaned <dd> children (no <dt>), tries to adopt the
- * immediately preceding <p> sibling as a <dt>, producing a valid definition
- * list. This fixes the common pattern where a blank line between term and
- * `: ` syntax breaks the remark-definition-list association:
- *
- *   Markdown:           HTML before fix:              HTML after fix:
- *   Term                <p>Term</p>                   <dl>
- *                       <dl><dd>Def</dd></dl>           <dt>Term</dt>
- *   : Def                                               <dd>Def</dd>
- *                                                     </dl>
- *
+ * When a <dl> has only orphaned <dd> children, adopts the preceding <p> sibling
+ * as its <dt>. A blank line between a term and its `: ` line leaves
+ * `<p>Term</p><dl><dd>Def</dd></dl>`; this makes it `<dl><dt>Term</dt><dd>Def</dd></dl>`.
  * Mutates parentChildren in place (splices out the adopted <p>).
  * @returns true if a <p> was successfully adopted as <dt>
  */

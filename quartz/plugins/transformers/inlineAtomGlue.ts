@@ -65,14 +65,10 @@ function acceptsTrailingGlue(node: Text | Element | undefined): boolean {
 }
 
 // Closing punctuation: marks that belong to the word before them and so must
-// never open a line. The terminal marks and closing brackets come from
-// punctilio, which owns those sets for the whole formatting pipeline and spans
-// the fullwidth, CJK, Arabic, and Greek forms alongside the ASCII ones. The
-// quotes are listed here: the curly forms stay on `config/constants.json`, the
-// cross-language source Python reads too, and the straight forms reach this pass
-// because Twemoji glues before HTMLFormattingImprovement curls them. A run is
-// glued as a unit, which is what carries the `,”` that punctilio produces by
-// swapping a comma inside a quote.
+// never open a line. Terminal marks and closing brackets come from punctilio;
+// the curly quotes come from `config/constants.json`. Straight quotes are
+// included because Twemoji glues before HTMLFormattingImprovement curls them.
+// A run is glued as a unit, which carries the `,”` punctilio produces.
 const trailingGlueChars: ReadonlySet<string> = new Set([
   '"',
   "'",
@@ -147,18 +143,14 @@ function glueTail(
 
 /**
  * Glues every inline atom in `nodes` to the neighbors that may not sit alone at
- * a line edge: the immediately-preceding grapheme (whitespace becomes an NBSP)
- * and any run of closing punctuation that follows. Math and breakable code
- * take only the run of opening punctuation directly before them. Each glued run
- * shares one nowrap span.
+ * a line edge: the preceding grapheme (whitespace becomes an NBSP) and any run
+ * of closing punctuation after it. Math and breakable code take only a run of
+ * opening punctuation directly before them. Each glued run shares one nowrap span.
  *
- * An atom preceded only by whitespace — the start of its run, or straight after
- * another element — keeps its left break opportunity, so emoji sequences still
- * wrap. Idempotent: a re-run sees spans rather than bare atoms.
- *
- * Gluing reaches siblings only. A span cannot span an element boundary, so an
- * atom ending an inline wrapper (`<em>word 🐟</em>”`) leaves the mark outside;
- * for links, `rearrangeLinkPunctuation` has already moved trailing quotes in.
+ * An atom preceded only by whitespace keeps its left break opportunity, so emoji
+ * sequences still wrap. Idempotent: a re-run sees spans, not bare atoms.
+ * Gluing reaches siblings only: a mark after an atom that ends an inline wrapper
+ * (`<em>word 🐟</em>”`) stays outside it.
  *
  * @param nodes - A parent's inline children, in document order
  * @returns The children with glue spans spliced in

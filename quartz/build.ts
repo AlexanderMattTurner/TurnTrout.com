@@ -253,6 +253,21 @@ function isIgnoredChange(filepath: string, buildData: BuildData): boolean {
   return ignored(filepath) && !(ctx.argv.serve && isDraftPath(toPosixPath(filepath)))
 }
 
+/** Merges the graph for a newly added file into the emitter's graph, creating it if absent. */
+function mergeAddedGraph(
+  dependencies: Dependencies,
+  emitterName: string,
+  addedGraph: DepGraph<FilePath>,
+): void {
+  // An emitter may get its first graph when the first Markdown file is added.
+  const existingGraph = dependencies[emitterName]
+  if (existingGraph !== null) {
+    existingGraph.mergeGraph(addedGraph)
+  } else {
+    dependencies[emitterName] = addedGraph
+  }
+}
+
 /**
  * Updates the dependency graphs in `buildData` to reflect a single file change.
  * Mutates `buildData.contentMap`, `buildData.dependencies`, and `buildData.toRemove`.
@@ -286,13 +301,7 @@ async function updateDependencyGraphForAction(
     if (!emitterGraph) continue
 
     if (action === "add") {
-      // An emitter may get its first graph when the first Markdown file is added.
-      const existingGraph = dependencies[emitter.name]
-      if (existingGraph !== null) {
-        existingGraph.mergeGraph(emitterGraph)
-      } else {
-        dependencies[emitter.name] = emitterGraph
-      }
+      mergeAddedGraph(dependencies, emitter.name, emitterGraph)
     } else if (emitterGraph.hasNode(fp)) {
       // Only emitters that use the changed file need their graph updated.
       dependencies[emitter.name]?.updateIncomingEdgesForNode(emitterGraph, fp)
