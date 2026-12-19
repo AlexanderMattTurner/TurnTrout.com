@@ -5,9 +5,6 @@ import { h } from "hastscript"
 
 import { createElementVisitorPlugin, isElementNode, isTextNode } from "./utils"
 
-// Re-export type guards for use by tests and other modules
-export { isElementNode, isTextNode }
-
 /**
  * Checks if a text node starts with the table caption prefix "^Table: "
  */

@@ -196,15 +196,50 @@ export function extractMetaRefreshUrl(html: string): string | null {
   return match?.groups?.url ?? null
 }
 
+const SPA_PRESERVE_ATTR = "data-spa-preserve"
+const META_KEY_ATTRS = ["name", "property", "http-equiv"] as const
+
 /**
- * Replaces head meta tags in the current document to match the tags from a
- * freshly-fetched document, preserving any element with a `data-spa-preserve`
- * attribute, and adds any stylesheets the new page needs. The document title
- * is updated alongside.
- *
- * We drive head updates manually (rather than using micromorph) because we
- * need the `data-spa-preserve` escape hatch and because Safari/Firefox otherwise
- * cache head state inconsistently.
+ * Selector matching a meta by its key attribute, or null for a keyless meta.
+ * Metas sharing a key but differing by `media` (the light/dark `theme-color`
+ * pair) get distinct selectors.
+ */
+function metaSelector(meta: Element): string | null {
+  const keyAttr = META_KEY_ATTRS.find((attr) => meta.getAttribute(attr))
+  if (!keyAttr) return null
+
+  const media = meta.getAttribute("media")
+  const mediaSelector = media ? `[media="${media}"]` : ""
+  return `meta[${keyAttr}="${meta.getAttribute(keyAttr)}"]${mediaSelector}`
+}
+
+/** Builds a meta carrying the source's key attributes, media scope, and content. */
+function copyMeta(source: Element, content: string): HTMLMetaElement {
+  const meta = document.createElement("meta")
+  for (const attr of [...META_KEY_ATTRS, "media"]) {
+    const value = source.getAttribute(attr)
+    if (value) meta.setAttribute(attr, value)
+  }
+  meta.setAttribute("content", content)
+  return meta
+}
+
+/** Writes the new meta's content onto its counterpart in `head`, appending one if absent. */
+function syncMeta(newMeta: Element, head: HTMLHeadElement): void {
+  const selector = metaSelector(newMeta)
+  const content = newMeta.getAttribute("content") || ""
+  const existing = selector && head.querySelector(`${selector}:not([${SPA_PRESERVE_ATTR}])`)
+  if (existing) {
+    existing.setAttribute("content", content)
+  } else {
+    head.appendChild(copyMeta(newMeta, content))
+  }
+}
+
+/**
+ * Syncs the document's title, meta tags, and stylesheets to a freshly fetched
+ * document. Elements tagged `data-spa-preserve` are left alone, as is the
+ * page-invariant charset meta.
  */
 export function updateHeadElements(html: Document): void {
   const newHead = html.head
@@ -215,91 +250,14 @@ export function updateHeadElements(html: Document): void {
     document.title = newTitle
   }
 
-  const metaTags = Array.from(newHead.querySelectorAll("meta")).filter(
-    (meta) => !meta.hasAttribute("data-spa-preserve"),
-  )
-
-  for (const newMeta of metaTags) {
-    // A charset meta (<meta charset="utf-8">) is page-invariant and carries no
-    // name/property/http-equiv key, so it can't be matched against the existing
-    // head. Syncing it would append a keyless <meta content=""> on every SPA
-    // navigation that the removal pass never reclaims, so skip it.
-    if (newMeta.hasAttribute("charset")) continue
-
-    const name = newMeta.getAttribute("name")
-    const property = newMeta.getAttribute("property")
-    const httpEquiv = newMeta.getAttribute("http-equiv")
-    const media = newMeta.getAttribute("media")
-    const content = newMeta.getAttribute("content") || ""
-
-    let existingMeta: HTMLMetaElement | null = null
-    let selector = ""
-    if (name) {
-      selector = `meta[name="${name}"]`
-    } else if (property) {
-      selector = `meta[property="${property}"]`
-    } else if (httpEquiv) {
-      selector = `meta[http-equiv="${httpEquiv}"]`
-    }
-
-    // Metas sharing a name/property but differing only by `media` (e.g. the
-    // light/dark `theme-color` pair) must each map to their own element;
-    // without this the second write clobbers the first.
-    if (selector && media) {
-      selector += `[media="${media}"]`
-    }
-
-    if (selector) {
-      const candidates = currentHead.querySelectorAll(selector)
-      for (const candidate of Array.from(candidates)) {
-        if (!candidate.hasAttribute("data-spa-preserve")) {
-          existingMeta = candidate as HTMLMetaElement
-          break
-        }
-      }
-    }
-    if (existingMeta) {
-      existingMeta.setAttribute("content", content)
-    } else {
-      const newMetaElement = document.createElement("meta")
-      if (name) newMetaElement.name = name
-      if (property) newMetaElement.setAttribute("property", property)
-      if (httpEquiv) newMetaElement.httpEquiv = httpEquiv
-      // Preserve the media scope so the next sync's media-aware selector can
-      // find this element instead of appending a duplicate every navigation.
-      if (media) newMetaElement.setAttribute("media", media)
-      newMetaElement.setAttribute("content", content)
-      currentHead.appendChild(newMetaElement)
-    }
+  const syncable = `meta:not([${SPA_PRESERVE_ATTR}])`
+  for (const newMeta of newHead.querySelectorAll(`${syncable}:not([charset])`)) {
+    syncMeta(newMeta, currentHead)
   }
 
-  // Remove old meta tags that are no longer present in the new head,
-  // except for any tagged data-spa-preserve.
-  const currentMetas = currentHead.querySelectorAll("meta")
-  for (const currentMeta of Array.from(currentMetas)) {
-    if (currentMeta.hasAttribute("data-spa-preserve")) continue
-
-    const name = currentMeta.getAttribute("name")
-    const property = currentMeta.getAttribute("property")
-    const httpEquiv = currentMeta.getAttribute("http-equiv")
-    const media = currentMeta.getAttribute("media")
-
-    let selector: string
-    if (name) {
-      selector = `meta[name="${name}"]`
-    } else if (property) {
-      selector = `meta[property="${property}"]`
-    } else if (httpEquiv) {
-      selector = `meta[http-equiv="${httpEquiv}"]`
-    } else {
-      continue
-    }
-    // Keep the light/dark variant distinction so a still-present media-scoped
-    // meta isn't removed just because a sibling shares its name.
-    if (media) {
-      selector += `[media="${media}"]`
-    }
-    if (!newHead.querySelector(selector)) {
+  for (const currentMeta of currentHead.querySelectorAll(syncable)) {
+    const selector = metaSelector(currentMeta)
+    if (selector && !newHead.querySelector(selector)) {
       currentMeta.remove()
     }
   }

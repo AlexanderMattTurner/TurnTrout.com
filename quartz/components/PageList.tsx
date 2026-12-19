@@ -26,21 +26,13 @@ export function byDateAndAlphabetical(
 ): (f1: QuartzPluginData, f2: QuartzPluginData) => number {
   return (f1, f2) => {
     if (f1.dates && f2.dates) {
-      // sort descending
       const date1 = getDate(cfg, f1)
       const date2 = getDate(cfg, f2)
-      if (!date1 || !date2) {
-        return 0
-      }
-      return date2.getTime() - date1.getTime()
-    } else if (f1.dates && !f2.dates) {
-      // prioritize files with dates
-      return -1
-    } else if (!f1.dates && f2.dates) {
-      return 1
+      return date1 && date2 ? date2.getTime() - date1.getTime() : 0
     }
+    if (f1.dates) return -1
+    if (f2.dates) return 1
 
-    // otherwise, sort lexographically by title
     const f1Title = f1.frontmatter?.title?.toLowerCase() ?? ""
     const f2Title = f2.frontmatter?.title?.toLowerCase() ?? ""
     return f1Title.localeCompare(f2Title, locale)
@@ -142,40 +134,20 @@ export function createPageItemElement(
 }
 
 /**
- * Creates a HAST (Hypertext Abstract Syntax Tree) representation of a page list
- *
- * This function is the core of the PageList component, responsible for creating
- * the HTML structure that displays a list of pages with their metadata.
+ * Creates the page list: pages sorted newest first (then alphabetically),
+ * optionally limited, each rendered as a row with a divider between rows.
  *
  * @param cfg - Global configuration object containing site-wide settings
  * @param fileData - Data for the current file being processed
  * @param allFiles - Array of all files/pages in the site
  * @param limit - Optional maximum number of pages to include in the list
- * @returns Element - A HAST Element representing the page list
- *
- * The function performs the following steps:
- * 1. Sorts pages by date (newest first) and alphabetically
- * 2. Applies optional limit to number of pages shown
- * 3. Creates a hierarchical HTML structure for each page including:
- *    - Date (if available)
- *    - Page title with link
- *    - Tags with links
- *    - Dividers between pages
- *
- * The resulting HTML structure follows this pattern:
+ * @returns A HAST Element shaped as:
  * <div class="page-listing">
  *   <ul class="page-listing-list">
  *     <li class="page-listing-item">
- *       <div class="page-listing-row">
- *         <time class="meta">date</time>
- *         <div class="page-listing-description">
- *           <p class="page-listing-title"><a>title</a></p>
- *           <ul class="tags"><li><a>tag</a></li></ul>
- *         </div>
- *       </div>
+ *       <div class="page-listing-row">...</div>
  *       <hr class="page-divider" />
  *     </li>
- *     ...
  *   </ul>
  * </div>
  */
@@ -195,31 +167,17 @@ export function createPageListHast(
   return h("div.page-listing", [
     h(
       "ul.page-listing-list",
-      list
-        .map((page: QuartzPluginData, index: number) => [
-          h("li.page-listing-item", [
-            createPageItemElement(page, fileDataSlug, cfg),
-            ...(index < list.length - 1 ? [h("hr.page-divider")] : []),
-          ]),
-        ])
-        .flat(),
+      list.map((page, index) =>
+        h("li.page-listing-item", [
+          createPageItemElement(page, fileDataSlug, cfg),
+          ...(index < list.length - 1 ? [h("hr.page-divider")] : []),
+        ]),
+      ),
     ),
   ])
 }
 
-/**
- * A Quartz component that renders a list of pages with their metadata
- *
- * This component is used to display lists of pages throughout the site,
- * such as in folder views, tag pages, and recent posts sections.
- *
- * @param props - Component props including:
- *   - cfg: Global configuration
- *   - fileData: Current file data
- *   - allFiles: All available files
- *   - limit: Optional limit on number of pages to show
- * @returns A JSX element containing the rendered page list
- */
+/** Renders a list of pages with their dates, titles, and tags. */
 export const PageList: QuartzComponent = ({ cfg, fileData, allFiles, limit }: Props) => {
   const pageListHast = createPageListHast(cfg, fileData, allFiles, limit)
   return toJsxRuntime(pageListHast, { Fragment, jsx, jsxs } as Options)

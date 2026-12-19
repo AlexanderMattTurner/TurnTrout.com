@@ -40,16 +40,36 @@ export interface ReplaceFnResult {
   originalText?: string
 }
 
+/** The nodes a single match is replaced with: optional text on either side of the replacement. */
+function replacementNodes(result: ReplaceFnResult, newNodeStyle: string): RootContent[] {
+  const { before, replacedMatch, after, originalText } = result
+  const nodes: RootContent[] = []
+  if (before) {
+    nodes.push({ type: "text", value: before })
+  }
+  if (typeof replacedMatch !== "string") {
+    nodes.push(...[replacedMatch].flat())
+  } else if (replacedMatch) {
+    const props = originalText ? { "data-original-text": originalText } : {}
+    nodes.push(h(newNodeStyle, props, replacedMatch))
+  }
+  if (after) {
+    nodes.push({ type: "text", value: after })
+  }
+  return nodes
+}
+
 /**
- * Replaces text in a node based on a regex pattern and a replacement function.
+ * Replaces each non-empty match of a global regex in a text node, splicing the
+ * resulting nodes into the parent in place of the text node.
  *
  * @param node - The text node to process.
  * @param index - The index of the node in its parent's children array.
  * @param parent - The parent node containing the text node.
- * @param regex - The regular expression to match against the node's text.
- * @param replaceFn - A function that takes a regex match and returns an object with before, replacedMatch, and after properties.
- * @param ignorePredicate - An optional function that determines whether to ignore a node. Default is to never ignore.
- * @param newNodeStyle - The HTML tag name for the new node created for replacedMatch. Default is "span". "abbr.small-caps" yields e.g. <abbr class="small-caps">{content}</abbr>.
+ * @param regex - The global regular expression to match against the node's text.
+ * @param replaceFn - Maps a match to the text and nodes that replace it.
+ * @param ignorePredicate - Returns true for nodes to leave untouched. Default is to never ignore.
+ * @param newNodeStyle - The hastscript selector wrapping a string `replacedMatch`. "abbr.small-caps" yields e.g. <abbr class="small-caps">{content}</abbr>.
  */
 export const replaceRegex = (
   node: Text,
@@ -61,82 +81,30 @@ export const replaceRegex = (
   ignorePredicate: (node: Text, index: number, parent: Parent) => boolean = () => false,
   newNodeStyle = "span",
 ): void => {
-  // If the node should be ignored or has no value, return early
   // skipcq: JS-W1038
   if (ignorePredicate(node, index, parent) || !node?.value) {
     return
   }
 
-  const matches: RegExpExecArray[] = []
-  let lastMatchEnd = 0
-  let match: RegExpExecArray | null
-
-  // Find all non-overlapping matches in the node's text
-  regex.lastIndex = 0 // Reset regex state before first pass with exec()
-  while ((match = regex.exec(node.value)) !== null) {
-    // A zero-width match leaves lastIndex unchanged; nudge it forward so the
-    // loop terminates instead of spinning on the same empty match.
-    if (match[0].length === 0) {
-      regex.lastIndex++
-      continue
-    }
-    /* istanbul ignore next -- exec() always advances past previous match on global regex */
-    if (match.index >= lastMatchEnd) {
-      matches.push(match)
-      lastMatchEnd = match.index + match[0].length
-    }
-  }
-
-  // If no matches found or node has no value, return early
-  if (!matches?.length || !node.value) return
+  const text = node.value
+  regex.lastIndex = 0
+  const matches = [...text.matchAll(regex)].filter((match) => match[0].length > 0)
+  if (matches.length === 0) return
 
   const fragment: RootContent[] = []
   let lastIndex = 0
-
   for (const match of matches) {
-    const index = match.index
-    // Add any text before the match to the fragment
-    if (index > lastIndex) {
-      fragment.push({
-        type: "text",
-        value: node.value.substring(lastIndex, index),
-      })
+    if (match.index > lastIndex) {
+      fragment.push({ type: "text", value: text.substring(lastIndex, match.index) })
     }
-
-    const result = replaceFn(match)
-    const { before, replacedMatch, after } = result
-    if (before) {
-      fragment.push({ type: "text", value: before })
-    }
-    if (replacedMatch) {
-      if (Array.isArray(replacedMatch)) {
-        // For each element in the array, ensure it has text content
-        fragment.push(...replacedMatch)
-      } else if (typeof replacedMatch === "string") {
-        const props = result.originalText ? { "data-original-text": result.originalText } : {}
-        fragment.push(h(newNodeStyle, props, replacedMatch))
-      } else {
-        fragment.push(replacedMatch)
-      }
-    }
-    if (after) {
-      fragment.push({ type: "text", value: after })
-    }
-
-    // Update lastIndex to the end of the match
-    lastIndex = index + match[0].length
+    fragment.push(...replacementNodes(replaceFn(match), newNodeStyle))
+    lastIndex = match.index + match[0].length
+  }
+  if (lastIndex < text.length) {
+    fragment.push({ type: "text", value: text.substring(lastIndex) })
   }
 
-  // Add any remaining text after the last match
-  if (lastIndex < node.value?.length) {
-    fragment.push({ type: "text", value: node.value.substring(lastIndex) })
-  }
-
-  // Replace the original text node with the new nodes in the parent's children array
-  /* istanbul ignore next -- parent always has children and index is always a number */
-  if (parent.children && typeof index === "number") {
-    parent.children.splice(index, 1, ...(fragment as RootContent[]))
-  }
+  parent.children.splice(index, 1, ...fragment)
 }
 
 /**

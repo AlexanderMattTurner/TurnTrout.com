@@ -153,11 +153,60 @@ function restorePausedTimestamp(
   }
 }
 
-function setupPondVideo(): void {
-  // Clean up listeners from previous invocations to prevent accumulation
-  if (pondVideoCleanupController) {
-    pondVideoCleanupController.abort()
+/**
+ * Runs `onReady` once the video has metadata, which is enough to set
+ * `currentTime`. Listens for several events because Safari may not fire the
+ * later ones after DOM morphing or a page refresh.
+ *
+ * With `kickLoader`, also forces loading: Safari may not load metadata after a
+ * reload when autoplay is off. The kick is deferred while a load is in
+ * progress, because `load()` aborts Firefox's source-selection fallback chain.
+ */
+function whenVideoHasMetadata(
+  videoElement: HTMLVideoElement,
+  onReady: () => void,
+  kickLoader: boolean,
+  signal: AbortSignal,
+): void {
+  if (videoElement.readyState >= HTMLMediaElement.HAVE_METADATA) {
+    onReady()
+    return
   }
+
+  let ready = false
+  const readyOnce = () => {
+    if (ready) return
+    ready = true
+    onReady()
+  }
+  for (const eventName of ["loadedmetadata", "loadeddata", "canplay"]) {
+    videoElement.addEventListener(eventName, readyOnce, { once: true, signal })
+  }
+
+  if (!kickLoader) return
+  if (videoElement.networkState !== HTMLMediaElement.NETWORK_LOADING) {
+    videoElement.load()
+    return
+  }
+  setTimeout(() => {
+    if (!ready && videoElement.readyState < HTMLMediaElement.HAVE_METADATA) {
+      videoElement.load()
+    }
+  }, 200)
+}
+
+/** Persists the playback position during playback and before the page unloads. */
+function saveVideoTimestamps(videoElement: HTMLVideoElement, signal: AbortSignal): void {
+  const saveTimestamp = () => {
+    sessionStorage.setItem(sessionStoragePondVideoKey, videoElement.currentTime.toString())
+  }
+  window.addEventListener("beforeunload", saveTimestamp, { signal })
+  window.addEventListener("pagehide", saveTimestamp, { signal })
+  videoElement.addEventListener("timeupdate", saveTimestamp, { signal })
+}
+
+function setupPondVideo(): void {
+  pondVideoCleanupController?.abort()
 
   const videoElement = document.getElementById(pondVideoId) as HTMLVideoElement | null
   if (!videoElement) return
@@ -165,89 +214,26 @@ function setupPondVideo(): void {
   pondVideoCleanupController = new AbortController()
   const { signal } = pondVideoCleanupController
 
-  const savedTime = sessionStorage.getItem(sessionStoragePondVideoKey)
+  const savedTime = parseFloat(sessionStorage.getItem(sessionStoragePondVideoKey) ?? "")
+  const hasSavedTime = !Number.isNaN(savedTime)
   const autoplayEnabled = getAutoplayEnabled()
 
-  console.debug(
-    "[setupPondVideo] readyState:",
-    videoElement.readyState,
-    "autoplay:",
-    autoplayEnabled,
-    "savedTime:",
-    savedTime,
-  )
-
   const restoreVideoState = () => {
-    console.debug("[restoreVideoState] Running, readyState:", videoElement.readyState)
-
     if (autoplayEnabled) {
-      // Restore timestamp first (safe while paused), then resume playback.
-      if (savedTime) {
-        videoElement.currentTime = parseFloat(savedTime)
+      // Restore the timestamp while paused, then resume playback.
+      if (hasSavedTime) {
+        videoElement.currentTime = savedTime
       }
       playVideoWithWatchdog(videoElement)
-    } else if (savedTime && parseFloat(savedTime) > 0) {
-      // Seeking to 0 doesn't need the buffer-aware restore and would briefly
-      // advance the video (breaking visual tests), so only restore non-zero
-      // positions.
-      restorePausedTimestamp(videoElement, parseFloat(savedTime), signal)
+    } else if (savedTime > 0) {
+      // Seeking to 0 would briefly advance the video, so only non-zero
+      // positions are restored.
+      restorePausedTimestamp(videoElement, savedTime, signal)
     }
   }
 
-  // Wait for video metadata to load. readyState >= 1 (HAVE_METADATA) is sufficient
-  // for setting currentTime. We listen for loadedmetadata, loadeddata, and canplay
-  // because Safari may not reliably fire later events after DOM morphing or page refresh.
-  if (videoElement.readyState >= 1) {
-    console.debug("[setupPondVideo] Video already ready, readyState:", videoElement.readyState)
-    restoreVideoState()
-  } else {
-    console.debug("[setupPondVideo] Waiting for video ready, readyState:", videoElement.readyState)
-    let restored = false
-    const restoreOnce = () => {
-      if (restored) return
-      restored = true
-      restoreVideoState()
-    }
-    videoElement.addEventListener("loadedmetadata", restoreOnce, { once: true, signal })
-    videoElement.addEventListener("loadeddata", restoreOnce, { once: true, signal })
-    videoElement.addEventListener("canplay", restoreOnce, { once: true, signal })
-
-    // Safari/WebKit may not eagerly load video metadata after a full page reload
-    // when autoplay is disabled, despite preload="auto". Explicitly call load()
-    // so the metadata events above will fire. However, calling load() while
-    // Firefox is mid-source-selection (iterating hvc1→webm fallbacks) aborts the
-    // chain. Defer the kick briefly so Firefox can finish source selection
-    // naturally, while still unblocking Safari's stalled loader.
-    if (savedTime && !autoplayEnabled) {
-      if (videoElement.networkState !== HTMLMediaElement.NETWORK_LOADING) {
-        videoElement.load()
-      } else {
-        setTimeout(() => {
-          if (!restored && videoElement.readyState < 1) {
-            videoElement.load()
-          }
-        }, 200)
-      }
-    }
-  }
-
-  // Save timestamp before page unload/refresh
-  const saveTimestamp = () => {
-    sessionStorage.setItem(sessionStoragePondVideoKey, videoElement.currentTime.toString())
-    console.debug("[setupPondVideo] Saving video timestamp", videoElement.currentTime)
-  }
-
-  window.addEventListener("beforeunload", saveTimestamp, { signal })
-  window.addEventListener("pagehide", saveTimestamp, { signal })
-
-  // Save timestamp during playback
-  videoElement.addEventListener(
-    "timeupdate",
-    () => {
-      sessionStorage.setItem(sessionStoragePondVideoKey, videoElement.currentTime.toString())
-    },
-    { signal },
-  )
+  whenVideoHasMetadata(videoElement, restoreVideoState, hasSavedTime && !autoplayEnabled, signal)
+  saveVideoTimestamps(videoElement, signal)
 }
 
 // Initial setup

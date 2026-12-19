@@ -77,10 +77,7 @@ function classNameString(properties: Element["properties"]): string {
   return Array.isArray(className) ? className.map(String).join(" ") : ""
 }
 
-/**
- * Semantic inline tags preserved verbatim when rendering a title; everything
- * else falls back to a `<span>`.
- */
+/** Inline tags preserved verbatim when rendering a title. */
 const SEMANTIC_INLINE_TAGS: ReadonlySet<string> = new Set([
   "em",
   "strong",
@@ -90,59 +87,56 @@ const SEMANTIC_INLINE_TAGS: ReadonlySet<string> = new Set([
   "sup",
 ])
 
+/** Renders an `<abbr>` with its text content. */
+function abbrToJsx(elt: Element): JSX.Element {
+  const firstChild = elt.children[0]
+  const abbrText = firstChild?.type === "text" ? firstChild.value : ""
+  return <abbr className={classNameString(elt.properties)}>{abbrText}</abbr>
+}
+
+/** Renders an `<img>`; an emoji without explicit dimensions gets Twemoji's intrinsic size. */
+function imgToJsx(elt: Element): JSX.Element {
+  const { src, alt, draggable, width, height } = elt.properties
+  const classes = classNameString(elt.properties)
+  const fallbackSize = classes.split(" ").includes(EMOJI_CLASS)
+    ? TWEMOJI_INTRINSIC_DIMENSION
+    : undefined
+  return (
+    <img
+      className={classes || undefined}
+      src={src as string}
+      alt={alt as string}
+      draggable={draggable === "false" ? false : undefined}
+      width={(width as number | string | undefined) ?? fallbackSize}
+      height={(height as number | string | undefined) ?? fallbackSize}
+    />
+  )
+}
+
 /**
  * Renders a hast inline node (as produced by {@link applyInlineFormattingTransforms})
- * to JSX. Single source of truth for turning formatted-title hast into elements,
- * shared by every component that displays a title.
+ * to JSX. Semantic inline tags keep their tag; other elements become a `<span>`.
  */
 export function elementToJsx(elt: RootContent): JSX.Element {
-  switch (elt.type) {
-    case "text":
-      // skipcq: JS-0424 want to cast as JSX element
-      return <>{elt.value}</>
-    case "element":
-      if (elt.tagName === "abbr") {
-        const firstChild = elt.children[0]
-        const abbrText = firstChild?.type === "text" ? firstChild.value : ""
-        return <abbr className={classNameString(elt.properties)}>{abbrText}</abbr>
-      }
-      if (elt.tagName === "img") {
-        const classes = classNameString(elt.properties)
-        const isEmoji = classes.split(" ").includes(EMOJI_CLASS)
-        const width =
-          (elt.properties?.width as number | string | undefined) ??
-          (isEmoji ? TWEMOJI_INTRINSIC_DIMENSION : undefined)
-        const height =
-          (elt.properties?.height as number | string | undefined) ??
-          (isEmoji ? TWEMOJI_INTRINSIC_DIMENSION : undefined)
-        return (
-          <img
-            className={classes || undefined}
-            src={elt.properties?.src as string}
-            alt={elt.properties?.alt as string}
-            draggable={elt.properties?.draggable === "false" ? false : undefined}
-            width={width}
-            height={height}
-          />
-        )
-      }
-      if (SEMANTIC_INLINE_TAGS.has(elt.tagName)) {
-        const Tag = elt.tagName as keyof JSX.IntrinsicElements
-        return (
-          <Tag className={classNameString(elt.properties) || undefined}>
-            {elt.children.map(elementToJsx)}
-          </Tag>
-        )
-      }
-      return (
-        <span className={classNameString(elt.properties) || undefined}>
-          {elt.children.map(elementToJsx)}
-        </span>
-      )
-    default:
-      // skipcq: JS-0424 want to cast as JSX element
-      return <></>
+  if (elt.type === "text") {
+    // skipcq: JS-0424 want to cast as JSX element
+    return <>{elt.value}</>
   }
+  if (elt.type !== "element") {
+    // skipcq: JS-0424 want to cast as JSX element
+    return <></>
+  }
+  if (elt.tagName === "abbr") return abbrToJsx(elt)
+  if (elt.tagName === "img") return imgToJsx(elt)
+
+  const Tag = (
+    SEMANTIC_INLINE_TAGS.has(elt.tagName) ? elt.tagName : "span"
+  ) as keyof JSX.IntrinsicElements
+  return (
+    <Tag className={classNameString(elt.properties) || undefined}>
+      {elt.children.map(elementToJsx)}
+    </Tag>
+  )
 }
 
 /**
