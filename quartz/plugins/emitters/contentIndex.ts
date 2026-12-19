@@ -43,9 +43,8 @@ const defaultOptions: ContentIndexOptions = {
   rssFullHtml: false,
   includeEmptyFiles: false,
 }
-/**
- * Generates a sitemap URL entry for a given content slug.
- */
+
+/** The sitemap `<url>` entry for one page. */
 const createSiteMapURLEntry = (
   base: string,
   slug: SimpleSlug,
@@ -55,13 +54,7 @@ const createSiteMapURLEntry = (
     <lastmod>${content.date.toISOString()}</lastmod>
   </url>`
 
-/**
- * Generates a sitemap from the given content index.
- *
- * @param cfg The global configuration.
- * @param idx The content index to generate the sitemap from.
- * @returns An XML string representing the sitemap.
- */
+/** The sitemap XML listing every indexed page. */
 function generateSiteMap(cfg: GlobalConfiguration, idx: BuildContentIndex): string {
   const base = cfg.baseUrl ?? ""
   const urls = Array.from(idx)
@@ -74,31 +67,32 @@ function generateSiteMap(cfg: GlobalConfiguration, idx: BuildContentIndex): stri
 const escapeDescription = (description: string): string =>
   escapeHTML(applyTextTransforms(description))
 
-/**
- * Generates an RSS feed URL entry for a given content slug.
- */
+/** The RSS `<item>` for one page; the description is its full HTML when `rssFullHtml` is set. */
 const createRSSURLEntry = (
   base: string,
   slug: SimpleSlug,
   content: BuildContentDetails,
-): string => `<item>
+): string => {
+  const url = `https://${joinSegments(base, encodeURI(slug))}`
+  return `<item>
     <title>${escapeHTML(content.title)}</title>
-    <link>https://${joinSegments(base, encodeURI(slug))}</link>
+    <link>${url}</link>
     <description>${content.richContent ?? escapeDescription(content.description ?? "")}</description>
-    <guid isPermaLink="true">https://${joinSegments(base, encodeURI(slug))}</guid>
+    <guid isPermaLink="true">${url}</guid>
     <pubDate>${content.date.toUTCString()}</pubDate>
   </item>`
+}
 
-/**
- * Generates an RSS feed from the given content index.
- * @returns An XML string representing the RSS feed.
- */
+/** The RSS feed of the newest `maxItemsInFeed` pages (all pages if unset). */
 function generateRSSFeed(
   cfg: GlobalConfiguration,
   idx: BuildContentIndex,
   maxItemsInFeed?: number,
 ): string {
   const base = cfg.baseUrl ?? ""
+  const title = escapeHTML(cfg.pageTitle)
+  const { lastFewNotes, recentNotes } = uiStrings.pages.rss
+  const feedSummary = maxItemsInFeed ? lastFewNotes(maxItemsInFeed) : recentNotes
 
   const items = Array.from(idx)
     .sort(([, f1], [, f2]) => f2.date.getTime() - f1.date.getTime())
@@ -109,11 +103,9 @@ function generateRSSFeed(
   return `<?xml version="1.0" encoding="UTF-8" ?>
 <rss version="2.0">
     <channel>
-      <title>${escapeHTML(cfg.pageTitle)}</title>
+      <title>${title}</title>
       <link>https://${base}</link>
-      <description>${maxItemsInFeed ? uiStrings.pages.rss.lastFewNotes(maxItemsInFeed) : uiStrings.pages.rss.recentNotes} on ${escapeHTML(
-        cfg.pageTitle,
-      )}</description>
+      <description>${feedSummary} on ${title}</description>
       ${items}
     </channel>
   </rss>`

@@ -55,6 +55,6 @@ export function writePage({
     tree,
     allFiles,
   }
-  const content = renderPage(cfg, slug, componentData, layout, externalResources)
+  const content = renderPage(slug, componentData, layout, externalResources)
   return write({ ctx, content, slug, ext: ".html" })
 }

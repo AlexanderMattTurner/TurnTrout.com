@@ -7,6 +7,7 @@ import { specialFaviconPaths } from "../components/constants"
 
 // This file runs in the browser too, so it can't use Node libraries such as `path`.
 
+/** Deep-clones a value. */
 export const clone = rfdc()
 
 export const QUARTZ = "quartz"
@@ -46,20 +47,14 @@ export function isRelativeURL(s: string): s is RelativeURL {
   return validStart && validEnding && ![".html", ".md"].includes(getFileExtension(s) ?? "")
 }
 
-/**
- * Gets the FullSlug from the data-slug attribute of the page's body.
- * @param window The global window object.
- * @returns The FullSlug of the current page.
- */
+/** The current page's slug, from the body's `data-slug` attribute. */
 export function getFullSlug(window: Window): FullSlug {
   return window.document.body.dataset.slug as FullSlug
 }
 
 /**
- * Converts a string into a URL-friendly slug.
- *
- * This function replaces spaces with hyphens, removes special characters,
- * and ensures the slug is properly formatted for URLs.
+ * Makes each `/`-separated segment URL-safe: whitespace becomes `-`, `&` becomes
+ * `-and-`, `%` becomes `-percent`, and `?` and `#` are dropped. Strips a trailing slash.
  */
 function slugify(s: string): string {
   return s
@@ -77,11 +72,8 @@ function slugify(s: string): string {
 }
 
 /**
- * Sluggifies a file path to create a clean URL slug.
- *
- * @param fp The file path to slugify.
- * @param excludeExt Whether to exclude the file extension from the slug.
- * @returns The sluggified file path as a FullSlug.
+ * The slug for a file path. Drops `.md` and `.html` extensions (or every
+ * extension with `excludeExt`) and treats `_index` as `index`.
  */
 export function slugifyFilePath(fp: FilePath, excludeExt?: boolean): FullSlug {
   fp = stripSlashes(fp) as FilePath
@@ -93,7 +85,6 @@ export function slugifyFilePath(fp: FilePath, excludeExt?: boolean): FullSlug {
 
   let slug = slugify(withoutFileExt)
 
-  // treat _index as index
   if (endsWith(slug, "_index")) {
     slug = slug.replace(/_index$/, "index")
   }
@@ -101,25 +92,15 @@ export function slugifyFilePath(fp: FilePath, excludeExt?: boolean): FullSlug {
   return (slug + ext) as FullSlug
 }
 
-/**
- * Simplifies a FullSlug into a SimpleSlug.
- *
- * This involves removing any trailing 'index' and slashes.
- * @param fp The FullSlug to simplify.
- * @returns The simplified slug as a SimpleSlug.
- */
+/** Drops a trailing `index` and the leading slash; the site root becomes `/`. */
 export function simplifySlug(fp: FullSlug): SimpleSlug {
   const res = stripSlashes(maybeTrimSuffix(fp, "index"), true)
   return (res.length === 0 ? "/" : res) as SimpleSlug
 }
 
 /**
- * Transforms an internal link to a relative URL.
- *
- * This function decodes the link, handles folder paths and relative segments,
- * and ensures the resulting URL is properly formatted.
- * @param link The internal link to transform.
- * @returns The transformed link as a RelativeURL.
+ * Turns an internal link into a `./`-prefixed relative URL with a slugified
+ * path and anchor, keeping a trailing slash for folder links.
  */
 export function transformInternalLink(link: string): RelativeURL {
   const [fplike, anchor] = splitAnchor(decodeURI(link))
@@ -145,14 +126,7 @@ const rebaseHtmlElement = (el: Element, attr: string, newBase: string | URL) => 
   el.setAttribute(attr, rebased.pathname + rebased.hash)
 }
 
-/**
- * Normalizes relative URLs in an element or document to a specified destination.
- *
- * This function finds all `href` and `src` attributes with relative paths
- * and rebases them to the given destination.
- * @param el The element or document to process.
- * @param destination The destination URL to resolve relative paths against.
- */
+/** Resolves every relative `href` and `src` under `el` against `destination`. */
 export function normalizeRelativeURLs(el: Element | Document, destination: string | URL) {
   el.querySelectorAll('[href^="./"], [href^="../"]').forEach((item) =>
     rebaseHtmlElement(item, "href", destination),
@@ -256,41 +230,24 @@ function rebaseTree(el: HastElement, curBase: FullSlug, newBase: FullSlug, skipH
 }
 
 /**
- * Normalizes a HAST element for transclusion by:
- * 1. Deep-cloning the element to avoid modifying original content
- * 2. Rebasing relative links to work in the new context
- *
- * @param rawEl - Original HAST element to normalize
- * @param curBase - Current base slug where element originates
- * @param newBase - New base slug where element will be transcluded
- * @returns Normalized HAST element with rebased links
+ * A copy of `rawEl`, from the page at `curBase`, with its links rebased to work
+ * when transcluded into the page at `newBase`. The original page is untouched.
  */
 export function normalizeHastElement(rawEl: HastElement, curBase: FullSlug, newBase: FullSlug) {
-  const el = clone(rawEl) // clone so we don't modify the original page
+  const el = clone(rawEl)
   rebaseTree(el, curBase, newBase)
   return el
 }
 
-/**
- * Calculates the relative path from a slug to the root of the site.
- * @param slug The slug to calculate the path from.
- * @returns The relative path to the root as a RelativeURL.
- * @example
- * pathToRoot("/a/b/c") // "../.."
- */
+/** The relative path from a page to the site root, e.g. `a/b/c` → `../..`. */
 export function pathToRoot(slug: FullSlug): RelativeURL {
-  let rootPath = slug
+  const rootPath = slug
     .split("/")
     .filter((x) => x !== "")
     .slice(0, -1)
     .map(() => "..")
     .join("/")
-
-  if (rootPath.length === 0) {
-    rootPath = "."
-  }
-
-  return rootPath as RelativeURL
+  return (rootPath || ".") as RelativeURL
 }
 
 /** The relative URL from the page at `current` to `target`. */
@@ -298,13 +255,7 @@ export function resolveRelative(current: FullSlug, target: FullSlug | SimpleSlug
   return joinSegments(pathToRoot(current), simplifySlug(target as FullSlug)) as RelativeURL
 }
 
-/**
- * Splits a link into its main path and anchor component.
- * @param link The link to split.
- * @returns A tuple containing the path and the anchor
- * @example
- * splitAnchor("/a/b/c#anchor") // ["/a/b/c", "#anchor"]
- */
+/** Splits a link into its path and slugified `#anchor` ("" if none). */
 export function splitAnchor(link: string): [string, string] {
   const [fp, anchor] = link.split("#", 2)
   if (anchor === undefined) return [fp, ""]
@@ -312,9 +263,7 @@ export function splitAnchor(link: string): [string, string] {
   return [fp, fp.endsWith(".pdf") ? `#${anchor}` : `#${slugAnchor(anchor)}`]
 }
 
-/**
- * Sluggifies each component of a string, delimited by `/`.
- */
+/** Slugifies each `/`-separated segment of a tag, keeping any trailing slash. */
 export function slugTag(tag: string) {
   return tag
     .split("/")
@@ -322,13 +271,7 @@ export function slugTag(tag: string) {
     .join("/")
 }
 
-/**
- * Joins multiple path segments into a single, normalized path string.
- * @param args An array of path segments to join.
- * @returns The combined path string.
- * @example
- * joinSegments("a", "b", "c") // "a/b/c"
- */
+/** Joins nonempty segments with `/`, collapsing repeated slashes. */
 export function joinSegments(...args: string[]): string {
   return args
     .filter((segment) => segment !== "")
@@ -336,14 +279,7 @@ export function joinSegments(...args: string[]): string {
     .replace(/\/{2,}/g, "/")
 }
 
-/**
- * Returns all sequential prefix segments from a slash-delimited tag string.
- * @param tags The slash-delimited string to process.
- * @returns Array of prefix strings representing each segment path.
- *
- * @example
- * getAllSegmentPrefixes("a/b/c") // ["a", "a/b", "a/b/c"]
- */
+/** Every leading run of segments: `a/b/c` → `["a", "a/b", "a/b/c"]`. */
 export function getAllSegmentPrefixes(tags: string): string[] {
   const segments = tags.split("/")
   return segments.map((_, i) => segments.slice(0, i + 1).join("/"))
@@ -355,11 +291,8 @@ export interface TransformOptions {
 }
 
 /**
- * Transforms a link based on the provided strategy and context.
- * @param src The source slug where the link originates.
- * @param target The target link to transform.
- * @param opts The transformation options, including strategy and all available slugs.
- * @returns The transformed link as a RelativeURL.
+ * Resolves a wikilink `target` written on page `src` into a relative URL, per
+ * the strategy: as written, by unique file name, or from the vault root.
  */
 export function transformLink(src: FullSlug, target: string, opts: TransformOptions): RelativeURL {
   const targetSlug = transformInternalLink(target)
@@ -398,10 +331,7 @@ export function endsWith(s: string, suffix: string): boolean {
 
 /** Removes a trailing `suffix` (segment-aware) from `s` if present. */
 function maybeTrimSuffix(s: string, suffix: string): string {
-  if (endsWith(s, suffix)) {
-    s = s.slice(0, -suffix.length)
-  }
-  return s
+  return endsWith(s, suffix) ? s.slice(0, -suffix.length) : s
 }
 
 /** True if `s` contains any of the URL-hostile characters: space, `#`, `?`, `&`. */
@@ -414,31 +344,18 @@ function hasFileExtension(s: string): boolean {
   return getFileExtension(s) !== undefined
 }
 
-/**
- * Retrieves the file extension from a string.
- * @param s The string to parse.
- * @returns The file extension (including the "."), or undefined if not found.
- */
+/** The trailing alphanumeric extension, including the dot, or undefined. */
 function getFileExtension(s: string): string | undefined {
   const match = /\.[A-Z0-9]+$/i.exec(s)
   return match?.[0]
 }
 
-/**
- * Checks if a path segment is a relative segment (e.g., ".", "..").
- * @param s The path segment to check.
- * @returns True if the segment is relative, otherwise false.
- */
+/** True for the path segments "", ".", and "..". */
 function isRelativeSegment(s: string): boolean {
   return /^\.{0,2}$/.test(s)
 }
 
-/**
- * Removes leading and optionally trailing slashes from a string.
- * @param s The string to strip slashes from.
- * @param onlyStripPrefix If true, only leading slashes are removed.
- * @returns The string with slashes removed.
- */
+/** Removes one leading slash and, unless `onlyStripPrefix`, one trailing slash. */
 export function stripSlashes(s: string, onlyStripPrefix?: boolean): string {
   if (s.startsWith("/")) {
     s = s.substring(1)
@@ -451,19 +368,8 @@ export function stripSlashes(s: string, onlyStripPrefix?: boolean): string {
   return s
 }
 
-/**
- * Ensures a path starts with a relative segment ("./").
- * @param s The path string.
- * @returns The path with a relative prefix.
- */
+/** Prefixes `./` unless the path already starts with `.`; "" becomes ".". */
 function addRelativeToStart(s: string): string {
-  if (s === "") {
-    s = "."
-  }
-
-  if (!s.startsWith(".")) {
-    s = joinSegments(".", s)
-  }
-
-  return s
+  if (s === "") return "."
+  return s.startsWith(".") ? s : joinSegments(".", s)
 }

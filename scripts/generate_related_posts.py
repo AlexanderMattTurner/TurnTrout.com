@@ -420,16 +420,16 @@ def _select_to_embed(
 ) -> list[Article]:
     """Articles whose cached vector is missing or stale (hash/model
     mismatch)."""
-    stale: list[Article] = []
-    for article in articles:
+
+    def is_fresh(article: Article) -> bool:
         entry = cache.get(article.permalink)
-        if (
-            entry is None
-            or entry["text_hash"] != article.text_hash
-            or entry["model"] != model
-        ):
-            stale.append(article)
-    return stale
+        return (
+            entry is not None
+            and entry["text_hash"] == article.text_hash
+            and entry["model"] == model
+        )
+
+    return [article for article in articles if not is_fresh(article)]
 
 
 @dataclass(frozen=True)

@@ -2,7 +2,6 @@ import type { Element, Root, Text } from "hast"
 import type { VFile } from "vfile"
 
 import escapeStringRegexp from "escape-string-regexp"
-import fs from "fs"
 import { visit } from "unist-util-visit"
 
 import type { TargetTitles, TitleIndex } from "../../processors/buildTitleIndex"
@@ -15,6 +14,7 @@ import {
 } from "../../components/constants"
 import { titleIndexFile } from "../../components/constants.server"
 import { type FullSlug, splitAnchor } from "../../util/path"
+import { readFileIfExists } from "./jsonFiles"
 import { addClass } from "./utils"
 
 interface SerializedTarget {
@@ -38,15 +38,10 @@ export function resetTitleIndexCache(): void {
 export async function readTitleIndex(): Promise<TitleIndex> {
   if (cachedIndex) return cachedIndex
 
-  let raw: string
-  try {
-    raw = await fs.promises.readFile(titleIndexFile, "utf8")
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      cachedIndex = new Map()
-      return cachedIndex
-    }
-    throw error
+  const raw = await readFileIfExists(titleIndexFile)
+  if (raw === null) {
+    cachedIndex = new Map()
+    return cachedIndex
   }
 
   const entries = JSON.parse(raw) as Array<[FullSlug, SerializedTarget]>
@@ -170,13 +165,10 @@ export const BindLinkTitles: QuartzTransformerPlugin = () => {
     name: "BindLinkTitles",
     htmlPlugins() {
       return [
-        () => {
-          return async (tree: Root, file: VFile) => {
-            const index = await readTitleIndex()
-            const slug = file.data.slug as FullSlug | undefined
-            const source = (file.data.filePath ?? slug ?? "<unknown file>") as string
-            bindTitlesInTree(tree, index, slug, source)
-          }
+        () => async (tree: Root, file: VFile) => {
+          const slug = file.data.slug as FullSlug | undefined
+          const source = (file.data.filePath ?? slug ?? "<unknown file>") as string
+          bindTitlesInTree(tree, await readTitleIndex(), slug, source)
         },
       ]
     },

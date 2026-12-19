@@ -44,20 +44,16 @@ export function kernSpacedSlashes(tree: Root): void {
   const ops: { parent: Parent; node: Text; offsets: number[] }[] = []
   visitParents(tree, "text", (node: Text, ancestors) => {
     if (!node.value.includes("/")) return
-    // A text node is never itself a skip element, so inspecting ancestors is
-    // enough. Links are skipped so an underline runs past the slash unbroken.
     if (ancestors.some((a) => toSkip(a as Element) || (a as Element).tagName === "a")) return
 
     const { value } = node
     const offsets: number[] = []
     for (let i = 0; i < value.length; i++) {
-      if (
+      const isSpacedSlash =
         value[i] === "/" &&
         SLASH_FLANK_SPACES.has(value[i - 1]) &&
         SLASH_FLANK_SPACES.has(value[i + 1])
-      ) {
-        offsets.push(i)
-      }
+      if (isSpacedSlash) offsets.push(i)
     }
     if (offsets.length > 0) {
       ops.push({ parent: ancestors[ancestors.length - 1] as Parent, node, offsets })

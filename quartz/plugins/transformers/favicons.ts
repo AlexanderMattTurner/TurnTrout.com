@@ -250,9 +250,7 @@ export const EMPTY_GLYPH_CONTEXT: GlyphContext = {
   code: false,
 }
 
-/**
- * Inserts a favicon image into a node's children.
- */
+/** Appends the favicon for `imgPath` to `node`, glued to the text it follows. */
 export function insertFavicon(
   imgPath: string | null,
   node: Element,
@@ -491,24 +489,16 @@ function handleSamePageLink(
   insertFavicon(specialFaviconPaths.anchor, node, context)
 }
 
+/** True when `href` points at an image, video or audio file. */
 export function isAssetLink(href: string): boolean {
   const urlWithoutParams = href.split("?")[0].split("#")[0]
   const extension = urlWithoutParams.split(".").pop()?.toLowerCase()
-
-  if (!extension) {
-    return false
-  }
-
+  if (!extension) return false
   // .ts/.mts are TypeScript, not MPEG transport stream (video/mp2t)
-  if (extension === "ts" || extension === "mts") {
-    return false
-  }
+  if (extension === "ts" || extension === "mts") return false
 
   const mimeType = mime.lookup(extension)
-  if (!mimeType) {
-    return false
-  }
-
+  if (!mimeType) return false
   return (
     mimeType.startsWith("image/") ||
     mimeType.startsWith("video/") ||
@@ -517,34 +507,17 @@ export function isAssetLink(href: string): boolean {
   )
 }
 
+/** True when any descendant of `node` is a favicon. */
 function hasFavicon(node: Element): boolean {
-  for (const child of node.children) {
-    if (child.type !== "element") {
-      continue
-    }
-
-    if (hasClass(child, "favicon")) {
-      return true
-    }
-    if (hasFavicon(child)) {
-      return true
-    }
-  }
-  return false
-}
-
-function linkHasClass(node: Element, className: string): boolean {
-  const classes = node.properties.className
-  if (typeof classes === "string") return classes.split(/\s+/).includes(className)
-  return Array.isArray(classes) && classes.includes(className)
+  return node.children.some(
+    (child) => child.type === "element" && (hasClass(child, "favicon") || hasFavicon(child)),
+  )
 }
 
 function shouldSkipFavicon(node: Element, href: string): boolean {
   // `no-favicon` lets a component opt a link out of the site-wide favicon pass
   // (e.g. the tweet card, which would otherwise stamp an X icon on every link).
-  return (
-    linkHasClass(node, "same-page-link") || linkHasClass(node, "no-favicon") || isAssetLink(href)
-  )
+  return hasClass(node, "same-page-link") || hasClass(node, "no-favicon") || isAssetLink(href)
 }
 
 /**
@@ -567,18 +540,14 @@ export function shouldIncludeFavicon(
   return isAllowlisted || count >= minFaviconCount
 }
 
+/** Resolves a site-relative href (one leading `./` or `../` dropped) to an absolute turntrout.com URL. */
 export function normalizeUrl(href: string): string {
-  if (!href.startsWith("http")) {
-    if (href.startsWith("./")) {
-      href = href.slice(2)
-    } else if (href.startsWith("../")) {
-      href = href.slice(3)
-    }
-    href = `https://www.turntrout.com/${href}`
-  }
-  return href
+  if (href.startsWith("http")) return href
+  const relativePath = href.replace(/^\.\.?\//, "")
+  return `https://www.turntrout.com/${relativePath}`
 }
 
+/** Adds the external-domain favicon for `href` when the domain is common enough and its SVG exists. */
 async function handleLink(
   href: string,
   node: Element,
@@ -610,20 +579,15 @@ async function handleLink(
   insertFavicon(getFaviconUrl(found), node, context)
 }
 
-/**
- * Main node processing function for adding favicons to links.
- */
+/** Adds the favicon a link should carry: mail, anchor, RSS, or its external domain's. */
 export async function ModifyNode(
   node: Element,
   parent: Parent,
   faviconCounts: ReadonlyMap<string, number>,
   context: GlyphContext = EMPTY_GLYPH_CONTEXT,
 ): Promise<void> {
-  if (node.tagName !== "a" || !node.properties.href) return
-
   const href = node.properties.href
-  if (typeof href !== "string") return
-
+  if (node.tagName !== "a" || typeof href !== "string" || !href) return
   if (hasFavicon(node)) return
 
   if (href.startsWith("mailto:")) {
@@ -642,9 +606,7 @@ export async function ModifyNode(
   }
 
   if (shouldSkipFavicon(node, href)) return
-
-  const normalized = normalizeUrl(href)
-  await handleLink(normalized, node, faviconCounts, context)
+  await handleLink(normalizeUrl(href), node, faviconCounts, context)
 }
 
 /** True when `node` is a footnote-reference superscript (`<sup><a data-footnote-ref>…</a></sup>`). */
@@ -711,9 +673,20 @@ export function glueFootnoteRefsToFavicons(tree: Root): void {
   }
 }
 
-/**
- * Plugin factory that processes HTML tree to add favicons to links.
- */
+/** Every link in `tree` with its parent and the glyph context it renders in. */
+function collectLinks(tree: Root): [Element, Parent, GlyphContext][] {
+  const links: [Element, Parent, GlyphContext][] = []
+  visitParents(tree, "element", (node: Element, ancestors: Parent[]) => {
+    // istanbul ignore next
+    if (ancestors.length === 0) return
+    if (node.tagName === "a" && node.properties.href) {
+      links.push([node, ancestors[ancestors.length - 1], contextFromAncestors(ancestors)])
+    }
+  })
+  return links
+}
+
+/** Plugin adding favicons to links, then gluing footnote refs to them. */
 export const AddFavicons = () => {
   return {
     name: "AddFavicons",
@@ -727,31 +700,14 @@ export const AddFavicons = () => {
       let countsPromise: Promise<ReadonlyMap<string, number>> | null = null
       const counts = () => (countsPromise ??= readFaviconCounts())
       return [
-        () => {
-          return async (tree: Root) => {
-            const faviconCounts = await counts()
-
-            const nodesToProcess: [Element, Parent, GlyphContext][] = []
-            visitParents(tree, "element", (node: Element, ancestors: Parent[]) => {
-              // istanbul ignore next
-              if (ancestors.length === 0) return
-              if (node.tagName === "a" && node.properties.href) {
-                nodesToProcess.push([
-                  node,
-                  ancestors[ancestors.length - 1],
-                  contextFromAncestors(ancestors),
-                ])
-              }
-            })
-
-            await Promise.all(
-              nodesToProcess.map(([node, parent, context]) =>
-                ModifyNode(node, parent, faviconCounts, context),
-              ),
-            )
-
-            glueFootnoteRefsToFavicons(tree)
-          }
+        () => async (tree: Root) => {
+          const faviconCounts = await counts()
+          await Promise.all(
+            collectLinks(tree).map(([node, parent, context]) =>
+              ModifyNode(node, parent, faviconCounts, context),
+            ),
+          )
+          glueFootnoteRefsToFavicons(tree)
         },
       ]
     },

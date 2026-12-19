@@ -18,6 +18,7 @@ import {
   type TextNodeSkipPredicate,
 } from "punctilio/rehype"
 import { type Transformer } from "unified"
+import { visit } from "unist-util-visit"
 // skipcq: JS-0257
 import { visitParents } from "unist-util-visit-parents"
 
@@ -249,15 +250,12 @@ function trimTextChild(node: Element, side: "leading" | "trailing"): void {
   child.value = trimmed
 }
 
+/** Trims whitespace from the text directly before each `<sup>` footnote marker. */
 export function removeSpaceBeforeFootnotes(tree: Root): void {
-  visitParents(tree, "element", (node, ancestors) => {
-    const parent = ancestors[ancestors.length - 1] as Parent
-    // istanbul ignore next
-    if (!parent) return
-
-    const index = parent.children.indexOf(node as ElementContent)
-    if (node.tagName === "sup" && index > 0 && parent.children[index - 1]?.type === "text") {
-      const prevNode = parent.children[index - 1] as Text
+  visit(tree, "element", (node, index, parent) => {
+    if (node.tagName !== "sup" || !parent || !index) return
+    const prevNode = parent.children[index - 1]
+    if (prevNode.type === "text") {
       prevNode.value = prevNode.value.replace(/\s+$/, "")
     }
   })
@@ -350,29 +348,6 @@ const hyphenWordJoinerPass = definePass(/-/g, (match, view) => {
 
   return `-${WORD_JOINER}`
 })
-
-/**
- * Applies multiple text transformations
- *
- * @param text - The text to transform
- * @param options - Configuration options
- * @param options.useNbsp - Whether to apply nbsp transformations (default: true)
- * @returns The transformed text
- */
-export function applyTextTransforms(text: string, options: { useNbsp?: boolean } = {}): string {
-  const { useNbsp = true } = options
-
-  for (const transformer of [
-    ...checkedTextPasses,
-    useNbsp ? punctilioTransform : punctilioTransformNoNbsp,
-    // ToC entries, excerpts, and titles render in the same face as body prose.
-    spacesAroundSlashes,
-  ]) {
-    text = transformer(text)
-  }
-
-  return text
-}
 
 export const lPRegex = /(?<prefix>\s|^)L(?<number>\d+)\b(?!\.)/g
 /** Sets the number of an L-norm ("L1", "L42") as a lining-figure subscript. */
@@ -468,73 +443,37 @@ const TEXT_LIKE_TAGS = ["p", "em", "strong", "b"]
 const LEFT_QUOTES = ['"', "“", "'", "‘"]
 
 /**
- * Recursively searches for and identifies the last anchor ('a') element in a node tree.
- *
- * @param node - The element node to search within
- * @returns The last found anchor element, or null if no anchor element is found
- *
- * @example
- * // Returns the <a> element
- * identifyLinkNode(<div><em><a href="#">Link</a></em></div>)
- *
- * // Returns null
- * identifyLinkNode(<div><span>Text</span></div>)
- *
- * // Returns the second <a> element
- * identifyLinkNode(<div><a>First</a><a>Second</a></div>)
+ * The `<a>` reached by descending through last children, starting at `node`
+ * itself: `<em><a>…</a></em>` yields the link, `<span>text</span>` null.
  */
 export function identifyLinkNode(node: Element): Element | null {
-  if (node.tagName === "a") {
-    return node
-  } else if (node.children && node.children.length > 0) {
-    const lastChild = node.children[node.children.length - 1]
-    if (lastChild.type === "element") {
-      return identifyLinkNode(lastChild)
-    }
-  }
-  return null
+  if (node.tagName === "a") return node
+  const lastChild = node.children.at(-1)
+  return lastChild?.type === "element" ? identifyLinkNode(lastChild) : null
 }
 
 /**
- * Handles quotation marks that appear before a link by moving them inside the link.
+ * Moves a left quote that ends the text before a link to the start of the
+ * link's text: `"<a>Link</a>` becomes `<a>"Link</a>`.
  *
- * @param prevNode - The node before the link
- * @param linkNode - The link node to potentially move quotes into
- * @returns boolean - Whether any quotes were moved
- *
- * @example
- * // Before: '"<a href="#">Link</a>'
- * // After:  '<a href="#">"Link</a>'
- * moveQuotesBeforeLink(prevTextNode, linkNode)
+ * @returns Whether a quote was moved
  */
 export function moveQuotesBeforeLink(
   prevNode: ElementContent | undefined,
   linkNode: Element,
 ): boolean {
-  // Only process text nodes
-  if (!prevNode || prevNode.type !== "text") {
-    return false
-  }
+  if (prevNode?.type !== "text") return false
 
   const lastChar = prevNode.value.slice(-1)
+  if (!LEFT_QUOTES.includes(lastChar)) return false
 
-  // Ensure that last character is a left quote
-  if (!LEFT_QUOTES.includes(lastChar)) {
-    return false
-  }
-
-  // Remove quote from previous node
   prevNode.value = prevNode.value.slice(0, -1)
-
-  // Find or create first text node in link
   const firstChild = linkNode.children[0]
-  if (firstChild && firstChild.type === "text") {
+  if (firstChild?.type === "text") {
     firstChild.value = lastChar + firstChild.value
   } else {
-    const newTextNode = { type: "text", value: lastChar }
-    linkNode.children.unshift(newTextNode as ElementContent)
+    linkNode.children.unshift({ type: "text", value: lastChar })
   }
-
   return true
 }
 
@@ -706,28 +645,27 @@ const checkedTextPasses: readonly ProsePass[] = [
 ]
 
 /**
- * Sets a data-first-letter attribute on the first non-empty paragraph element in the tree.
+ * Applies the site's prose typography to a plain string (ToC entries,
+ * excerpts, titles), which render in the same face as body prose.
  *
- * The function:
- * 1. Finds the first non-empty <p> element that is a direct child of the root
- * 2. Sets the data-first-letter attribute to the first character of the paragraph's text content
- * 3. If the second character is an apostrophe, adds a space before it in the text node
- *
- * @param tree - The HAST root node to process
- *
- * @example
- * Input:  <p>First paragraph</p>
- * Output: <p data-first-letter="F">First paragraph</p>
- *
- * @example
- * Input:  <p></p><p>'Twas the night</p>
- * Output: <p></p><p data-first-letter="'">' Twas the night</p>
- *
- * Note: Only processes non-empty paragraphs that are direct children of the root.
- * Empty paragraphs or nested paragraphs are ignored.
+ * @param options.useNbsp - Whether to glue words with NBSPs (default: true)
+ */
+export function applyTextTransforms(text: string, options: { useNbsp?: boolean } = {}): string {
+  const { useNbsp = true } = options
+  const passes = [
+    ...checkedTextPasses,
+    useNbsp ? punctilioTransform : punctilioTransformNoNbsp,
+    spacesAroundSlashes,
+  ]
+  return passes.reduce((result, pass) => pass(result), text)
+}
+
+/**
+ * Marks the dropcap: sets `data-first-letter` on the first non-empty `<p>`
+ * directly under the root, and adjusts the spacing after that letter so it
+ * sits well beside the floated capital (`'Twas` becomes `' Twas`).
  */
 export function setFirstLetterAttribute(tree: Root): void {
-  // Find the first non-empty paragraph which is a direct child of the tree
   const firstParagraph = tree.children.find(
     (child): child is Element =>
       child.type === "element" && child.tagName === "p" && getTextContent(child).trim().length > 0,
@@ -817,8 +755,7 @@ export function replaceFractions(
  * `.admonition-title` inside a visited `.admonition`) is a unit of its own.
  */
 function transformProseUnits(node: Element, ancestors: Parent[]): void {
-  const nodeInDisplayHeading =
-    isDisplayHeading(node) || hasAncestor(node, isDisplayHeading, ancestors)
+  const nodeInDisplayHeading = hasAncestor(node, isDisplayHeading, ancestors)
 
   // `skipTags` is empty because toSkip covers the site's skip list; punctilio's
   // defaults (kbd, var, samp, ...) must not apply. Units include loose inline
@@ -855,17 +792,16 @@ export const improveFormatting = (): Transformer<Root, Root> => {
 
       if ([node, ...ancestors].some((ancestor) => toSkip(ancestor as Element))) return
 
-      const nodeIndexAmongChildren = parent.children.indexOf(node as ElementContent)
-      if (node.type === "text" && "value" in node) {
-        replaceFractions(node, nodeIndexAmongChildren as number, parent as Parent, ancestors)
+      const index = parent.children.indexOf(node as ElementContent)
+      if (node.type === "text") {
+        replaceFractions(node as Text, index, parent, ancestors)
       }
-
-      rearrangeLinkPunctuation(node as Element, nodeIndexAmongChildren, parent as Element)
-
-      // Nested prose units are reached once per enclosing element (e.g. a <p> in a <blockquote>).
       if (node.type !== "element") return
 
-      transformProseUnits(node as Element, ancestors)
+      const element = node as Element
+      rearrangeLinkPunctuation(element, index, parent as Element)
+      // Nested prose units are reached once per enclosing element (e.g. a <p> in a <blockquote>).
+      transformProseUnits(element, ancestors)
     })
 
     formatLNumbers(tree)
@@ -942,7 +878,7 @@ export function glueHyphens(tree: Root): void {
     // istanbul ignore next
     if (!parent) return
     if (hasAncestor(parent, toSkip, ancestors)) return
-    if (isDisplayHeading(parent) || hasAncestor(parent, isDisplayHeading, ancestors)) return
+    if (hasAncestor(parent, isDisplayHeading, ancestors)) return
     node.value = hyphenWordJoinerPass(node.value)
   })
 }

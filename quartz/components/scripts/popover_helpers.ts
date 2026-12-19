@@ -17,7 +17,6 @@ export const navigation = {
 }
 
 export interface PopoverOptions {
-  parentElement: HTMLElement
   targetUrl: URL
   linkElement: HTMLLinkElement
   customFetch?: typeof fetch
@@ -146,7 +145,6 @@ export async function fetchWithMetaRedirect(
   while (redirectCount < maxRedirects) {
     const response = await customFetch(currentUrl.toString())
 
-    // If not HTML or response not OK, return as-is
     const contentType = response.headers.get("Content-Type")
     if (!response.ok || !contentType?.includes("text/html")) {
       return response
@@ -230,29 +228,6 @@ export function attachPopoverEventListeners(
 ): () => void {
   const isFootnote = popoverElement.classList.contains("footnote-popover")
   const controller = new AbortController()
-  const listenerOpts = { signal: controller.signal }
-
-  let isMouseOverLink = false
-  let isMouseOverPopover = false
-  let pendingRemovalTimer: ReturnType<typeof setTimeout> | null = null
-
-  const cancelPendingRemoval = () => {
-    if (pendingRemovalTimer === null) return
-    clearTimeout(pendingRemovalTimer)
-    pendingRemovalTimer = null
-  }
-
-  const scheduleRemoval = () => {
-    if (popoverElement.dataset.pinned) return
-    cancelPendingRemoval()
-    pendingRemovalTimer = setTimeout(() => {
-      pendingRemovalTimer = null
-      if (isMouseOverLink || isMouseOverPopover) return
-      popoverElement.classList.remove("popover-visible")
-      popoverElement.remove()
-      onRemove()
-    }, popoverRemovalDelayMs)
-  }
 
   popoverElement.addEventListener(
     "click",
@@ -266,52 +241,82 @@ export function attachPopoverEventListeners(
         navigation.goTo(linkElement.href)
       }
     },
-    listenerOpts,
+    { signal: controller.signal },
   )
 
   // Footnote popovers are click-only: opened by clicking the footnote ref,
   // dismissed by clicking outside, pressing Escape, or clicking the close
   // button. They don't need hover tracking.
   if (!isFootnote) {
-    linkElement.addEventListener(
-      "mouseenter",
-      () => {
-        isMouseOverLink = true
-        popoverElement.classList.add("popover-visible")
-      },
-      listenerOpts,
-    )
-    linkElement.addEventListener(
-      "mouseleave",
-      () => {
-        isMouseOverLink = false
-        scheduleRemoval()
-      },
-      listenerOpts,
-    )
-    popoverElement.addEventListener(
-      "mouseenter",
-      () => {
-        isMouseOverPopover = true
-      },
-      listenerOpts,
-    )
-    popoverElement.addEventListener(
-      "mouseleave",
-      () => {
-        isMouseOverPopover = false
-        scheduleRemoval()
-      },
-      listenerOpts,
-    )
+    removeWhenHoverLeaves(popoverElement, linkElement, onRemove, controller.signal)
   }
 
   return () => {
     controller.abort()
-    cancelPendingRemoval()
     popoverElement.remove()
     onRemove()
   }
+}
+
+/**
+ * Shows the popover while the pointer is on its link, and removes it once the
+ * pointer has been off both link and popover for `popoverRemovalDelayMs`.
+ * Pinned popovers stay. Aborting `signal` detaches everything.
+ */
+function removeWhenHoverLeaves(
+  popoverElement: HTMLElement,
+  linkElement: HTMLLinkElement,
+  onRemove: () => void,
+  signal: AbortSignal,
+): void {
+  let isMouseOverLink = false
+  let isMouseOverPopover = false
+  let pendingRemovalTimer: ReturnType<typeof setTimeout> | undefined
+
+  const scheduleRemoval = () => {
+    if (popoverElement.dataset.pinned) return
+    clearTimeout(pendingRemovalTimer)
+    pendingRemovalTimer = setTimeout(() => {
+      if (isMouseOverLink || isMouseOverPopover) return
+      popoverElement.classList.remove("popover-visible")
+      popoverElement.remove()
+      onRemove()
+    }, popoverRemovalDelayMs)
+  }
+  signal.addEventListener("abort", () => clearTimeout(pendingRemovalTimer), { once: true })
+
+  const opts = { signal }
+  linkElement.addEventListener(
+    "mouseenter",
+    () => {
+      isMouseOverLink = true
+      popoverElement.classList.add("popover-visible")
+    },
+    opts,
+  )
+  linkElement.addEventListener(
+    "mouseleave",
+    () => {
+      isMouseOverLink = false
+      scheduleRemoval()
+    },
+    opts,
+  )
+  popoverElement.addEventListener(
+    "mouseenter",
+    () => {
+      isMouseOverPopover = true
+    },
+    opts,
+  )
+  popoverElement.addEventListener(
+    "mouseleave",
+    () => {
+      isMouseOverPopover = false
+      scheduleRemoval()
+    },
+    opts,
+  )
 }
 
 /** Prefixes `_` to a `#` id that starts with a digit, making it a valid selector. */

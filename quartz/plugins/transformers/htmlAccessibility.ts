@@ -4,7 +4,7 @@
  * tracks on silent looping videos.
  */
 
-import type { Element, Root } from "hast"
+import type { Element, Parent, Root } from "hast"
 
 import { visit } from "unist-util-visit"
 
@@ -53,14 +53,13 @@ function ensureVideoCaptionTracks(tree: Root): void {
     const hasTrack = node.children.some(
       (child) => child.type === "element" && child.tagName === "track",
     )
-    if (!hasTrack) {
-      node.children.push({
-        type: "element",
-        tagName: "track",
-        properties: { kind: "captions", src: "data:text/vtt,WEBVTT" },
-        children: [],
-      })
-    }
+    if (hasTrack) return
+    node.children.push({
+      type: "element",
+      tagName: "track",
+      properties: { kind: "captions", src: "data:text/vtt,WEBVTT" },
+      children: [],
+    })
   })
 }
 
@@ -120,7 +119,7 @@ export function adoptPrecedingSiblingAsDt(
   dlIndex: number,
   parentChildren: Element["children"],
 ): boolean {
-  // Walk backwards past whitespace text nodes to find preceding element
+  // Walk back past the whitespace text between the <p> and the <dl>.
   let prevIdx = dlIndex - 1
   while (prevIdx >= 0 && parentChildren[prevIdx].type !== "element") {
     prevIdx--
@@ -131,15 +130,7 @@ export function adoptPrecedingSiblingAsDt(
   const prev = parentChildren[prevIdx] as Element
   if (prev.tagName !== "p") return false
 
-  // Convert <p> contents to <dt> and prepend to <dl>
-  const dt: Element = {
-    type: "element",
-    tagName: "dt",
-    properties: {},
-    children: prev.children,
-  }
-
-  // Remove <p> and any whitespace between it and <dl>
+  const dt: Element = { type: "element", tagName: "dt", properties: {}, children: prev.children }
   parentChildren.splice(prevIdx, dlIndex - prevIdx)
   dl.children.unshift(dt)
 
@@ -165,11 +156,8 @@ function fixOrphanedDefinitionLists(tree: Root): void {
   // Process in reverse so parent splices don't invalidate earlier indices
   for (const { node: dl, index: dlIndex, parentChildren } of dlNodes.reverse()) {
     const hasDt = dl.children.some((c) => c.type === "element" && c.tagName === "dt")
-    if (hasDt) continue
+    if (hasDt || adoptPrecedingSiblingAsDt(dl, dlIndex, parentChildren)) continue
 
-    if (adoptPrecedingSiblingAsDt(dl, dlIndex, parentChildren)) continue
-
-    // Fallback: degrade to <div> with <p> children
     dl.tagName = "div"
     for (const child of dl.children) {
       /* istanbul ignore next -- dl children may include non-dd elements or text nodes */
@@ -179,15 +167,48 @@ function fixOrphanedDefinitionLists(tree: Root): void {
     }
   }
 
-  // Convert stray <dd>/<dt> outside any <dl> to <p>
-  visit(tree, "element", (node: Element) => {
-    if (!node.children) return
-    for (const child of node.children) {
-      if (child.type !== "element") continue
-      if ((child.tagName === "dd" || child.tagName === "dt") && node.tagName !== "dl") {
-        child.tagName = "p"
+  // Convert a stray <dd>/<dt> whose parent element is not a <dl> to <p>
+  visit(tree, "element", (node: Element, _index, parent: Parent | undefined) => {
+    if (node.tagName !== "dd" && node.tagName !== "dt") return
+    if (parent?.type === "element" && (parent as Element).tagName !== "dl") node.tagName = "p"
+  })
+}
+
+/** Retags `<p>`/`<div>` descendants of mermaid label `<span>`s to `<span>`, so
+ * label markup stays valid phrasing content without losing layout styling. */
+export function normalizeMermaidLabelBlocks(svg: Element): void {
+  visit(svg, "element", (node: Element) => {
+    if (node.tagName !== "span") return
+    visit(node, "element", (child: Element) => {
+      if (child.tagName === "p" || child.tagName === "div") {
+        child.tagName = "span"
+      }
+    })
+  })
+}
+
+/** Collects all url(#id) references in an SVG, then removes any `<marker>`
+ * elements whose IDs are not referenced. */
+export function removeUnreferencedMarkers(svg: Element): void {
+  const referencedIds = new Set<string>()
+  visit(svg, "element", (child: Element) => {
+    if (!child.properties) return
+    for (const value of Object.values(child.properties)) {
+      if (typeof value !== "string") continue
+      for (const match of value.matchAll(/url\(#(?<id>[^)]+)\)/g)) {
+        const id = match.groups?.id
+        /* istanbul ignore next -- regex requires [^)]+ so id is always defined */
+        if (id) referencedIds.add(id)
       }
     }
+  })
+
+  visit(svg, "element", (parent: Element) => {
+    parent.children = parent.children.filter((child) => {
+      if (child.type !== "element" || child.tagName !== "marker") return true
+      const id = child.properties?.id?.toString()
+      return !id || referencedIds.has(id)
+    })
   })
 }
 
@@ -231,41 +252,12 @@ export function optimizeMermaidSvgs(tree: Root): void {
   })
 }
 
-/** Retags `<p>`/`<div>` descendants of mermaid label `<span>`s to `<span>`, so
- * label markup stays valid phrasing content without losing layout styling. */
-export function normalizeMermaidLabelBlocks(svg: Element): void {
-  visit(svg, "element", (node: Element) => {
-    if (node.tagName !== "span") return
-    visit(node, "element", (child: Element) => {
-      if (child.tagName === "p" || child.tagName === "div") {
-        child.tagName = "span"
-      }
-    })
-  })
-}
-
-/** Collects all url(#id) references in an SVG, then removes any `<marker>`
- * elements whose IDs are not referenced. */
-export function removeUnreferencedMarkers(svg: Element): void {
-  const referencedIds = new Set<string>()
-  visit(svg, "element", (child: Element) => {
-    if (!child.properties) return
-    for (const value of Object.values(child.properties)) {
-      if (typeof value !== "string") continue
-      for (const match of value.matchAll(/url\(#(?<id>[^)]+)\)/g)) {
-        const id = match.groups?.id
-        /* istanbul ignore next -- regex requires [^)]+ so id is always defined */
-        if (id) referencedIds.add(id)
-      }
+/** Demotes each `<dl>` that still fails {@link isValidDlStructure} to a `<div>`. */
+function demoteInvalidDefinitionLists(tree: Root): void {
+  visit(tree, "element", (node: Element) => {
+    if (node.tagName === "dl" && !isValidDlStructure(node.children)) {
+      node.tagName = "div"
     }
-  })
-
-  visit(svg, "element", (parent: Element) => {
-    parent.children = parent.children.filter((child) => {
-      if (child.type !== "element" || child.tagName !== "marker") return true
-      const id = child.properties?.id?.toString()
-      return !id || referencedIds.has(id)
-    })
   })
 }
 
@@ -273,14 +265,7 @@ export function removeUnreferencedMarkers(svg: Element): void {
 export function htmlAccessibilityPlugin() {
   return (tree: Root) => {
     fixOrphanedDefinitionLists(tree)
-
-    // Validate remaining <dl> elements and demote invalid ones
-    visit(tree, "element", (node: Element) => {
-      if (node.tagName !== "dl") return
-      if (!isValidDlStructure(node.children)) {
-        node.tagName = "div"
-      }
-    })
+    demoteInvalidDefinitionLists(tree)
 
     makePreElementsKeyboardAccessible(tree)
     makeMermaidSvgsAccessible(tree)

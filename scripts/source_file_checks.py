@@ -142,7 +142,6 @@ def _check_card_image_accessibility(card_url: str) -> list[str]:
     This check is best-effort: network/SSL issues should not crash long-running
     asset pipelines.
     """
-    errors: list[str] = []
     try:
         response = _http_session.head(
             card_url,
@@ -150,25 +149,20 @@ def _check_card_image_accessibility(card_url: str) -> list[str]:
             allow_redirects=True,
             headers=_CARD_REQUEST_HEADERS,
         )
-
-        if not response.ok:
-            errors.append(
-                f"Card image URL '{card_url}' returned status {response.status_code}"
-            )
-        else:
-            # Check size if request was successful
-            content_length = response.headers.get("Content-Length")
-            if content_length:
-                size_kb = int(content_length) / 1024
-                max_size_kb = get_max_card_image_size_kb()
-                if size_kb > max_size_kb:
-                    errors.append(
-                        f"card_image is {size_kb:.1f}KB, should be under {max_size_kb}KB: {card_url}"
-                    )
     except requests.RequestException as e:  # skipcq: PYL-W0706
-        errors.append(f"Failed to load card image URL '{card_url}': {str(e)}")
+        return [f"Failed to load card image URL '{card_url}': {str(e)}"]
 
-    return errors
+    if not response.ok:
+        return [
+            f"Card image URL '{card_url}' returned status {response.status_code}"
+        ]
+    size_kb = int(response.headers.get("Content-Length") or 0) / 1024
+    max_size_kb = get_max_card_image_size_kb()
+    if size_kb > max_size_kb:
+        return [
+            f"card_image is {size_kb:.1f}KB, should be under {max_size_kb}KB: {card_url}"
+        ]
+    return []
 
 
 def _check_card_image_dimensions(card_url: str) -> list[str]:
@@ -778,43 +772,37 @@ def check_description_list_continuations(text: str) -> list[str]:
 
     Code and math blocks are ignored during checking.
     """
-    # Remove code and math blocks while preserving line structure
     processed_text = remove_math(
         remove_code(text, mark_boundaries=True), mark_boundaries=True
     )
-
-    errors = []
     lines = processed_text.split("\n")
 
-    i = 0
-    while i < len(lines) - 2:
-        current = lines[i]
-        next_line = lines[i + 1]
-        line_after_next = lines[i + 2]
+    errors = []
+    for index, (current, next_line, continuation) in enumerate(
+        zip(lines, lines[1:], lines[2:])
+    ):
         after_definition = current.startswith(": ") and not next_line.strip()
-
-        if after_definition and _is_indented_prose_continuation(
-            line_after_next
-        ):
-            errors.append(
-                f"Line {i + 3}: Description list continuation should start "
-                f"with `: `, not be indented. "
-                f"Found: {line_after_next[:60]}..."
-            )
-            i += 2
-        elif after_definition and _is_colon_prefixed_list_continuation(
-            line_after_next
-        ):
-            errors.append(
-                f"Line {i + 3}: Description list sub-list should be indented "
-                f"(2 spaces), not start with `: `. "
-                f"Found: {line_after_next[:60]}..."
-            )
-            i += 2
-        else:
-            i += 1
-
+        if not after_definition:
+            continue
+        error = _continuation_error(continuation)
+        if error is not None:
+            errors.append(f"Line {index + 3}: {error}")
     return errors
+
+
+def _continuation_error(line: str) -> str | None:
+    """Describe how a line continuing a definition is misformatted, if it is."""
+    if _is_indented_prose_continuation(line):
+        return (
+            "Description list continuation should start with `: `, not be "
+            f"indented. Found: {line[:60]}..."
+        )
+    if _is_colon_prefixed_list_continuation(line):
+        return (
+            "Description list sub-list should be indented (2 spaces), not "
+            f"start with `: `. Found: {line[:60]}..."
+        )
+    return None
 
 
 def check_html_with_braces(text: str) -> list[str]:
@@ -1169,25 +1157,35 @@ def check_footnote_continuation_indents(text: str) -> list[str]:
         if kind == "inside":
             last_footnote_line = line
             continue
-        if kind == "under_indented":
-            errors.append(
-                f"Line {line_num}: footnote '{open_name}' continuation is "
-                f"indented {_indent_width(line)} space(s), so it falls out "
-                f"of the footnote. Indent it {_FOOTNOTE_CONTINUATION_INDENT} "
-                f"spaces. Found: {line[:60]}..."
-            )
-        elif kind == "after_lead_in":
-            errors.append(
-                f"Line {line_num}: unindented block follows a lead-in colon "
-                f"in footnote '{open_name}', so it falls out of the "
-                f"footnote. Indent it {_FOOTNOTE_CONTINUATION_INDENT} spaces. "
-                f"Found: {line[:60]}..."
-            )
-        elif kind == "follows":
+        error = _footnote_exit_error(kind, line_num, line, open_name)
+        if error is not None:
+            errors.append(error)
+        if kind == "follows":
             following_block = (open_name, line_num)
         open_name = None
 
     return errors
+
+
+def _footnote_exit_error(
+    kind: _FootnoteLineKind, line_num: int, line: str, footnote: str
+) -> str | None:
+    """Describe the mistake when ``line`` ends a footnote as ``kind``, if it is
+    one."""
+    indent_hint = f"Indent it {_FOOTNOTE_CONTINUATION_INDENT} spaces."
+    if kind == "under_indented":
+        return (
+            f"Line {line_num}: footnote '{footnote}' continuation is "
+            f"indented {_indent_width(line)} space(s), so it falls out "
+            f"of the footnote. {indent_hint} Found: {line[:60]}..."
+        )
+    if kind == "after_lead_in":
+        return (
+            f"Line {line_num}: unindented block follows a lead-in colon "
+            f"in footnote '{footnote}', so it falls out of the "
+            f"footnote. {indent_hint} Found: {line[:60]}..."
+        )
+    return None
 
 
 _NON_VOID_ELEMENTS = frozenset(
@@ -1372,17 +1370,21 @@ def check_sentence_initial_numerals(text: str) -> list[str]:
             )
             continue
         for match in _SENTENCE_INITIAL_MID_RE.finditer(content):
-            trailing = _TRAILING_WORD_RE.search(content[: match.start() + 1])
-            word = (
-                trailing.group(1).replace(".", "").lower() if trailing else ""
-            )
-            if word in _SENTENCE_END_ABBREVIATIONS:
+            if _ends_with_abbreviation(content[: match.start() + 1]):
                 continue
             errors.append(
                 f"Sentence-initial numeral at line {line_num}: "
                 f"{content[max(0, match.start() - 20) : match.start() + 20]}"
             )
     return errors
+
+
+def _ends_with_abbreviation(text: str) -> bool:
+    """Whether ``text``'s final word is an abbreviation whose period does not
+    end a sentence."""
+    trailing = _TRAILING_WORD_RE.search(text)
+    word = trailing.group(1).replace(".", "").lower() if trailing else ""
+    return word in _SENTENCE_END_ABBREVIATIONS
 
 
 _DATE_MONTH_NAMES = (
@@ -1577,30 +1579,46 @@ def check_file_data(
 
     if check_publication_dates:
         issues["publication_date"] = check_publication_date(metadata)
-
     if metadata:
-        urls = get_all_urls(metadata)
-        if urls:
-            issues["duplicate_urls"] = check_url_uniqueness(
-                urls, existing_urls, file_path
-            )
-        issues["post_slug_relationships"] = check_sequence_relationships(
-            metadata.get("permalink", ""), site_index["sequence_data"]
+        issues.update(
+            _cross_file_issues(metadata, existing_urls, file_path, site_index)
         )
-        issues["card_image"] = check_card_image(metadata)
-
     return issues
 
 
-def print_issues(file_path: Path, issues: MetadataIssues) -> None:
-    """Print issues found in a file."""
-    if any(lst for lst in issues.values()):
-        print(f"\nIssues found in {file_path}:")
-        for check_name, errors in issues.items():
-            if errors:  # Only print sections that have errors
-                print(f"  {check_name}:")
-                for error in errors:
-                    print(f"    - {error}")
+def _cross_file_issues(
+    metadata: dict,
+    existing_urls: PathMap,
+    file_path: Path,
+    site_index: SiteIndex,
+) -> MetadataIssues:
+    """Check the frontmatter fields that must agree with other posts or remote
+    assets."""
+    issues: MetadataIssues = {}
+    urls = get_all_urls(metadata)
+    if urls:
+        issues["duplicate_urls"] = check_url_uniqueness(
+            urls, existing_urls, file_path
+        )
+    issues["post_slug_relationships"] = check_sequence_relationships(
+        metadata.get("permalink", ""), site_index["sequence_data"]
+    )
+    issues["card_image"] = check_card_image(metadata)
+    return issues
+
+
+def print_issues(file_path: Path, issues: MetadataIssues) -> bool:
+    """Print the non-empty sections of ``issues``; ``True`` when there were
+    any."""
+    sections = {name: errors for name, errors in issues.items() if errors}
+    if not sections:
+        return False
+    print(f"\nIssues found in {file_path}:")
+    for check_name, errors in sections.items():
+        print(f"  {check_name}:")
+        for error in errors:
+            print(f"    - {error}")
+    return True
 
 
 def compile_scss(scss_file_path: Path) -> str:
@@ -1800,30 +1818,27 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def main(check_publication_dates: bool = False) -> None:
-    """Check source files for issues."""
-    git_root = script_utils.get_git_root()
-    content_dir = git_root / script_utils.CONTENT_DIR_NAME
+def _check_markdown_files(
+    git_root: Path, check_publication_dates: bool
+) -> bool:
+    """Check every published markdown file; ``True`` when any has issues."""
+    markdown_files = list(
+        script_utils.get_files(
+            dir_to_search=git_root / script_utils.CONTENT_DIR_NAME,
+            filetypes_to_match=(".md",),
+            use_git_ignore=True,
+            ignore_dirs=["templates", "drafts", "partials"],
+        )
+    )
+    site_index: SiteIndex = {
+        "sequence_data": build_sequence_data(markdown_files),
+        "slug_titles": build_slug_titles(markdown_files),
+    }
     existing_urls: PathMap = {}
     has_errors = False
-
-    # Check markdown files
-    markdown_files = script_utils.get_files(
-        dir_to_search=content_dir,
-        filetypes_to_match=(".md",),
-        use_git_ignore=True,
-        ignore_dirs=["templates", "drafts", "partials"],
-    )
-
-    site_index: SiteIndex = {
-        "sequence_data": build_sequence_data(list(markdown_files)),
-        "slug_titles": build_slug_titles(list(markdown_files)),
-    }
-
     for file_path in markdown_files:
         metadata, _ = script_utils.split_yaml(file_path)
         if metadata:
-            rel_path = file_path.relative_to(git_root)
             issues = check_file_data(
                 metadata,
                 existing_urls,
@@ -1831,22 +1846,32 @@ def main(check_publication_dates: bool = False) -> None:
                 site_index,
                 check_publication_dates=check_publication_dates,
             )
-            if any(lst for lst in issues.values()):
-                has_errors = True
-                print_issues(rel_path, issues)
+            has_errors |= print_issues(file_path.relative_to(git_root), issues)
+    return has_errors
 
-    if _report_default_card_image_errors():
-        has_errors = True
 
-    # Check font files
+def _report_missing_fonts(git_root: Path) -> bool:
+    """Print font files fonts.scss references but the repo lacks; ``True`` when
+    any are missing."""
     fonts_scss_path = git_root / "quartz" / "styles" / "fonts.scss"
-    if missing_fonts := check_scss_font_files(fonts_scss_path, git_root):
-        has_errors = True
-        print("\nMissing font files:")
-        for font in missing_fonts:
-            print(f"  - {font}")
+    missing_fonts = check_scss_font_files(fonts_scss_path, git_root)
+    if not missing_fonts:
+        return False
+    print("\nMissing font files:")
+    for font in missing_fonts:
+        print(f"  - {font}")
+    return True
 
-    if has_errors:
+
+def main(check_publication_dates: bool = False) -> None:
+    """Check source files for issues; exit 1 if any are found."""
+    git_root = script_utils.get_git_root()
+    reports = [
+        _check_markdown_files(git_root, check_publication_dates),
+        _report_default_card_image_errors(),
+        _report_missing_fonts(git_root),
+    ]
+    if any(reports):
         sys.exit(1)
 
 

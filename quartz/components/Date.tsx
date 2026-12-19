@@ -1,4 +1,3 @@
-// skipcq: JS-W1028, JS-W1028
 import type { JSX } from "preact"
 
 // skipcq: JS-W1028
@@ -8,12 +7,7 @@ import { type QuartzPluginData } from "../plugins/vfile"
 import { type GlobalConfiguration } from "../util/config"
 import { locale } from "./constants"
 
-/**
- * Retrieves the date from plugin data based on the configured default date type.
- * @param cfg - Configuration object containing defaultDateType.
- * @param data - Plugin data object which may contain dates.
- * @returns The date corresponding to the defaultDateType, or undefined if not available.
- */
+/** The page's date of the configured `defaultDateType`, if it has one. */
 export function getDate(cfg: GlobalConfiguration, data: QuartzPluginData): Date | undefined {
   if (!cfg.defaultDateType) {
     throw new Error(
@@ -23,13 +17,7 @@ export function getDate(cfg: GlobalConfiguration, data: QuartzPluginData): Date 
   return data.dates?.[cfg.defaultDateType]
 }
 
-/**
- * Returns the ordinal suffix.
- * For example, 1 -> "st", 2 -> "nd", 3 -> "rd", 4 -> "th", etc.
- * Handles special cases like 11th, 12th, and 13th.
- * @param number
- * @returns The ordinal suffix as a string.
- */
+/** The ordinal suffix for a day of the month: "st", "nd", "rd", or "th" (11th–13th included). */
 export function getOrdinalSuffix(number: number): string {
   if (number > 31 || number < 0) {
     throw new Error("Number must be between 0 and 31")
@@ -51,12 +39,8 @@ export function getOrdinalSuffix(number: number): string {
 }
 
 /**
- * Formats a Date object into a localized string with an ordinal suffix for the day and includes the year.
- * @param d - The Date object to format.
- * @param monthFormat - The format of the month ("long" or "short").
- * @param includeOrdinalSuffix - Whether to include the ordinal suffix.
- * @param formatOrdinalSuffix - Whether to format the ordinal suffix as a superscript. If true, then you need to set the innerHTML of the time element to the date string.
- * @returns The formatted date string, e.g., "August 1st, 2023".
+ * Formats a date as e.g. "August 1st, 2023". With `formatOrdinalSuffix`, the day
+ * and suffix are wrapped in spans for superscript styling, so the result is HTML.
  */
 export function formatDate(
   d: Date,
@@ -83,18 +67,17 @@ export function formatDate(
 interface DateElementProps {
   monthFormat?: "long" | "short"
   includeOrdinalSuffix?: boolean
-  cfg: GlobalConfiguration
   date: Date | string
   formatOrdinalSuffix?: boolean
 }
 
-// Parse a frontmatter date value. Day-only "YYYY-MM-DD" strings are parsed in
-// local time so display and the `datetime` attribute don't shift by one day in
-// timezones behind UTC.
+/**
+ * Parses a frontmatter date at local midnight, so the rendered day and the
+ * `datetime` attribute don't shift by one in timezones behind UTC. YAML parses
+ * `date: 2024-01-15` to a Date at UTC midnight, so a Date is rebuilt from its
+ * UTC calendar fields; a "YYYY-MM-DD" string is read as a local date.
+ */
 const parseDate = (date: Date | string): Date => {
-  // YAML parses `date: 2024-01-15` to a Date at UTC midnight. Rebuild it at
-  // local midnight from its UTC calendar fields so the rendered day-of-month
-  // and the `datetime` attribute don't shift by one in timezones behind UTC.
   if (date instanceof Date) {
     return new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
   }
@@ -106,7 +89,6 @@ const parseDate = (date: Date | string): Date => {
   return new Date(date)
 }
 
-// Render date element with proper datetime attribute
 /**
  * Formats a Date as `YYYY-MM-DD` from its local calendar fields, matching how
  * the visible date is rendered.
@@ -118,6 +100,7 @@ export function toISODate(d: Date): string {
   return `${year}-${month}-${day}`
 }
 
+/** A `<time>` element showing the formatted date, with a `YYYY-MM-DD` `datetime`. */
 export const DateElement = ({
   date,
   monthFormat,

@@ -47,17 +47,16 @@
 
   // Random chance of a colored dropcap (keep in sync with --dropcap-background-* in colors.scss)
   // Re-rolls on every SPA navigation via the "nav" event listener below.
-  const colors = DROPCAP_COLORS
   function rollDropcapColor() {
-    if (Math.random() < COLOR_DROPCAP_PROBABILITY) {
-      const color = colors[Math.floor(Math.random() * colors.length)]
-      document.documentElement.style.setProperty(
-        "--random-dropcap-color",
-        `var(--dropcap-background-${color})`,
-      )
-    } else {
+    if (Math.random() >= COLOR_DROPCAP_PROBABILITY) {
       document.documentElement.style.removeProperty("--random-dropcap-color")
+      return
     }
+    const color = DROPCAP_COLORS[Math.floor(Math.random() * DROPCAP_COLORS.length)]
+    document.documentElement.style.setProperty(
+      "--random-dropcap-color",
+      `var(--dropcap-background-${color})`,
+    )
   }
   rollDropcapColor()
   // Skip the first "nav" event (initial page load) since the IIFE already
@@ -72,7 +71,7 @@
   })
 
   // Set video autoplay button state in CSS custom properties
-  const autoplayEnabled = localStorage.getItem(AUTOPLAY_STORAGE_KEY) === "true" // Default to true
+  const autoplayEnabled = localStorage.getItem(AUTOPLAY_STORAGE_KEY) === "true"
   document.documentElement.style.setProperty(
     "--video-play-display",
     autoplayEnabled ? "none" : "block",
@@ -121,15 +120,12 @@
     // is added but before its .admonition-title child is parsed. An empty title
     // produces a wrong hash, causing the Map lookup to miss and the default
     // is-collapsed class to persist. Defer to setupAdmonition() on "nav" instead.
-    const titleEl = element.querySelector(".admonition-title")
-    if (!titleEl?.textContent?.trim()) return
-    const title = titleEl.textContent.trim()
-    element.dataset.collapsibleId = window.__quartz_collapsible_id(slug, title)
-    if (window.__quartz_collapsible_states.has(element.dataset.collapsibleId))
-      element.classList.toggle(
-        "is-collapsed",
-        window.__quartz_collapsible_states.get(element.dataset.collapsibleId),
-      )
+    const title = element.querySelector(".admonition-title")?.textContent?.trim()
+    if (!title) return
+    const id = window.__quartz_collapsible_id(slug, title)
+    element.dataset.collapsibleId = id
+    const states = window.__quartz_collapsible_states
+    if (states.has(id)) element.classList.toggle("is-collapsed", states.get(id))
   }
 
   // MutationObserver applies saved state before first paint

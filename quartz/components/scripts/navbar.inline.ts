@@ -12,6 +12,12 @@ const VIDEO_WATCHDOG_INTERVAL_MS = 500
 const VIDEO_WATCHDOG_MAX_RETRIES = 3
 // How long Firefox gets to finish source selection before a stalled loader is kicked.
 const VIDEO_LOAD_KICK_DELAY_MS = 200
+// A seek is close enough when the playhead lands within this many seconds of
+// the target. Kept under the 0.5s tolerance the timestamp tests assert.
+const SEEK_LANDING_TOLERANCE_S = 0.4
+// WebKit can report a buffered range covering the target yet still clamp the
+// applied seek, so the retry loop is bounded rather than trusting the buffer.
+const MAX_SEEK_ATTEMPTS = 5
 
 /** Autoplay is off unless the reader has turned it on. */
 function getAutoplayEnabled(): boolean {
@@ -37,6 +43,7 @@ function playVideoWithWatchdog(videoElement: HTMLVideoElement): void {
   attempt(VIDEO_WATCHDOG_MAX_RETRIES)
 }
 
+/** Syncs the toggle's label and icon with the autoplay preference. */
 function updatePlayPauseButton(): void {
   const button = document.getElementById(VIDEO_TOGGLE_ID)
   if (!button) return
@@ -53,16 +60,7 @@ function updatePlayPauseButton(): void {
   rootStyle.setProperty("--video-pause-display", autoplayEnabled ? "block" : "none")
 }
 
-function setupAutoplayToggle(): void {
-  const button = document.getElementById(VIDEO_TOGGLE_ID)
-  if (!button) return
-
-  // The button survives SPA navigation, so any previous listener is removed first.
-  button.removeEventListener("click", handleVideoToggle)
-  button.addEventListener("click", handleVideoToggle)
-  updatePlayPauseButton()
-}
-
+/** Flips the stored autoplay preference and plays or pauses the pond video to match. */
 function handleVideoToggle(): void {
   const autoplayEnabled = getAutoplayEnabled()
   localStorage.setItem(autoplayStorageKey, (!autoplayEnabled).toString())
@@ -78,12 +76,16 @@ function handleVideoToggle(): void {
   }
 }
 
-// A seek is close enough when the playhead lands within this many seconds of
-// the target. Kept under the 0.5s tolerance the timestamp tests assert.
-const SEEK_LANDING_TOLERANCE_S = 0.4
-// WebKit can report a buffered range covering the target yet still clamp the
-// applied seek, so the retry loop is bounded rather than trusting the buffer.
-const MAX_SEEK_ATTEMPTS = 5
+/** Wires the autoplay toggle button. */
+function setupAutoplayToggle(): void {
+  const button = document.getElementById(VIDEO_TOGGLE_ID)
+  if (!button) return
+
+  // The button survives SPA navigation, so any previous listener is removed first.
+  button.removeEventListener("click", handleVideoToggle)
+  button.addEventListener("click", handleVideoToggle)
+  updatePlayPauseButton()
+}
 
 function isTimestampBuffered(videoElement: HTMLVideoElement, target: number): boolean {
   const { buffered } = videoElement
@@ -97,12 +99,14 @@ function seekLanded(videoElement: HTMLVideoElement, target: number): boolean {
   return Math.abs(videoElement.currentTime - target) <= SEEK_LANDING_TOLERANCE_S
 }
 
-// Browsers that honor an in-buffer seek land immediately and leave the video
-// paused on the restored frame — no playback, so visual snapshots stay stable.
-// WebKit instead clamps a seek past the buffered range back to 0 and only
-// applies a paused seek after a play/pause nudge, so retry as the buffer fills.
-// A dedicated controller stops the retries the moment the playhead lands, so a
-// later autoplay or loop restart can't drag it back to the restored position.
+/**
+ * Seeks a paused video to `target` without playing it, so visual snapshots
+ * stay stable. Browsers that honor an in-buffer seek land immediately. WebKit
+ * instead clamps a seek past the buffered range back to 0 and only applies a
+ * paused seek after a play/pause nudge, so this retries as the buffer fills.
+ * A dedicated controller stops the retries the moment the playhead lands, so a
+ * later autoplay or loop restart can't drag it back to the restored position.
+ */
 function restorePausedTimestamp(
   videoElement: HTMLVideoElement,
   target: number,
@@ -199,6 +203,7 @@ function saveVideoTimestamps(videoElement: HTMLVideoElement, signal: AbortSignal
   videoElement.addEventListener("timeupdate", saveTimestamp, { signal })
 }
 
+/** Restores the pond video's saved position and keeps saving it. */
 function setupPondVideo(): void {
   pondVideoCleanupController?.abort()
 
@@ -230,7 +235,6 @@ function setupPondVideo(): void {
   saveVideoTimestamps(videoElement, signal)
 }
 
-// Initial setup
 setupDarkMode()
 setupHamburgerMenu()
 setupSearch()
@@ -239,8 +243,8 @@ setupPondVideo()
 setupAutoplayToggle()
 setupRandomPostLink()
 
-// The pond `<video>` and its listeners survive SPA navigation — see the
-// video-container reconciliation in spa.inline.ts — so setupPondVideo runs
+// The pond `<video>` and its listeners survive SPA navigation (see
+// isolatePondVideo in spa.inline.ts), so setupPondVideo runs
 // only on initial document load.
 document.addEventListener("nav", () => {
   setupHamburgerMenu()

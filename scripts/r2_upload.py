@@ -25,11 +25,10 @@ R2_BUCKET_NAME: str = "turntrout"
 _HOME_DIR = Path.home()
 R2_MEDIA_DIR: Path = _HOME_DIR / "Downloads" / "website-media-r2"
 
-
-# Content types for extensions rclone may not map correctly.
 _RED = "\033[91m"
 _RESET = "\033[0m"
 
+# Content types for extensions rclone may not map correctly.
 _CONTENT_TYPES = {".svg": "image/svg+xml", ".vtt": "text/vtt"}
 
 
@@ -56,20 +55,12 @@ def _is_missing_target_error(result: subprocess.CompletedProcess) -> bool:
 
 def check_exists_on_r2(upload_target: str, verbose: bool = False) -> bool:
     """
-    Check if a file exists in R2 storage.
-
-    Args:
-        upload_target (str): The R2 target path to check.
-        verbose (bool): Whether to print verbose output.
-
-    Returns:
-        bool: True if the file exists, False otherwise.
+    Whether ``upload_target`` (``remote:bucket/key``) exists in R2.
 
     Raises:
-        RuntimeError: If the check operation fails.
+        RuntimeError: If rclone fails for any reason but a missing target.
     """
     script_utils.check_r2_env()
-    # Extract the bucket and key from the upload_target
     _, _, path = upload_target.partition(":")
     bucket, _, key = path.partition("/")
     rclone_executable = script_utils.find_executable("rclone")
@@ -97,10 +88,8 @@ def check_exists_on_r2(upload_target: str, verbose: bool = False) -> bool:
         )
 
     if verbose:
-        if found:
-            print(f"File found in R2: {upload_target}")
-        else:
-            print(f"No existing file found in R2: {upload_target}")
+        status = "File found" if found else "No existing file found"
+        print(f"{status} in R2: {upload_target}")
     return found
 
 
@@ -145,6 +134,7 @@ def update_markdown_references(
 def _download_from_r2(
     upload_target: str, target: Path
 ) -> None:  # pragma: no cover
+    """Copy an R2 object to a local path."""
     rclone_args = ["rclone", "copyto", upload_target, str(target)]
     subprocess.run(rclone_args, check=True)
 
@@ -273,17 +263,16 @@ def upload_and_move(
         verbose=verbose,
     )
 
-    if move_to_dir:
-        if not move_to_dir.exists():
-            print(f"Warning: Directory does not exist: {move_to_dir}")
-        else:
-            move_uploaded_file(
-                file_path, move_to_dir=move_to_dir, verbose=verbose
-            )
+    if not move_to_dir:
+        return
+    if not move_to_dir.exists():
+        print(f"Warning: Directory does not exist: {move_to_dir}")
+        return
+    move_uploaded_file(file_path, move_to_dir=move_to_dir, verbose=verbose)
 
 
-def main() -> None:
-    """Upload files to R2 storage and update references in markdown files."""
+def _build_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser."""
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--references-dir",
@@ -326,26 +315,32 @@ def main() -> None:
         help="List of filenames to ignore (matches by basename)",
     )
     parser.add_argument("file", type=Path, nargs="?", help="File to upload")
-    args = parser.parse_args()
+    return parser
 
-    files_to_upload: Sequence[Path] = []
+
+def _files_to_upload(
+    args: argparse.Namespace, parser: argparse.ArgumentParser
+) -> Sequence[Path]:
+    """Resolve the files named on the command line, or exit with usage."""
     if args.upload_from_directory:
         all_files = script_utils.get_files(
             args.upload_from_directory,
             args.filetypes,
             use_git_ignore=False,  # several image dirs are git ignored
         )
-        # Filter out ignored files
-        files_to_upload = [
-            f for f in all_files if f.name not in args.ignore_files
-        ]
-    elif args.file:
-        files_to_upload = [args.file]
-    else:
-        error_msg = "Either --upload_from_directory or a file must be specified"
-        parser.error(error_msg)
+        return [f for f in all_files if f.name not in args.ignore_files]
+    if not args.file:
+        parser.error(
+            "Either --upload_from_directory or a file must be specified"
+        )
+    return [args.file]
 
-    for file_to_upload in files_to_upload:
+
+def main() -> None:
+    """Upload files to R2 storage and update references in markdown files."""
+    parser = _build_parser()
+    args = parser.parse_args()
+    for file_to_upload in _files_to_upload(args, parser):
         upload_and_move(
             file_to_upload,
             verbose=args.verbose,

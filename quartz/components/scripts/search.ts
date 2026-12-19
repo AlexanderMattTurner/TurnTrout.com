@@ -163,15 +163,9 @@ function fetchContentCacheSet(slug: FullSlug, value: Promise<FetchResult>): void
  * tokenizeTerm("hello world") // returns ["hello world", "hello", "world"]
  */
 export const tokenizeTerm = (term: string): string[] => {
-  const tokens = term.split(/\s+/).filter((t) => t.trim() !== "")
-  const tokenLen = tokens.length
-  if (tokenLen > 1) {
-    for (let i = 1; i < tokenLen; i++) {
-      tokens.push(tokens.slice(0, i + 1).join(" "))
-    }
-  }
-
-  return tokens.sort((a, b) => b.length - a.length) // always match longest terms first
+  const words = term.split(/\s+/).filter((t) => t.trim() !== "")
+  const prefixPhrases = words.slice(1).map((_, i) => words.slice(0, i + 2).join(" "))
+  return [...words, ...prefixPhrases].sort((a, b) => b.length - a.length)
 }
 
 /**
@@ -306,6 +300,22 @@ export function findBestMatchToScrollTo(container: HTMLElement): HTMLElement | n
 }
 
 /**
+ * Scroll a container so that a match element is positioned at the given fraction
+ * of the container's visible height. Uses getBoundingClientRect for reliable
+ * positioning with inline elements and intermediate positioned ancestors.
+ */
+export function scrollContainerToMatch(
+  container: HTMLElement,
+  match: HTMLElement,
+  scrollFraction: number,
+): void {
+  const matchRect = match.getBoundingClientRect()
+  const containerRect = container.getBoundingClientRect()
+  const relativeTop = matchRect.top - containerRect.top + container.scrollTop
+  container.scrollTop = Math.max(0, relativeTop - container.clientHeight * scrollFraction)
+}
+
+/**
  * Syncs the display-results class with the actual search bar content
  * This handles cases where JS state is lost but DOM state persists
  */
@@ -328,38 +338,44 @@ export function syncSearchLayoutState() {
  * @param term - Term to match
  */
 export const matchTextNodes = (node: Node, term: string) => {
-  // Skip if node is within table of contents
-  /* istanbul ignore else -- only element and text nodes appear in search results */
-  if (node.nodeType === Node.ELEMENT_NODE) {
-    const element = node as HTMLElement
-    if (element.closest("#toc-content-mobile")) return
-    if (element.classList.contains(SEARCH_MATCH_CLASS)) return
-
-    Array.from(node.childNodes).forEach((child) => matchTextNodes(child, term))
-  } else if (node.nodeType === Node.TEXT_NODE) {
-    /* istanbul ignore next */
-    const nodeText = node.nodeValue ?? ""
-    // Normalize NBSP to regular space so multi-word search terms
-    // match across non-breaking spaces inserted by punctilio
-    const normalizedText = nodeText.replace(NBSP_REGEX, " ")
-    const sanitizedTerm = RegExp.escape(term)
-    const regex = new RegExp(`(${sanitizedTerm})`, "gi")
-
-    // Use a single split operation
-    const parts = normalizedText.split(regex)
-    if (parts.length === 1) return // No matches
-
-    const fragment = document.createDocumentFragment()
-    parts.forEach((part: string): void => {
-      if (part.toLowerCase() === term.toLowerCase()) {
-        fragment.appendChild(createMatchSpan(part))
-      } else if (part) {
-        fragment.appendChild(document.createTextNode(part))
-      }
-    })
-
-    node.parentNode?.replaceChild(fragment, node)
+  if (node.nodeType === Node.TEXT_NODE) {
+    highlightTextNode(node, term)
+    return
   }
+  /* istanbul ignore next -- only element and text nodes appear in search results */
+  if (node.nodeType !== Node.ELEMENT_NODE) return
+
+  const element = node as HTMLElement
+  if (element.closest("#toc-content-mobile")) return
+  if (element.classList.contains(SEARCH_MATCH_CLASS)) return
+
+  Array.from(node.childNodes).forEach((child) => matchTextNodes(child, term))
+}
+
+/** Replaces text node `node` with a fragment whose occurrences of `term` sit in match spans. */
+function highlightTextNode(node: Node, term: string): void {
+  // Punctilio inserts NBSPs; normalizing them lets multi-word terms match across them.
+  /* istanbul ignore next */
+  const text = (node.nodeValue ?? "").replace(NBSP_REGEX, " ")
+  const parts = text.split(new RegExp(`(${RegExp.escape(term)})`, "gi"))
+  if (parts.length === 1) return
+
+  const fragment = document.createDocumentFragment()
+  for (const part of parts) {
+    if (part.toLowerCase() === term.toLowerCase()) {
+      fragment.appendChild(createMatchSpan(part))
+    } else if (part) {
+      fragment.appendChild(document.createTextNode(part))
+    }
+  }
+
+  node.parentNode?.replaceChild(fragment, node)
+}
+
+/** Resolves `slug` to an absolute URL relative to the page at `baseSlug`. */
+/* istanbul ignore next */
+function resolveSlug(slug: FullSlug, baseSlug: FullSlug): URL {
+  return new URL(resolveRelative(baseSlug, slug), location.toString())
 }
 
 /**
@@ -519,9 +535,12 @@ export async function showSearch(
 ): Promise<void> {
   if (!container || !searchBar) return
 
+  // Decided before revealSearchUI focuses the bar, whose focus listener starts
+  // initialization itself.
+  const isFirstOpen = !searchInitialized && !searchInitializing
   revealSearchUI(container, searchBar)
 
-  if (!searchInitialized && !searchInitializing) {
+  if (isFirstOpen) {
     await initializeSearch()
     updatePlaceholder(searchBar)
     return
@@ -919,8 +938,8 @@ function displayPreview(el: HTMLElement | null, keyboardFocus = true) {
 /** IDs FlexSearch returned for `field`, in rank order. */
 /* istanbul ignore next */
 const getByField = (field: string, searchResults: DefaultDocumentSearchResults): number[] => {
-  const results = searchResults.filter((x) => x.field === field)
-  return results.length === 0 ? [] : ([...results[0].result] as number[])
+  const fieldResult = searchResults.find((x) => x.field === field)
+  return fieldResult ? ([...fieldResult.result] as number[]) : []
 }
 
 /** Scrolls a card preview so its best match sits a third of the way down. */
@@ -1154,16 +1173,6 @@ export const compareMatchScore = (a: MatchScore, b: MatchScore): number => {
   return 0
 }
 
-/** Builds the result item for one hit, with a trimmed, highlighted content snippet. */
-/* istanbul ignore next */
-const formatForDisplay = (term: string, id: number, slug: FullSlug, details: ContentDetails) => ({
-  id,
-  slug,
-  title: details.title,
-  content: match(term, details.content, true),
-  authors: details.authors.join(", "),
-})
-
 /** Replaces the result list with a "No results" card and empties the preview. */
 /* istanbul ignore next */
 function displayNoResults(resultsEl: HTMLElement, enablePreview: boolean): void {
@@ -1234,7 +1243,10 @@ function rankResults(
       return { id, slug, details, score: scoreDocByMatchDegree(details, lowercasedTokens) }
     })
     .sort((a, b) => compareMatchScore(a.score, b.score))
-    .map(({ id, slug, details }) => formatForDisplay(term, id, slug, details))
+    .map(({ id, slug, details }) => ({
+      ...toItem(id, slug, details),
+      content: match(term, details.content, true),
+    }))
 }
 
 /** Run a debounced query while its search session and input are still current. */
@@ -1268,36 +1280,55 @@ async function onType(term: string, generation: number): Promise<void> {
   ignoreMouseUntil = performance.now() + mouseFocusDelay
 }
 
-/** Resolves `slug` to an absolute URL relative to the page at `baseSlug`. */
-/* istanbul ignore next */
-function resolveSlug(slug: FullSlug, baseSlug: FullSlug): URL {
-  return new URL(resolveRelative(baseSlug, slug), location.toString())
-}
-
 /** Entry point invoked from page scripts: subscribes search to SPA `nav` events. */
 /* istanbul ignore next */
 export function setupSearch(): void {
   document.addEventListener("nav", onNav)
 }
 
-/** Adds every page in `docData` to the search index. */
+/** The index entry for page `slug`, with its full content. */
 /* istanbul ignore next */
-async function fillDocument(docData: { [key: FullSlug]: ContentDetails }): Promise<void> {
-  const searchIndex = index
-  if (!searchIndex) return
+function toItem(id: number, slug: FullSlug, details: ContentDetails): Item {
+  return {
+    id,
+    slug,
+    title: details.title,
+    content: details.content,
+    authors: details.authors.join(", "),
+  }
+}
 
-  const promises = Object.entries<ContentDetails>(docData).map(([slug, fileData], id) => {
-    const doc: Item = {
-      id,
-      slug: slug as FullSlug,
-      title: fileData.title,
-      content: fileData.content,
-      authors: fileData.authors.join(", "),
-    }
-    return searchIndex.addAsync(id, doc)
-  })
+/**
+ * Creates the index and fills it with every page in the content index. When
+ * the content index is unavailable, leaves search uninitialized for a retry.
+ */
+/* istanbul ignore next */
+async function buildIndex(): Promise<void> {
+  const searchIndex = createSearchIndex()
+  index = searchIndex
 
-  await Promise.all(promises)
+  // onNav started the fetch; the loader injected by renderPage.tsx caches
+  // it and self-heals on tab refocus. getContentIndex may not exist in unit tests.
+  if (!data && typeof getContentIndex === "function") {
+    data = await getContentIndex()
+  }
+  if (!data) {
+    index = null
+    console.error("Search data fetch returned null — will retry on next attempt")
+    return
+  }
+
+  await Promise.all(
+    Object.entries(data).map(([slug, details], id) =>
+      searchIndex.addAsync(id, toItem(id, slug as FullSlug, details)),
+    ),
+  )
+
+  searchInitialized = true
+  // Signal to tests that the index is ready. Unlike __searchHandlersReady,
+  // this is never reset — the index persists across SPA navigations.
+  window.__searchIndexReady = true
+  document.dispatchEvent(new CustomEvent("search-index-ready", { detail: undefined }))
 }
 
 /**
@@ -1317,7 +1348,7 @@ export async function initializeSearch(): Promise<void> {
   searchInitializing = true
 
   initializationPromise = (async () => {
-    const searchBar = document.getElementById("search-bar") as HTMLInputElement
+    const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
     if (!searchBar) {
       console.error("Can't locate the #search-bar element.")
       return
@@ -1326,25 +1357,7 @@ export async function initializeSearch(): Promise<void> {
     searchBar.placeholder = "Loading search..."
 
     try {
-      index = createSearchIndex()
-
-      // onNav started the fetch; the loader injected by renderPage.tsx caches
-      // it and self-heals on tab refocus. getContentIndex may not exist in unit tests.
-      if (!data && typeof getContentIndex === "function") {
-        data = await getContentIndex()
-      }
-      if (data) {
-        await fillDocument(data)
-
-        searchInitialized = true
-        // Signal to tests that the index is ready. Unlike __searchHandlersReady,
-        // this is never reset — the index persists across SPA navigations.
-        window.__searchIndexReady = true
-        document.dispatchEvent(new CustomEvent("search-index-ready", { detail: undefined }))
-      } else {
-        index = null
-        console.error("Search data fetch returned null — will retry on next attempt")
-      }
+      await buildIndex()
     } catch (error) {
       console.error("Error initializing search:", error)
       searchBar.placeholder = "Search failed to load."
@@ -1363,22 +1376,6 @@ export async function initializeSearch(): Promise<void> {
   })()
 
   await initializationPromise
-}
-
-/**
- * Scroll a container so that a match element is positioned at the given fraction
- * of the container's visible height. Uses getBoundingClientRect for reliable
- * positioning with inline elements and intermediate positioned ancestors.
- */
-export function scrollContainerToMatch(
-  container: HTMLElement,
-  match: HTMLElement,
-  scrollFraction: number,
-): void {
-  const matchRect = match.getBoundingClientRect()
-  const containerRect = container.getBoundingClientRect()
-  const relativeTop = matchRect.top - containerRect.top + container.scrollTop
-  container.scrollTop = Math.max(0, relativeTop - container.clientHeight * scrollFraction)
 }
 
 // Test hooks for module state

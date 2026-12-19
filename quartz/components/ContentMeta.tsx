@@ -5,7 +5,6 @@ import React from "react"
 import readingTime from "reading-time"
 
 import { type QuartzPluginData } from "../plugins/vfile"
-import { type GlobalConfiguration } from "../util/config"
 import { Backlinks } from "./Backlinks"
 import { formatTitle, renderTitleJsx } from "./component_utils"
 import { DateElement } from "./Date"
@@ -28,26 +27,20 @@ function parseFrontmatterUrl(value: string, field: string): URL {
   }
 }
 
+/** A date written out as e.g. "October 30th, 2024". */
+function renderLongDate(date: Date | string): JSX.Element {
+  return <DateElement date={date} monthFormat="long" includeOrdinalSuffix formatOrdinalSuffix />
+}
+
 /** "Published on <date>", linking to the original URL for crossposts. */
-export function renderPublicationInfo(
-  cfg: GlobalConfiguration,
-  fileData: QuartzPluginData,
-): JSX.Element | null {
+export function renderPublicationInfo(fileData: QuartzPluginData): JSX.Element | null {
   const frontmatter = fileData.frontmatter
   const datePublished = frontmatter?.date_published as Date
   if (!datePublished || frontmatter?.hide_metadata) {
     return null
   }
 
-  const dateElement = (
-    <DateElement
-      cfg={cfg}
-      date={datePublished}
-      monthFormat="long"
-      includeOrdinalSuffix
-      formatOrdinalSuffix
-    />
-  )
+  const dateElement = renderLongDate(datePublished)
 
   const originalUrl = frontmatter?.original_url
   if (typeof originalUrl === "string") {
@@ -67,12 +60,9 @@ export function renderPublicationInfo(
 }
 
 /** "Updated on <date>", linking to the page's source on GitHub. */
-export function renderLastUpdated(
-  cfg: GlobalConfiguration,
-  fileData: QuartzPluginData,
-): JSX.Element | null {
+export function renderLastUpdated(fileData: QuartzPluginData): JSX.Element | null {
   const frontmatter = fileData.frontmatter
-  if (!frontmatter?.date_updated || frontmatter?.hide_metadata) {
+  if (!frontmatter?.date_updated || frontmatter.hide_metadata) {
     return null
   }
 
@@ -82,35 +72,14 @@ export function renderLastUpdated(
       Updated
     </a>
   )
-  const date = (
-    <DateElement
-      cfg={cfg}
-      date={frontmatter.date_updated}
-      monthFormat="long"
-      includeOrdinalSuffix
-      formatOrdinalSuffix
-    />
-  )
   return (
     <span className="last-updated-str">
-      {githubLink} on {date}
+      {githubLink} on {renderLongDate(frontmatter.date_updated)}
     </span>
   )
 }
 
-/**
- * Formats reading time into a human-readable string.
- *
- * @param minutes - The total number of minutes to format.
- * @returns A formatted string representing hours and/or minutes.
- *
- * Examples:
- * - 30 minutes -> "30 minutes"
- * - 60 minutes -> "1 hour"
- * - 90 minutes -> "1 hour 30 minutes"
- * - 120 minutes -> "2 hours"
- * - 150 minutes -> "2 hours 30 minutes"
- */
+/** Formats minutes as e.g. "30 minutes", "1 hour", or "2 hours 30 minutes"; "" for zero. */
 export function processReadingTime(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const remainingMinutes = Math.ceil(minutes % 60)
@@ -131,12 +100,7 @@ export function processReadingTime(minutes: number): string {
   return timeString
 }
 
-/**
- * Renders the reading time for a post.
- *
- * @param fileData - The data for the file.
- * @returns The reading time as a JSX element.
- */
+/** "Read time: <duration>", or an empty fragment when hidden or zero. */
 export const renderReadingTime = (fileData: QuartzPluginData): JSX.Element => {
   if (fileData.frontmatter?.hide_reading_time) {
     // skipcq: JS-0424
@@ -195,9 +159,7 @@ export const renderTags = (props: QuartzComponentProps): JSX.Element => {
   )
 }
 
-/**
- * Renders the sequence title as a JSX element.
- */
+/** "Sequence: <title>", linking to the sequence; null outside a sequence. */
 export const renderSequenceTitleJsx = (fileData: QuartzPluginData) => {
   const sequence = fileData.frontmatter?.["lw-sequence-title"]
   if (!sequence) return null
@@ -213,6 +175,7 @@ export const renderSequenceTitleJsx = (fileData: QuartzPluginData) => {
     </span>
   )
 }
+
 /** A "Previous:" or "Next:" line linking to a neighboring post in a sequence. */
 function renderSequenceNeighbor(
   label: string,
@@ -249,9 +212,7 @@ export const renderNextPostJsx = (fileData: QuartzPluginData) =>
     { marginTop: ".5rem" },
   )
 
-/**
- * Renders sequence information, including title, previous, and next posts.
- */
+/** The sequence admonition: its title plus links to the previous and next posts. */
 export const renderSequenceInfo = (fileData: QuartzPluginData): JSX.Element | null => {
   const sequenceTitleJsx = renderSequenceTitleJsx(fileData)
   if (!sequenceTitleJsx) return null
@@ -275,14 +236,12 @@ export const renderSequenceInfo = (fileData: QuartzPluginData): JSX.Element | nu
   )
 }
 
-/**
- * Renders post statistics, including reading time, linkpost info, publication info, and last updated date.
- */
-export function renderPostStatistics(props: QuartzComponentProps): JSX.Element | null {
+/** The "About this post" admonition: reading time, linkpost source, and dates. */
+export function renderPostStatistics(props: QuartzComponentProps): JSX.Element {
   const readingTime = renderReadingTime(props.fileData)
   const linkpostInfo = renderLinkpostInfo(props.fileData)
-  const publicationInfo = renderPublicationInfo(props.cfg, props.fileData)
-  const lastUpdated = renderLastUpdated(props.cfg, props.fileData)
+  const publicationInfo = renderPublicationInfo(props.fileData)
+  const lastUpdated = renderLastUpdated(props.fileData)
 
   return (
     <blockquote
@@ -308,9 +267,7 @@ export function renderPostStatistics(props: QuartzComponentProps): JSX.Element |
   )
 }
 
-/**
- * Renders the content metadata section, including sequence info, tags, post statistics, and backlinks.
- */
+/** The metadata below a post: sequence info, tags, post statistics, and backlinks. */
 export const ContentMetadata = (props: QuartzComponentProps) => {
   if (props.fileData.frontmatter?.hide_metadata) {
     return <div id="content-meta" />

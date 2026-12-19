@@ -177,14 +177,20 @@ function linkifyTokens(text: string): (Element | string)[] {
   return nodes
 }
 
-/** Split a string run on newlines, turning each break into a `<br>`. */
-function withLineBreaks(nodes: (Element | string)[]): (Element | string)[] {
+/**
+ * Replaces each `delimiter` inside the string runs of `nodes` with a fresh
+ * element from `makeReplacement`, dropping the empty strings the split leaves.
+ */
+function replaceDelimiter(
+  nodes: readonly (Element | string)[],
+  delimiter: string,
+  makeReplacement: () => Element,
+): (Element | string)[] {
   return nodes.flatMap((node) => {
-    if (typeof node !== "string" || !node.includes("\n")) return [node]
-    const parts = node.split("\n")
+    if (typeof node !== "string" || !node.includes(delimiter)) return [node]
     const out: (Element | string)[] = []
-    parts.forEach((part, index) => {
-      if (index > 0) out.push(h("br"))
+    node.split(delimiter).forEach((part, index) => {
+      if (index > 0) out.push(makeReplacement())
       if (part) out.push(part)
     })
     return out
@@ -199,27 +205,16 @@ function withLineBreaks(nodes: (Element | string)[]): (Element | string)[] {
 export function linkifyTweetText(text: string, urls: readonly TweetUrl[]): (Element | string)[] {
   let nodes: (Element | string)[] = [decodeHtmlEntities(text)]
   for (const entity of urls) {
-    nodes = nodes.flatMap((node) => {
-      if (typeof node !== "string" || !node.includes(entity.url)) return [node]
-      const segments = node.split(entity.url)
-      const out: (Element | string)[] = []
-      segments.forEach((segment, index) => {
-        if (index > 0) {
-          out.push(
-            externalAnchor(
-              entity.expanded,
-              [decodeHtmlEntities(entity.display)],
-              "tweet-entity tweet-link",
-            ),
-          )
-        }
-        if (segment) out.push(segment)
-      })
-      return out
-    })
+    nodes = replaceDelimiter(nodes, entity.url, () =>
+      externalAnchor(
+        entity.expanded,
+        [decodeHtmlEntities(entity.display)],
+        "tweet-entity tweet-link",
+      ),
+    )
   }
   nodes = nodes.flatMap((node) => (typeof node === "string" ? linkifyTokens(node) : [node]))
-  return withLineBreaks(nodes)
+  return replaceDelimiter(nodes, "\n", () => h("br"))
 }
 
 /** A 24×24 inline icon. Decorative by default; pass an `aria-label` to expose it. */
@@ -303,9 +298,12 @@ function metric(path: string, label: string, value: number): Element {
 function metricsRow(metrics: TweetMetrics | undefined): Element[] {
   if (!metrics) return []
   const items: Element[] = []
-  if (typeof metrics.replies === "number")
+  if (typeof metrics.replies === "number") {
     items.push(metric(REPLY_PATH, "replies", metrics.replies))
-  if (typeof metrics.likes === "number") items.push(metric(HEART_PATH, "likes", metrics.likes))
+  }
+  if (typeof metrics.likes === "number") {
+    items.push(metric(HEART_PATH, "likes", metrics.likes))
+  }
   return items.length ? [h("div", { className: "tweet-metrics" }, items)] : []
 }
 
@@ -370,14 +368,14 @@ function quotedCard(quoted: QuotedTweet, outerDate: string): Element {
   return h("div", { className: "tweet-quoted", "data-tweet-id": quoted.id }, children)
 }
 
-/** Build the rendered card for a single resolved tweet. */
-export function buildTweetCard(snapshot: TweetSnapshot, retweetedBy?: string): Element {
+/**
+ * The card header: avatar, name and handle, which point at the author's
+ * profile, and the X logo, which is the permalink to the post.
+ */
+function cardHeader(snapshot: TweetSnapshot): Element {
   const { author } = snapshot
-
-  // The avatar, name, and handle point at the author's profile; the X logo is
-  // the permalink to the post.
   const profileUrl = `${X_BASE}/${author.handle}`
-  const header = h("div", { className: "tweet-header" }, [
+  return h("div", { className: "tweet-header" }, [
     h("span", { className: "tweet-avatar-wrap" }, [
       h("img", {
         className: "tweet-avatar",
@@ -399,7 +397,10 @@ export function buildTweetCard(snapshot: TweetSnapshot, retweetedBy?: string): E
       "View post on X",
     ),
   ])
+}
 
+/** Build the rendered card for a single resolved tweet. */
+export function buildTweetCard(snapshot: TweetSnapshot, retweetedBy?: string): Element {
   // `no-formatting` exempts the quoted text from HTMLFormattingImprovement
   // (which runs later in the pipeline): a tweet body is a verbatim quote of
   // someone else's words, so the site's typography rewrites must not touch it.
@@ -415,13 +416,11 @@ export function buildTweetCard(snapshot: TweetSnapshot, retweetedBy?: string): E
 
   const children: Element[] = []
   if (retweetedBy) children.push(retweetContext(retweetedBy))
-  children.push(header, body, ...mediaGrid(snapshot.media))
+  children.push(cardHeader(snapshot), body, ...mediaGrid(snapshot.media))
 
   const formatted = formatTweetDate(snapshot.createdAt)
   if (snapshot.quoted) children.push(quotedCard(snapshot.quoted, formatted))
-  if (formatted) {
-    children.push(h("span", { className: "tweet-date" }, formatted))
-  }
+  if (formatted) children.push(h("span", { className: "tweet-date" }, formatted))
   children.push(...metricsRow(snapshot.metrics))
 
   // TweetEmbed runs after the global Twemoji pass, so the card's text (names,
@@ -458,8 +457,6 @@ export function buildTweetEmbed(slots: readonly TweetSlot[]): Element {
       ? buildTweetCard(slot.snapshot, slot.retweetedBy)
       : buildUnavailableCard(slot.url),
   )
-  if (cards.length === 1) {
-    return h("div", { className: "tweet-embed" }, cards)
-  }
-  return h("div", { className: "tweet-embed tweet-thread" }, cards)
+  const className = cards.length === 1 ? "tweet-embed" : "tweet-embed tweet-thread"
+  return h("div", { className }, cards)
 }

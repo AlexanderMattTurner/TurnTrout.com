@@ -4,17 +4,12 @@ import { FAUX_BOLD_WRAPPERS } from "./fauxBoldContexts"
 import { expect, test } from "./fixtures"
 import { gotoPage } from "./visual_utils"
 
-// Faux bold is a text-shadow, and a text shadow repaints an element's text
-// decorations along with its glyphs. A vertical component therefore drops a
-// second copy of every underline below the first, and the line's weight stops
-// being `text-decoration-thickness` and becomes "thickness plus however much
-// of the shadow the engine painted" — a quantity engines vary on, per painted
-// segment. Where skip-ink splits a line around a descender, one word's
-// underline can lose the copy its neighbours keep and render visibly thinner.
+// Faux bold is a text-shadow, which repaints text decorations along with the
+// glyphs. Any vertical offset would stack a second underline below the first,
+// painted inconsistently per skip-ink segment.
 //
 // The invariant: in every faux-bold context, an underline weighs the same with
-// the shadow as without it. Stated per context against its own shadowless
-// twin, so it holds whatever color, size, or face that context sets.
+// the shadow as without it, compared against that context's shadowless twin.
 
 // Probe text with no descenders, so the only ink below the baseline is the
 // underline itself and the band can be found without modelling font metrics.

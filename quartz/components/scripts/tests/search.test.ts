@@ -451,9 +451,8 @@ describe("showSearch", () => {
     container = document.getElementById("search-container") as HTMLElement
     searchBar = document.getElementById("search-bar") as HTMLInputElement
     navbar = document.getElementById("navbar") as HTMLElement
-    // Simulate already-initialized search so showSearch exercises the
-    // "already initialized" path (lines 458-473) instead of delegating
-    // to maybeInitializeSearch.
+    // Simulate already-initialized search so showSearch takes the
+    // reopen path rather than the first-open path.
     setSearchInitializedForTesting(true)
   })
 
@@ -497,6 +496,29 @@ describe("showSearch", () => {
     expect(document.body.style.overflow).toBe("hidden")
     removeGetContentIndex()
     spy.mockRestore()
+  })
+
+  it("keeps the loading placeholder until a focus-started first initialization finishes", async () => {
+    resetSearchStateForTesting()
+    let resolveIndex: (value: Record<string, unknown>) => void = () => undefined
+    stubGetContentIndex(
+      () =>
+        new Promise((resolve) => {
+          resolveIndex = resolve
+        }),
+    )
+    // Mirrors the search bar's focus listener, which starts initialization.
+    searchBar.addEventListener("focus", () => void initializeSearch())
+
+    const shown = showSearch(container, searchBar)
+    expect(searchBar.placeholder).toBe("Loading search...")
+
+    resolveIndex({
+      "test-slug": { title: "Test", content: "Body", slug: "test-slug", authors: [] },
+    })
+    await shown
+    expect(getSearchStateForTesting().searchInitialized).toBe(true)
+    removeGetContentIndex()
   })
 })
 

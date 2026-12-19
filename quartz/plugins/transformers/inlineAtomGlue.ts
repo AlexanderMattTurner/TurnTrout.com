@@ -88,6 +88,8 @@ const trailingGlueChars: ReadonlySet<string> = new Set([
 // opens it.
 const leadingGlueChars: ReadonlySet<string> = new Set(['"', "'", ...OPENING_PUNCTUATION])
 
+type Sequence = (Text | Element)[]
+
 /** Length of the run of `chars` that starts `values`. */
 function countRun(chars: ReadonlySet<string>, values: readonly string[]): number {
   const end = values.findIndex((char) => !chars.has(char))
@@ -119,10 +121,7 @@ function opensWithTrailingGlue(node: Text | Element): node is Element {
  * replacing it at the tail of `siblings`. Returns undefined when `node` is not
  * something a trailing mark may join.
  */
-function asNowrapSpan(
-  node: Text | Element | undefined,
-  siblings: (Text | Element)[],
-): Element | undefined {
+function asNowrapSpan(node: Text | Element | undefined, siblings: Sequence): Element | undefined {
   if (isNowrapSpan(node)) return node as Element
   if (!acceptsTrailingGlue(node)) return undefined
   const span = createNowrapSpan([node as Element])
@@ -135,7 +134,7 @@ function asNowrapSpan(
  * span gluing `tail` to `node`.
  */
 function glueTail(
-  glued: (Text | Element)[],
+  glued: Sequence,
   prev: Text,
   cut: number,
   tail: string,
@@ -164,10 +163,10 @@ function glueTail(
  * @param nodes - A parent's inline children, in document order
  * @returns The children with glue spans spliced in
  */
-export function glueNodeSequence(nodes: (Text | Element)[]): (Text | Element)[] {
-  const glued: (Text | Element)[] = []
+export function glueNodeSequence(nodes: Sequence): Sequence {
+  const glued: Sequence = []
   for (const node of nodes) {
-    const prev = glued[glued.length - 1]
+    const prev = glued.at(-1)
     const consumed =
       glueOpeningPunctuation(glued, prev, node) ||
       glueGlyphToPrecedingText(glued, prev, node) ||
@@ -177,8 +176,6 @@ export function glueNodeSequence(nodes: (Text | Element)[]): (Text | Element)[] 
   }
   return glued
 }
-
-type Sequence = (Text | Element)[]
 
 /** Glues the run of opening punctuation ending `prev` to a following wide atom. */
 function glueOpeningPunctuation(
@@ -254,10 +251,10 @@ const preformattedTags: ReadonlySet<string> = new Set(["pre", "code"])
  * children are already one unbreakable run, so it is skipped entirely.
  */
 export function glueInlineAtoms(tree: Root): void {
-  tree.children = glueNodeSequence(tree.children as (Text | Element)[]) as ElementContent[]
+  tree.children = glueNodeSequence(tree.children as Sequence) as ElementContent[]
   visit(tree, "element", (node: Element) => {
     if (isNowrapSpan(node) || preformattedTags.has(node.tagName)) return SKIP
-    node.children = glueNodeSequence(node.children as (Text | Element)[]) as ElementContent[]
+    node.children = glueNodeSequence(node.children as Sequence) as ElementContent[]
     return undefined
   })
 }

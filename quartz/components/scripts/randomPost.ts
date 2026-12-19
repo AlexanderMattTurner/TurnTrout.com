@@ -15,11 +15,13 @@ export const EXCLUDED_SLUGS = new Set([
   "404",
 ])
 
+/** Whether `slug` is a post rather than an index, tag, or other site page. */
 export function isPost(slug: string): boolean {
   if (EXCLUDED_SLUGS.has(slug)) return false
   return !EXCLUDED_SLUG_PREFIXES.some((prefix) => slug.startsWith(prefix))
 }
 
+/** Navigates to a random post other than the current page. */
 async function handleRandomPostClick(e: MouseEvent): Promise<void> {
   const btn = (e.target as HTMLElement).closest("#random-post-link")
   if (!btn) return
@@ -43,6 +45,7 @@ async function handleRandomPostClick(e: MouseEvent): Promise<void> {
   }
 }
 
+/** Delegates clicks on the random-post link, which SPA navigation may replace. */
 export function setupRandomPostLink(): void {
   document.addEventListener("click", (e: MouseEvent) => {
     // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise

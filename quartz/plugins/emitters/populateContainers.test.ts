@@ -1129,7 +1129,7 @@ describe("PopulateContainers", () => {
           .mockReturnValueOnce(`${MOCK_STATS.pytestCount} tests collected in 0.50s\n`)
           .mockReturnValueOnce(`${MOCK_STATS.linesOfCode}\n`)
 
-        const stats = await repoStatsModule.computeRepoStats()
+        const stats = repoStatsModule.computeRepoStats()
 
         expect(stats).toEqual(MOCK_STATS)
       })
@@ -1141,7 +1141,7 @@ describe("PopulateContainers", () => {
           throw new Error("command not found")
         })
 
-        const stats = await repoStatsModule.computeRepoStats()
+        const stats = repoStatsModule.computeRepoStats()
 
         expect(stats).toEqual({
           commitCount: repoStatsModule.STAT_UNAVAILABLE,

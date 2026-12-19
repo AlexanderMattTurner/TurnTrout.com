@@ -1,8 +1,5 @@
 /**
- * This module provides text formatting improvements for Quartz.
- * It includes various functions to enhance the formatting of markdown content.
- *
- * The rules run in two tiers. A rule that creates or repairs block structure —
+ * Markdown formatting improvements. The rules run in two tiers. A rule that creates or repairs block structure —
  * an admonition, a display-math break, a link destination the parser would
  * otherwise reject — must rewrite the source before it is parsed. A rule that
  * substitutes characters within prose runs on the mdast instead, where an
@@ -222,9 +219,7 @@ export const TextFormattingImprovement: QuartzTransformerPlugin = () => {
   return {
     name: "textFormattingImprovement",
     textTransform(_ctx, src: string | Buffer) {
-      // Stryker disable next-line ConditionalExpression,EqualityOperator: String#toString() is the identity, so forcing the toString branch is behaviorally equivalent
-      const content = typeof src === "string" ? src : src.toString()
-      return formattingImprovement(content)
+      return formattingImprovement(src.toString())
     },
   }
 }
@@ -236,8 +231,6 @@ export const TextFormattingImprovement: QuartzTransformerPlugin = () => {
  * at different points of the pipeline: every `textTransform` runs before any
  * parse, but a markdown plugin runs where its transformer sits, and this one
  * has to land before the search index is gathered from the tree.
- *
- * @returns An object with the plugin name and its mdast pass.
  */
 export const ProseCharacterSubstitutions: QuartzTransformerPlugin = () => {
   return {

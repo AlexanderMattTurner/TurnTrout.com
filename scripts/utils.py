@@ -434,7 +434,8 @@ def error_exit(message: str, code: int = 1) -> NoReturn:
 
 
 # Closing frontmatter fence: a line containing only `---` (with optional
-# trailing spaces/tabs). Line-anchored so a `---` inside a value isn't matched.
+# trailing spaces/tabs). Line-anchored so a `---` inside a value or a `---` rule
+# in the body isn't matched.
 _CLOSING_FENCE_RE = re.compile(r"^---[ \t]*$", re.MULTILINE)
 
 
@@ -450,11 +451,6 @@ def split_yaml(file_path: Path, verbose: bool = False) -> tuple[dict, str]:
         Tuple of (metadata dict, content string)
     """
     content = file_path.read_text(encoding="utf-8")
-
-    # Frontmatter is a leading YAML block fenced by `---` lines: an opening
-    # `---\n` at the very start of the file and a closing `---` on its own
-    # line. The closing fence must be line-anchored so a `---` inside a YAML
-    # value (or a `---` rule in the body) isn't mistaken for the delimiter.
     fence_match = (
         _CLOSING_FENCE_RE.search(content, 4)
         if content.startswith("---\n")
@@ -504,27 +500,15 @@ def is_embeddable_article(frontmatter: Mapping) -> bool:
 
 
 def build_html_to_md_map(md_dir: Path) -> dict[str, Path]:
-    """
-    Build a mapping of permalinks to markdown file paths by extracting and
-    parsing the YAML front matter of each markdown file.
-
-    Args:
-        md_dir: Path to the directory containing markdown files
-
-    Returns:
-        Dictionary mapping permalinks to their corresponding markdown file paths
-    """
+    """Map each permalink (without slashes) in ``md_dir`` and its drafts to its
+    markdown file."""
     html_to_md_path: dict[str, Path] = {}
-
     md_files = list(md_dir.glob("*.md")) + list(md_dir.glob("drafts/*.md"))
-
     for md_file in md_files:
         front_matter, _ = split_yaml(md_file, verbose=False)
         permalink = front_matter.get("permalink")
         if permalink:
-            permalink = permalink.strip("/")
-            html_to_md_path[permalink] = md_file
-
+            html_to_md_path[permalink.strip("/")] = md_file
     return html_to_md_path
 
 
@@ -535,15 +519,12 @@ def collect_aliases(md_dir: Path) -> set[str]:
         md_dir, filetypes_to_match=(".md",), use_git_ignore=True
     ):
         front_matter, _ = split_yaml(md_file, verbose=True)
-        if front_matter:
-            aliases_list = front_matter.get("aliases", [])
-            if isinstance(aliases_list, list):
-                aliases.update(str(alias) for alias in aliases_list)
-
-            # The permalink is not an "alias"
-            permalink = front_matter.get("permalink")
-            if permalink and permalink in aliases:
-                aliases.remove(permalink)
+        aliases_list = front_matter.get("aliases", [])
+        if isinstance(aliases_list, list):
+            aliases.update(str(alias) for alias in aliases_list)
+        permalink = front_matter.get("permalink")
+        if permalink:  # The permalink is not an alias
+            aliases.discard(permalink)
     return aliases
 
 
@@ -560,17 +541,9 @@ def is_redirect(soup: BeautifulSoup) -> bool:
 
 
 def body_is_empty(soup: BeautifulSoup) -> bool:
-    """
-    Check if the body is empty.
-
-    Looks for children of the body tag.
-    """
+    """Whether the page lacks a <body> with child elements."""
     body = soup.find("body")
-    return (
-        not body
-        or not isinstance(body, Tag)
-        or len(body.find_all(recursive=False)) == 0
-    )
+    return not isinstance(body, Tag) or not body.find_all(recursive=False)
 
 
 def parse_html_file(file_path: Path) -> BeautifulSoup:

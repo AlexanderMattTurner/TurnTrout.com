@@ -96,10 +96,7 @@ export function maybeInsertOrnament(
   return false
 }
 
-/**
- * Inserts the ornament node into the tree.
- * @param {Root} tree - The AST to modify.
- */
+/** Inserts the ornament before the appendix or footnotes, else at the end of the page. */
 export function insertOrnamentNode(tree: Root): void {
   let ornamentInserted = false
 

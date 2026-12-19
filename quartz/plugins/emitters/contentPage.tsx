@@ -1,5 +1,5 @@
 import chalk from "chalk"
-import { type Root } from "hast"
+import { type Element, type Root } from "hast"
 import path from "path"
 import { visit } from "unist-util-visit"
 import { VFile } from "vfile"
@@ -16,35 +16,42 @@ import { type FilePath, type FullSlug, isRelativeURL, joinSegments } from "../..
 import { type QuartzEmitterPlugin } from "../types"
 import { layoutComponents, writePage } from "./writePage"
 
-// Walks the rendered tree to collect referenced local assets (images, scripts,
-// stylesheets, transclusions) so the dep graph can re-emit on changes.
+const SRC_TAGS: ReadonlySet<string> = new Set([
+  "audio",
+  "iframe",
+  "img",
+  "script",
+  "source",
+  "video",
+])
+// Transclusions render as `<a>` tags with relative hrefs.
+const HREF_TAGS: ReadonlySet<string> = new Set(["a", "link"])
+
+/** The `src` or `href` an element references, or null if it references nothing. */
+function referencedUrl(elem: Element): string | null {
+  const { src, href } = elem.properties
+  if (SRC_TAGS.has(elem.tagName) && src) return src.toString()
+  if (HREF_TAGS.has(elem.tagName) && href) return href.toString()
+  return null
+}
+
+/**
+ * Collects the local files (images, scripts, stylesheets, transclusions) a
+ * rendered page references, so the dependency graph can re-emit it when they change.
+ */
 const parseDependencies = (argv: Argv, hast: Root, file: VFile): string[] => {
   const dependencies: FilePath[] = []
 
   visit(hast, "element", (elem): void => {
-    let ref: string | null = null
-
-    if (
-      ["audio", "iframe", "img", "script", "source", "video"].includes(elem.tagName) &&
-      elem?.properties?.src
-    ) {
-      ref = elem.properties.src.toString()
-    } else if (["a", "link"].includes(elem.tagName) && elem?.properties?.href) {
-      // transclusions will create a tags with relative hrefs
-      ref = elem.properties.href.toString()
-    }
-
-    // if it is a relative url, its a local file and we need to add
-    // it to the dependency graph. otherwise, ignore
-    if (ref === null || !isRelativeURL(ref)) {
-      return
-    }
+    // Only relative URLs point at local files.
+    const ref = referencedUrl(elem)
+    if (ref === null || !isRelativeURL(ref)) return
 
     // istanbul ignore next
     let fp = path
       .join(file.data.filePath ?? "", path.relative(argv.directory, ref))
       .replace(/\\/g, "/")
-    // markdown files have the .md extension stripped in hrefs, add it back here
+    // Hrefs drop the .md extension of Markdown files; add it back
     if (!fp.split("/").pop()?.includes(".")) {
       fp += ".md"
     }
@@ -54,17 +61,18 @@ const parseDependencies = (argv: Argv, hast: Root, file: VFile): string[] => {
   return dependencies
 }
 
-/** True if the page is served at the site root, by slug or by alias. */
-function isHomePage(file: VFile): boolean {
-  const aliases = (file.data.frontmatter?.aliases as FullSlug[]) ?? []
-  return [getSlug(file), ...aliases].includes("index" as FullSlug)
-}
-
+/** The page's permalink if it has a nonempty one, else its slug. */
 function getSlug(file: VFile): FullSlug {
   const permalink = file.data.frontmatter?.permalink
   return (
     typeof permalink === "string" && permalink !== "" ? permalink : file.data.slug
   ) as FullSlug
+}
+
+/** True if the page is served at the site root, by slug or by alias. */
+function isHomePage(file: VFile): boolean {
+  const aliases = (file.data.frontmatter?.aliases as FullSlug[]) ?? []
+  return [getSlug(file), ...aliases].includes("index" as FullSlug)
 }
 
 /** Emits one HTML page per Markdown file, at its permalink if it has one. */

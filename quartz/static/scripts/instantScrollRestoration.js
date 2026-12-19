@@ -1,6 +1,5 @@
 /* global INSTANT_SCROLL_RESTORE_KEY, SCROLL_POSITION_KEY_PREFIX, SCROLL_POSITION_TIMESTAMP_KEY_PREFIX, SCROLL_POSITION_MAX_AGE_MS -- injected at build time by Static emitter (see buildStaticScriptDefines) */
 ;(function () {
-  // Force manual scroll restoration across all browsers
   if ("scrollRestoration" in window.history) {
     window.history.scrollRestoration = "manual"
   }
@@ -101,6 +100,7 @@
   // Marks programmatic scrolls so scroll listeners can ignore them
   let programmaticScroll = false
 
+  /** Scrolls to `y`, flagged as programmatic until the next frame. */
   function scrollToProgrammatic(y) {
     programmaticScroll = true
     window.scrollTo(0, y)
@@ -203,8 +203,7 @@
     window.addEventListener("scroll", scrollHandler, { passive: true })
 
     const monitorScroll = () => {
-      if (userHasScrolled) return
-      if (programmaticScroll) return
+      if (userHasScrolled || programmaticScroll) return
 
       const currentScroll = window.scrollY
 

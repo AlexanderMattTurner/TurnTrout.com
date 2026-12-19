@@ -13,23 +13,32 @@ function lcpImageSrc(imgTag: string): string | null {
   return src
 }
 
+/** Sets `name="value"` on an `<img>` tag string, replacing any existing value. */
+function setImgAttribute(imgTag: string, name: string, value: string): string {
+  const existing = new RegExp(`\\b${name}="[^"]*"`)
+  if (existing.test(imgTag)) return imgTag.replace(existing, `${name}="${value}"`)
+  return imgTag.replace("<img ", `<img ${name}="${value}" `)
+}
+
 /** Promotes an `<img>` tag string to `loading="eager"` and `fetchpriority="high"`. */
 function promoteImgTag(imgTag: string): string {
-  let newTag = imgTag
+  return setImgAttribute(setImgAttribute(imgTag, "loading", "eager"), "fetchpriority", "high")
+}
 
-  if (/\bloading="/.test(newTag)) {
-    newTag = newTag.replace(/\bloading="[^"]*"/, 'loading="eager"')
-  } else {
-    newTag = newTag.replace("<img ", '<img loading="eager" ')
+type ImgCandidate = { index: number; tag: string; src: string }
+
+/** The LCP-eligible `<img>` tags that start in `html` between `start` and `end`, in order. */
+function findCandidates(html: string, start: number, end: number): ImgCandidate[] {
+  const imgRegex = /<img\s[^>]*>/g
+  imgRegex.lastIndex = start
+
+  const candidates: ImgCandidate[] = []
+  let match: RegExpExecArray | null
+  while ((match = imgRegex.exec(html)) !== null && match.index < end) {
+    const src = lcpImageSrc(match[0])
+    if (src !== null) candidates.push({ index: match.index, tag: match[0], src })
   }
-
-  if (/\bfetchpriority="/.test(newTag)) {
-    newTag = newTag.replace(/\bfetchpriority="[^"]*"/, 'fetchpriority="high"')
-  } else {
-    newTag = newTag.replace("<img ", '<img fetchpriority="high" ')
-  }
-
-  return newTag
+  return candidates
 }
 
 /**
@@ -53,6 +62,23 @@ function enclosingSliderRange(
 }
 
 /**
+ * Adds a `<link rel="preload">` to `<head>` for each `src` not already preloaded.
+ * `crossorigin` on the preload must match the <img>'s CORS mode. All content
+ * images are CDN-sourced and carry `crossorigin="anonymous"`.
+ */
+function addImagePreloads(html: string, srcs: readonly string[]): string {
+  for (const src of srcs) {
+    if (!html.includes(`<link rel="preload" href="${src}" as="image"`)) {
+      html = html.replace(
+        "</head>",
+        `<link rel="preload" href="${src}" as="image" crossorigin="anonymous"/></head>`,
+      )
+    }
+  }
+  return html
+}
+
+/**
  * Post-processes rendered HTML to ensure the LCP image has `loading="eager"`,
  * `fetchpriority="high"`, and a matching `<link rel="preload">` in `<head>`.
  *
@@ -72,17 +98,7 @@ export function optimizeLcpImage(html: string): string {
   const articleEndIdx = html.indexOf("</article>", articleIdx)
   if (articleEndIdx === -1) return html
 
-  const imgRegex = /<img\s[^>]*>/g
-  imgRegex.lastIndex = articleIdx
-
-  const candidates: { index: number; tag: string; src: string }[] = []
-  let match: RegExpExecArray | null
-  while ((match = imgRegex.exec(html)) !== null) {
-    if (match.index >= articleEndIdx) break
-    const src = lcpImageSrc(match[0])
-    if (src === null) continue
-    candidates.push({ index: match.index, tag: match[0], src })
-  }
+  const candidates = findCandidates(html, articleIdx, articleEndIdx)
   if (candidates.length === 0) return html
 
   const sliderRange = enclosingSliderRange(html, articleIdx, candidates[0].index)
@@ -91,24 +107,12 @@ export function optimizeLcpImage(html: string): string {
     : [candidates[0]]
 
   // Rewrite tags back-to-front so earlier indices stay valid as the string grows.
-  for (let i = targets.length - 1; i >= 0; i--) {
-    const { index, tag } = targets[i]
-    const newTag = promoteImgTag(tag)
-    if (newTag !== tag) {
-      html = html.slice(0, index) + newTag + html.slice(index + tag.length)
-    }
+  for (const { index, tag } of targets.toReversed()) {
+    html = html.slice(0, index) + promoteImgTag(tag) + html.slice(index + tag.length)
   }
 
-  // `crossorigin` on the preload must match the <img>'s CORS mode. All content
-  // images are CDN-sourced and carry `crossorigin="anonymous"`.
-  for (const { src } of targets) {
-    if (!html.includes(`<link rel="preload" href="${src}" as="image"`)) {
-      html = html.replace(
-        "</head>",
-        `<link rel="preload" href="${src}" as="image" crossorigin="anonymous"/></head>`,
-      )
-    }
-  }
-
-  return html
+  return addImagePreloads(
+    html,
+    targets.map(({ src }) => src),
+  )
 }

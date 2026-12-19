@@ -14,17 +14,15 @@ export async function emitContent(ctx: BuildCtx, content: ProcessedContent[]) {
 
   log.info("Emitting output files")
 
-  let emittedFiles = 0
   const emittedPaths: string[] = []
   const staticResources = getStaticResourcesFromPlugins(ctx)
 
   for (const emitter of cfg.plugins.emitters) {
     try {
       const emitted = await emitter.emit(ctx, content, staticResources)
-      emittedFiles += emitted.length
       emittedPaths.push(...emitted)
 
-      if (ctx.argv.verbose) {
+      if (argv.verbose) {
         for (const file of emitted) {
           console.log(`[emit:${emitter.name}] ${file}`)
         }
@@ -41,6 +39,6 @@ export async function emitContent(ctx: BuildCtx, content: ProcessedContent[]) {
     log.info(`Injected critical CSS into ${htmlFiles.length} files`)
   }
 
-  log.info(`Emitted ${emittedFiles} files to \`${argv.output}\` in ${perf.timeSince()}`)
-  return emittedFiles
+  log.info(`Emitted ${emittedPaths.length} files to \`${argv.output}\` in ${perf.timeSince()}`)
+  return emittedPaths.length
 }

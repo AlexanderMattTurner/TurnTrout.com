@@ -26,6 +26,7 @@ const BLOCKING_SCRIPTS = [
   { id: "instant-scroll-restoration", src: "/static/scripts/instantScrollRestoration.js" },
 ] as const
 
+/** Scripts under /static/scripts/ that run after parsing. */
 const DEFERRED_SCRIPTS = [
   "collapsible-listeners",
   "safari-autoplay",
@@ -47,7 +48,8 @@ const NOSCRIPT_CSS = `${ELVISH_NOSCRIPT_CSS}
 img-comparison-slider { visibility: visible; }
 img-comparison-slider [slot="second"] { display: block; }`
 
-function generateScriptElement(id: string, src: string): JSX.Element {
+/** A parser-blocking script tag that survives SPA navigation. */
+function renderBlockingScript(id: string, src: string): JSX.Element {
   return (
     <script
       data-cfasync="false" // Prevent Cloudflare Rocketloader from delaying the script
@@ -58,6 +60,7 @@ function generateScriptElement(id: string, src: string): JSX.Element {
   )
 }
 
+/** Preloads the SVG icons of the admonitions the page uses. */
 function renderIconPreloads(icons: readonly string[]): JSX.Element[] {
   return icons.map((icon) => (
     <link
@@ -72,6 +75,7 @@ function renderIconPreloads(icons: readonly string[]): JSX.Element[] {
   ))
 }
 
+/** Preloads the fonts in {@link PRELOADED_FONTS}. */
 function renderFontPreloads(): JSX.Element[] {
   return PRELOADED_FONTS.map((font) => (
     <link
@@ -86,6 +90,7 @@ function renderFontPreloads(): JSX.Element[] {
   ))
 }
 
+/** The page's meta tags (title, description, social cards), as JSX. */
 export function renderMetaJsx(cfg: GlobalConfiguration, fileData: QuartzPluginData): JSX.Element {
   const headHtml = renderHead({
     cfg,
@@ -127,7 +132,7 @@ export default (() => {
         <link rel="preconnect" href="https://cloud.umami.is" crossOrigin="anonymous" />
         <link rel="preload" href="/index.css" as="style" data-spa-preserve />
         {/* optimizeLcpImage() adds the LCP image's preload to the final HTML. */}
-        {BLOCKING_SCRIPTS.map(({ id, src }) => generateScriptElement(id, src))}
+        {BLOCKING_SCRIPTS.map(({ id, src }) => renderBlockingScript(id, src))}
         <link rel="stylesheet" href="/index.css" data-spa-preserve />
         {headJsx}
         {fileData.frontmatter?.avoidIndexing && (

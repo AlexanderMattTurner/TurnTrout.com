@@ -30,6 +30,11 @@ export function safeStatCount(label: string, counter: () => number): number {
   }
 }
 
+/** Runs a shell command whose output is a single integer, and returns it. */
+function execCount(command: string): number {
+  return parseInt(execSync(command, { encoding: "utf-8" }).trim(), 10)
+}
+
 /** True if the current git working tree is a shallow clone. */
 export function isShallowClone(): boolean {
   return execSync("git rev-parse --is-shallow-repository", { encoding: "utf-8" }).trim() === "true"
@@ -42,8 +47,7 @@ export function countGitCommits(options: GitCountOptions = {}): number {
   const args = ["git", "rev-list", "--all", "--count"]
   if (options.author) args.push(`--author=${options.author}`)
   if (options.grep) args.push(`--grep=${options.grep}`)
-  const output = execSync(quote(args), { encoding: "utf-8" })
-  return parseInt(output.trim(), 10)
+  return execCount(quote(args))
 }
 
 /**
@@ -51,19 +55,14 @@ export function countGitCommits(options: GitCountOptions = {}): number {
  * across `*.test.{ts,tsx}` files via grep (a stat badge, not an exact AST count).
  */
 export function countJsTests(): number {
-  const output = execSync(
+  return execCount(
     "grep -rhoE '\\b(it|test)(\\.each)?\\s*[(`]' --include='*.test.ts' --include='*.test.tsx' --exclude-dir=node_modules . | wc -l",
-    { encoding: "utf-8" },
   )
-  return parseInt(output.trim(), 10)
 }
 
 /** Counts Playwright `test(...)` declarations in `quartz/components/tests/*.spec.ts`. */
 export function countPlaywrightTests(): number {
-  const output = execSync('grep -rE "^\\s*test\\(" quartz/components/tests/*.spec.ts | wc -l', {
-    encoding: "utf-8",
-  })
-  return parseInt(output.trim(), 10)
+  return execCount('grep -rE "^\\s*test\\(" quartz/components/tests/*.spec.ts | wc -l')
 }
 
 /** Pytest collect-only invocation; `addopts=""` strips plugins (`--cov`, `-n`) that may not be installed. */
@@ -84,11 +83,9 @@ export function countPythonTests(): number {
 
 /** Total lines across source files (TS/JS/Python/CSS), excluding build/vendor directories. */
 export function countLinesOfCode(): number {
-  const output = execSync(
+  return execCount(
     'find . -type f \\( -name "*.ts" -o -name "*.tsx" -o -name "*.js" -o -name "*.jsx" -o -name "*.py" -o -name "*.css" -o -name "*.scss" \\) ! -path "*/node_modules/*" ! -path "*/.venv/*" ! -path "*/.pytest_cache/*" ! -path "*/.mypy_cache/*" ! -path "*/.ruff_cache/*" ! -path "*/htmlcov/*" ! -path "*/public/*" -exec wc -l {} + | tail -1 | awk \'{print $1}\'',
-    { encoding: "utf-8" },
   )
-  return parseInt(output.trim(), 10)
 }
 
 export interface RepoStats {
@@ -101,20 +98,19 @@ export interface RepoStats {
 }
 
 /**
- * Gathers commit, test, and code-size statistics about this repo in parallel.
- * Each counter is cosmetic, so a single failure degrades to {@link STAT_UNAVAILABLE}
- * rather than aborting the build.
+ * Gathers commit, test, and code-size statistics about this repo. Each counter
+ * is cosmetic, so a single failure degrades to {@link STAT_UNAVAILABLE} rather
+ * than aborting the build.
  */
-export async function computeRepoStats(): Promise<RepoStats> {
-  const [commitCount, aiCommitCount, jsTestCount, playwrightTestCount, pytestCount, linesOfCode] =
-    await Promise.all([
-      safeStatCount("git-commits", () => countGitCommits({ author: "Alex Turner" })),
-      safeStatCount("ai-git-commits", () => countGitCommits({ grep: "claude.ai/code/session" })),
-      safeStatCount("js-tests", countJsTests),
-      safeStatCount("playwright-tests", countPlaywrightTests),
-      safeStatCount("pytest", countPythonTests),
-      safeStatCount("lines-of-code", countLinesOfCode),
-    ])
-
-  return { commitCount, aiCommitCount, jsTestCount, playwrightTestCount, pytestCount, linesOfCode }
+export function computeRepoStats(): RepoStats {
+  return {
+    commitCount: safeStatCount("git-commits", () => countGitCommits({ author: "Alex Turner" })),
+    aiCommitCount: safeStatCount("ai-git-commits", () =>
+      countGitCommits({ grep: "claude.ai/code/session" }),
+    ),
+    jsTestCount: safeStatCount("js-tests", countJsTests),
+    playwrightTestCount: safeStatCount("playwright-tests", countPlaywrightTests),
+    pytestCount: safeStatCount("pytest", countPythonTests),
+    linesOfCode: safeStatCount("lines-of-code", countLinesOfCode),
+  }
 }

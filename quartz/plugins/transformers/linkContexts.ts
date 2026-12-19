@@ -88,6 +88,24 @@ const CHECKBOX_MARKER_UNCHECKED = "☐"
 const ATOM_PLACEHOLDER = "￼"
 
 /**
+ * Inline atoms preserved verbatim from the rendered pipeline output — a KaTeX
+ * span, a twemoji image, or an authored glyph-sized inline image (`inline-img`,
+ * e.g. the SafeLife sprites and agent chevron). Each renders as a single glyph,
+ * so measurement and slicing treat it as one visible character and never descend
+ * into or split it (KaTeX's duplicated MathML/HTML text would otherwise wreck
+ * both). Their width/height are already stamped by `addAssetDimensionsFromSrc`,
+ * which runs before this pass, so the preserved `<img>` satisfies the
+ * `images_missing_dimensions` check.
+ *
+ * Narrower than `isGlyphAtom` in `inlineAtomGlue`: excerpts drop favicons, so a
+ * favicon is not an atom worth preserving here.
+ */
+function isInlineAtom(node: Element): boolean {
+  if (hasClass(node, KATEX_CLASS)) return true
+  return node.tagName === "img" && (hasClass(node, EMOJI_CLASS) || hasClass(node, INLINE_IMG_CLASS))
+}
+
+/**
  * Visible-text string in the same coordinate model as {@link measureFragment}
  * and {@link sliceNodes}: each inline atom counts as a single placeholder glyph
  * so character offsets stay aligned across measuring, window-trimming, and
@@ -152,24 +170,6 @@ function stripIdsDeep(node: Element): Element {
   return clone
 }
 
-/**
- * Inline atoms preserved verbatim from the rendered pipeline output — a KaTeX
- * span, a twemoji image, or an authored glyph-sized inline image (`inline-img`,
- * e.g. the SafeLife sprites and agent chevron). Each renders as a single glyph,
- * so measurement and slicing treat it as one visible character and never descend
- * into or split it (KaTeX's duplicated MathML/HTML text would otherwise wreck
- * both). Their width/height are already stamped by `addAssetDimensionsFromSrc`,
- * which runs before this pass, so the preserved `<img>` satisfies the
- * `images_missing_dimensions` check.
- *
- * Narrower than `isGlyphAtom` in `inlineAtomGlue`: excerpts drop favicons, so a
- * favicon is not an atom worth preserving here.
- */
-function isInlineAtom(node: Element): boolean {
-  if (hasClass(node, KATEX_CLASS)) return true
-  return node.tagName === "img" && (hasClass(node, EMOJI_CLASS) || hasClass(node, INLINE_IMG_CLASS))
-}
-
 /** True for a Markdown task-list checkbox input, matched by class and/or `type`. */
 function isTaskListCheckbox(node: Element): boolean {
   return (
@@ -205,6 +205,13 @@ function isFootnoteRef(node: Element): boolean {
     }
   })
   return found
+}
+
+/** Copies `node` with `children`, dropping the `id` that would collide with a page anchor. */
+function cloneWithoutId(node: Element, children: ElementContent[]): Element {
+  const properties = { ...node.properties }
+  delete properties.id
+  return { ...node, properties, children }
 }
 
 /** Sanitizes each of `children`; see {@link sanitizeNode}. */
@@ -278,13 +285,6 @@ function sanitizeNode(node: ElementContent, highlightId: string): ElementContent
   return [cloneWithoutId(node, sanitizeChildren(node.children, highlightId))]
 }
 
-/** Copies `node` with `children`, dropping the `id` that would collide with a page anchor. */
-function cloneWithoutId(node: Element, children: ElementContent[]): Element {
-  const properties = { ...node.properties }
-  delete properties.id
-  return { ...node, properties, children }
-}
-
 interface Measurement {
   total: number
   hlStart: number
@@ -335,8 +335,9 @@ function sliceNodes(
       cursor.i += node.value.length
       const from = Math.max(start, nodeStart)
       const to = Math.min(end, cursor.i)
-      if (to > from)
+      if (to > from) {
         out.push({ type: "text", value: node.value.slice(from - nodeStart, to - nodeStart) })
+      }
     } else if (node.type === "element") {
       if (isInlineAtom(node)) {
         const nodeStart = cursor.i
@@ -431,6 +432,38 @@ export function buildExcerpt(block: Element, highlightId: string): string {
   return toHtml({ type: "root", children: fragment })
 }
 
+/** Stamps an anchor on each citing link in `tree` and returns its excerpt record. */
+function collectLinkContexts(tree: Root, file: VFile): LinkContext[] {
+  const currentSlug = simplifySlug(file.data.slug as FullSlug)
+  const contexts: LinkContext[] = []
+  let counter = 0
+
+  visitParents(tree, "element", (node: Element, ancestors: Parent[]) => {
+    if (!isCitingLink(node) || isInSkippedContext(ancestors)) return
+
+    const target = simplifySlug(node.properties["data-slug"] as FullSlug)
+    if (target === currentSlug) return
+
+    const block = findEnclosingBlock(ancestors)
+    if (!block) return
+
+    const existingId = node.properties.id
+    const anchor =
+      typeof existingId === "string" && existingId
+        ? existingId
+        : anchorId(file.data.slug as string, counter++)
+    node.properties.id = anchor
+
+    const excerptHtml = buildExcerpt(block, anchor)
+    // A citation whose block sanitizes to no visible text has nothing to
+    // render as a clickable reference, so don't record it.
+    if (excerptHtml === "") return
+
+    contexts.push({ target, excerptHtml, anchor })
+  })
+  return contexts
+}
+
 /**
  * Records, for each page, a sanitized excerpt of every paragraph citing another
  * page it links to — one excerpt per citing location, so a page that references
@@ -445,36 +478,7 @@ export const LinkContexts: QuartzTransformerPlugin = () => ({
   htmlPlugins() {
     return [
       () => (tree: Root, file: VFile) => {
-        const currentSlug = simplifySlug(file.data.slug as FullSlug)
-        const contexts: LinkContext[] = []
-        let counter = 0
-
-        visitParents(tree, "element", (node: Element, ancestors: Parent[]) => {
-          if (!isCitingLink(node)) return
-          if (isInSkippedContext(ancestors)) return
-
-          const dataSlug = node.properties["data-slug"] as string
-          const target = simplifySlug(dataSlug as FullSlug)
-          if (target === currentSlug) return
-
-          const block = findEnclosingBlock(ancestors)
-          if (!block) return
-
-          const existingId = node.properties.id
-          const anchor =
-            typeof existingId === "string" && existingId
-              ? existingId
-              : anchorId(file.data.slug as string, counter++)
-          node.properties.id = anchor
-
-          const excerptHtml = buildExcerpt(block, anchor)
-          // A citation whose block sanitizes to no visible text has nothing to
-          // render as a clickable reference, so don't record it.
-          if (excerptHtml === "") return
-
-          contexts.push({ target, excerptHtml, anchor })
-        })
-
+        const contexts = collectLinkContexts(tree, file)
         if (contexts.length > 0) file.data.linkContexts = contexts
       },
     ]

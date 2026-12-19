@@ -91,6 +91,34 @@ export function glueRelations(katexHtml: Element): void {
   katexHtml.children = glued
 }
 
+/**
+ * Post-processes KaTeX output. Flags the page so `<Head>` loads the
+ * render-blocking katex stylesheet only where math appears. Gives each
+ * `.katex-display` `tabindex="0"`: CSS makes it scrollable (`overflow: auto
+ * hidden`), and the axe scrollable-region-focusable rule applies to the static
+ * HTML before katex-a11y-tabindex.js drops the tabindex from displays that
+ * don't overflow. Inline math has its relations glued to their right
+ * operands; display math never wraps, so it is left as KaTeX emitted it.
+ */
+function finishKatexOutput(tree: Root, file: VFile): void {
+  visit(tree, "element", (node: Element) => {
+    const classes = node.properties?.className
+    if (!Array.isArray(classes)) return CONTINUE
+    if (classes.includes("katex") || classes.includes("katex-display")) {
+      file.data.usesKatex = true
+    }
+    if (classes.includes("katex-display")) {
+      node.properties.tabIndex = 0
+      node.properties.role = "group"
+      return SKIP
+    }
+    if (classes.includes("katex-html")) {
+      glueRelations(node)
+    }
+    return CONTINUE
+  })
+}
+
 export const Latex: QuartzTransformerPlugin = () => {
   return {
     name: "Latex",
@@ -103,33 +131,7 @@ export const Latex: QuartzTransformerPlugin = () => {
           rehypeKatex,
           { output: "htmlAndMathml", strict: false, trust: true, macros, colorIsTextColor: true },
         ],
-        () => (tree: Root, file: VFile) => {
-          // Add tabindex="0" to .katex-display spans so they satisfy the axe
-          // scrollable-region-focusable rule in static HTML (before JS runs).
-          // CSS gives .katex-display `overflow: auto hidden`, making it scrollable.
-          // The client-side katex-a11y-tabindex.js refines this at runtime,
-          // removing tabindex from elements that don't actually overflow.
-          // Inline math also has its relations glued to their right operands;
-          // display math never wraps, so it is left as KaTeX emitted it.
-          visit(tree, "element", (node: Element) => {
-            const classes = node.properties?.className
-            if (!Array.isArray(classes)) return CONTINUE
-            if (classes.includes("katex") || classes.includes("katex-display")) {
-              // Flag the page so `<Head>` loads the katex stylesheet, which is
-              // render-blocking and otherwise wasted on math-free pages.
-              file.data.usesKatex = true
-            }
-            if (classes.includes("katex-display")) {
-              node.properties.tabIndex = 0
-              node.properties.role = "group"
-              return SKIP
-            }
-            if (classes.includes("katex-html")) {
-              glueRelations(node)
-            }
-            return CONTINUE
-          })
-        },
+        () => finishKatexOutput,
       ]
     },
     externalResources() {

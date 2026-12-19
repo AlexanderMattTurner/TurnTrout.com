@@ -141,8 +141,9 @@ function findArrowOperand(
     }
     if (sibling.type !== "element" || !inlineDescentTags.has(sibling.tagName)) return undefined
     if (hasClass(sibling, KATEX_CLASS)) return undefined
-    if (sibling.children.length > 0)
+    if (sibling.children.length > 0) {
       return findArrowOperand(sibling.children, 0, [...chain, sibling])
+    }
   }
   return undefined
 }

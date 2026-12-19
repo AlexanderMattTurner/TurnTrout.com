@@ -12,15 +12,7 @@ import { getDate, toISODate } from "./Date"
 import { formatTag } from "./TagList"
 import { type QuartzComponent, type QuartzComponentProps } from "./types"
 
-/**
- * Comparison function for sorting files by date and alphabetically
- *
- * @param cfg - Global configuration object containing locale settings
- * @returns A comparison function that:
- * 1. Prioritizes files with dates over files without dates
- * 2. For files with dates, sorts by date in descending order (newest first)
- * 3. For files without dates or with equal dates, sorts alphabetically by title
- */
+/** Sorts dated pages first, newest first; undated pages follow, alphabetically by title. */
 export function byDateAndAlphabetical(
   cfg: GlobalConfiguration,
 ): (f1: QuartzPluginData, f2: QuartzPluginData) => number {
@@ -43,14 +35,7 @@ type Props = {
   limit?: number
 } & QuartzComponentProps
 
-/**
- * Creates a page title element with a link to the page
- *
- * @param formattedTitle - The formatted title text to display
- * @param fileDataSlug - The slug of the current file (for relative path resolution)
- * @param pageSlug - The target page's slug
- * @returns A HAST Element containing the title and link
- */
+/** The listed page's title, linking to it from the page at `fileDataSlug`. */
 export function createPageTitleElement(
   formattedTitle: string,
   fileDataSlug: FullSlug,
@@ -65,13 +50,7 @@ export function createPageTitleElement(
   ])
 }
 
-/**
- * Creates a list of tag elements with links
- *
- * @param tags - Array of tag strings to create elements for
- * @param fileDataSlug - The slug of the current file (for relative path resolution)
- * @returns A HAST Element containing the list of tag links
- */
+/** A list of links to each tag's page, relative to the page at `fileDataSlug`. */
 export function createTagsElement(tags: readonly string[], fileDataSlug: FullSlug): Element {
   return h(
     "ul.tags",
@@ -87,14 +66,7 @@ export function createTagsElement(tags: readonly string[], fileDataSlug: FullSlu
   )
 }
 
-/**
- * Creates a complete page item element including title, date, and tags
- *
- * @param page - The page data to create an element for
- * @param fileDataSlug - The slug of the current file (for relative path resolution)
- * @param cfg - Global configuration object
- * @returns A HAST Element representing the complete page item
- */
+/** One listing row: the page's date, title, and tags (longest first). */
 export function createPageItemElement(
   page: QuartzPluginData,
   fileDataSlug: FullSlug,
@@ -118,14 +90,8 @@ export function createPageItemElement(
 }
 
 /**
- * Creates the page list: pages sorted newest first (then alphabetically),
- * optionally limited, each rendered as a row with a divider between rows.
- *
- * @param cfg - Global configuration object containing site-wide settings
- * @param fileData - Data for the current file being processed
- * @param allFiles - Array of all files/pages in the site
- * @param limit - Optional maximum number of pages to include in the list
- * @returns A HAST Element shaped as:
+ * The page list: pages sorted newest first (then alphabetically), optionally
+ * limited to `limit`, with a divider between rows. Shaped as:
  * <div class="page-listing">
  *   <ul class="page-listing-list">
  *     <li class="page-listing-item">

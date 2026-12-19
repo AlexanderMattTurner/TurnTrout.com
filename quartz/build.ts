@@ -32,6 +32,7 @@ import { trace } from "./util/trace"
 
 install(options)
 
+/** Each emitter's dependency graph, keyed by emitter name; null if it defines none. */
 type Dependencies = Record<string, DepGraph<FilePath> | null>
 
 type BuildData = {
@@ -96,11 +97,8 @@ async function buildDependencyGraphs(
 }
 
 /**
- * Builds the Quartz site.
- * @param argv - The command-line arguments.
- * @param mut - A mutex to ensure only one build is running at a time.
- * @param clientRefresh - A function to refresh the client.
- * @returns A function to clean up the build, or an empty function if not serving.
+ * Builds the site while holding `mut`. In serve mode, then watches for changes
+ * and returns a function that stops watching.
  */
 async function buildQuartz(argv: Argv, mut: Mutex, clientRefresh: () => void) {
   setLogLevelFromArgv(argv)
@@ -171,24 +169,18 @@ async function buildQuartz(argv: Argv, mut: Mutex, clientRefresh: () => void) {
 }
 
 /**
- * Starts a web server and sets up a file watcher for rebuilds.
- * @param ctx - The build context.
- * @param mut - A mutex to ensure only one build is running at a time.
- * @param initialContent - The initial content of the site.
- * @param clientRefresh - A function to refresh the client.
- * @param dependencies - The dependency graph for the site.
- * @returns A function to close the file watcher.
+ * Watches the content directory and rebuilds on each change, starting from the
+ * already-parsed `initialContent`. Returns a function that closes the watcher.
  */
 async function startServing(
   ctx: BuildCtx,
   mut: Mutex,
   initialContent: ProcessedContent[],
   clientRefresh: () => void,
-  dependencies: Dependencies, // emitter name: dep graph
+  dependencies: Dependencies,
 ) {
   const { argv } = ctx
 
-  // cache file parse results
   const contentMap = new Map<FilePath, ProcessedContent>()
   for (const content of initialContent) {
     const [, vfile] = content
@@ -370,17 +362,14 @@ async function cleanupDeletedFiles(buildData: BuildData): Promise<void> {
 }
 
 /**
- * Performs a partial rebuild of the site when a file is changed, added, or deleted.
- * @param filepath - The path to the file that was changed.
- * @param action - The type of file change.
- * @param clientRefresh - A function to refresh the client.
- * @param buildData - The build data.
+ * Re-emits only the outputs that depend on the added, changed, or deleted file,
+ * using the emitters' dependency graphs. Mutates `buildData`.
  */
 async function partialRebuildFromEntrypoint(
   filepath: string,
   action: FileEvent,
   clientRefresh: () => void,
-  buildData: BuildData, // note: this function mutates buildData
+  buildData: BuildData,
 ) {
   const { ctx, mut, toRemove } = buildData
   const { argv } = ctx
@@ -426,48 +415,91 @@ async function partialRebuildFromEntrypoint(
   clientRefresh()
 }
 
+/** Records a file event in the rebuild queues: assets are only tracked, Markdown is queued. */
+function queueFileEvent(filePath: FilePath, action: FileEvent, buildData: BuildData): void {
+  const isAsset = path.extname(filePath) !== ".md"
+  if (action === "delete") {
+    if (isAsset) buildData.trackedAssets.delete(filePath)
+    else buildData.toRemove.add(filePath)
+    return
+  }
+  const queue = isAsset ? buildData.trackedAssets : buildData.toRebuild
+  queue.add(filePath)
+}
+
+/** Parsed and queued inputs, plus `extra`, minus those queued for removal. */
+function liveFiles(buildData: BuildData, extra: Iterable<FilePath> = []): FilePath[] {
+  const { contentMap, toRebuild, toRemove } = buildData
+  const files = new Set([...contentMap.keys(), ...toRebuild, ...extra])
+  return [...files].filter((fp) => !toRemove.has(fp))
+}
+
+/** Re-parses queued Markdown, drops removed files, and re-emits the whole site. */
+async function rebuildQueuedContent(buildData: BuildData): Promise<void> {
+  const { ctx, initialSlugs, contentMap, toRebuild, toRemove, trackedAssets } = buildData
+  const { argv } = ctx
+
+  const trackedSlugs = liveFiles(buildData, trackedAssets).map((fp) =>
+    slugifyFilePath(path.posix.relative(argv.directory, fp) as FilePath),
+  )
+  ctx.allSlugs = [...new Set([...initialSlugs, ...trackedSlugs])]
+
+  // Rebuild the title index over all tracked Markdown so `@title` links resolve
+  // against current titles, then drop the cache so workers re-read it.
+  const trackedMarkdown = liveFiles(buildData).filter((fp) => fp.endsWith(".md"))
+  await buildTitleIndex(ctx, trackedMarkdown)
+  resetTitleIndexCache()
+
+  const filesToRebuild = [...toRebuild].filter((fp) => !toRemove.has(fp))
+  for (const content of await parseMarkdown(ctx, filesToRebuild)) {
+    contentMap.set(getFilePath(content[1]), content)
+  }
+  for (const fp of toRemove) {
+    contentMap.delete(fp)
+  }
+
+  const filteredContent = filterContent(ctx, [...contentMap.values()])
+  await rimraf(path.join(argv.output, ".*"), { glob: true })
+  await emitContent(ctx, filteredContent)
+}
+
+/** Reports a failed rebuild; serve mode keeps running until the next change. */
+function logRebuildError(err: unknown, verbose: boolean | undefined): void {
+  console.log(chalk.yellow("Rebuild failed. Waiting on a change to fix the error..."))
+  if (err instanceof Error) {
+    console.log(chalk.red(err.message))
+    if (verbose && err.stack) console.log(chalk.red(err.stack))
+  } else if (verbose) {
+    console.log(chalk.red(err))
+  }
+}
+
 /**
- * Performs a full rebuild of the site when a file is changed, added, or deleted.
- * @param fp - The path to the file that was changed.
- * @param action - The type of file change.
- * @param clientRefresh - A function to refresh the client.
- * @param buildData - The build data.
+ * Rebuilds the whole site after a Markdown file is added, changed, or deleted.
+ * Asset changes are only tracked, then the client is refreshed. Mutates `buildData`.
  */
 async function rebuildFromEntrypoint(
   fp: string,
   action: FileEvent,
   clientRefresh: () => void,
-  buildData: BuildData, // note: this function mutates buildData
+  buildData: BuildData,
 ) {
-  const { ctx, mut, initialSlugs, contentMap, toRebuild, toRemove, trackedAssets } = buildData
-  const { argv } = ctx
+  const { ctx, mut, toRebuild, toRemove } = buildData
 
   if (isIgnoredChange(fp, buildData)) return
 
-  // dont bother rebuilding for non-content files, just track and refresh
-  fp = toPosixPath(fp)
-  const filePath = joinSegments(argv.directory, fp) as FilePath
-  if (path.extname(fp) !== ".md") {
-    if (action === "add" || action === "change") {
-      trackedAssets.add(filePath)
-    } else if (action === "delete") {
-      trackedAssets.delete(filePath)
-    }
+  const filePath = joinSegments(ctx.argv.directory, toPosixPath(fp)) as FilePath
+  queueFileEvent(filePath, action, buildData)
+  if (path.extname(filePath) !== ".md") {
     clientRefresh()
     return
-  }
-
-  if (action === "add" || action === "change") {
-    toRebuild.add(filePath)
-  } else if (action === "delete") {
-    toRemove.add(filePath)
   }
 
   const buildStart = new Date().getTime()
   buildData.lastBuildMs = buildStart
   const release = await mut.acquire()
 
-  // there's another build after us, release and let them do it
+  // A later event is waiting on the mutex and will rebuild with our queued change.
   if (buildData.lastBuildMs > buildStart) {
     release()
     return
@@ -476,48 +508,10 @@ async function rebuildFromEntrypoint(
   const perf = new PerfTimer()
   console.log(chalk.yellow("Detected change, rebuilding..."))
   try {
-    const filesToRebuild = [...toRebuild].filter((fp) => !toRemove.has(fp))
-
-    const trackedSlugs = [...new Set([...contentMap.keys(), ...toRebuild, ...trackedAssets])]
-      .filter((fp) => !toRemove.has(fp))
-      .map((fp) => slugifyFilePath(path.posix.relative(argv.directory, fp) as FilePath))
-
-    ctx.allSlugs = [...new Set([...initialSlugs, ...trackedSlugs])]
-
-    // Rebuild the title index over all tracked Markdown so `@title` links resolve
-    // against current titles, then drop the cache so workers re-read it.
-    const trackedMarkdown = [...new Set([...contentMap.keys(), ...toRebuild])].filter(
-      (fp) => !toRemove.has(fp) && fp.endsWith(".md"),
-    )
-    await buildTitleIndex(ctx, trackedMarkdown)
-    resetTitleIndexCache()
-
-    const parsedContent = await parseMarkdown(ctx, filesToRebuild)
-    for (const content of parsedContent) {
-      const [, vfile] = content
-      contentMap.set(getFilePath(vfile), content)
-    }
-
-    for (const fp of toRemove) {
-      contentMap.delete(fp)
-    }
-
-    const parsedFiles = [...contentMap.values()]
-    const filteredContent = filterContent(ctx, parsedFiles)
-
-    await rimraf(path.join(argv.output, ".*"), { glob: true })
-    await emitContent(ctx, filteredContent)
+    await rebuildQueuedContent(buildData)
     console.log(chalk.green(`Done rebuilding in ${perf.timeSince()}`))
   } catch (err) {
-    console.log(chalk.yellow("Rebuild failed. Waiting on a change to fix the error..."))
-    if (err instanceof Error) {
-      console.log(chalk.red(err.message))
-      if (argv.verbose && err.stack) {
-        console.log(chalk.red(err.stack))
-      }
-    } else if (argv.verbose) {
-      console.log(chalk.red(err))
-    }
+    logRebuildError(err, ctx.argv.verbose)
   }
 
   release()

@@ -1,5 +1,4 @@
 import gitRoot from "find-git-root"
-import fs from "fs/promises"
 import { type Element, type Root } from "hast"
 import { h } from "hastscript"
 import path from "path"
@@ -13,6 +12,7 @@ import { type QuartzTransformerPlugin } from "../types"
 import { type TocEntry } from "../vfile"
 import { insertAfterOrnamentNode } from "./afterArticle"
 import { applyTextTransforms } from "./formatting_improvement_html"
+import { parseJsonObject, readFileIfExists } from "./jsonFiles"
 
 const projectRoot = path.dirname(gitRoot(fileURLToPath(import.meta.url)))
 
@@ -44,12 +44,8 @@ function isRelatedPost(value: unknown): value is RelatedPost {
 }
 
 export function parseRelatedPosts(raw: string, source: string): RelatedPostsMap {
-  const parsed: unknown = JSON.parse(raw)
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error(`${source} must contain a JSON object`)
-  }
   const map = new Map<string, readonly RelatedPost[]>()
-  for (const [slug, value] of Object.entries(parsed as Record<string, unknown>)) {
+  for (const [slug, value] of Object.entries(parseJsonObject(raw, source))) {
     if (!Array.isArray(value) || !value.every(isRelatedPost)) {
       throw new Error(`${source} entry for ${slug} must be an array of related posts`)
     }
@@ -62,14 +58,8 @@ export function parseRelatedPosts(raw: string, source: string): RelatedPostsMap 
 export async function loadRelatedPosts(
   filePath: string = relatedPostsPath,
 ): Promise<RelatedPostsMap> {
-  let raw: string
-  try {
-    raw = await fs.readFile(filePath, "utf-8")
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return new Map()
-    throw error
-  }
-  return parseRelatedPosts(raw, filePath)
+  const raw = await readFileIfExists(filePath)
+  return raw === null ? new Map() : parseRelatedPosts(raw, filePath)
 }
 
 /**
@@ -99,12 +89,11 @@ function insertAfterSubscriptionBlock(tree: Root, blocks: Element[]) {
 }
 
 const SIMILAR_POSTS_HEADING = "Similar posts"
-const SIMILAR_POSTS_SLUG = similarPostsHeadingId
 
 export const similarPostsTocEntry: TocEntry = {
   depth: 0,
   text: SIMILAR_POSTS_HEADING,
-  slug: SIMILAR_POSTS_SLUG,
+  slug: similarPostsHeadingId,
 }
 
 /**
@@ -133,30 +122,24 @@ export function insertSimilarPostsTocEntry(toc: readonly TocEntry[]): TocEntry[]
  */
 export function buildRelatedPostsBlock(posts: readonly RelatedPost[]): Element[] {
   return [
-    h("h1", { id: SIMILAR_POSTS_SLUG, className: "related-posts-title" }, SIMILAR_POSTS_HEADING),
-    h("div", { className: "related-posts" }, [
-      h(
-        "ul",
-        posts.map((post) =>
-          h("li", { className: "related-post" }, [
-            h(
-              "a",
-              {
-                href: `/${post.permalink.replace(/^\/+/, "")}`,
-                className: "internal can-trigger-popover",
-              },
-              renderInlineFormatting(formatTitle(post.title), true),
-            ),
-            h(
-              "span",
-              { className: "related-post-excerpt" },
-              renderInlineFormatting(applyTextTransforms(post.excerpt, { useNbsp: false })),
-            ),
-          ]),
-        ),
-      ),
-    ]),
+    h("h1", { id: similarPostsHeadingId, className: "related-posts-title" }, SIMILAR_POSTS_HEADING),
+    h("div", { className: "related-posts" }, [h("ul", posts.map(relatedPostItem))]),
   ]
+}
+
+/** One list item: the post's linked title, then its excerpt. */
+function relatedPostItem(post: RelatedPost): Element {
+  const link = h(
+    "a",
+    { href: `/${post.permalink.replace(/^\/+/, "")}`, className: "internal can-trigger-popover" },
+    renderInlineFormatting(formatTitle(post.title), true),
+  )
+  const excerpt = h(
+    "span",
+    { className: "related-post-excerpt" },
+    renderInlineFormatting(applyTextTransforms(post.excerpt, { useNbsp: false })),
+  )
+  return h("li", { className: "related-post" }, [link, excerpt])
 }
 
 /**

@@ -22,11 +22,10 @@ const linkText = /\[(?<linkText>[^\]]+)\]/
 const linkURL = /\((?<linkURL>[^#].*?)\)/ // Ignore internal links, capture as little as possible
 export const mdLinkRegex = new RegExp(linkText.source + linkURL.source, "g")
 
-export const integerRegex = /\d{1,3}(?:,?\d{3})*/u
-export const numberRegex = new RegExp(`[-−]?${integerRegex.source}(?:\\.\\d+)?`, "u")
+const integerRegex = /\d{1,3}(?:,?\d{3})*/u
 
-// A fraction is a digit followed by a slash and another digit
 const ordinalSuffixes = /st|nd|rd|th/
+/** Matches an integer fraction ("3/4"), optionally ordinal ("1/4th"), outside dates, paths and 9/11. */
 export const fractionRegex = new RegExp(
   `(?<![\\w/.])(?!9/11)(?<numerator>${integerRegex.source})\\/(?<denominator>${integerRegex.source})(?<ordinal>${ordinalSuffixes.source})?(?![-−]?\\d)(?![\\w/])`,
   "g",
@@ -145,12 +144,13 @@ export function looksLikeWorkTitle(text: string): boolean {
 }
 
 /**
- * Checks if node has no previous sibling or previous sibling ends with period + with optional whitespace.
+ * True when the child at `index` opens a sentence: it has no previous sibling,
+ * or the previous sibling is text ending in a period (plus optional whitespace).
  */
 export function shouldCapitalizeNodeText(index: number, parent: Parent): boolean {
   if (index <= 0) return true
 
-  const prev = parent?.children[index - 1]
+  const prev = parent.children[index - 1]
   // istanbul ignore if
   if (!prev) return true
 
@@ -165,24 +165,14 @@ export function shouldCapitalizeNodeText(index: number, parent: Parent): boolean
  * index in the parent's children array, with proper handling of <br> elements.
  */
 export function gatherTextBeforeIndex(parent: Parent, upToIndex: number): string {
-  // Create a temporary parent with just the nodes up to our index
-  const tempParent = {
-    ...parent,
-    children: parent.children.slice(0, upToIndex).map((node) => {
-      // Convert <br> elements to newline text nodes
-      if (node.type === "element" && (node as Element).tagName === "br") {
-        return { type: "text", value: "\n" }
-      }
-      return node
-    }),
-  }
-
-  return toString(tempParent as Root)
+  const children = parent.children.slice(0, upToIndex).map((node) => {
+    const isBreak = node.type === "element" && (node as Element).tagName === "br"
+    return isBreak ? { type: "text", value: "\n" } : node
+  })
+  return toString({ ...parent, children } as Root)
 }
 
-/**
- * Interface for elements that may have a parent reference
- */
+/** An element carrying a parent pointer. */
 export interface ElementMaybeWithParent extends Element {
   parent: ElementMaybeWithParent | null
 }

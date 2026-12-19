@@ -132,7 +132,7 @@ describe("renderPage", () => {
   }
 
   it("should render a full HTML page", () => {
-    const html = renderPage(componentData.cfg, slug, componentData, components, pageResources)
+    const html = renderPage(slug, componentData, components, pageResources)
     expect(html).toContain("<!DOCTYPE html>")
     expect(html).toContain("<title>Test Page</title>")
     expect(html).toContain("mock-component")
@@ -176,7 +176,6 @@ describe("renderPage", () => {
     }
 
     const html = renderPage(
-      props.cfg,
       slug,
       props,
       componentsForTransclusion as typeof components,
@@ -207,7 +206,6 @@ describe("renderPage", () => {
     }
 
     const html = renderPage(
-      props.cfg,
       slug,
       props,
       componentsForTransclusion as typeof components,
@@ -240,7 +238,6 @@ describe("renderPage", () => {
     )
 
     const html = renderPage(
-      props.cfg,
       "current-page" as FullSlug,
       props,
       {
@@ -293,7 +290,6 @@ describe("renderPage", () => {
     )
 
     const html = renderPage(
-      props.cfg,
       "current-page" as FullSlug,
       props,
       {
@@ -365,7 +361,6 @@ describe("renderPage", () => {
     )
 
     const html = renderPage(
-      props.cfg,
       slug,
       props,
       {
@@ -436,7 +431,6 @@ describe("renderPage", () => {
     )
 
     const html = renderPage(
-      props.cfg,
       slug,
       props,
       {
@@ -483,7 +477,6 @@ describe("renderPage", () => {
     }
 
     const html = renderPage(
-      props.cfg,
       slug,
       props,
       componentsForTransclusion as typeof components,
@@ -531,7 +524,6 @@ describe("renderPage", () => {
     }
 
     const html = renderPage(
-      props.cfg,
       slug,
       props,
       componentsForTransclusion as typeof components,
@@ -573,7 +565,6 @@ describe("renderPage", () => {
     }
 
     const html = renderPage(
-      props.cfg,
       slug,
       props,
       componentsForTransclusion as typeof components,
@@ -619,7 +610,6 @@ describe("renderPage", () => {
     }
 
     const html = renderPage(
-      props.cfg,
       slug,
       props,
       componentsForTransclusion as typeof components,
@@ -665,7 +655,6 @@ describe("renderPage", () => {
     }
 
     const html = renderPage(
-      props.cfg,
       slug,
       props,
       componentsForTransclusion as typeof components,
@@ -683,13 +672,7 @@ describe("renderPage", () => {
       beforeBody: [MockBeforeBody],
     }
 
-    const html = renderPage(
-      componentData.cfg,
-      slug,
-      componentData,
-      componentsWithBeforeBody,
-      pageResources,
-    )
+    const html = renderPage(slug, componentData, componentsWithBeforeBody, pageResources)
     expect(html).toContain("Before content")
     expect(html).toContain("before-body")
   })
@@ -711,7 +694,7 @@ describe("renderPage", () => {
       ],
     }
 
-    const html = renderPage(componentData.cfg, slug, componentData, components, pageResourcesWithJS)
+    const html = renderPage(slug, componentData, components, pageResourcesWithJS)
     expect(html).toContain('src="test.js"')
     // beforeDOMReady scripts should not appear at the end
     expect(html.indexOf('src="other.js"')).toBeLessThan(html.indexOf('src="test.js"'))
@@ -721,7 +704,7 @@ describe("renderPage", () => {
     const propsNoLang = createMockProps()
     delete (propsNoLang.cfg as unknown as { locale?: string }).locale
 
-    const html = renderPage(propsNoLang.cfg, slug, propsNoLang, components, pageResources)
+    const html = renderPage(slug, propsNoLang, components, pageResources)
     expect(html).toContain(`lang="${locale}"`)
   })
 
@@ -735,7 +718,7 @@ describe("renderPage", () => {
       } as unknown as Root,
     })
 
-    const html = renderPage(props.cfg, slug, props, components, pageResources)
+    const html = renderPage(slug, props, components, pageResources)
     expect(html).toContain("<!DOCTYPE html>") // Should not crash
   })
 
@@ -749,7 +732,7 @@ describe("renderPage", () => {
       } as unknown as Root,
     })
 
-    const html = renderPage(props.cfg, slug, props, components, pageResources)
+    const html = renderPage(slug, props, components, pageResources)
     expect(html).toContain("<!DOCTYPE html>") // Should not crash
   })
 
@@ -763,7 +746,7 @@ describe("renderPage", () => {
       } as unknown as Root,
     })
 
-    const html = renderPage(props.cfg, slug, props, components, pageResources)
+    const html = renderPage(slug, props, components, pageResources)
     expect(html).toContain("<!DOCTYPE html>") // Should not crash
   })
 })

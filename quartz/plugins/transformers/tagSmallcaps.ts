@@ -39,8 +39,8 @@ export function isRomanNumeral(str: string): boolean {
   return romanNumeralRegex.test(str)
 }
 
-// Regex for acronyms and abbreviations
-//  E.g. "IID" is technically a roman numeral
+// Acronyms always small-capped, including ones that read as a Roman numeral
+// ("IID") or fall outside the uppercase patterns below ("TL;DR", "mp4").
 export const allowAcronyms: readonly string[] = [
   "IF",
   "CCC",
@@ -246,14 +246,11 @@ export function skipSmallcaps(node: Node): boolean {
 
 /** True when a text node sits where acronyms are left alone. */
 export function shouldSkipNode(node: Text, ancestors: Parent[]): boolean {
-  if (
-    ancestors?.some(
-      (ancestor) =>
-        ancestor.type === "element" && (skipSmallcaps(ancestor) || isCode(ancestor as Element)),
-    )
-  ) {
-    return true
-  }
+  const inSkippedElement = ancestors.some(
+    (ancestor) =>
+      ancestor.type === "element" && (skipSmallcaps(ancestor) || isCode(ancestor as Element)),
+  )
+  if (inSkippedElement) return true
 
   const parent = ancestors[ancestors.length - 1] as Element
   return hasClass(parent, "elvish") || parent.tagName === "abbr"
@@ -272,13 +269,12 @@ export const capitalizeAfterEnding = new RegExp(
 
 export const PUNCTUATION_BEFORE_MATCH = /[([{"“‘`]/gu
 /**
- * Determines if a matched text should be capitalized based on its position in the document
- * @param match - The regex match containing the text to potentially capitalize
- * @param node - The text node containing the match
- * @param index - The index of the node within its parent's children
- * @param ancestors - Array of parent nodes, from root to immediate parent
- * @returns True if the matched text should be capitalized, false otherwise
- * @throws Error if parent relationship is invalid
+ * True when a match opens a sentence and so keeps its first letter capital.
+ * A match at the very start of its text node (opening punctuation aside)
+ * inherits the sentence position of an enclosing inline element.
+ *
+ * @param index - The index of `node` within its parent's children
+ * @param ancestors - Parent nodes, from root to immediate parent
  */
 export function shouldCapitalizeMatch(
   match: RegExpMatchArray,
@@ -286,38 +282,27 @@ export function shouldCapitalizeMatch(
   index: number,
   ancestors: Parent[],
 ): boolean {
-  // Check if this is the first node and match is at start (ignoring punctuation)
-  const shouldBeginWithCapital = shouldCapitalizeNodeText(index, ancestors[ancestors.length - 1])
-  // Remove any punctuation before the match
+  const parent = ancestors[ancestors.length - 1]
   const textBeforeMatch = node.value.substring(0, match.index).replace(PUNCTUATION_BEFORE_MATCH, "")
   const isStartOfNode = textBeforeMatch.trim().length === 0
 
-  // If it should begin with capital and match starts at beginning, check parent context
-  if (shouldBeginWithCapital && isStartOfNode) {
-    if (ancestors.length === 1) {
-      return true
-    }
+  if (shouldCapitalizeNodeText(index, parent) && isStartOfNode) {
+    const parentIsInline =
+      parent.type === "element" && INLINE_PASSTHROUGH_TAGS.has((parent as Element).tagName)
+    if (ancestors.length === 1 || !parentIsInline) return true
 
-    // If parent is an inline element, check its context
-    const parent = ancestors[ancestors.length - 1]
-    if (parent.type === "element" && INLINE_PASSTHROUGH_TAGS.has((parent as Element).tagName)) {
-      const grandParent = ancestors[ancestors.length - 2]
-      const parentIndex = grandParent.children.indexOf(parent as Element)
-      // istanbul ignore if
-      if (parentIndex === -1) {
-        throw new Error("capitalizeMatch: parent is not the child of its grandparent")
-      }
-
-      return shouldCapitalizeMatch(match, node, parentIndex, ancestors.slice(0, -1))
+    const grandParent = ancestors[ancestors.length - 2]
+    const parentIndex = grandParent.children.indexOf(parent as Element)
+    // istanbul ignore if
+    if (parentIndex === -1) {
+      throw new Error("capitalizeMatch: parent is not the child of its grandparent")
     }
-    return true
+    return shouldCapitalizeMatch(match, node, parentIndex, ancestors.slice(0, -1))
   }
 
   // Otherwise capitalize only after a sentence ending.
   if (match.index === undefined) return false
-  const textBefore =
-    gatherTextBeforeIndex(ancestors[ancestors.length - 1], index) +
-    node.value.substring(0, match.index + 1)
+  const textBefore = gatherTextBeforeIndex(parent, index) + node.value.substring(0, match.index + 1)
   return capitalizeAfterEnding.test(textBefore.replace(PUNCTUATION_BEFORE_MATCH, ""))
 }
 
@@ -480,10 +465,7 @@ export function spaceSmallcapsAfterOpenBracket(tree: Node): void {
   }
 }
 
-/**
- * Rehype plugin that visits text nodes and replaces
- * detected all-caps or acronyms with smallcaps <abbr>.
- */
+/** Rehype plugin: marks work titles, then wraps acronyms and all-caps runs in small-caps `<abbr>`s. */
 export const rehypeTagSmallcaps: Plugin = () => {
   return (tree: Node) => {
     markWorkTitles(tree)

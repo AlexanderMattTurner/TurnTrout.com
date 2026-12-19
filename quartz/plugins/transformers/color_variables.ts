@@ -56,13 +56,7 @@ function compileColorPatterns(
 
 const defaultCompiledPatterns = compileColorPatterns(colorMapping)
 
-/**
- * Transforms a CSS style string by replacing color values with corresponding CSS variables.
- *
- * @param style - The CSS style string to transform.
- * @param mapping - An object mapping color values to CSS variable names.
- * @returns The transformed CSS style string with color values replaced by CSS variables.
- */
+/** Replaces the color values in a CSS style string with their mapped CSS variables. */
 export const transformStyle = (
   style: string,
   mapping: Readonly<Record<string, string>>,
@@ -71,44 +65,30 @@ export const transformStyle = (
     mapping === colorMapping ? defaultCompiledPatterns : compileColorPatterns(mapping)
 
   const varExpressions: string[] = []
-  const placeholder = "___VAR_PLACEHOLDER_"
+  const protect = (match: string): string => {
+    varExpressions.push(match)
+    return `___VAR_PLACEHOLDER_${varExpressions.length - 1}___`
+  }
 
   // Protect CSS custom property values before anything else. Shiki's dual-theme
   // output uses --shiki-light/--shiki-dark with calibrated hex values; rewriting
   // those to CSS variables breaks contrast. Doing this step first avoids nested
   // placeholders when a custom property value also contains a var() expression.
-  let newStyle = style.replace(/(?<=--[\w-]+:)[^;]*/g, (match) => {
-    if (match.length === 0) return match
-    varExpressions.push(match)
-    return `${placeholder}${varExpressions.length - 1}___`
-  })
+  let newStyle = style.replace(/(?<=--[\w-]+:)[^;]*/g, (match) => (match ? protect(match) : match))
+  // Also protect var() expressions in regular properties.
+  newStyle = newStyle.replace(/var\([^)]+\)/gi, protect)
 
-  // Also protect var() expressions in regular properties from transformation.
-  newStyle = newStyle.replace(/var\([^)]+\)/gi, (match) => {
-    varExpressions.push(match)
-    return `${placeholder}${varExpressions.length - 1}___`
-  })
-
-  // Transform colors in the remaining style string
   for (const { regex, variable } of patterns) {
     newStyle = newStyle.replace(regex, variable)
   }
 
-  // Restore var() expressions
-  newStyle = newStyle.replace(placeholderRestoreRegex, (...args) => {
+  return newStyle.replace(placeholderRestoreRegex, (...args) => {
     const groups = args[args.length - 1] as { index: string }
     return varExpressions[parseInt(groups.index, 10)]
   })
-
-  return newStyle
 }
 
-/**
- * Transforms color names in inline styles and KaTeX elements to CSS variables for a single node
- * @param node - The HAST Element node to transform
- * @param colorMapping - The mapping of color names to CSS variables
- * @returns The transformed node
- */
+/** Maps the colors in an element's inline style to CSS variables, in place. */
 export const transformElement = (
   element: Element,
   colorMapping: Readonly<Record<string, string>>,
@@ -119,9 +99,6 @@ export const transformElement = (
   return element
 }
 
-/**
- * Transforms the AST by visiting each element and applying color mappings.
- */
 function transformAst(): (ast: Root) => void {
   return (ast: Root) => {
     visit(ast, "element", (node: Element) => {
@@ -130,11 +107,7 @@ function transformAst(): (ast: Root) => void {
   }
 }
 
-/**
- * Transforms color names in inline styles and KaTeX elements to CSS variables
- * @param opts - Options for the transformer
- * @returns A QuartzTransformerPlugin that replaces color names with CSS variables
- */
+/** Replaces color names and Shiki hex colors in inline styles with the site's CSS variables. */
 export const ColorVariables: QuartzTransformerPlugin = () => {
   return {
     name: "ColorVariables",

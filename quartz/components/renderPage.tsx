@@ -5,7 +5,6 @@ import React from "react"
 import { visit } from "unist-util-visit"
 
 import { type QuartzPluginData } from "../plugins/vfile"
-import { type GlobalConfiguration } from "../util/config"
 import {
   clone,
   type FullSlug,
@@ -190,10 +189,8 @@ function applyTransclusion(
 }
 
 /**
- * Generates static resources (CSS/JS) paths for a given page
- * @param baseDir - Base directory slug or relative URL
- * @param staticResources - Existing static resources configuration
- * @returns StaticResources object with CSS and JS paths
+ * A page's CSS and JS: the plugins' resources, wrapped by the global stylesheet,
+ * the prescript and content-index loader, and the deferred postscript.
  */
 export function pageResources(
   baseDir: FullSlug | RelativeURL,
@@ -230,15 +227,12 @@ export function pageResources(
   }
 }
 
-/** A virtual page whose `allPostsListing` block lists the 10 most recent posts. */
-const generateRecentPostsFile = (componentData: QuartzComponentProps): QuartzPluginData => {
-  const hast = createPageListHast(
-    componentData.cfg,
-    componentData.fileData,
-    componentData.allFiles,
-    10,
-  )
+const RECENT_POSTS_LIMIT = 10
 
+/** A virtual page whose `allPostsListing` block lists the most recent posts. */
+function generateRecentPostsFile(componentData: QuartzComponentProps): QuartzPluginData {
+  const { cfg, fileData, allFiles } = componentData
+  const hast = createPageListHast(cfg, fileData, allFiles, RECENT_POSTS_LIMIT)
   return {
     slug: allSlug,
     title: allTitle,
@@ -248,23 +242,18 @@ const generateRecentPostsFile = (componentData: QuartzComponentProps): QuartzPlu
 }
 
 /** A virtual page whose `allTagsListing` block lists every tag. */
-const generateAllTagsFile = (componentData: QuartzComponentProps): QuartzPluginData => {
-  const hast = generateAllTagsHast(componentData)
-
+function generateAllTagsFile(componentData: QuartzComponentProps): QuartzPluginData {
   return {
     slug: allTagsSlug,
     title: allTagsTitle,
     description: allTagsDescription,
-    blocks: { [allTagsListing]: hast },
+    blocks: { [allTagsListing]: generateAllTagsHast(componentData) },
   } as QuartzPluginData
 }
 
 /**
- * Adds a virtual file to `componentData.allFiles` for special transclusion targets.
- * Currently supports recent posts (`allSlug`) and all tags (`allTagsSlug`).
- *
- * @param transcludeTarget - The target slug referenced by the transclude element.
- * @param componentData - The current component props, mutated to include virtual files when needed.
+ * When `transcludeTarget` is the recent-posts or all-tags page, which have no
+ * Markdown source, adds a generated stand-in to `componentData.allFiles`.
  */
 export function addVirtualFileForSpecialTransclude(
   transcludeTarget: FullSlug,
@@ -277,15 +266,11 @@ export function addVirtualFileForSpecialTransclude(
   }
 }
 
-/** Renders a complete HTML page: resolves transclusions, then lays out every component. */
-export function renderPage(
-  cfg: GlobalConfiguration,
-  slug: FullSlug,
-  componentData: QuartzComponentProps,
-  components: RenderComponents,
-  pageResources: StaticResources,
-): string {
-  // Transclude into a copy: build.ts caches the original tree with its transclusion references.
+/**
+ * Fills every `.transclude` div in a copy of the page tree. The original stays
+ * untouched because build.ts caches it, transclusion references and all.
+ */
+function resolveTransclusions(slug: FullSlug, componentData: QuartzComponentProps): Root {
   const root = clone(componentData.tree) as Root
   visit(root, "element", (node) => {
     const classNames = (node.properties?.className ?? []) as string[]
@@ -293,7 +278,17 @@ export function renderPage(
       applyTransclusion(node, slug, componentData)
     }
   })
-  componentData.tree = root
+  return root
+}
+
+/** Renders a complete HTML page: resolves transclusions, then lays out every component. */
+export function renderPage(
+  slug: FullSlug,
+  componentData: QuartzComponentProps,
+  components: RenderComponents,
+  pageResources: StaticResources,
+): string {
+  componentData.tree = resolveTransclusions(slug, componentData)
 
   const { head: Head, beforeBody, pageBody: Content, left, right } = components
   const PageShell = PageShellConstructor()

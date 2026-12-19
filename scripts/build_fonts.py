@@ -4,7 +4,7 @@ Build modified EBGaramond fonts from upstream originals.
 Keeps Chrome's autohinter (Android, Linux) hinting a page's font subset the
 same way it hints the full font, so letters, ligatures, and figures share one
 set of alignment zones. Applied to every built font, including the italics:
-- Style decomposition merge: small-caps lookups no longer output plain
+- Style decomposition merge: small-caps lookups output no plain
   encoded letters, which would file those letters under small-cap zones.
 - Script folding: Cyrillic and Greek GSUB language systems move under DFLT,
   so ligatures and figure variants fall to the Latin style.
@@ -458,21 +458,39 @@ def _merge_style_decompositions(font: TTFont) -> None:
         if found is None:
             continue
         decomposition, single_index = found
-
-        single = _subst_mapping(lookups[single_index])
-        merged = {source: [target] for source, target in single.items()}
-        for source, sequence in _subst_mapping(lookups[decomposition]).items():
-            result = [single.get(glyph, glyph) for glyph in sequence]
-            if not encoded_bases & set(result):
-                merged[source] = result
+        merged = _composed_mapping(
+            _subst_mapping(lookups[decomposition]),
+            _subst_mapping(lookups[single_index]),
+            encoded_bases,
+        )
         lookups[single_index] = _multiple_subst_lookup(merged)
+        _remove_lookup_from_feature(gsub, tag, decomposition)
 
-        for rec in gsub.FeatureList.FeatureRecord:
-            if rec.FeatureTag == tag:
-                rec.Feature.LookupListIndex = [
-                    i for i in rec.Feature.LookupListIndex if i != decomposition
-                ]
-                rec.Feature.LookupCount = len(rec.Feature.LookupListIndex)
+
+def _composed_mapping(
+    decomposition: dict[str, Any],
+    single: dict[str, Any],
+    encoded_bases: set[str],
+) -> dict[str, list[str]]:
+    """Map each glyph straight to its sequence after ``decomposition`` then
+    ``single``, dropping sequences that still hold an encoded base glyph."""
+    merged = {source: [target] for source, target in single.items()}
+    for source, sequence in decomposition.items():
+        result = [single.get(glyph, glyph) for glyph in sequence]
+        if not encoded_bases & set(result):
+            merged[source] = result
+    return merged
+
+
+def _remove_lookup_from_feature(gsub: Any, tag: str, lookup_index: int) -> None:
+    """Drop ``lookup_index`` from every GSUB feature record tagged ``tag``."""
+    for rec in gsub.FeatureList.FeatureRecord:
+        if rec.FeatureTag != tag:
+            continue
+        rec.Feature.LookupListIndex = [
+            i for i in rec.Feature.LookupListIndex if i != lookup_index
+        ]
+        rec.Feature.LookupCount = len(rec.Feature.LookupListIndex)
 
 
 def _fold_gsub_scripts_into_default(font: TTFont) -> None:
@@ -658,31 +676,39 @@ def _collect_space_clearance_groups(
     dropped.
     """
     glyf_table = font["glyf"]
-    hmtx_table = font["hmtx"]
     reference_overhang = _glyph_overhang(font, _TIGHTEN_REFERENCE_GLYPH)
     sources = _spacing_glyph_names(font)
 
     collected = []
     for targets in _SPACE_CLEARANCE_TARGET_GROUPS:
         present = tuple(t for t in targets if t in glyf_table)
-        y_min = min(glyf_table[t].yMin for t in present)
-        y_max = max(glyf_table[t].yMax for t in present)
-
+        band = (
+            min(glyf_table[t].yMin for t in present),
+            max(glyf_table[t].yMax for t in present),
+        )
         groups: dict[int, list[str]] = {}
         for src in sources:
-            ink_xmax = _banded_ink_xmax(font, src, y_min, y_max)
-            if ink_xmax is None:
-                continue
-            clearance = (ink_xmax - hmtx_table[src][0]) - reference_overhang
-            if clearance < _SPACE_CLEARANCE_MIN:
-                continue
-            quantized = (
-                round(clearance / _SPACE_CLEARANCE_QUANTUM)
-                * _SPACE_CLEARANCE_QUANTUM
-            )
-            groups.setdefault(quantized, []).append(src)
+            clearance = _space_clearance(font, src, band, reference_overhang)
+            if clearance is not None:
+                groups.setdefault(clearance, []).append(src)
         collected.append((present, groups))
     return tuple(collected)
+
+
+def _space_clearance(
+    font: TTFont, src: str, band: tuple[int, int], reference_overhang: int
+) -> int | None:
+    """Quantized extra clearance ``src`` needs across a space before a mark
+    spanning ``band``, or None if it needs none."""
+    ink_xmax = _banded_ink_xmax(font, src, *band)
+    if ink_xmax is None:
+        return None
+    clearance = (ink_xmax - font["hmtx"][src][0]) - reference_overhang
+    if clearance < _SPACE_CLEARANCE_MIN:
+        return None
+    return (
+        round(clearance / _SPACE_CLEARANCE_QUANTUM) * _SPACE_CLEARANCE_QUANTUM
+    )
 
 
 def _coverage(font: TTFont, glyphs: tuple[str, ...]) -> Any:
@@ -835,7 +861,7 @@ _AUTOHINT_ONLY_FILENAMES: Final[tuple[str, ...]] = (
 
 def _mismatched_tables(built_path: Path, committed_path: Path) -> list[str]:
     """Tags of the tables that differ between two fonts, ignoring ``head``
-    (which carries a timestamp)."""
+    (which carries a timestamp) and the glyph order pseudo-table."""
     built = TTFont(built_path)
     committed = TTFont(committed_path)
     try:
@@ -886,11 +912,12 @@ def build_all(output_dir: Path) -> bool:
 
 
 def main() -> None:
-    """Build fonts and optionally install them."""
-    # ``--install`` copies each built file into ``_FONT_DIR`` before this
-    # function returns, so nothing downstream depends on the temp dir
-    # surviving. Wrap in a context manager so the build artifacts are cleaned
-    # up on every run — including the verify path that exits non-zero.
+    """
+    Build fonts and verify them against the committed copies.
+
+    With ``--install``, overwrite the committed copies; otherwise exit 1 on
+    any difference so CI catches out-of-date fonts.
+    """
     with tempfile.TemporaryDirectory(prefix="build_fonts_") as tmp:
         output_dir = Path(tmp)
         all_match = build_all(output_dir)
@@ -907,8 +934,6 @@ def main() -> None:
                 shutil.copy2(src, dst)
                 print(f"Installed {dst}")
         elif not all_match:
-            # Verify mode: signal drift so a CI invocation fails instead of
-            # silently passing on out-of-date committed fonts.
             sys.exit(1)
 
 

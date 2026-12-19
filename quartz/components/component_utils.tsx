@@ -72,8 +72,8 @@ const SEMANTIC_INLINE_TAGS: ReadonlySet<string> = new Set([
   "sup",
 ])
 
-/** Renders an `<abbr>` with its text content. */
-function abbrToJsx(elt: Element): JSX.Element {
+/** Renders an `<abbr>` with its classes and first text child. */
+export function abbrToJsx(elt: Element): JSX.Element {
   const firstChild = elt.children[0]
   const abbrText = firstChild?.type === "text" ? firstChild.value : ""
   return <abbr className={classNameString(elt.properties)}>{abbrText}</abbr>

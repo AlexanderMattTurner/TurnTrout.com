@@ -52,10 +52,7 @@ from flask import Flask, Response, abort, jsonify, render_template, request
 from PIL import Image
 from werkzeug.serving import BaseWSGIServer, make_server
 
-# Support `uv run python scripts/label_invert.py`: when Python is given
-# a script path, sys.path[0] is `scripts/`, not the project root, so
-# `from scripts import ...` fails. Other scripts (run_push_checks,
-# built_site_checks) follow the same pattern.
+# Allow direct invocation as `python scripts/label_invert.py`.
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 # pylint: disable=wrong-import-position
@@ -97,6 +94,8 @@ _ANNOTATION_RE: Final[re.Pattern[str]] = re.compile(
 
 
 def _is_candidate(url: str) -> bool:
+    """Whether ``url`` is a remote labelable asset outside the excluded
+    paths."""
     if not url.startswith(("http://", "https://")):
         return False
     if not url.lower().endswith(INVERT_LABELABLE_EXTENSIONS):
@@ -184,9 +183,7 @@ def mark_reviewed(labels: dict[str, Label], url: str) -> bool:
 
     Returns True if the entry existed and was updated, False otherwise.
     """
-    if url not in labels:
-        return False
-    if labels[url]["reviewed"]:
+    if url not in labels or labels[url]["reviewed"]:
         return False
     labels[url] = Label(invert=labels[url]["invert"], reviewed=True)
     return True
@@ -244,10 +241,9 @@ def apply_markdown_annotations(
     for md_path in sorted(content_dir.rglob("*.md")):
         original = md_path.read_text(encoding="utf-8")
         new_text, file_decisions = _process_markdown(original)
-        if file_decisions:
-            decisions.extend(file_decisions)
-            for url, decision in file_decisions:
-                set_user_label(labels, url, decision)
+        decisions.extend(file_decisions)
+        for url, decision in file_decisions:
+            set_user_label(labels, url, decision)
         if new_text != original:
             md_path.write_text(new_text, encoding="utf-8")
             modified.append(md_path)
@@ -263,6 +259,7 @@ FetchFn = Callable[[str], bytes]
 
 
 def _default_fetch(url: str, *, timeout: float = 15.0) -> bytes:
+    """Download ``url``, raising on an HTTP error status."""
     response = requests.get(url, timeout=timeout)
     response.raise_for_status()
     return response.content
@@ -393,6 +390,8 @@ def _index_handler(
     *,
     exits_when_complete: bool = False,
 ) -> Callable[[], str]:
+    """Build the handler that renders the labeling grid."""
+
     def index() -> str:
         labels = load_labels(labels_path)
         # Unlabeled cards count as "needs review" alongside labeled-but-
@@ -424,6 +423,8 @@ def _label_handler(
     labels_path: Path,
     remaining: Callable[[], int],
 ) -> Callable[[], Response]:
+    """Build the handler that records one card's verdict."""
+
     def post_label() -> Response:
         payload = request.get_json(silent=True) or {}
         url = payload.get("url")
@@ -450,8 +451,10 @@ def _label_handler(
 def _review_handler(
     labels_path: Path, remaining: Callable[[], int]
 ) -> Callable[[], Response]:
+    """Build the handler that bulk-marks URLs as user-reviewed, keeping their
+    verdicts."""
+
     def post_review() -> Response:
-        """Bulk-mark URLs as user-reviewed (verdict unchanged)."""
         payload = request.get_json(silent=True) or {}
         urls = payload.get("urls")
         if not isinstance(urls, list) or not all(
@@ -586,6 +589,8 @@ def _autolabel(
 def _run_server(
     args: argparse.Namespace, *, exit_when_complete: bool = False
 ) -> int:
+    """Serve the labeler until interrupted, or until every candidate is reviewed
+    when ``exit_when_complete``."""
     candidates = _load_candidates(args.dimensions)
     if not candidates:
         logger.error("No candidate assets found in %s", args.dimensions)

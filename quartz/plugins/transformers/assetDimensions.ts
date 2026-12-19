@@ -43,10 +43,9 @@ export interface AssetDimensionMap {
 }
 
 /**
- * Resolves paths containing 'asset_staging/' to their location in website_content.
- * Handles paths like: ../asset_staging/file.png, /asset_staging/file.png, asset_staging/file.png
- * @param localPath - The path that may contain asset_staging
- * @returns The resolved path to website_content/asset_staging, or null if not an asset_staging path
+ * Resolves a path containing `asset_staging/` (`../asset_staging/x.png`,
+ * `/asset_staging/x.png`, …) to its location under website_content, or null
+ * when the path has no `asset_staging/` segment.
  */
 export function maybeResolveAssetStagingPath(localPath: string): string | null {
   const idx = localPath.indexOf("asset_staging/")
@@ -148,21 +147,15 @@ class AssetProcessor {
     }
 
     const output = ffprobe.stdout.trim()
-    const dimensionsMatch = output.match(/^(?<width>\d+)x(?<height>\d+)/)
-
-    if (dimensionsMatch?.groups) {
-      const width = parseInt(dimensionsMatch.groups.width, 10)
-      const height = parseInt(dimensionsMatch.groups.height, 10)
-
-      /* istanbul ignore if */
-      if (isNaN(width) || isNaN(height)) {
-        throw new Error(`Could not get dimensions for local video asset ${assetSrc}`)
-      }
-      logger.debug(`Local video dimensions for ${assetSrc}: ${width}x${height}`)
-      return { width, height }
+    const groups = output.match(/^(?<width>\d+)x(?<height>\d+)/)?.groups
+    if (!groups) {
+      throw new Error(`Could not parse dimensions from ffprobe output: ${output}`)
     }
 
-    throw new Error(`Could not parse dimensions from ffprobe output: ${output}`)
+    const width = parseInt(groups.width, 10)
+    const height = parseInt(groups.height, 10)
+    logger.debug(`Local video dimensions for ${assetSrc}: ${width}x${height}`)
+    return { width, height }
   }
 
   /**
@@ -180,31 +173,22 @@ class AssetProcessor {
   }
 
   /**
-   * Resolves a local asset path, handling file:// URLs and relative/absolute paths.
+   * Maps a local asset src to a filesystem path: a file:// URL to its path, an
+   * `asset_staging/` path into website_content, a root-relative path into
+   * quartz/, and any other relative path into website_content.
    */
+  private static localAssetPath(src: string): string {
+    if (src.startsWith("file://")) return fileURLToPath(src)
+    const assetStagingPath = maybeResolveAssetStagingPath(src)
+    if (assetStagingPath) return assetStagingPath
+    if (src.startsWith("/")) return path.join(paths.projectRoot, "quartz", src.substring(1))
+    if (path.isAbsolute(src)) return src
+    return path.join(paths.projectRoot, "website_content", src)
+  }
+
+  /** Resolves a local asset src to a filesystem path, throwing when the file is missing. */
   private static async resolveLocalAssetPath(src: string): Promise<string> {
-    if (src.startsWith("file://")) {
-      const localPath = fileURLToPath(src)
-      await fs.access(localPath)
-      return localPath
-    }
-
-    let localPath = src
-
-    // Check if path contains asset_staging anywhere (handles ../asset_staging/, /asset_staging/, asset_staging/)
-    const assetStagingResolved = maybeResolveAssetStagingPath(localPath)
-    if (assetStagingResolved) {
-      await fs.access(assetStagingResolved)
-      return assetStagingResolved
-    }
-
-    if (localPath.startsWith("/")) {
-      // Treat as relative to the project root
-      localPath = path.join(paths.projectRoot, "quartz", localPath.substring(1))
-    } else if (!path.isAbsolute(localPath)) {
-      // Assumes asset is in website_content for relative paths
-      localPath = path.join(paths.projectRoot, "website_content", localPath)
-    }
+    const localPath = AssetProcessor.localAssetPath(src)
     await fs.access(localPath)
     return localPath
   }
@@ -301,22 +285,16 @@ class AssetProcessor {
       : await AssetProcessor.getLocalAssetDimensions(assetSrc)
   }
 
-  /** Returns the src of a video element or that of its first source child.
-   * In this project, each video element should have two source elements, one for mp4 and one for webm.
-   */
+  /** Returns the src of a video element, else that of its first `<source>` child. */
   public static getVideoSource(node: Element): string | undefined {
     const directSrc = node.properties?.src as string | undefined
-    if (directSrc) {
-      return directSrc
-    }
+    if (directSrc) return directSrc
 
     const source = node.children.find(
       (child: ElementContent) => child.type === "element" && child.tagName === "source",
     ) as Element | undefined
-    if (source && source.properties?.src && typeof source.properties.src === "string") {
-      return source.properties.src
-    }
-    return undefined
+    const sourceSrc = source?.properties?.src
+    return typeof sourceSrc === "string" && sourceSrc ? sourceSrc : undefined
   }
 
   public imageTagsToProcess = ["img", "svg"]
@@ -328,39 +306,25 @@ class AssetProcessor {
     return match?.groups?.url ?? null
   }
 
-  /**
-   * Collects all asset nodes (images and videos) from the AST tree that need dimension processing.
-   */
+  /** The src an image or favicon `<svg>` takes its dimensions from, if any. */
+  private imageSource(node: Element): string | null {
+    const src = node.properties?.src
+    if (typeof src === "string" && this.imageTagsToProcess.includes(node.tagName)) return src
+    if (node.tagName !== "svg") return null
+    return AssetProcessor.extractMaskUrl(node.properties?.style as string | undefined)
+  }
+
+  /** Collects the images, then the videos, in `tree` that need dimensions, with their srcs. */
   public collectAssetNodes(tree: Root): { node: Element; src: string }[] {
-    const imageAssetsToProcess: { node: Element; src: string }[] = []
+    const images: { node: Element; src: string }[] = []
+    const videos: { node: Element; src: string }[] = []
     visit(tree, "element", (node: Element) => {
-      if (
-        typeof node.properties?.src === "string" &&
-        this.imageTagsToProcess.includes(node.tagName)
-      ) {
-        imageAssetsToProcess.push({ node, src: node.properties.src })
-        return
-      }
-
-      if (node.tagName === "svg") {
-        const maskUrl = AssetProcessor.extractMaskUrl(node.properties?.style as string | undefined)
-        if (maskUrl) {
-          imageAssetsToProcess.push({ node, src: maskUrl })
-        }
-      }
+      const imageSrc = this.imageSource(node)
+      if (imageSrc) images.push({ node, src: imageSrc })
+      const videoSrc = node.tagName === "video" ? AssetProcessor.getVideoSource(node) : undefined
+      if (videoSrc) videos.push({ node, src: videoSrc })
     })
-
-    const videoAssetsToProcess: { node: Element; src: string }[] = []
-    visit(tree, "element", (node: Element) => {
-      if (node.tagName === "video") {
-        const src = AssetProcessor.getVideoSource(node)
-        if (src) {
-          videoAssetsToProcess.push({ node, src })
-        }
-      }
-    })
-
-    return [...imageAssetsToProcess, ...videoAssetsToProcess]
+    return [...images, ...videos]
   }
 
   /**
@@ -520,6 +484,27 @@ export function collectExternalReadmeNodes(tree: Root): ReadonlySet<Element> {
   return external
 }
 
+/** Stamps dimensions on every image and video in `tree`, then sizes comparison sliders. */
+async function addDimensionsToTree(tree: Root, file: VFile, offline: boolean): Promise<void> {
+  // Drafts are stripped by RemoveDrafts before emission, so don't fail
+  // the build over a draft that references an asset not yet on disk.
+  if (isDraftPath(file.data.filePath ?? file.path ?? "")) return
+
+  const dimensionsCache = await assetProcessor.maybeLoadDimensionCache()
+  const externalReadmeNodes = collectExternalReadmeNodes(tree)
+  for (const assetInfo of assetProcessor.collectAssetNodes(tree)) {
+    await assetProcessor.processAsset(
+      assetInfo,
+      dimensionsCache,
+      numRetries,
+      offline,
+      externalReadmeNodes.has(assetInfo.node),
+    )
+  }
+  await assetProcessor.maybeSaveAssetDimensions()
+  constrainSliderHeight(tree)
+}
+
 /**
  * Creates a Quartz plugin that adds width, height, and aspect-ratio CSS to image and video elements.
  * In offline mode, uses cached dimensions only and skips remote asset fetches.
@@ -530,33 +515,7 @@ export const addAssetDimensionsFromSrc = () => {
     htmlPlugins(ctx: BuildCtx) {
       /* istanbul ignore next -- defensive default for offline flag */
       const offline = ctx.argv.offline ?? false
-      return [
-        () => {
-          return async (tree: Root, file: VFile) => {
-            // Drafts are stripped by RemoveDrafts before emission, so don't fail
-            // the build over a draft that references an asset not yet on disk.
-            if (isDraftPath(file.data.filePath ?? file.path ?? "")) {
-              return
-            }
-            const currentDimensionsCache = await assetProcessor.maybeLoadDimensionCache()
-            const assetsToProcess = assetProcessor.collectAssetNodes(tree)
-            const externalReadmeNodes = collectExternalReadmeNodes(tree)
-
-            for (const assetInfo of assetsToProcess) {
-              await assetProcessor.processAsset(
-                assetInfo,
-                currentDimensionsCache,
-                numRetries,
-                offline,
-                externalReadmeNodes.has(assetInfo.node),
-              )
-            }
-            await assetProcessor.maybeSaveAssetDimensions()
-
-            constrainSliderHeight(tree)
-          }
-        },
-      ]
+      return [() => (tree: Root, file: VFile) => addDimensionsToTree(tree, file, offline)]
     },
   }
 }

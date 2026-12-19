@@ -7,10 +7,12 @@ import { scrollActiveTocLinkIntoView } from "./toc-autoscroll-utils"
 
 let tocAbortController: AbortController | null = null
 
+/** The fragment a TOC link points to. */
 function slugOf(link: Element): string | undefined {
   return link.getAttribute("href")?.split("#")[1]
 }
 
+/** In the mobile TOC, a click on a list item's padding follows its link. */
 function setupMobileTocClickDelegation(signal: AbortSignal): void {
   const mobileToc = document.getElementById("toc-content-mobile")
   if (!mobileToc) return
@@ -19,15 +21,14 @@ function setupMobileTocClickDelegation(signal: AbortSignal): void {
     "click",
     (e: MouseEvent) => {
       const target = e.target as HTMLElement
-      if (target.tagName === "LI") {
-        const link = target.querySelector<HTMLAnchorElement>(":scope > a")
-        if (link) link.click()
-      }
+      if (target.tagName !== "LI") return
+      target.querySelector<HTMLAnchorElement>(":scope > a")?.click()
     },
     { signal },
   )
 }
 
+/** The TOC title button returns to the top of the page. */
 function setupTocTitleScrollToTop(signal: AbortSignal): void {
   const tocTitleButton = document.querySelector("#toc-title button")
   if (!tocTitleButton) return

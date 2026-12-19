@@ -12,10 +12,6 @@ import { applyTextTransforms } from "./formatting_improvement_html"
 import { resetSlugger, slugify } from "./gfm"
 import { EXTERNAL_README_CLASS } from "./populateExternalMarkdown"
 
-/**
- * Configuration options for the Table of Contents transformer
- * @interface Options
- */
 export interface Options {
   /** Maximum heading depth to include in TOC (h1-h6) */
   maxDepth: 1 | 2 | 3 | 4 | 5 | 6
@@ -42,7 +38,7 @@ export function customToString(node: Node): string {
     return node.type === "inlineMath" ? `$${node.value}$` : `$$${node.value}$$`
   }
 
-  if (["code", "inlineCode"].includes(node.type) && "value" in node) {
+  if ((node.type === "code" || node.type === "inlineCode") && "value" in node) {
     return `\`${node.value}\``
   }
 
@@ -110,11 +106,7 @@ function collectTocEntries(tree: Root, maxDepth: number): CollectedHeadings {
   return { toc, highestDepth, hasFootnotes }
 }
 
-/**
- * Quartz transformer plugin that generates a table of contents from document headings
- * @param userOpts - Optional configuration options
- * @returns Plugin configuration object
- */
+/** Collects the page's headings (plus a Footnotes entry) into `file.data.toc`. */
 export const TableOfContents: QuartzTransformerPlugin<Partial<Options> | undefined> = (
   userOpts,
 ) => {
@@ -124,21 +116,19 @@ export const TableOfContents: QuartzTransformerPlugin<Partial<Options> | undefin
     name: "TableOfContents",
     markdownPlugins() {
       return [
-        () => {
-          return (tree: Root, file) => {
-            resetSlugger()
-            if (!(file.data.frontmatter?.enableToc ?? opts.showByDefault)) return
+        () => (tree: Root, file) => {
+          resetSlugger()
+          if (!(file.data.frontmatter?.enableToc ?? opts.showByDefault)) return
 
-            const { toc, highestDepth, hasFootnotes } = collectTocEntries(tree, opts.maxDepth)
-            if (hasFootnotes) {
-              // At `highestDepth`, Footnotes normalizes to depth 0, the top of the TOC.
-              toc.push({ depth: highestDepth, text: "Footnotes", slug: footnoteHeadingId })
-            }
-            if (toc.length === 0 || toc.length < opts.minEntries) return
-
-            file.data.toc = toc.map((entry) => ({ ...entry, depth: entry.depth - highestDepth }))
-            file.data.collapseToc = opts.collapseByDefault
+          const { toc, highestDepth, hasFootnotes } = collectTocEntries(tree, opts.maxDepth)
+          if (hasFootnotes) {
+            // At `highestDepth`, Footnotes normalizes to depth 0, the top of the TOC.
+            toc.push({ depth: highestDepth, text: "Footnotes", slug: footnoteHeadingId })
           }
+          if (toc.length === 0 || toc.length < opts.minEntries) return
+
+          file.data.toc = toc.map((entry) => ({ ...entry, depth: entry.depth - highestDepth }))
+          file.data.collapseToc = opts.collapseByDefault
         },
       ]
     },

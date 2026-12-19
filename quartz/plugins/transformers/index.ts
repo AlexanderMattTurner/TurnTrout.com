@@ -32,15 +32,7 @@ export { LinkContexts } from "./linkContexts"
 export { CrawlLinks } from "./links"
 export { ObsidianFlavoredMarkdown } from "./ofm"
 export { OxHugoFlavouredMarkdown } from "./oxhugofm"
-export {
-  asQuoteAdmonition,
-  githubReadmeSource,
-  PopulateExternalMarkdown,
-  rewriteRelativeLinksToGitHub,
-  stripBadges,
-  stripLeadingH1,
-  stripRelativeLinks,
-} from "./populateExternalMarkdown"
+export { PopulateExternalMarkdown } from "./populateExternalMarkdown"
 export { PrefixExternalReadmeIds } from "./prefixExternalReadmeIds"
 export { RelatedPosts } from "./relatedPosts"
 export { rehypeCustomSpoiler } from "./spoiler"

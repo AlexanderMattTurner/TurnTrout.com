@@ -10,14 +10,10 @@ import { findGitRoot } from "../../util/log"
 import { expect, test } from "./fixtures"
 import { gotoPage, WAIT_POLL_INTERVAL_MS } from "./visual_utils"
 
-// Invariant: no content image may render on top of body text. A floated or
-// absolutely-positioned image whose surrounding text doesn't know to wrap
-// around it (e.g. because the two live in independent layout containers)
-// leaves glyphs painted underneath the image instead of beside it — the
-// bug looks fine in isolation but silently swallows a few words or a whole
-// heading. Since a well-behaved float reflows sibling text around itself,
-// genuine collisions are always a layout bug, not a false positive from
-// normal CSS floats.
+// Invariant: no content image may render on top of body text. An image whose
+// surrounding text doesn't wrap around it (e.g. the two live in independent
+// layout containers) silently hides glyphs beneath it. A well-behaved float
+// reflows its siblings, so any collision is a layout bug.
 
 const CONTENT_DIR = join(findGitRoot(), "website_content")
 

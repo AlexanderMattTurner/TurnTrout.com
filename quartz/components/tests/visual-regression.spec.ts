@@ -122,16 +122,11 @@ async function hideForceHslInvertInFirefox(page: Page, testInfo: TestInfo): Prom
 }
 
 /**
- * The sidebar and mobile TOCs mirror every heading in test-page.md, so any
- * screenshot including them would churn whenever a section is added, removed,
- * or reordered — regardless of position on the page. Swap in a fixed stub list
- * so every TOC-including shot (the whole-page integration screenshot and the
- * dedicated "Table of contents" screenshots) stays decoupled from the page's
- * heading set. The TOC component's data-driven behavior (active-heading
- * tracking, click delegation) is covered by non-visual tests elsewhere in this
- * file, which don't depend on the stub's exact structure. The stub entries
- * still carry the markup real headings render into (small-caps, inline code,
- * italics, a full-size number prefix) so those styles stay covered here too.
+ * A fixed stand-in for the sidebar and mobile TOCs, which mirror every heading
+ * in test-page.md and would churn every TOC-including screenshot whenever a
+ * section changed. The entries still carry the markup real headings render
+ * into (small-caps, inline code, italics, a number prefix) so those styles
+ * stay covered.
  */
 const STUB_TOC_OL = `<ol>
   <li><a href="#stub-one" class="internal same-page-link" data-for="stub-one"><span><abbr class="small-caps">Nasa</abbr> and the moon</span></a></li>
@@ -1102,17 +1097,13 @@ test.describe("Right sidebar", () => {
       ol.innerHTML = Array.from({ length: 40 }, () => "<li><a>Test heading</a></li>").join("")
     })
 
-    // Scroll by a fixed offset: the capture must be identical run to run, and
-    // sidebar content keeps settling (late-loading images, font swaps) after
-    // any geometry measurement, so a target derived from `scrollHeight` lands
-    // a few pixels apart between runs. 40 synthetic entries overflow well past
-    // this offset, so both fades stay active — asserted below.
+    // A fixed offset keeps the capture identical run to run, since sidebar
+    // content keeps settling after any geometry measurement. 40 entries
+    // overflow well past it, so both fades stay active.
     //
-    // `behavior: "instant"` overrides the sidebar's `scroll-behavior: smooth`,
-    // which would otherwise animate this scroll: the capture's own
-    // reduced-motion emulation flips that property to `auto` mid-flight, and
-    // Blink abandons the animation wherever it has reached, freezing the
-    // sidebar a couple of pixels short of the target.
+    // `behavior: "instant"` overrides the sidebar's smooth scrolling: the
+    // capture's reduced-motion emulation would flip it mid-animation, and Blink
+    // freezes the scroll wherever it had reached.
     const scrollOffsetPx = 200
     await rightSidebar.evaluate((el, offset) => {
       el.scrollTo({ top: offset, behavior: "instant" })
@@ -1361,53 +1352,28 @@ test.describe("Elvish toggle", () => {
 })
 
 test.describe("Video Speed Controller visibility", () => {
-  test("hides VSC controller for no-vsc videos after img", async ({ page }) => {
-    await page.evaluate(() => {
-      document.body.innerHTML = `
-        <div class="vsc-controller">Test</div>
-        <img />
-        <video class="no-vsc"></video>
-      `
+  async function renderVscFixture(page: Page, mediaHtml: string): Promise<void> {
+    await page.evaluate((html) => {
+      document.body.innerHTML = `<div class="vsc-controller">Test</div>${html}`
+    }, mediaHtml)
+  }
+
+  const hiddenCases = [
+    { name: "no-vsc videos after img", html: '<img /><video class="no-vsc"></video>' },
+    { name: "no-vsc videos", html: '<video class="no-vsc"></video>' },
+    { name: "autoplay videos", html: "<video autoplay></video>" },
+  ]
+
+  for (const { name, html } of hiddenCases) {
+    test(`hides VSC controller for ${name}`, async ({ page }) => {
+      await renderVscFixture(page, html)
+      await expect(page.locator(".vsc-controller")).toBeHidden()
     })
-
-    const vscController = page.locator(".vsc-controller")
-    await expect(vscController).toBeHidden()
-  })
-
-  test("hides VSC controller for no-vsc videos", async ({ page }) => {
-    await page.evaluate(() => {
-      document.body.innerHTML = `
-        <div class="vsc-controller">Test</div>
-        <video class="no-vsc"></video>
-      `
-    })
-
-    const vscController = page.locator(".vsc-controller")
-    await expect(vscController).toBeHidden()
-  })
-
-  test("hides VSC controller for autoplay videos", async ({ page }) => {
-    await page.evaluate(() => {
-      document.body.innerHTML = `
-        <div class="vsc-controller">Test</div>
-        <video autoplay></video>
-      `
-    })
-
-    const vscController = page.locator(".vsc-controller")
-    await expect(vscController).toBeHidden()
-  })
+  }
 
   test("shows VSC controller for regular videos", async ({ page }) => {
-    await page.evaluate(() => {
-      document.body.innerHTML = `
-        <div class="vsc-controller">Test</div>
-        <video></video>
-      `
-    })
-
-    const vscController = page.locator(".vsc-controller")
-    await expect(vscController).toBeVisible()
+    await renderVscFixture(page, "<video></video>")
+    await expect(page.locator(".vsc-controller")).toBeVisible()
   })
 
   async function getVideoPlaybackRate(page: Page, videoId: string): Promise<number> {

@@ -43,28 +43,8 @@ const {
 const logger = createWinstonLogger("populateContainers")
 
 /**
- * Collects every element in the HAST tree matching a predicate.
- * @param tree - The root HAST node to search
- * @param predicate - Returns true for elements that should be collected
- * @returns Array of matching elements in document order
- */
-export const findElements = (tree: Root, predicate: (node: Element) => boolean): Element[] => {
-  const found: Element[] = []
-  visit(tree, "element", (node) => {
-    if (predicate(node)) {
-      found.push(node)
-    }
-  })
-  return found
-}
-
-/**
- * Finds an element in the HAST tree by its ID attribute.
- * Short-circuits at the first hit — only the first match is ever meaningful
- * since HTML id attributes must be unique per document.
- * @param root - The root HAST node to search
- * @param id - The ID to search for
- * @returns The element with the matching ID, or null if not found
+ * The first element with the given `id`, or null. HTML ids are unique, so the
+ * search stops at the first hit.
  */
 export const findElementById = (root: Root, id: string): Element | null => {
   let match: Element | null = null
@@ -78,24 +58,19 @@ export const findElementById = (root: Root, id: string): Element | null => {
   return match
 }
 
-/**
- * Finds all elements in the HAST tree by class name.
- * @param root - The root HAST node to search
- * @param className - The class name to search for
- * @returns Array of elements with the matching class name
- */
+/** Every element carrying `className`, in document order. */
 export const findElementsByClass = (root: Root, className: string): Element[] => {
-  return findElements(root, (node) => hasClass(node, className))
+  const found: Element[] = []
+  visit(root, "element", (node) => {
+    if (hasClass(node, className)) found.push(node)
+  })
+  return found
 }
 
-/**
- * Type for content generators that produce HAST elements to populate containers.
- */
+/** Produces the HAST elements that fill a container. */
 export type ContentGenerator = () => Promise<Element[]> | Element[]
 
-/**
- * Generates content from a constant value (string or number).
- */
+/** A generator yielding `value` in a span. */
 export const generateConstantContent =
   (value: string | number): ContentGenerator =>
   (): Element[] => [h("span", String(value))]
@@ -154,10 +129,7 @@ export const generateMetadataAdmonition = (): ContentGenerator => {
       },
     } as unknown as QuartzComponentProps
 
-    const jsx = renderPostStatistics(dummyProps)
-    // istanbul ignore next
-    if (!jsx) return []
-    return renderWithoutId(jsx, "post-statistics")
+    return renderWithoutId(renderPostStatistics(dummyProps), "post-statistics")
   }
 }
 
@@ -184,55 +156,56 @@ export const generateBacklinksDemo = (content: ProcessedContent[]): ContentGener
 }
 
 /**
- * Generates favicon elements based on favicon counts from the build process.
+ * The URL of the favicon a counted path displays, or null when the path
+ * resolves to the default favicon or is too rare to show.
  */
+function displayedFaviconUrl(
+  pathWithoutExt: string,
+  faviconCounts: ReadonlyMap<string, number>,
+): string | null {
+  const transformedPath = transformUrl(addSvgExtension(pathWithoutExt))
+  if (transformedPath === defaultPath) return null
+
+  const url = getFaviconUrl(transformedPath)
+  // istanbul ignore if
+  if (url === defaultPath) return null
+
+  return shouldIncludeFavicon(url, pathWithoutExt, faviconCounts) ? url : null
+}
+
+/** URLs of every displayed favicon, most-linked first. */
+function displayedFaviconUrls(faviconCounts: ReadonlyMap<string, number>): string[] {
+  return [...faviconCounts.entries()]
+    .sort(([, a], [, b]) => b - a)
+    .map(([path]) => displayedFaviconUrl(path, faviconCounts))
+    .filter((url): url is string => url !== null)
+}
+
+/** A table row showing the favicon after lowercase text, a period, and an exclamation mark. */
+function faviconTableRow(url: string): Element {
+  const faviconElement = createFaviconElement(url)
+  return h("tr", [
+    h("td", [h("span", ["test", faviconElement])]),
+    h("td", [h("span", ["test.", faviconElement])]),
+    h("td", [h("span", ["test!", faviconElement])]),
+  ])
+}
+
+/** Generates a table of every displayed favicon, built from the link counts. */
 export const generateFaviconContent = (): ContentGenerator => {
   return async (): Promise<Element[]> => {
     const faviconCounts = await getFaviconCounts()
     logger.info(`Got ${faviconCounts.size} favicon counts for table generation`)
 
-    const validFavicons = Array.from(faviconCounts.entries())
-      .map(([pathWithoutExt, count]) => {
-        const pathWithExt = addSvgExtension(pathWithoutExt)
-        const transformedPath = transformUrl(pathWithExt)
-        if (transformedPath === defaultPath) return null
+    const urls = displayedFaviconUrls(faviconCounts)
+    logger.info(`After filtering, ${urls.length} valid favicons for table`)
 
-        const url = getFaviconUrl(transformedPath)
-        // istanbul ignore if
-        if (url === defaultPath) return null
-
-        if (!shouldIncludeFavicon(url, pathWithoutExt, faviconCounts)) return null
-
-        return { url, count } as const
-      })
-      .filter((item): item is { url: string; count: number } => item !== null)
-      .sort((a, b) => b.count - a.count)
-
-    logger.info(`After filtering, ${validFavicons.length} valid favicons for table`)
-
-    // Create table
-    const tableRows: Element[] = [
-      h("tr", [h("th", "Lowercase"), h("th", "Punctuation"), h("th", "Exclamation")]),
-    ]
-
-    for (const { url } of validFavicons) {
-      const faviconElement = createFaviconElement(url)
-      tableRows.push(
-        h("tr", [
-          h("td", [h("span", ["test", faviconElement])]),
-          h("td", [h("span", ["test.", faviconElement])]),
-          h("td", [h("span", ["test!", faviconElement])]),
-        ]),
-      )
-    }
-
-    return [h("table", { class: "center-table-headings" }, tableRows)]
+    const header = h("tr", [h("th", "Lowercase"), h("th", "Punctuation"), h("th", "Exclamation")])
+    return [h("table", { class: "center-table-headings" }, [header, ...urls.map(faviconTableRow)])]
   }
 }
 
-/**
- * Configuration for populating an element by ID or class with generated content.
- */
+/** Which element(s) to fill, by id or by class, and the content to fill them with. */
 export interface ElementPopulatorConfig {
   /** The ID of the element to populate (mutually exclusive with className) */
   id?: string
@@ -427,7 +400,7 @@ export const PopulateContainers: QuartzEmitterPlugin = () => {
       return []
     },
     async emit(ctx, content) {
-      const populators = createPopulatorMap(await computeRepoStats(), content)
+      const populators = createPopulatorMap(computeRepoStats(), content)
       const htmlFiles = await globby("**/*.html", { cwd: ctx.argv.output, absolute: false })
       logger.info(`Scanning ${htmlFiles.length} HTML files for populate-* targets`)
 

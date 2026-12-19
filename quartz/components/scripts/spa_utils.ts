@@ -10,14 +10,12 @@ import { addMissingStylesheets } from "./component_script_utils"
 import { matchHTML } from "./search"
 
 /**
- * Checks if a URL is local (same origin as the current window).
- *
- * @param href - The URL string to check.
- * @returns True if the URL has the same origin as the current window, false otherwise.
+ * Whether `href` resolves to the current window's origin. Relative and
+ * protocol-relative inputs resolve against the current page; unparsable ones
+ * are not local.
  */
 export function isLocalUrl(href: string): boolean {
   try {
-    // Base URL resolves protocol-relative and relative inputs against the current page
     const url = new URL(href, window.location.href)
     return window.location.origin === url.origin
   } catch {
@@ -25,9 +23,7 @@ export function isLocalUrl(href: string): boolean {
   }
 }
 
-/**
- * Typeguard to check if a target is an Element.
- */
+/** Whether an event target is an Element. */
 export const isElement = (target: EventTarget | null): target is Element =>
   (target as Node)?.nodeType === nodeTypeElement
 
@@ -40,7 +36,7 @@ export const isElement = (target: EventTarget | null): target is Element =>
  */
 export const getNavigationOpts = (event: Event): { url: URL; scroll?: boolean } | undefined => {
   const { target } = event
-  if (!target || !isElement(target)) return undefined
+  if (!isElement(target)) return undefined
 
   const closestLink = target.closest("a")
   if (!closestLink) return undefined
@@ -162,10 +158,10 @@ export function scrollToUrlTarget(urlTarget: string): void {
 
   const id = decodeURIComponent(urlTarget.substring(1))
   const elt = document.getElementById(id)
-  if (elt) {
-    const targetPos = elt.getBoundingClientRect().top + window.scrollY - getScrollMarginTop(elt)
-    window.scrollTo({ top: targetPos, behavior: "instant" })
-  }
+  if (!elt) return
+
+  const targetPos = elt.getBoundingClientRect().top + window.scrollY - getScrollMarginTop(elt)
+  window.scrollTo({ top: targetPos, behavior: "instant" })
 }
 
 /**

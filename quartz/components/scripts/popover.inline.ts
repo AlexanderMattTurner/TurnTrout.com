@@ -148,9 +148,7 @@ function mountPopover(
 /** Fetches and shows the popover for a link, unless a newer request supersedes this one. */
 async function showPopover(link: HTMLLinkElement): Promise<void> {
   const parentOfPopover = document.getElementById("site-root")
-  if (!parentOfPopover || link.dataset.noPopover === "true") {
-    return
-  }
+  if (!parentOfPopover || link.dataset.noPopover === "true") return
 
   // Captured before the await so concurrent calls don't share the pinned flag.
   const shouldPin = nextPopoverPinned
@@ -164,23 +162,12 @@ async function showPopover(link: HTMLLinkElement): Promise<void> {
   targetUrl.hash = ""
   targetUrl.search = ""
 
-  const popoverElement = await createPopover({
-    parentElement: parentOfPopover,
-    targetUrl,
-    linkElement: link,
-  })
-  if (signal.aborted) {
-    return
-  }
-  if (!popoverElement) {
-    throw new Error("Failed to create popover")
-  }
+  const popoverElement = await createPopover({ targetUrl, linkElement: link })
+  if (signal.aborted) return
 
   // A hover popover is dismissed by mouseleave, so it must only attach while
   // the pointer is still over the link.
-  if (!shouldPin && !link.matches(":hover")) {
-    return
-  }
+  if (!shouldPin && !link.matches(":hover")) return
 
   mountPopover(popoverElement, link, parentOfPopover, shouldPin)
   scrollPopoverToHash(popoverElement, hash)
@@ -287,8 +274,7 @@ document.addEventListener("nav", () => {
   const links = [...document.getElementsByClassName(CAN_TRIGGER_POPOVER_CLASS)] as HTMLLinkElement[]
   for (const link of links) {
     // Footnote links are click-only.
-    const isFootnoteLink = footnoteForwardRefRegex.test(link.getAttribute("href") || "")
-    if (isFootnoteLink) {
+    if (footnoteForwardRefRegex.test(link.getAttribute("href") || "")) {
       attachFootnoteClickToggle(link, signal)
     } else {
       attachHoverListeners(link, signal)

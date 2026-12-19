@@ -90,8 +90,10 @@ export function revertImage(img: HTMLImageElement): boolean {
   return true
 }
 
-/** Capture-phase listener — `load` doesn't bubble, so capture is the
- *  only way a single document-level handler can see every img load. */
+/**
+ * Capture-phase listener: `load` doesn't bubble, so capture is the only way a
+ * single document-level handler can see every img load.
+ */
 export function handleLoadEvent(event: Event): void {
   const target = event.target
   if (target instanceof HTMLImageElement && target.matches(INVERT_SELECTOR)) {
@@ -103,26 +105,22 @@ export function handleLoadEvent(event: Event): void {
 export function invertDecodedImages(root: Document | Element = document): void {
   const images = root.querySelectorAll<HTMLImageElement>(INVERT_SELECTOR)
   for (const img of images) {
-    if (img.complete && img.naturalWidth > 0) {
-      invertImage(img)
-    }
+    if (img.complete && img.naturalWidth > 0) invertImage(img)
   }
 }
 
 /** Reverts every inverted image under `root`. */
 export function revertAllInverted(root: Document | Element = document): void {
-  const images = root.querySelectorAll<HTMLImageElement>(REVERTABLE_SELECTOR)
-  for (const img of images) {
-    revertImage(img)
-  }
+  root.querySelectorAll<HTMLImageElement>(REVERTABLE_SELECTOR).forEach(revertImage)
 }
 
-/** Ensure every `<picture>` `<source>` serves the correct variant for the
- *  active theme. When the manual toggle disagrees with the system
- *  `prefers-color-scheme`, also strips or restores the `media` attribute
- *  so the browser can't override via the native media query.
- *  @param darkOverride — pass explicitly when called before `data-theme`
- *  is set (i.e. from `prepareForThemeChange`). */
+/**
+ * Points every `<picture>` `<source>` at the variant for the active theme.
+ * When the manual toggle disagrees with the system `prefers-color-scheme`,
+ * also strips the `media` attribute so the native media query can't override
+ * it, and restores the attribute otherwise. Pass `darkOverride` when calling
+ * before `data-theme` is set (from `prepareForThemeChange`).
+ */
 export function syncPictureSources(
   root: Document | Element = document,
   darkOverride?: boolean,
@@ -144,14 +142,17 @@ export function syncPictureSources(
   }
 }
 
-/** When the user clicks the theme toggle, prepareForThemeChange swaps
- *  images before data-theme flips. The MutationObserver still fires
- *  onThemeChange afterward — this flag tells it the swap already happened. */
+/**
+ * Set by prepareForThemeChange, which swaps images before `data-theme` flips,
+ * so the onThemeChange that the MutationObserver fires afterward skips the swap.
+ */
 let preparedThisToggle = false
 
-/** Swap image srcs and wait for decode before the CSS theme change.
- *  Called by darkmode.ts before setting `data-theme` so that decoded
- *  pixels and CSS filters land in the same paint — no flash. */
+/**
+ * Swaps image srcs and waits for decode before the CSS theme change. darkmode.ts
+ * calls this before setting `data-theme`, so decoded pixels and CSS filters
+ * land in the same paint, without a flash.
+ */
 export async function prepareForThemeChange(dark: boolean): Promise<void> {
   // Decode failures resolve rather than reject: a broken image must not block the theme flip.
   const decodes: Promise<void>[] = []

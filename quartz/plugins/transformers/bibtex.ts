@@ -2,13 +2,13 @@ import type { Code, Heading, PhrasingContent, Root, RootContent, Text } from "md
 
 import { VFile } from "vfile"
 
-/** Extracts text content from MDAST phrasing content nodes. */
+import type { QuartzTransformerPlugin } from "../types"
+import type { FrontmatterData } from "../vfile"
+
+/** The concatenated values of the direct text children (other inline nodes contribute nothing). */
 function getTextContent(children: PhrasingContent[]): string {
   return children.map((child) => (child.type === "text" ? child.value : "")).join("")
 }
-
-import type { QuartzTransformerPlugin } from "../types"
-import type { FrontmatterData } from "../vfile"
 
 /**
  * Extracts the last name from an author string.
@@ -33,13 +33,9 @@ function slugToPascalCase(slug: string): string {
     .join("")
 }
 
-/**
- * Generates a citation key: LastName + Year + PascalCaseSlug
- */
+/** Generates a citation key: LastName + Year + PascalCaseSlug */
 function generateCitationKey(authors: readonly string[], year: number, slug: string): string {
-  const lastName = getLastName(authors[0])
-  const pascalSlug = slugToPascalCase(slug)
-  return `${lastName}${year}${pascalSlug}`
+  return `${getLastName(authors[0])}${year}${slugToPascalCase(slug)}`
 }
 
 /**
@@ -147,17 +143,11 @@ export function generateBibtexEntry(
   slug: string,
 ): string | null {
   const datePublished = frontmatter.date_published
-  if (!datePublished) {
-    return null
-  }
+  if (!datePublished) return null
 
-  const permalink = frontmatter.permalink as string | undefined
-  const citationSlug = permalink ?? slug
-
+  const citationSlug = (frontmatter.permalink as string | undefined) ?? slug
   const paper = parsePaperCitation(frontmatter.paper)
-  if (paper) {
-    return generatePaperEntry(paper, citationSlug)
-  }
+  if (paper) return generatePaperEntry(paper, citationSlug)
 
   const authors =
     frontmatter.authors && frontmatter.authors.length > 0 ? frontmatter.authors : ["Alex Turner"]
@@ -171,26 +161,18 @@ export function generateBibtexEntry(
   ])
 }
 
-/**
- * Finds the index where Citation section should be inserted.
- * Returns the index of the first h1 containing "Appendix", or end of document.
- */
+/** Index of the first h1 containing "Appendix", or the end of the document. */
 export function findInsertionIndex(tree: Root): number {
-  for (let i = 0; i < tree.children.length; i++) {
-    const node = tree.children[i]
-    if (node.type === "heading" && node.depth === 1) {
-      const text = getTextContent(node.children).toLowerCase()
-      if (text.includes("appendix")) {
-        return i
-      }
-    }
-  }
-  return tree.children.length
+  const appendixIndex = tree.children.findIndex(
+    (node) =>
+      node.type === "heading" &&
+      node.depth === 1 &&
+      getTextContent(node.children).toLowerCase().includes("appendix"),
+  )
+  return appendixIndex === -1 ? tree.children.length : appendixIndex
 }
 
-/**
- * Creates MDAST nodes for the Citation section.
- */
+/** Creates the "Citation" heading and BibTeX code block. */
 export function createCitationNodes(bibtexContent: string): RootContent[] {
   const heading: Heading = {
     type: "heading",
@@ -223,19 +205,11 @@ export const Bibtex: QuartzTransformerPlugin<BibtexOptions> = (opts?: BibtexOpti
       return [
         () => (tree: Root, file: VFile) => {
           const frontmatter = file.data.frontmatter
-          if (!frontmatter?.createBibtex) {
-            return
-          }
+          if (!frontmatter?.createBibtex) return
 
-          const slug = file.data.slug ?? ""
-          const bibtexContent = generateBibtexEntry(frontmatter, baseUrl, slug)
-          if (!bibtexContent) {
-            return
-          }
-          const insertIndex = findInsertionIndex(tree)
-          const citationNodes = createCitationNodes(bibtexContent)
-
-          tree.children.splice(insertIndex, 0, ...citationNodes)
+          const bibtexContent = generateBibtexEntry(frontmatter, baseUrl, file.data.slug ?? "")
+          if (!bibtexContent) return
+          tree.children.splice(findInsertionIndex(tree), 0, ...createCitationNodes(bibtexContent))
         },
       ]
     },

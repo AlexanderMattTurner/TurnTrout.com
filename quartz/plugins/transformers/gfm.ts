@@ -49,12 +49,9 @@ export function findFootnoteBackArrow(footnoteNode: Element): Element | null {
 
 /** Glues a footnote list item's back arrow to the end of its text. */
 export function appendArrowToFootnoteListItemVisitor(node: Element) {
-  if (isFootnoteListItem(node)) {
-    const backArrow = findFootnoteBackArrow(node)
-    if (backArrow) {
-      maybeSpliceAndAppendBackArrow(node, backArrow)
-    }
-  }
+  if (!isFootnoteListItem(node)) return
+  const backArrow = findFootnoteBackArrow(node)
+  if (backArrow) maybeSpliceAndAppendBackArrow(node, backArrow)
 }
 
 /**
@@ -66,6 +63,25 @@ function footnoteBacklinkPlugin() {
   return (tree: Root) => {
     visit(tree, "element", appendArrowToFootnoteListItemVisitor)
   }
+}
+
+/**
+ * An accessible name for a heading link with no text of its own: the LaTeX
+ * source in its KaTeX `<annotation>`s, else the heading's id with dashes as spaces.
+ */
+function headingLinkLabel(heading: Element, link: Element): string {
+  const annotations: string[] = []
+  visit(link, "element", (child: Element) => {
+    if (child.tagName !== "annotation") return
+    const text = toString(child).trim()
+    if (text) annotations.push(text)
+  })
+  return (
+    annotations.join(" ") ||
+    String(heading.properties?.id || "heading")
+      .replaceAll(/-+/g, " ")
+      .trim()
+  )
 }
 
 /** Adds `aria-label` to heading links that have no direct text content (e.g. KaTeX-only headings). */
@@ -84,32 +100,75 @@ export function ensureHeadingLinksHaveAccessibleNames() {
       )
       if (hasDirectText) return
 
-      // Extract label from KaTeX <annotation> elements (original LaTeX source)
-      const annotations: string[] = []
-      visit(link, "element", (child: Element) => {
-        if (child.tagName === "annotation") {
-          const text = toString(child).trim()
-          if (text) annotations.push(text)
-        }
-      })
-
-      const label =
-        annotations.join(" ") ||
-        String(node.properties?.id || "heading")
-          .replaceAll(/-+/g, " ")
-          .trim()
-
       link.properties = link.properties || {}
-      link.properties.ariaLabel = label
+      link.properties.ariaLabel = headingLinkLabel(node, link)
     })
   }
 }
 
+const slugger = new GithubSlugger()
+
+const slugCharsToConvertRegex = /['‘’/&—]/gu
+
+/** Normalizes heading text before slugging: apostrophes, slashes, em dashes and `&` become one `-`. */
+export function preprocessSlug(headerText: string): string {
+  return headerText.replaceAll(slugCharsToConvertRegex, "-").replaceAll(/-+/g, "-")
+}
+
+/** Converts header text into a URL-friendly slug, unique within the current page. */
+export function slugify(headerText: string): string {
+  const protoSlug = preprocessSlug(headerText)
+  const slug = slugger.slug(protoSlug)
+  return slug.replaceAll(/-+/g, "-")
+}
+
+/** Resets the module-scoped slugger; tests call this between runs to avoid uniqueness-counter leakage. */
+export function resetSlugger() {
+  slugger.reset()
+}
+
+/** Returns a rehype plugin that assigns slugified `id`s to every heading lacking one. */
+export function returnAddIdsToHeadingsFn() {
+  return (tree: Root) => {
+    slugger.reset()
+
+    visit(tree, "element", (node: Element) => {
+      if (headingRank(node) && !node.properties.id) {
+        node.properties.id = slugify(toString(node))
+      }
+    })
+
+    rehypeSlug()(tree)
+  }
+}
+
+/** Removes the GFM-generated back-arrow anchor (`data-footnote-backref`) from a footnote item. */
+export function removeBackArrowFromChildren(footnoteParent: Element): void {
+  footnoteParent.children = footnoteParent.children.filter((child) => !isBackArrowLink(child))
+}
+
 /**
- * A plugin that transforms GitHub-flavored Markdown into HTML.
- *
- * @param userOpts - The user options for the plugin.
+ * Moves a footnote's back arrow to the end of its last paragraph, wrapped in a
+ * nowrap span with the last few characters before it (as favicons are), so it
+ * never wraps onto a line of its own. Mutates `node`.
  */
+export function maybeSpliceAndAppendBackArrow(node: Element, backArrow: Element): void {
+  const lastParagraph = lastParagraphOf(node)
+  if (!lastParagraph) return
+
+  removeBackArrowFromChildren(lastParagraph)
+  const lastTextNode = lastParagraph.children.findLast(
+    (child): child is Text => child.type === "text",
+  )
+  if (!lastTextNode || lastTextNode.value.trim() === "") {
+    lastParagraph.children.push(backArrow)
+    return
+  }
+
+  lastParagraph.children.push(spliceAndWrapLastChars(lastTextNode, lastParagraph, backArrow))
+}
+
+/** Parses GitHub-flavored Markdown and adds heading anchors, footnote back-arrow glue and accessibility repairs. */
 export const GitHubFlavoredMarkdown: QuartzTransformerPlugin<Partial<Options> | undefined> = (
   userOpts,
 ) => {
@@ -143,75 +202,4 @@ export const GitHubFlavoredMarkdown: QuartzTransformerPlugin<Partial<Options> | 
       return plugins
     },
   }
-}
-
-const slugger = new GithubSlugger()
-
-/** Normalizes heading text before slugging: converts apostrophes, slashes, dashes, and `&` to `-`. */
-const slugCharsToConvertRegex = /['‘’/&—]/gu
-
-export function preprocessSlug(headerText: string): string {
-  let protoSlug = headerText.replaceAll(slugCharsToConvertRegex, "-")
-
-  // Remove consecutive hyphens
-  protoSlug = protoSlug.replaceAll(/-+/g, "-")
-
-  return protoSlug
-}
-
-/**
- * Converts header text into a URL-friendly slug.
- */
-export function slugify(headerText: string): string {
-  const protoSlug = preprocessSlug(headerText)
-  const slug = slugger.slug(protoSlug)
-  return slug.replaceAll(/-+/g, "-")
-}
-
-/** Resets the module-scoped slugger; tests call this between runs to avoid uniqueness-counter leakage. */
-export function resetSlugger() {
-  slugger.reset()
-}
-
-/** Returns a rehype plugin that assigns slugified `id`s to every heading lacking one. */
-export function returnAddIdsToHeadingsFn() {
-  return (tree: Root) => {
-    slugger.reset()
-
-    visit(tree, "element", (node: Element) => {
-      if (headingRank(node) && !node.properties.id) {
-        node.properties.id = slugify(toString(node))
-      }
-    })
-
-    rehypeSlug()(tree)
-  }
-}
-
-/** Removes the GFM-generated back-arrow anchor (`data-footnote-backref`) from a footnote item. */
-export function removeBackArrowFromChildren(footnoteParent: Element): void {
-  footnoteParent.children = footnoteParent.children.filter((child) => !isBackArrowLink(child))
-}
-
-/**
- * Add a back arrow to the footnote. Modifies the footnote node in place.
- *
- * Splices the last few characters from the final text node and wraps them
- * with the back arrow in a nowrap span (`white-space: nowrap`), using the
- * same approach as favicon link icons.
- */
-export function maybeSpliceAndAppendBackArrow(node: Element, backArrow: Element): void {
-  const lastParagraph = lastParagraphOf(node)
-  if (!lastParagraph) return
-
-  removeBackArrowFromChildren(lastParagraph)
-  const lastTextNode = lastParagraph.children.findLast(
-    (child): child is Text => child.type === "text",
-  )
-  if (!lastTextNode || lastTextNode.value.trim() === "") {
-    lastParagraph.children.push(backArrow)
-    return
-  }
-
-  lastParagraph.children.push(spliceAndWrapLastChars(lastTextNode, lastParagraph, backArrow))
 }

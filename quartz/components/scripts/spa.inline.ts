@@ -183,12 +183,6 @@ async function followMetaRefresh(target: string, fromUrl: URL): Promise<FetchedP
   return { content, finalUrl: redirectUrl }
 }
 
-/** Removes any rendered popover elements from the page. */
-function removePopovers() {
-  const existingPopovers = document.querySelectorAll(".popover")
-  existingPopovers.forEach((popover) => popover.remove())
-}
-
 /**
  * Fetches `url`, following a meta refresh if the page has one. Returns null
  * once a fallback full page load has been triggered.
@@ -230,6 +224,11 @@ async function loadPage(url: URL): Promise<URL | null> {
   if (!fetched) return null
   if (!(await updateDOM(fetched.content, url))) return null
   return fetched.finalUrl
+}
+
+/** Removes any rendered popover elements from the page. */
+function removePopovers() {
+  document.querySelectorAll(".popover").forEach((popover) => popover.remove())
 }
 
 /**
@@ -365,24 +364,20 @@ async function handleClickNavigation(event: Event): Promise<void> {
   // getNavigationOpts returns undefined for external links, modified clicks,
   // download/target anchors, and anything else the browser should handle.
   const opts = getNavigationOpts(event)
-  if (!opts || !opts.url || event.defaultPrevented) {
-    return
-  }
+  if (!opts || event.defaultPrevented) return
 
-  event.preventDefault() // Prevent default link behavior
+  event.preventDefault()
 
   const targetUrl = opts.url
-  const currentUrl = new URL(window.location.toString())
   const shouldFetch =
-    targetUrl.pathname !== currentUrl.pathname || targetUrl.search !== currentUrl.search
+    targetUrl.pathname !== window.location.pathname || targetUrl.search !== window.location.search
 
   try {
-    console.debug(`[Router] Click navigation to ${opts.url.toString()}`)
-    await navigate(opts.url, { scroll: opts.scroll, fetch: shouldFetch })
+    console.debug(`[Router] Click navigation to ${targetUrl.toString()}`)
+    await navigate(targetUrl, { scroll: opts.scroll, fetch: shouldFetch })
   } catch (e) {
     console.error("Click navigation error:", e)
-    // Fallback to standard navigation if spa navigation fails
-    window.location.assign(opts.url)
+    window.location.assign(targetUrl)
   }
 }
 

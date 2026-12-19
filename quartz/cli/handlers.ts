@@ -8,11 +8,17 @@ import { watch } from "chokidar"
 // @ts-expect-error no critical types
 import { generate } from "critical"
 import { randomUUID } from "crypto"
-import { analyzeMetafile, context, build as esBuild, type Metafile, type Plugin } from "esbuild"
+import {
+  analyzeMetafile,
+  type BuildContext,
+  context,
+  build as esBuild,
+  type Metafile,
+  type Plugin,
+} from "esbuild"
 import { sassPlugin } from "esbuild-sass-plugin"
 import fs, { promises as fsPromises } from "fs"
 import http from "http"
-import { type Context } from "node:vm"
 import path from "path"
 import prettyBytes from "pretty-bytes"
 import serveHandler from "serve-handler"
@@ -182,9 +188,13 @@ function routeCleanUrl(
   return null
 }
 
-/** An esbuild context that bundles the Quartz build script into the cache file. */
-function createBundleContext(): Promise<Context> {
+/**
+ * An esbuild context that bundles the Quartz build script into the cache file,
+ * recording a metafile when `bundleInfo` asks for the size breakdown.
+ */
+function createBundleContext(bundleInfo = false): Promise<BuildContext> {
   return context({
+    metafile: bundleInfo,
     entryPoints: [fp],
     outfile: cacheFile,
     bundle: true,
@@ -209,7 +219,8 @@ function createBundleContext(): Promise<Context> {
 }
 
 /** Logs the bundled build script's size and a per-input breakdown. */
-async function logBundleInfo(metafile: Metafile): Promise<void> {
+async function logBundleInfo(metafile: Metafile | undefined): Promise<void> {
+  if (!metafile) throw new Error("esbuild produced no metafile")
   const meta = metafile.outputs["quartz/.quartz-cache/transpiled-build.mjs"]
   console.log(
     `Successfully transpiled ${Object.keys(meta.inputs).length} files (${prettyBytes(meta.bytes)})`,
@@ -239,40 +250,34 @@ function watchSourceChanges(rebuild: () => Promise<void>): void {
   })
 }
 
-/**
- * Handles `npx quartz build`
- */
-export async function handleBuild(argv: BuildArguments): Promise<void> {
-  console.log(chalk.bgGreen.black("\n turntrout.com \n"))
-
-  if (argv.serve) {
-    await checkPortAvailability(argv.port)
-  }
-
-  // Generate SCSS files before building
+/** Writes the generated SCSS variables, palette, and critical styles. */
+async function generateStyles(): Promise<void> {
   await generateScss()
   await generatePalette()
   await generateCritical()
   console.log("SCSS files generated successfully!")
+}
 
-  const ctx = await createBundleContext()
-
-  const buildMutex = new Mutex()
+/**
+ * Returns a function that re-bundles the build script and runs it. Calls hold
+ * `buildMutex`; a call superseded by a newer one while waiting returns early.
+ */
+function createRebuilder(
+  argv: BuildArguments,
+  ctx: BuildContext,
+  buildMutex: Mutex,
+  clientRefresh: () => void,
+): () => Promise<void> {
   let lastBuildMs = 0
   let cleanupBuild: (() => Promise<void>) | null = null
 
-  /**
-   * Builds the site
-   */
-  const build = async (clientRefresh: () => void): Promise<void> => {
+  return async () => {
     const buildStart = Date.now()
     lastBuildMs = buildStart
     const release = await buildMutex.acquire()
     let result: Awaited<ReturnType<typeof ctx.rebuild>>
     try {
-      if (lastBuildMs > buildStart) {
-        return
-      }
+      if (lastBuildMs > buildStart) return
 
       if (cleanupBuild) {
         await cleanupBuild()
@@ -290,94 +295,121 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
       await logBundleInfo(result.metafile)
     }
 
-    // Construct the module path dynamically
+    // The query string busts Node's module cache so each build loads the fresh bundle
     const modulePath = `../../${cacheFile}?update=${randomUUID()}`
-
-    // Use the dynamically constructed path in the import statement
     const { default: buildQuartz } = await import(modulePath)
     cleanupBuild = await buildQuartz(argv, buildMutex, clientRefresh)
 
     clientRefresh()
   }
+}
 
-  if (!argv.serve) {
-    // skipcq: JS-0321
-    await build(() => {
-      // Callback placeholder
-    })
-    await ctx.dispose()
-    return
-  }
-
-  const connections = new Set<WebSocket>()
-  // Send a rebuild message to all connected clients. One bad socket must not
-  // prevent the broadcast from reaching the others.
-  const clientRefresh = (): void => {
-    for (const conn of connections) {
-      try {
-        conn.send("rebuild")
-      } catch (err) {
-        console.warn(chalk.yellow(`Failed to notify a WebSocket client of rebuild: ${err}`))
-        connections.delete(conn)
-      }
+/** Sends "rebuild" to every client; a socket that fails to send is dropped. */
+function broadcastRebuild(connections: Set<WebSocket>): void {
+  for (const conn of connections) {
+    try {
+      conn.send("rebuild")
+    } catch (err) {
+      console.warn(chalk.yellow(`Failed to notify a WebSocket client of rebuild: ${err}`))
+      connections.delete(conn)
     }
   }
+}
 
-  if (argv.baseDir !== "" && !argv.baseDir.startsWith("/")) {
-    argv.baseDir = `/${argv.baseDir}`
-  }
-
-  await build(clientRefresh)
-
-  // skipcq: JS-0255
-  const server = http.createServer((req, res) => {
-    if (argv.baseDir && !req.url?.startsWith(argv.baseDir)) {
-      console.log(
-        chalk.red(`[404] ${req.url} (warning: link outside of site, this is likely a Quartz bug)`),
-      )
-      res.writeHead(404)
-      res.end()
-      return
-    }
-
-    // Strip baseDir prefix
-    req.url = req.url?.slice(argv.baseDir.length)
-
-    const serve = (publicDir: string = argv.output) =>
-      serveAndLog(req, res, publicDir, buildMutex, argv.baseDir)
-
-    // Staged assets live under <contentDir>/asset_staging/ until the pre-push
-    // pipeline uploads them to R2; serve them from the content tree so drafts preview in dev.
-    if (req.url?.startsWith("/asset_staging/")) {
-      req.url = resolveStagedAssetUrl(req.url, argv.directory)
-      // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-      void serve(argv.directory)
-      return
-    }
-
-    const filepath: string = req.url?.split("?")[0] ?? "/"
-    const route = routeCleanUrl(filepath, argv.output)
-    if (route && "redirect" in route) {
-      const location = argv.baseDir + route.redirect
-      res.writeHead(302, { Location: location })
-      console.log(chalk.yellow("[302]") + chalk.grey(` ${argv.baseDir}${req.url} -> ${location}`))
-      res.end()
-      return
-    }
-    if (route && "serve" in route) {
-      req.url = route.serve
-    }
-    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    void serve()
-  })
-
-  server.listen(argv.port)
-  const wss = new WebSocketServer({ port: argv.wsPort })
+/** Tracks open WebSocket connections on `port` in `connections`. */
+function startRefreshSocket(port: number, connections: Set<WebSocket>): void {
+  const wss = new WebSocketServer({ port })
   wss.on("connection", (ws: WebSocket) => {
     connections.add(ws)
     ws.on("close", () => connections.delete(ws))
     ws.on("error", () => connections.delete(ws))
   })
+}
+
+/**
+ * Serves the built site under `argv.baseDir`, plus staged assets from the
+ * content tree, resolving clean URLs to their HTML files.
+ */
+function handleDevRequest(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  argv: BuildArguments,
+  buildMutex: Mutex,
+): void {
+  if (argv.baseDir && !req.url?.startsWith(argv.baseDir)) {
+    console.log(
+      chalk.red(`[404] ${req.url} (warning: link outside of site, this is likely a Quartz bug)`),
+    )
+    res.writeHead(404)
+    res.end()
+    return
+  }
+
+  req.url = req.url?.slice(argv.baseDir.length)
+
+  const serve = (publicDir: string = argv.output) =>
+    serveAndLog(req, res, publicDir, buildMutex, argv.baseDir)
+
+  // Staged assets live under <contentDir>/asset_staging/ until the pre-push
+  // pipeline uploads them to R2; serve them from the content tree so drafts preview in dev.
+  if (req.url?.startsWith("/asset_staging/")) {
+    req.url = resolveStagedAssetUrl(req.url, argv.directory)
+    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
+    void serve(argv.directory)
+    return
+  }
+
+  const filepath: string = req.url?.split("?")[0] ?? "/"
+  const route = routeCleanUrl(filepath, argv.output)
+  if (route && "redirect" in route) {
+    const location = argv.baseDir + route.redirect
+    res.writeHead(302, { Location: location })
+    console.log(chalk.yellow("[302]") + chalk.grey(` ${argv.baseDir}${req.url} -> ${location}`))
+    res.end()
+    return
+  }
+  if (route && "serve" in route) {
+    req.url = route.serve
+  }
+  // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
+  void serve()
+}
+
+/**
+ * Handles `npx quartz build`: builds once, or with `--serve` builds, serves the
+ * site, and rebuilds on source changes.
+ */
+export async function handleBuild(argv: BuildArguments): Promise<void> {
+  console.log(chalk.bgGreen.black("\n turntrout.com \n"))
+
+  if (argv.serve) {
+    await checkPortAvailability(argv.port)
+  }
+
+  await generateStyles()
+  const ctx = await createBundleContext(argv.bundleInfo)
+  const buildMutex = new Mutex()
+
+  if (!argv.serve) {
+    // skipcq: JS-0321 — no clients to refresh in a one-off build
+    await createRebuilder(argv, ctx, buildMutex, () => {})()
+    await ctx.dispose()
+    return
+  }
+
+  const connections = new Set<WebSocket>()
+  const build = createRebuilder(argv, ctx, buildMutex, () => broadcastRebuild(connections))
+
+  if (argv.baseDir !== "" && !argv.baseDir.startsWith("/")) {
+    argv.baseDir = `/${argv.baseDir}`
+  }
+
+  await build()
+
+  // skipcq: JS-0255
+  const server = http.createServer((req, res) => handleDevRequest(req, res, argv, buildMutex))
+  server.listen(argv.port)
+  startRefreshSocket(argv.wsPort, connections)
   console.log(
     chalk.cyan(
       `Started a turntrout.com server listening at http://localhost:${argv.port}${argv.baseDir}`,
@@ -385,7 +417,7 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
   )
   console.log("Hint: exit with Ctrl+C")
 
-  watchSourceChanges(() => build(clientRefresh))
+  watchSourceChanges(build)
 }
 
 /** Cheerio load settings for parsing HTML. */
@@ -394,6 +426,7 @@ export const loadSettings = {
   decodeEntities: false,
   _useHtmlParser2: true,
 }
+
 /** Inlines the critical CSS into each HTML file's `<head>`, generating it first if needed. */
 export async function injectCriticalCSSIntoHTMLFiles(
   htmlFiles: string[],

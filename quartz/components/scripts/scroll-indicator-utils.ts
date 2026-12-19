@@ -1,3 +1,7 @@
+/**
+ * Keeps `wrapper`'s can-scroll-left/right classes in step with how far
+ * `scrollable` can still scroll horizontally. Returns the resize observer.
+ */
 function attachScrollListeners(
   wrapper: HTMLElement,
   scrollable: HTMLElement,
@@ -20,6 +24,10 @@ function attachScrollListeners(
   return observer
 }
 
+/**
+ * Keeps `element`'s can-scroll-up/down classes in step with how far it can
+ * still scroll vertically. Returns the resize observer.
+ */
 export function attachVerticalScrollIndicator(
   element: HTMLElement,
   signal?: AbortSignal,
@@ -41,6 +49,11 @@ export function attachVerticalScrollIndicator(
   return observer
 }
 
+/**
+ * Wraps each wide table and display equation under `container` in a
+ * `.scroll-indicator` that shows which way it can scroll. Returns the resize
+ * observers, for the caller to disconnect.
+ */
 export function wrapScrollables(container: HTMLElement, signal?: AbortSignal): ResizeObserver[] {
   const observers: ResizeObserver[] = []
   for (const scrollable of container.querySelectorAll<HTMLElement>(
