@@ -33,8 +33,8 @@ export function isInsidePicture(img: HTMLImageElement): boolean {
   return img.parentElement?.tagName === "PICTURE"
 }
 
-/** Points a `<picture>` image at its precomputed inverted variant. Always returns true. */
-export function invertPictureSrc(img: HTMLImageElement): boolean {
+/** Points a `<picture>` image at its precomputed inverted variant. */
+export function invertPictureSrc(img: HTMLImageElement): void {
   img.dataset["invertOriginalSrc"] ??= img.src
   const inverted = invertedUrl(img.dataset["invertOriginalSrc"])
   if (img.currentSrc && isInvertedUrl(img.currentSrc)) {
@@ -44,7 +44,7 @@ export function invertPictureSrc(img: HTMLImageElement): boolean {
       img.src = inverted
     }
     img.dataset["invertProcessed"] = "1"
-    return true
+    return
   }
   img.addEventListener(
     "load",
@@ -58,7 +58,6 @@ export function invertPictureSrc(img: HTMLImageElement): boolean {
     { once: true },
   )
   img.src = inverted
-  return true
 }
 
 /** The `<source>` beside `img` inside its `<picture>`, if any. */
@@ -66,12 +65,17 @@ function pictureSource(img: HTMLImageElement): HTMLSourceElement | null {
   return img.parentElement?.querySelector("source") ?? null
 }
 
-/** Inverts a decoded, not-yet-inverted `<picture>` image when the theme calls for it. */
+/**
+ * Inverts a decoded, not-yet-inverted `<picture>` image when the theme calls
+ * for it. Returns whether the swap was started.
+ */
 export function invertImage(img: HTMLImageElement): boolean {
   if (!shouldInvert(img)) return false
   if (img.dataset["invertProcessed"]) return false
   if (!img.complete || img.naturalWidth === 0) return false
-  return isInsidePicture(img) && invertPictureSrc(img)
+  if (!isInsidePicture(img)) return false
+  invertPictureSrc(img)
+  return true
 }
 
 /** Restores an image's original source. Returns false if it was never inverted. */

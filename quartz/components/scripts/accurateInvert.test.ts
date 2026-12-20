@@ -139,7 +139,7 @@ describe("isInsidePicture", () => {
 describe("invertPictureSrc", () => {
   it("stashes original, swaps src, marks processed only on successful load", () => {
     const img = makePictureWrappedImg("https://x/foo.avif")
-    expect(invertPictureSrc(img)).toBe(true)
+    invertPictureSrc(img)
     expect(img.dataset["invertOriginalSrc"]).toBe("https://x/foo.avif")
     expect(img.src).toBe("https://x/foo-inverted.avif")
     expect(img.dataset["invertProcessed"]).toBeUndefined()
@@ -170,7 +170,7 @@ describe("invertPictureSrc", () => {
       value: "https://x/foo-inverted.avif",
       configurable: true,
     })
-    expect(invertPictureSrc(img)).toBe(true)
+    invertPictureSrc(img)
     expect(img.dataset["invertProcessed"]).toBe("1")
     expect(img.dataset["invertOriginalSrc"]).toBe("https://x/foo.avif")
     expect(img.src).toBe("https://x/foo-inverted.avif")
@@ -208,7 +208,7 @@ describe("invertPictureSrc", () => {
       },
     })
 
-    expect(invertPictureSrc(img)).toBe(true)
+    invertPictureSrc(img)
 
     expect(assignmentCount).toBe(0)
     expect(img.dataset["invertProcessed"]).toBe("1")
