@@ -322,14 +322,14 @@ def _has_cues(vtt: str) -> bool:
     return "-->" in vtt
 
 
-def transcribe_video_asset(mp4_path: Path, references_dir: Path) -> bool:
+def transcribe_video_asset(mp4_path: Path, references_dir: Path) -> None:
     """
     Transcribe one ``.mp4`` asset and wire up its captions.
 
-    Returns True when a new VTT was produced; False when transcription was
-    skipped (existing sibling VTT or no real audio). A pre-existing VTT still
-    gets a ``<track>`` injected into blocks missing one, so video blocks
-    written after the original transcription pick up captions on the next run.
+    Skips transcription when a sibling VTT exists or the video has no real
+    audio. A pre-existing VTT still gets a ``<track>`` injected into blocks
+    missing one, so video blocks written after the original transcription
+    pick up captions on the next run.
     """
     vtt_path = mp4_path.with_suffix(".vtt")
     if vtt_path.exists():
@@ -340,10 +340,10 @@ def transcribe_video_asset(mp4_path: Path, references_dir: Path) -> bool:
             )
         print(f"Skipping {mp4_path.name}: sibling .vtt already exists")
         inject_caption_track(mp4_path, references_dir)
-        return False
+        return
     if not has_real_audio(mp4_path):
         print(f"Skipping {mp4_path.name}: no real (non-silent) audio")
-        return False
+        return
 
     print(f"Transcribing {mp4_path.name} via Scriberr...")
     transcript = transcribe(mp4_path)
@@ -356,7 +356,6 @@ def transcribe_video_asset(mp4_path: Path, references_dir: Path) -> bool:
     vtt_path.write_text(vtt, encoding="utf-8")
     inject_caption_track(mp4_path, references_dir)
     print(f"Wrote captions: {vtt_path.name}")
-    return True
 
 
 def _videos_to_transcribe(args: argparse.Namespace) -> list[Path]:

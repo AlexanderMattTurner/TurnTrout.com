@@ -83,10 +83,10 @@ export function loadArchiveManifest(filePath: string = manifestPath): ArchiveMan
  * links, and non-external links are left untouched. `data-original-href` always
  * records the original URL so the live destination stays recoverable.
  */
-export function rewriteArchivedLink(node: Element, manifest: ArchiveManifest): boolean {
+export function rewriteArchivedLink(node: Element, manifest: ArchiveManifest): void {
   const href = node.properties?.href
   if (typeof href !== "string" || !href.startsWith("http") || !isExternalLink(href)) {
-    return false
+    return
   }
 
   let canonical: string
@@ -95,14 +95,14 @@ export function rewriteArchivedLink(node: Element, manifest: ArchiveManifest): b
   } catch {
     // A malformed href can't be in the manifest; leave the link untouched
     // rather than crashing the build.
-    return false
+    return
   }
 
   const entry = manifest.get(canonical)
   if (!entry || !entry.dead || !entry.archive_url) {
     // A dead entry with an empty archive_url has no snapshot to point at;
     // rewriting would set href="". Leave the (broken) live link in place.
-    return false
+    return
   }
 
   node.properties.href = entry.archive_url
@@ -112,7 +112,6 @@ export function rewriteArchivedLink(node: Element, manifest: ArchiveManifest): b
     classes.push(ARCHIVED_LINK_CLASS)
   }
   node.properties.className = classes
-  return true
 }
 
 export interface ArchiveLinksOptions {

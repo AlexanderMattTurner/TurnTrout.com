@@ -305,17 +305,15 @@ export function identifyLinkNode(node: Element): Element | null {
 /**
  * Moves a left quote that ends the text before a link to the start of the
  * link's text: `"<a>Link</a>` becomes `<a>"Link</a>`.
- *
- * @returns Whether a quote was moved
  */
 export function moveQuotesBeforeLink(
   prevNode: ElementContent | undefined,
   linkNode: Element,
-): boolean {
-  if (prevNode?.type !== "text") return false
+): void {
+  if (prevNode?.type !== "text") return
 
   const lastChar = prevNode.value.slice(-1)
-  if (!LEFT_QUOTES.includes(lastChar)) return false
+  if (!LEFT_QUOTES.includes(lastChar)) return
 
   prevNode.value = prevNode.value.slice(0, -1)
   const firstChild = linkNode.children[0]
@@ -324,7 +322,6 @@ export function moveQuotesBeforeLink(
   } else {
     linkNode.children.unshift({ type: "text", value: lastChar })
   }
-  return true
 }
 
 type LiteralContent = Extract<ElementContent, { value: string }>

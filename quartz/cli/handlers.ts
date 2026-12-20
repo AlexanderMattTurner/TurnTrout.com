@@ -582,7 +582,7 @@ const HEAD_ORDER: readonly ((el: CheerioElement) => boolean)[] = [
  * preconnects, the blocking theme scripts, favicons, critical CSS, the other
  * links, and everything else. Throws if any element was gained or lost.
  */
-export function reorderHead(querier: CheerioAPI): CheerioAPI {
+export function reorderHead(querier: CheerioAPI): void {
   const head = querier("head")
   const headChildren = head.children()
   const originalChildren = new Set(headChildren)
@@ -594,7 +594,6 @@ export function reorderHead(querier: CheerioAPI): CheerioAPI {
   for (const group of groups) head.append(group)
 
   assertSameChildren(originalChildren, new Set(head.children()))
-  return querier
 }
 
 /** Throws if reordering gained or lost any `<head>` element. */

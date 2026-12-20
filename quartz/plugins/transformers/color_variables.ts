@@ -92,11 +92,10 @@ export const transformStyle = (
 export const transformElement = (
   element: Element,
   colorMapping: Readonly<Record<string, string>>,
-): Element => {
+): void => {
   if (typeof element?.properties?.style === "string") {
     element.properties.style = transformStyle(element.properties.style, colorMapping)
   }
-  return element
 }
 
 function transformAst(): (ast: Root) => void {

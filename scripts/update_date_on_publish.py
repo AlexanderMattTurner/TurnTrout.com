@@ -159,13 +159,8 @@ COPYRIGHT_PATTERN = re.compile(
 )
 
 
-def update_readme_copyright_year(current_datetime: date) -> bool:
-    """
-    Update the copyright year in README.md if necessary.
-
-    Returns:
-        bool: True if README was modified, False otherwise
-    """
+def update_readme_copyright_year(current_datetime: date) -> None:
+    """Update the copyright year in README.md if necessary."""
     if not _README_PATH.exists():
         raise FileNotFoundError(f"README.md not found at {_README_PATH}")
 
@@ -179,7 +174,7 @@ def update_readme_copyright_year(current_datetime: date) -> bool:
 
     readme_end_year = match.group("end_year")
     if readme_end_year == current_year:
-        return False
+        return
 
     print(
         f"Updating copyright year in {_README_PATH} "
@@ -190,7 +185,6 @@ def update_readme_copyright_year(current_datetime: date) -> bool:
         rf"© {readme_start_year}-{current_year}", readme_content
     )
     _README_PATH.write_text(new_readme_content, encoding="utf-8")
-    return True
 
 
 def _update_file_dates(md_file_path: Path, commit_range: str | None) -> None:

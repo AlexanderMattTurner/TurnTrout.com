@@ -272,7 +272,10 @@ export default [
     rules: {
       ...jestPlugin.configs["flat/recommended"].rules,
       // Custom assertion helpers that wrap `expect` internally.
-      "jest/expect-expect": ["warn", { assertFunctionNames: ["expect", "expectRevealed"] }],
+      "jest/expect-expect": [
+        "warn",
+        { assertFunctionNames: ["expect", "expectRevealed", "expectUntouched"] },
+      ],
     },
   },
 
