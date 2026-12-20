@@ -150,8 +150,7 @@ describe("rewriteArchivedLink", () => {
 
   it("rewrites a dead external link and records the original href", () => {
     const node = anchor("https://dead.example.com/gone/#frag", ["external"])
-    const changed = rewriteArchivedLink(node, makeManifest())
-    expect(changed).toBe(true)
+    rewriteArchivedLink(node, makeManifest())
     expect(node.properties.href).toBe(entry().archive_url)
     expect(node.properties["data-original-href"]).toBe("https://dead.example.com/gone/#frag")
     expect(node.properties.className).toContain(ARCHIVED_LINK_CLASS)
@@ -175,7 +174,7 @@ describe("rewriteArchivedLink", () => {
       "https://live.example.com/ok": entry({ dead: false }),
     })
     const node = anchor("https://live.example.com/ok", ["external"])
-    expect(rewriteArchivedLink(node, manifest)).toBe(false)
+    rewriteArchivedLink(node, manifest)
     expect(node.properties.href).toBe("https://live.example.com/ok")
   })
 
@@ -187,7 +186,7 @@ describe("rewriteArchivedLink", () => {
     ["mailto link", "mailto:test@example.com"],
   ])("leaves %s untouched", (_desc, href) => {
     const node = anchor(href)
-    expect(rewriteArchivedLink(node, makeManifest())).toBe(false)
+    rewriteArchivedLink(node, makeManifest())
     expect(node.properties.href).toBe(href)
   })
 
@@ -196,19 +195,20 @@ describe("rewriteArchivedLink", () => {
       "https://dead.example.com/gone": entry({ archive_url: "" }),
     })
     const node = anchor("https://dead.example.com/gone", ["external"])
-    expect(rewriteArchivedLink(node, manifest)).toBe(false)
+    rewriteArchivedLink(node, manifest)
     expect(node.properties.href).toBe("https://dead.example.com/gone")
     expect(node.properties["data-original-href"]).toBeUndefined()
   })
 
   it("ignores anchors without a string href", () => {
     const node = anchor()
-    expect(rewriteArchivedLink(node, makeManifest())).toBe(false)
+    rewriteArchivedLink(node, makeManifest())
+    expect(node.properties).toEqual({})
   })
 
   it("leaves a malformed http href untouched instead of throwing", () => {
     const node = anchor("http://")
-    expect(rewriteArchivedLink(node, makeManifest())).toBe(false)
+    rewriteArchivedLink(node, makeManifest())
     expect(node.properties.href).toBe("http://")
   })
 })

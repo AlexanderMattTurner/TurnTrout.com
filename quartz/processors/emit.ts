@@ -15,7 +15,7 @@ function logEmittedFiles(emitterName: string, emitted: readonly string[], verbos
   }
 }
 
-export async function emitContent(ctx: BuildCtx, content: ProcessedContent[]) {
+export async function emitContent(ctx: BuildCtx, content: ProcessedContent[]): Promise<void> {
   const { argv, cfg } = ctx
   const perf = new PerfTimer()
   const log = createWinstonLogger("emit")
@@ -44,5 +44,4 @@ export async function emitContent(ctx: BuildCtx, content: ProcessedContent[]) {
   }
 
   log.info(`Emitted ${emittedPaths.length} files to \`${argv.output}\` in ${perf.timeSince()}`)
-  return emittedPaths.length
 }
