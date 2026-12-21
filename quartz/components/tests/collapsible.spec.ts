@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test"
 
 import { expect, routeCdnAssetStubs, test } from "./fixtures"
-import { gotoPage, reloadPage, requireBoundingBox } from "./visual_utils"
+import { gotoPage, reloadPage, requireBoundingBox, triggerAndWaitForSPANav } from "./visual_utils"
 
 // Helper to get collapsible admonitions
 const getCollapsibles = (page: Page) => page.locator(".admonition.is-collapsible")
@@ -41,7 +41,10 @@ async function spaNavigateToAbout(page: Page): Promise<void> {
 }
 
 async function goBackToTestPage(page: Page): Promise<void> {
-  await page.goBack()
+  // goBack() resolves as soon as the same-document history entry commits; the
+  // popstate handler then fetches and morphs /test-page asynchronously, so gate
+  // on the SPA's "nav" event (or the full-load fallback) before asserting.
+  await triggerAndWaitForSPANav(page, () => page.goBack())
   await page.waitForURL("**/test-page")
   await expect(page.locator('body[data-slug="test-page"]')).toBeAttached()
 }
@@ -324,16 +327,22 @@ test.describe("Collapsible admonition state persistence", () => {
         return subtitle.getBoundingClientRect().top - title.getBoundingClientRect().bottom
       })
 
-    const collapsible = page
-      .locator(".admonition.is-collapsible")
-      .filter({ hasText: "collapsible admonition with a subtitle" })
-    await expect(collapsible).not.toHaveClass(/is-collapsed/)
     const plain = page
       .locator(".admonition:not(.is-collapsible)")
       .filter({ hasText: "A multi-line admonition." })
     await expect(plain).toBeAttached()
+    const expected = await gapToSubtitle(plain)
 
-    expect(await gapToSubtitle(collapsible)).toBeCloseTo(await gapToSubtitle(plain), 0)
+    // A subtitle that opens a transclusion leads the content just the same.
+    for (const text of [
+      "collapsible admonition with a subtitle",
+      "open collapsible transclusion led by a subtitle",
+    ]) {
+      const admonition = page.locator(".admonition.is-collapsible").filter({ hasText: text })
+      await expect(admonition).not.toHaveClass(/is-collapsed/)
+      await expect(admonition.locator(".subtitle")).toBeVisible()
+      expect(await gapToSubtitle(admonition), text).toBeCloseTo(expected, 0)
+    }
   })
 
   for (const [kind, selector, referenceText] of [

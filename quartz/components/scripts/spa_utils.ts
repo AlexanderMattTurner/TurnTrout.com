@@ -6,6 +6,7 @@ import {
   scrollPositionTimestampKeyPrefix,
   SEARCH_MATCH_CLASS,
 } from "../constants"
+import { addMissingStylesheets } from "./component_script_utils"
 import { matchHTML } from "./search"
 
 /**
@@ -198,7 +199,8 @@ export function extractMetaRefreshUrl(html: string): string | null {
 /**
  * Replaces head meta tags in the current document to match the tags from a
  * freshly-fetched document, preserving any element with a `data-spa-preserve`
- * attribute. The document title is updated alongside.
+ * attribute, and adds any stylesheets the new page needs. The document title
+ * is updated alongside.
  *
  * We drive head updates manually (rather than using micromorph) because we
  * need the `data-spa-preserve` escape hatch and because Safari/Firefox otherwise
@@ -301,4 +303,6 @@ export function updateHeadElements(html: Document): void {
       currentMeta.remove()
     }
   }
+
+  addMissingStylesheets(newHead)
 }

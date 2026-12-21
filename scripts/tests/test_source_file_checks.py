@@ -1,3 +1,4 @@
+import io
 import shutil
 import sys
 import tempfile
@@ -10,6 +11,7 @@ from unittest.mock import patch
 import git  # type: ignore[import]
 import pytest
 import requests  # type: ignore[import]
+from PIL import Image
 
 from .. import utils as script_utils
 from .utils import create_markdown_file
@@ -26,6 +28,35 @@ if TYPE_CHECKING:
     from .. import source_file_checks
 else:
     import source_file_checks
+
+
+def _jpeg_bytes(width: int, height: int) -> bytes:
+    buffer = io.BytesIO()
+    Image.new("RGB", (width, height)).save(buffer, format="JPEG")
+    return buffer.getvalue()
+
+
+def _card_get_response(content: bytes) -> mock.Mock:
+    return mock.Mock(content=content, raise_for_status=mock.Mock())
+
+
+@pytest.fixture(autouse=True)
+def stub_card_image_http(monkeypatch):
+    """Serve a valid 1200x630 card for every card-image request so no test
+    reaches the network; tests patch `head`/`get` to exercise failures."""
+    head_response = mock.Mock(
+        ok=True, status_code=200, headers={"Content-Length": str(100 * 1024)}
+    )
+    monkeypatch.setattr(
+        source_file_checks._http_session,
+        "head",
+        mock.Mock(return_value=head_response),
+    )
+    monkeypatch.setattr(
+        source_file_checks._http_session,
+        "get",
+        mock.Mock(return_value=_card_get_response(_jpeg_bytes(1200, 630))),
+    )
 
 
 @pytest.fixture
@@ -2526,6 +2557,128 @@ def test_check_footnote_references(text: str, expected_errors: list[str]):
     assert sorted(errors) == sorted(expected_errors)
 
 
+def _under_indented_err(line: int, name: str, spaces: int, found: str) -> str:
+    return (
+        f"Line {line}: footnote '{name}' continuation is indented {spaces} "
+        "space(s), so it falls out of the footnote. Indent it 4 spaces. "
+        f"Found: {found}..."
+    )
+
+
+def _lead_in_err(line: int, name: str, found: str) -> str:
+    return (
+        f"Line {line}: unindented block follows a lead-in colon in footnote "
+        f"'{name}', so it falls out of the footnote. Indent it 4 spaces. "
+        f"Found: {found}..."
+    )
+
+
+def _resumed_err(block_line: int, name: str, resume_line: int) -> str:
+    return (
+        f"Line {block_line}: unindented block falls out of footnote "
+        f"'{name}', which resumes at line {resume_line}. "
+        "Indent the block 4 spaces."
+    )
+
+
+@pytest.mark.parametrize(
+    "text, expected_errors",
+    [
+        # Valid: list and trailing paragraph indented into the footnote
+        ("[^1]: Intro:\n\n    - a\n    - b\n\n    After.", []),
+        # Valid: tab-indented continuation
+        ("[^1]: Intro:\n\n\t- a", []),
+        # Valid: lazy paragraph continuation needs no indentation, including
+        # a line starting with a number that cannot open a list
+        ("[^1]: First line\nsecond line\n  third line", []),
+        ("[^1]: The study ran until\n2019. Results were mixed:\n\n    - a", []),
+        # Valid: a heading or another definition ends a footnote on purpose
+        ("[^1]: Ends with a colon:\n\n# Heading\n\nBody.", []),
+        ("[^1]: Ends with a colon:\n# Heading\n\nBody.", []),
+        ("[^1]: A:\n\n[^2]: B", []),
+        # Valid: no footnotes at all
+        ("Just text.\n\n    indented", []),
+        # Valid: a comment-only line counts as blank
+        (
+            "[^1]: Quote:\n\n<!-- vale off -->\n    > quoted\n"
+            "<!-- vale on -->\n\n    After.",
+            [],
+        ),
+        # Valid: a multi-line comment counts as blank lines
+        ("[^1]: See below:\n\n<!--\nTODO\n-->\n\n    More.", []),
+        # Valid: fenced code is skipped, and only a matching fence closes it
+        ("```markdown\n[^1]: Intro:\n\n- a\n```", []),
+        ("~~~\n[^1]: Intro:\n\n- a\n~~~", []),
+        ("````markdown\n```\n[^1]: Intro:\n\n- a\n```\n````", []),
+        ("```\n~~~\n[^1]: Intro:\n\n- a\n```", []),
+        # Valid: a body list (with nested items) after a mid-document
+        # footnote, then body text and unrelated indented content
+        (
+            "[^1]: Note.\n\n1. item\n    1. nested\n\n2. item\n\n"
+            "Body paragraph.\n\n    indented later",
+            [],
+        ),
+        # Valid: an indented paragraph after a body list continues its last
+        # item
+        ("[^1]: Note.\n\n- item\n\n    Second paragraph.", []),
+        # Valid: only the block right after the unindented one is examined
+        ("[^1]: Text.\n\n> quote\n\n  odd indent\n\n    Later.", []),
+        # Valid: a block that followed an earlier footnote is forgotten once
+        # another definition starts
+        ("[^1]: A.\n\n> x\n\n[^2]: B.\n\n# H\n\n    indented", []),
+        # Error: unindented list after a lead-in colon
+        (
+            "Text.[^1]\n\n[^1]: Other factors:\n\n- a\n- b",
+            [_lead_in_err(5, "1", "- a")],
+        ),
+        # Error: lead-in colon wrapped in emphasis, then a plain paragraph
+        (
+            "[^note]: _As follows:_\n\nPlain paragraph.",
+            [_lead_in_err(3, "note", "Plain paragraph.")],
+        ),
+        ("[^1]: **Note:**\n\n- a", [_lead_in_err(3, "1", "- a")]),
+        # Error: an empty definition line is itself a lead-in
+        ("[^1]:\n\n- a", [_lead_in_err(3, "1", "- a")]),
+        # Error: a list interrupts the footnote even without a blank line
+        ("[^1]: Options:\n- a", [_lead_in_err(2, "1", "- a")]),
+        # Error: block indented fewer than four spaces (reported once)
+        (
+            "[^1]: See:\n\n  > quote\n  > more",
+            [_under_indented_err(3, "1", 2, "  > quote")],
+        ),
+        # Error: three spaces is still one short
+        ("[^1]: See:\n\n   > q", [_under_indented_err(3, "1", 3, "   > q")]),
+        # Error: under-indented display math directly after the text
+        (
+            "[^1]: By substitution,\n  $$\n  x\n  $$",
+            [_under_indented_err(2, "1", 2, "  $$")],
+        ),
+        # Error: under-indented fenced code block
+        (
+            "[^1]: Code:\n\n  ```\n  x\n  ```",
+            [_under_indented_err(3, "1", 2, "  ```")],
+        ),
+        # Error: a line right after a closed fence starts a new block
+        (
+            "[^1]: Run this:\n\n    ```sh\n    make\n    ```\n"
+            "Then rebuild.\n\n    More footnote.",
+            [_resumed_err(6, "1", 8)],
+        ),
+        # Error: unindented quote, then the footnote's indentation resumes
+        (
+            "[^1]: Text.\n\n> quote\n> more\n\n    Resumed paragraph.",
+            [_resumed_err(3, "1", 6)],
+        ),
+    ],
+)
+def test_check_footnote_continuation_indents(
+    text: str, expected_errors: list[str]
+):
+    """Test checking that footnote content stays inside its footnote."""
+    errors = source_file_checks.check_footnote_continuation_indents(text)
+    assert errors == expected_errors
+
+
 @pytest.mark.parametrize(
     "text,expected_errors",
     [
@@ -3128,3 +3281,106 @@ Body.
         "scalar-alias": "Scalar Alias",
         "sole-alias": "Scalar Alias",
     }
+
+
+VALID_CARD_URL = (
+    "https://assets.turntrout.com/static/images/card_images/card.jpg"
+)
+
+
+@pytest.mark.parametrize(
+    "get_response,expected_errors",
+    [
+        (_card_get_response(_jpeg_bytes(1200, 630)), []),
+        (
+            _card_get_response(_jpeg_bytes(1024, 529)),
+            [
+                "card_image is 1024x529, but og:image declares 1200x630: "
+                + VALID_CARD_URL
+            ],
+        ),
+    ],
+)
+def test_check_card_image_url_dimensions(
+    get_response: mock.Mock, expected_errors: list[str]
+):
+    with patch.object(
+        source_file_checks._http_session, "get", return_value=get_response
+    ):
+        assert (
+            source_file_checks.check_card_image_url(VALID_CARD_URL)
+            == expected_errors
+        )
+
+
+@pytest.mark.parametrize(
+    "get_kwargs,expected_detail",
+    [
+        (
+            {"side_effect": requests.RequestException("Connection error")},
+            "Connection error",
+        ),
+        (
+            {"return_value": _card_get_response(b"not an image")},
+            "cannot identify",
+        ),
+    ],
+)
+def test_check_card_image_url_unreadable(
+    get_kwargs: dict, expected_detail: str
+):
+    with patch.object(source_file_checks._http_session, "get", **get_kwargs):
+        errors = source_file_checks.check_card_image_url(VALID_CARD_URL)
+    assert len(errors) == 1
+    assert errors[0].startswith(
+        f"Failed to read card image dimensions for '{VALID_CARD_URL}'"
+    )
+    assert expected_detail in errors[0]
+
+
+def test_check_card_image_url_skips_dimensions_after_other_errors():
+    with patch.object(source_file_checks._http_session, "get") as mock_get:
+        errors = source_file_checks.check_card_image_url(
+            "https://example.com/card.jpg"
+        )
+    assert errors == [
+        "card_image must be from assets.turntrout.com, but found: "
+        "https://example.com/card.jpg"
+    ]
+    mock_get.assert_not_called()
+
+
+def test_check_default_card_image_checks_configured_url():
+    default_url = script_utils.load_shared_constants()["defaultCardUrl"]
+    with patch.object(
+        source_file_checks, "check_card_image_url", return_value=["boom"]
+    ) as mock_check:
+        assert source_file_checks.check_default_card_image() == ["boom"]
+    mock_check.assert_called_once_with(default_url)
+
+
+def test_main_fails_on_oversized_default_card(
+    git_repo_setup, quartz_project_structure, monkeypatch, capsys
+):
+    tmp_path = git_repo_setup["root"]
+    (quartz_project_structure["content"] / "test.md").write_text("""---
+title: Test Post
+description: Test Description
+permalink: /test
+tags: [test]
+---
+""")
+    monkeypatch.setattr(
+        script_utils, "get_git_root", lambda *args, **kwargs: tmp_path
+    )
+    oversized = mock.Mock(
+        ok=True, status_code=200, headers={"Content-Length": str(400 * 1024)}
+    )
+    with (
+        patch.object(
+            source_file_checks._http_session, "head", return_value=oversized
+        ),
+        pytest.raises(SystemExit, match="1"),
+    ):
+        source_file_checks.main()
+    assert "defaultCardUrl" in capsys.readouterr().out

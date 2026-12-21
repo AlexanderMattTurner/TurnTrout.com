@@ -3,17 +3,19 @@
 etc."""
 
 import argparse
+import io
 import json
 import re
 import shutil
 import string
 import subprocess
 import sys
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Literal, TypedDict
 
 import requests
+from PIL import Image
 
 # Add the project root to sys.path
 # pylint: disable=wrong-import-position
@@ -25,6 +27,13 @@ MetadataIssues = dict[str, list[str]]
 PathMap = dict[str, Path]  # Maps URLs to their source files
 
 _http_session = script_utils.http_session()
+_CARD_REQUEST_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/58.0.3029.110 Safari/537.36"
+    )
+}
 
 
 class SiteIndex(TypedDict):
@@ -140,15 +149,11 @@ def _check_card_image_accessibility(card_url: str) -> list[str]:
     """
     errors: list[str] = []
     try:
-        headers = {
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) "
-                "Chrome/58.0.3029.110 Safari/537.36"
-            )
-        }
         response = _http_session.head(
-            card_url, timeout=30, allow_redirects=True, headers=headers
+            card_url,
+            timeout=30,
+            allow_redirects=True,
+            headers=_CARD_REQUEST_HEADERS,
         )
 
         if not response.ok:
@@ -171,25 +176,78 @@ def _check_card_image_accessibility(card_url: str) -> list[str]:
     return errors
 
 
-def check_card_image(metadata: dict) -> list[str]:
+def _check_card_image_dimensions(card_url: str) -> list[str]:
+    """Check the image matches the og:image:width/height every page declares."""
+    constants = script_utils.load_shared_constants()
+    expected = (
+        int(constants["cardImageWidth"]),
+        int(constants["cardImageHeight"]),
+    )
+    error_prefix = f"Failed to read card image dimensions for '{card_url}'"
+    try:
+        response = _http_session.get(
+            card_url, timeout=30, headers=_CARD_REQUEST_HEADERS
+        )
+        response.raise_for_status()
+    except requests.RequestException as e:
+        return [f"{error_prefix}: {e}"]
+    try:
+        with Image.open(io.BytesIO(response.content)) as image:
+            actual = image.size
+    except OSError as e:  # PIL raises UnidentifiedImageError, an OSError
+        return [f"{error_prefix}: {e}"]
+
+    if actual != expected:
+        return [
+            f"card_image is {actual[0]}x{actual[1]}, but og:image declares "
+            f"{expected[0]}x{expected[1]}: {card_url}"
+        ]
+    return []
+
+
+def check_card_image_url(card_url: str) -> list[str]:
     """
-    Check card_image format, size, and existence.
+    Check a social card image URL.
 
     Records errors if:
     - Not from turntrout assets
     - Doesn't have PNG or JPEG extension
-    - Over 300KB
+    - Over the size limit (link previews drop larger images)
     - URL is not accessible
+    - Dimensions differ from the declared og:image:width/height
     """
+    errors = [
+        *_check_card_image_domain(card_url),
+        *_check_card_image_format(card_url),
+        *_check_card_image_accessibility(card_url),
+    ]
+    if errors:
+        return errors
+    return _check_card_image_dimensions(card_url)
+
+
+def check_card_image(metadata: dict) -> list[str]:
+    """Check the page's card_image, if it sets one."""
     card_url = metadata.get("card_image")
     if not card_url:
         return []
+    return check_card_image_url(card_url)
 
-    errors: list[str] = []
-    errors.extend(_check_card_image_domain(card_url))
-    errors.extend(_check_card_image_format(card_url))
-    errors.extend(_check_card_image_accessibility(card_url))
-    return errors
+
+def check_default_card_image() -> list[str]:
+    """Check the fallback card shown for every page without a card_image."""
+    default_url = script_utils.load_shared_constants()["defaultCardUrl"]
+    return check_card_image_url(default_url)
+
+
+def _report_default_card_image_errors() -> bool:
+    """Print default-card errors; return whether there were any."""
+    errors = check_default_card_image()
+    if errors:
+        print("\nDefault card image (config/constants.json defaultCardUrl):")
+        for error in errors:
+            print(f"  - {error}")
+    return bool(errors)
 
 
 def validate_video_tags(text: str) -> list[str]:
@@ -1010,6 +1068,171 @@ def check_footnote_references(text: str) -> list[str]:
     return errors
 
 
+# A footnote definition's body is every later block indented at least this far;
+# the first block indented less ends the footnote and renders as body content.
+_FOOTNOTE_CONTINUATION_INDENT = 4
+_HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+# Constructs that start a new block even without a preceding blank line, so
+# they cannot lazily continue a footnote's paragraph. Of the ordered lists,
+# only one numbered 1 can interrupt a paragraph.
+_PARAGRAPH_INTERRUPT_RE = re.compile(
+    r"""^(?:
+        [-*+]\s        # bullet list item
+        | 1[.)]\s      # ordered list item
+        | >            # blockquote
+        | \|           # table row
+        | \#{1,6}\s    # heading
+        | \$\$         # display math
+        | `{3,}|~{3,}  # fenced code
+    )""",
+    re.VERBOSE,
+)
+# A line that introduces what follows it ("Other factors we considered:").
+_LEAD_IN_RE = re.compile(r":[_*]*\s*$")
+
+_FootnoteLineKind = Literal[
+    "inside", "under_indented", "after_lead_in", "follows", "ends"
+]
+
+
+def _indent_width(line: str) -> int:
+    """Width of ``line``'s leading whitespace, counting a tab as four
+    columns."""
+    expanded = line.expandtabs(_FOOTNOTE_CONTINUATION_INDENT)
+    return len(expanded) - len(expanded.lstrip(" "))
+
+
+def _closes_fence(line: str, fence: str) -> bool:
+    """True if ``line`` is a closing fence for a block opened by ``fence``: the
+    same character, at least as many of them, and nothing else."""
+    marker = line.strip()
+    return len(marker) >= len(fence) and set(marker) == {fence[0]}
+
+
+def _iter_nonblank_lines(text: str) -> Iterator[tuple[int, str, bool]]:
+    """
+    Yield ``(line number, line, after_break)`` for each non-blank line.
+
+    ``after_break`` is True when the line follows a blank line or a closed code
+    fence, so it cannot continue the previous paragraph. HTML comments are
+    removed first (the site build strips them before parsing), so a line
+    holding only a comment counts as blank. The opening line of a fenced code
+    block is yielded; its body and closing fence are skipped.
+    """
+    without_comments = _HTML_COMMENT_RE.sub(
+        lambda match: "\n" * match.group(0).count("\n"), text
+    )
+    open_fence = ""
+    after_break = False
+    for line_num, line in enumerate(without_comments.split("\n"), start=1):
+        if open_fence:
+            if _closes_fence(line, open_fence):
+                open_fence = ""
+                after_break = True
+            continue
+        if not line.strip():
+            after_break = True
+            continue
+        fence = _FENCE_RE.match(line)
+        open_fence = fence.group(1) if fence else ""
+        yield line_num, line, after_break
+        after_break = False
+
+
+def _footnote_line_kind(
+    line: str, after_break: bool, last_footnote_line: str
+) -> _FootnoteLineKind:
+    """
+    Classify a line that comes after an open footnote definition.
+
+    ``inside`` lines belong to the footnote; every other kind ends it.
+    ``under_indented`` and ``after_lead_in`` are mistakes. ``follows`` is an
+    unindented non-list block, which is a mistake only if the footnote's
+    indentation resumes after it. ``ends`` is a heading or a list, which needs
+    no further tracking: an indented paragraph after a list is a valid
+    continuation of its last item.
+    """
+    indent = _indent_width(line)
+    starts_block = after_break or bool(
+        _PARAGRAPH_INTERRUPT_RE.match(line.lstrip())
+    )
+    if indent >= _FOOTNOTE_CONTINUATION_INDENT or not starts_block:
+        return "inside"
+    if indent > 0:
+        return "under_indented"
+    if _HEADING_RE.match(line):
+        return "ends"
+    if _LEAD_IN_RE.search(last_footnote_line):
+        return "after_lead_in"
+    return "ends" if _LIST_MARKER_RE.match(line) else "follows"
+
+
+def check_footnote_continuation_indents(text: str) -> list[str]:
+    """
+    Check that content meant for a footnote is indented enough to stay in it.
+
+    Under-indented content silently ends the footnote and renders as ordinary
+    body text at that point in the article. Three shapes are flagged:
+
+    - a new block indented fewer than four spaces after the definition;
+    - an unindented block right after footnote text ending in a lead-in colon;
+    - an unindented non-list block after the footnote, with the next block
+      back at footnote indentation. (A list is exempt because an indented
+      paragraph after it is a valid continuation of its last item.)
+    """
+    errors: list[str] = []
+    open_name: str | None = None
+    last_footnote_line = ""
+    # (footnote name, line number) of the unindented non-list block that
+    # directly follows a footnote, until the block after it is seen
+    following_block: tuple[str, int] | None = None
+
+    for line_num, line, after_break in _iter_nonblank_lines(text):
+        definition = _FOOTNOTE_DEFINITION_RE.match(line)
+        if definition:
+            open_name, last_footnote_line = definition.group(1), line
+            following_block = None
+            continue
+
+        if open_name is None:
+            if not (following_block and after_break):
+                continue
+            if _indent_width(line) >= _FOOTNOTE_CONTINUATION_INDENT:
+                name, block_line = following_block
+                errors.append(
+                    f"Line {block_line}: unindented block falls out of "
+                    f"footnote '{name}', which resumes at line {line_num}. "
+                    f"Indent the block {_FOOTNOTE_CONTINUATION_INDENT} spaces."
+                )
+            following_block = None
+            continue
+
+        kind = _footnote_line_kind(line, after_break, last_footnote_line)
+        if kind == "inside":
+            last_footnote_line = line
+            continue
+        if kind == "under_indented":
+            errors.append(
+                f"Line {line_num}: footnote '{open_name}' continuation is "
+                f"indented {_indent_width(line)} space(s), so it falls out "
+                f"of the footnote. Indent it {_FOOTNOTE_CONTINUATION_INDENT} "
+                f"spaces. Found: {line[:60]}..."
+            )
+        elif kind == "after_lead_in":
+            errors.append(
+                f"Line {line_num}: unindented block follows a lead-in colon "
+                f"in footnote '{open_name}', so it falls out of the "
+                f"footnote. Indent it {_FOOTNOTE_CONTINUATION_INDENT} spaces. "
+                f"Found: {line[:60]}..."
+            )
+        elif kind == "follows":
+            following_block = (open_name, line_num)
+        open_name = None
+
+    return errors
+
+
 _NON_VOID_ELEMENTS = frozenset(
     {
         "iframe",
@@ -1080,7 +1303,7 @@ _TRAILING_WORD_RE = re.compile(r"([A-Za-z.]+)$")
 # text wraps to the next line leaves only the marker (``1.``) on this line, and
 # that bare enumerator is not sentence-initial prose.
 _LIST_MARKER_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])(?:\s+|$)")
-_FOOTNOTE_DEFINITION_RE = re.compile(r"^\[\^[^\]]+\]:\s*")
+_FOOTNOTE_DEFINITION_RE = re.compile(r"^\[\^([^\]]+)\]:\s*")
 # Leading markers that introduce authorial prose; each is stripped so the
 # numeral check runs on the text the reader actually sees. A definition or
 # subtitle line opens with ``:``.
@@ -1381,6 +1604,9 @@ def check_file_data(
         ),
         "heading_case": check_heading_case(text),
         "footnote_references": check_footnote_references(text),
+        "footnote_continuation_indents": check_footnote_continuation_indents(
+            text
+        ),
         "self_closing_non_void": check_self_closing_non_void_elements(text),
         "sentence_initial_numerals": check_sentence_initial_numerals(text),
         "dates_missing_ordinal_suffix": check_dates_missing_ordinal_suffix(
@@ -1660,6 +1886,9 @@ def main(check_publication_dates: bool = False) -> None:
             if any(lst for lst in issues.values()):
                 has_errors = True
                 print_issues(rel_path, issues)
+
+    if _report_default_card_image_errors():
+        has_errors = True
 
     # Check font files
     fonts_scss_path = git_root / "quartz" / "styles" / "fonts.scss"

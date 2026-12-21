@@ -8202,6 +8202,24 @@ def test_check_orphaned_subfigures(html: str, expected: list[str]):
 
 
 @pytest.mark.parametrize(
+    "html,expected_count",
+    [
+        ("<p>Text</p>", 0),
+        ('<p><img src="a.png"></p>', 0),
+        ("<p><br></p>", 0),
+        ("<p></p>", 1),
+        ("<p>  \n </p>", 1),
+        ('<p>Before</p><p></p><div class="transclude"></div><p></p>', 2),
+    ],
+)
+def test_check_empty_paragraphs(html: str, expected_count: int):
+    soup = BeautifulSoup(html, "html.parser")
+    result = built_site_checks.check_empty_paragraphs(soup)
+    assert len(result) == expected_count
+    assert all(issue.startswith("Empty <p> after:") for issue in result)
+
+
+@pytest.mark.parametrize(
     "html_content,expected_keys",
     [
         # Redirect pages should be skipped

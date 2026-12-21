@@ -351,11 +351,11 @@ if [ ! -d "$PROJECT_DIR/.timestamps/.git" ]; then
   # Bake the session token into the clone only in a web sandbox; locally,
   # clone clean and let the user's credential helper provide auth.
   if [ "$is_web_sandbox" = true ] && [ -n "${GH_TOKEN:-}" ]; then
-    git clone --quiet "https://x-access-token:${GH_TOKEN}@github.com/alexander-turner/.timestamps.git" \
+    git clone --quiet "https://x-access-token:${GH_TOKEN}@github.com/AlexanderMattTurner/.timestamps.git" \
       "$PROJECT_DIR/.timestamps" ||
       warn "Failed to clone .timestamps repo"
   else
-    git clone --quiet https://github.com/alexander-turner/.timestamps "$PROJECT_DIR/.timestamps" ||
+    git clone --quiet https://github.com/AlexanderMattTurner/.timestamps "$PROJECT_DIR/.timestamps" ||
       warn "Failed to clone .timestamps repo"
   fi
 fi
@@ -374,6 +374,17 @@ if [ -d "$PROJECT_DIR/.timestamps/.git" ]; then
   pre_fetch_err=$(git -C "$PROJECT_DIR/.timestamps" \
     fetch --quiet origin master 2>&1) ||
     warn "Failed to pre-fetch .timestamps origin/master: $pre_fetch_err"
+fi
+
+# The post-commit worker only logs push failures to an ephemeral worker.log, so
+# a session that cannot push proofs would silently lose every one it makes.
+# Probe push access now so the gap is visible at session start.
+if [ -d "$PROJECT_DIR/.timestamps/.git" ]; then
+  # A rejected (non-fast-forward) dry run means the clone is merely behind; the
+  # worker's pull --rebase resolves that, so only other failures signal lost access.
+  push_probe_err=$(git -C "$PROJECT_DIR/.timestamps" push --dry-run 2>&1) ||
+    [[ "$push_probe_err" == *"[rejected]"* ]] ||
+    warn "Cannot push to .timestamps; this session's commit timestamps will be lost: $push_probe_err"
 fi
 
 # Configure `.timestamps`'s local git identity from the authenticated

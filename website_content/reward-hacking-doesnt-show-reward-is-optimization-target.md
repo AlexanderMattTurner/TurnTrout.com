@@ -9,7 +9,7 @@ tags:
 description: '"Reward hacking" is usually specification gaming, not reward signal optimization. My 2022 post stands.'
 authors:
   - Alex Turner
-card_image: https://assets.turntrout.com/static/images/card_images/zdXAKSp.jpg
+card_image: https://assets.turntrout.com/static/images/card_images/zdXAKSp-1200x630.jpg
 card_image_alt: A split-screen comparison illustration with a comic book aesthetic. On the left, labeled "SPECIFICATION GAMER", a sneaky blue robot sits at a classroom desk, looking at a "SIMPLE TRICKS" sheet while filling out a test. On the right, labeled "REWARD OPTIMIZER", an excited orange robot plays an arcade game. Above the machine rests a screen that displays "SCORE - 999,999".
 aliases:
   - specification-gaming-is-not-reward-optimization
@@ -17,7 +17,7 @@ aliases:
   - reward-retrospective
 original_url: https://www.lesswrong.com/posts/wwRgR3K8FKShjwwL5/2025-era-reward-hacking-does-not-show-that-reward-is-the
 date_published: 2025-12-18
-date_updated: 2026-09-18
+date_updated: 2026-11-21
 ---
 
  
@@ -89,7 +89,7 @@ By focusing on the mechanistic function of the reward signal, I discussed to wha
 
 You might expect me to say "people should have read more closely." Perhaps some readers needed to read more closely or in better faith. Overall, however, I don't subscribe to that view: [as an author, I have a responsibility to communicate clearly.](/author-responsibility)
 
-Besides, even _I_ almost agreed that Reward≠OT had been at least a _little_ bit wrong about "reward hacking"! I went as far as to [draft a post](https://github.com/alexander-turner/TurnTrout.com/blob/7d6bd8d4c9f986d5758fb742868d7442b85718af/website_content/llms-cheat-a-lot.md) where I said "I guess part of Reward≠OT's empirical predictions were wrong." Thankfully, my nagging unease finally led me to remember "Reward≠OT was _not_ about specification gaming".
+Besides, even _I_ almost agreed that Reward≠OT had been at least a _little_ bit wrong about "reward hacking"! I went as far as to [draft a post](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/7d6bd8d4c9f986d5758fb742868d7442b85718af/website_content/llms-cheat-a-lot.md) where I said "I guess part of Reward≠OT's empirical predictions were wrong." Thankfully, my nagging unease finally led me to remember "Reward≠OT was _not_ about specification gaming".
 
 <img src="https://assets.turntrout.com/static/images/posts/llms-cheat-a-lot-12172025.avif" class="float-right" alt="A Scooby Doo meme. Panel 1: Fred looks at a man in a ghost costume, overlaid by text &ldquo;philosophical alignment mistake.&rdquo; Panel 2: Fred unmasks the &ldquo;ghost&rdquo;, with the man's face overlaid by &ldquo;using the word 'reward.'&rdquo;"/>
 

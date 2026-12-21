@@ -4,7 +4,8 @@ import { tabletBreakpoint } from "../../styles/variables"
 import { simpleConstants } from "../constants"
 import { expect, test } from "./fixtures"
 
-const { searchPlaceholderDesktop, searchPlaceholderMobile } = simpleConstants
+const { debounceSearchDelay, mouseFocusDelay, searchPlaceholderDesktop, searchPlaceholderMobile } =
+  simpleConstants
 import {
   getAllWithWait,
   gotoPage,
@@ -15,6 +16,7 @@ import {
   setTheme,
   takeRegressionScreenshot,
   triggerAndWaitForSPANav,
+  WAIT_POLL_INTERVAL_MS,
 } from "./visual_utils"
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -406,6 +408,74 @@ test("Preview element persists after closing and reopening search", async ({ pag
   await expect(preview).toBeVisible()
 })
 
+test("Search renders results when the input event has no animation frame", async ({ page }) => {
+  await page.waitForFunction(() => window.__searchIndexReady === true, null, {
+    polling: WAIT_POLL_INTERVAL_MS,
+  })
+  const bar = page.locator("#search-bar")
+  await bar.evaluate((element) => {
+    const input = element as HTMLInputElement
+    const requestFrame = window.requestAnimationFrame
+    window.requestAnimationFrame = () => 0
+    try {
+      input.value = "Steering"
+      input.dispatchEvent(new InputEvent("input", { bubbles: true }))
+    } finally {
+      window.requestAnimationFrame = requestFrame
+    }
+  })
+
+  const preview = await waitForArticlePreview(page)
+  await expect(preview).toBeVisible()
+})
+
+test("Closing search discards the queued query", async ({ page }) => {
+  await page.waitForFunction(() => window.__searchIndexReady === true, null, {
+    polling: WAIT_POLL_INTERVAL_MS,
+  })
+  await page.clock.install()
+  const time = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(time + 1_000)
+
+  await page.locator("#search-bar").evaluate((element) => {
+    const input = element as HTMLInputElement
+    input.value = "Steering"
+    input.dispatchEvent(new InputEvent("input", { bubbles: true }))
+  })
+
+  await page.keyboard.press("Escape")
+  await page.locator("#search-icon").dispatchEvent("click")
+  await expect(page.locator("#search-container")).toHaveClass(/active/)
+  await page.clock.runFor(debounceSearchDelay * 2)
+
+  await expect(page.locator("#results-container .result-card")).toHaveCount(0)
+  await expect(page.locator("#search-layout")).not.toHaveClass(/display-results/)
+})
+
+test("A new keyboard selection keeps its full hover guard", async ({ page }) => {
+  await page.clock.install()
+  await search(page, "Steering")
+  const first = page.locator(".result-card").first()
+  await expect(page.locator(".result-card").nth(2)).toBeVisible()
+
+  const time = await page.evaluate(() => Date.now())
+  await page.clock.pauseAt(time + 1_000)
+
+  await page.keyboard.press("ArrowDown")
+  await page.clock.runFor(mouseFocusDelay * 0.75)
+  await page.keyboard.press("ArrowDown")
+  const selected = page.locator(".result-card").nth(2)
+  await expect(selected).toHaveClass(/focus/)
+
+  await page.clock.runFor(mouseFocusDelay * 0.5)
+  await first.dispatchEvent("mouseenter")
+  await expect(selected).toHaveClass(/focus/)
+
+  await page.clock.runFor(mouseFocusDelay)
+  await first.dispatchEvent("mouseenter")
+  await expect(first).toHaveClass(/focus/)
+})
+
 test.describe("Search accuracy", () => {
   const searchTerms = [
     { term: "Josh Turner" },
@@ -572,13 +642,18 @@ test("Search URL updates as we select different results", async ({ page }) => {
   await page.goBack({ waitUntil: "commit" })
   await page.waitForLoadState("domcontentloaded")
   await openSearch(page)
+  await moveMouseToSafePosition(page)
   await search(page, "Shrek")
 
-  // Navigate to the second result
+  const cards = page.locator(".result-card")
+  await expect(cards.first()).toHaveClass(/focus/)
   await page.keyboard.press("ArrowDown")
-  await waitForArticlePreview(page)
-  await triggerAndWaitForSPANav(page, () => clickPreviewToNavigate(page))
+  const secondResult = cards.nth(1)
+  await expect(secondResult).toHaveClass(/focus/)
+  const secondResultUrl = await secondResult.evaluate((card) => (card as HTMLAnchorElement).href)
+  await triggerAndWaitForSPANav(page, () => secondResult.click())
 
+  await expect(page).toHaveURL(secondResultUrl)
   await expect(page).not.toHaveURL(initialUrl)
   await expect(page).not.toHaveURL(firstResultUrl)
 })

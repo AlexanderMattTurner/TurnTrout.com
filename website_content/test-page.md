@@ -132,7 +132,7 @@ Code block in a `<dl>`
 : To verify that a commit `ABC012` was indeed committed by a given date, run:
 
   ```shell
-  git clone https://github.com/alexander-turner/.timestamps
+  git clone https://github.com/AlexanderMattTurner/.timestamps
   cd .timestamps
   ots --no-bitcoin verify "files/ABC012.txt.ots"
   ```
@@ -225,6 +225,9 @@ Lede transclusion, which stops at the first subheading and so leaves out the nes
 
 > ![[/test-page#section-with-a-subsection#]]
 
+> [!quote]+ An open collapsible transclusion led by a subtitle
+> ![[/test-page#section-led-by-a-subtitle]]
+
 ## Section to transclude
 
 Hi! Am I being transcluded? Here is a within-page link to the [admonitions section](#admonitions); because this section is transcluded from the same page above, both copies stay within-page links.
@@ -236,6 +239,12 @@ This lede is the only part of the section which the lede transclusion picks up.
 ### Nested subsection
 
 A plain section transclusion would include this text; the lede transclusion does not.
+
+## Section led by a subtitle
+
+Subtitle: A transcluded subtitle hugs the admonition title.
+
+The subtitle above opens the transclusion, so it sits as close to the title as an ordinary admonition's subtitle.
 
 # Admonitions
 
