@@ -24,11 +24,23 @@ date_published: 2026-10-21
 
 I've spoken publicly since [leaving Google DeepMind](/why-i-left-google-deepmind). Every entry links to the original and credits the outlet that holds the rights.
 
+December 21st, 2026 · CBC News
+: Television interview with Angie Seth. [Watch "CBC's Angie Seth talks to former Research Scientist at Google DeepMind Alex Turner"](https://www.cbc.ca/player/play/video/9.7470731) (7:33). © CBC/Radio-Canada.
+
+December 11th, 2026 · Zeteo with Mehdi Hasan
+: Video interview. [Watch "Google Whistleblower: '1 in 3' Chance AI Wipes Out 95% of Humanity"](https://zeteo.com/p/google-whistleblower-1-in-3-chance); the full interview is for paid subscribers. © Zeteo.
+
 November 8th, 2026 · _60 Minutes_ Australia
 : Television segment by Adam Hegarty on whether AI can still be slowed down. [Watch "Is it too late to stop AI from taking over the world?" on YouTube](https://www.youtube.com/watch?v=XMxcSf9XkbQ). © Nine Network.
 
 November 2026 · ProSieben, _Galileo_
 : German-language television segment, "Google whistleblower speaks out: why he quit his million-dollar job out of fear of AI." [Watch on YouTube](https://www.youtube.com/watch?v=0DhkXesMksQ). © ProSieben.
+
+October 2026 · NDTV World Summit
+: Talk, "Sounding the Alarm: Will AI Wipe Out Humanity?" [Watch the full session on YouTube](https://www.youtube.com/watch?v=5fNXQxiXx_U) (31:55) or [just my talk](https://www.youtube.com/watch?v=UM70QDXG7bg) (17:58). I also gave interviews to [NDTV](https://www.youtube.com/watch?v=hnEDDGSPHtI) (11:59) and to NDTV Profit, on [AI agents that lie, collude, and hack](https://www.youtube.com/watch?v=bnKK2MJLL0U) (18:05) and on [why big tech won't slow down](https://www.youtube.com/watch?v=Y1pgusUlX-k). © NDTV.
+
+October 12th, 2026 · Zeteo
+: Video interview. [Watch "AI Models Are Already Lying, Says Former Google DeepMind Researcher" on YouTube](https://www.youtube.com/watch?v=_T0nH_gIWtw) (33:11). © Zeteo.
 
 October 5th, 2026 · New York City Council, Committee of the Whole
 : The Council subpoenaed me to testify at its hearing "Oversight - Examining the Risks Posed by Artificial Intelligence." I testified remotely on the whistleblower panel alongside Daniel Kokotajlo and Jacob Coxon. The panel runs from 0:14:03 to 0:57:33 of the Council's recording, and my opening statement runs from 0:28:36 to 0:36:38. The recording is a public record of the New York City Council.
