@@ -27,6 +27,9 @@ I've spoken publicly since [leaving Google DeepMind](/why-i-left-google-deepmind
 December 21st, 2026 · CBC News
 : Television interview with Angie Seth. [Watch "CBC's Angie Seth talks to former Research Scientist at Google DeepMind Alex Turner"](https://www.cbc.ca/player/play/video/9.7470731) (7:33). © CBC/Radio-Canada.
 
+December 21st, 2026 · CNN, _CNN News Central_
+: Live television interview on rogue AI agents and the calls for guardrails. [Watch "Rogue AI Agents Spark Calls for Guardrails"](https://video.snapstream.net/Play/99tC2MSD3pQbJfBt8hosMJ?accessToken=d3lhjzibatahl) (4:50). © CNN.
+
 December 11th, 2026 · Zeteo with Mehdi Hasan
 : Video interview. [Watch "Google Whistleblower: '1 in 3' Chance AI Wipes Out 95% of Humanity"](https://zeteo.com/p/google-whistleblower-1-in-3-chance); the full interview is for paid subscribers. © Zeteo.
 
