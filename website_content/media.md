@@ -27,11 +27,11 @@ I've spoken publicly since [leaving Google DeepMind](/why-i-left-google-deepmind
 | Date | Outlet | Appearance | Link |
 | ---: | :--- | :--- | :--- |
 | December 21st, 2026 | CBC News | Television interview with Angie Seth | [Watch on CBC](https://www.cbc.ca/player/play/video/9.7470731) (7:33) |
-| December 21st, 2026 | CNN, _News Central_ | Live television interview on rogue AI agents | [Watch the recording](https://video.snapstream.net/Play/99tC2MSD3pQbJfBt8hosMJ?accessToken=d3lhjzibatahl) (4:50) |
+| December 21st, 2026 | CNN, _News Central_ | Live television interview on rogue AI agents | [Watch below](#cnn-interview) (4:50) |
 | December 11th, 2026 | Zeteo | Video interview with Mehdi Hasan | [Watch on Zeteo](https://zeteo.com/p/google-whistleblower-1-in-3-chance) (full interview for paid subscribers) |
 | November 8th, 2026 | Nine Network, _60 Minutes_ Australia | Television segment by Adam Hegarty on whether AI can still be slowed down | [Watch on YouTube](https://www.youtube.com/watch?v=XMxcSf9XkbQ) |
 | November 8th, 2026 | ProSieben, _Galileo_ | German-language television segment | [Watch on YouTube](https://www.youtube.com/watch?v=0DhkXesMksQ) |
-| October 23rd, 2026 | NDTV World Summit | Talk and Q&A, "Sounding the Alarm: Will AI Wipe Out Humanity?" | [Watch the full session](https://www.youtube.com/watch?v=5fNXQxiXx_U) (31:55) or [just the talk](https://www.youtube.com/watch?v=UM70QDXG7bg) (17:58) |
+| October 23rd, 2026 | NDTV World Summit | Talk and Q&A, "Sounding the Alarm: Will AI Wipe Out Humanity?" | [Watch the full session](https://www.youtube.com/watch?v=5fNXQxiXx_U) (31:55), [just the talk](https://www.youtube.com/watch?v=UM70QDXG7bg) (17:58), or [read my annotated transcript](/ndtv-world-summit-talk) |
 | October 5th, 2026 | New York City Council | Testimony under subpoena to the Committee of the Whole | [Watch the hearing](https://councilnyc.viebit.com/vod/?s=true&v=NYCC-PV-CH-CHA_261005-110828.mp4) (10:08:13) or [read the details](#council-testimony) |
 | October 5th, 2026 | _New York_ magazine | Cover-story group Q&A with former frontier-lab staff, run with _Asterisk_ magazine | [Read on PressReader](https://www.pressreader.com/usa/new-york-magazine/20261005/281535117930963) |
 | September–October 2026 | CodeMiko | Live-stream interview | [Watch on YouTube](https://www.youtube.com/watch?v=qYSjy6AMEWI) (59:04) |
@@ -47,6 +47,12 @@ I've spoken publicly since [leaving Google DeepMind](/why-i-left-google-deepmind
 | August 5th, 2026 | _Doom Debates_ | Podcast with Liron Shapira, recorded July 21st | [Watch on YouTube](https://www.youtube.com/watch?v=pGlJQHVeKIA) (1:07:14), [listen on Substack](https://lironshapira.substack.com/p/top-researcher-quits-google-deepmind), or [read the transcript](https://www.lesswrong.com/posts/vHGSPhGryqNmXrJpg/alex-turner-on-leaving-google-deepmind-and-disagreements) |
 | July 17th, 2026 | _Free Press Journal_ | Article on my resignation | [Read on _Free Press Journal_](https://www.freepressjournal.in/tech/i-couldnt-stay-in-good-conscience-researcher-alex-turner-explains-why-he-quit-google-deepmind) |
 | July 15th, 2026 | _Business Insider_ | Interview with Hugh Langley on my resignation | [Read via Langley's announcement](https://x.com/HughLangley/status/2077449221850939635) |
+
+# CNN interview
+
+I spoke with _CNN News Central_ on December 21st, 2026 about OpenAI shutting down a team of rogue AI agents, and about support for guardrails in Congress.
+
+<video aria-label="Alex Turner discusses rogue AI agents and AI guardrails in a live interview on CNN News Central." controls="" width="100%" preload="metadata"><source src="https://assets.turntrout.com/static/media/2026-12-21-cnn-rogue-ai-agents.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/media/2026-12-21-cnn-rogue-ai-agents.webm" type="video/webm"/><track kind="captions" src="https://assets.turntrout.com/static/media/2026-12-21-cnn-rogue-ai-agents.vtt" srclang="en" label="English"></video>
 
 # Council testimony
 
