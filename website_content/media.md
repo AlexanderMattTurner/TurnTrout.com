@@ -32,7 +32,7 @@ I've spoken publicly since [leaving Google DeepMind](/why-i-left-google-deepmind
 | November 8th, 2026 | Nine Network, _60 Minutes_ Australia | Television segment by Adam Hegarty on whether AI can still be slowed down<br/>[Watch on YouTube](https://www.youtube.com/watch?v=XMxcSf9XkbQ) |
 | November 8th, 2026 | ProSieben, _Galileo_ | German-language television segment<br/>[Watch on YouTube](https://www.youtube.com/watch?v=0DhkXesMksQ) |
 | October 23rd, 2026 | NDTV World Summit | Talk and Q&A, "Sounding the Alarm: Will AI Wipe Out Humanity?"<br/>[Watch the full session](https://www.youtube.com/watch?v=5fNXQxiXx_U) (31:55), [just the talk](https://www.youtube.com/watch?v=UM70QDXG7bg) (17:58), or [read my annotated transcript](/ndtv-world-summit-talk) |
-| October 5th, 2026 | New York City Council | Testimony under subpoena to the Committee of the Whole<br/>[Watch the hearing](https://councilnyc.viebit.com/vod/?s=true&v=NYCC-PV-CH-CHA_261005-110828.mp4) (10:08:13) or [read the details](#council-testimony) |
+| October 5th, 2026 | New York City Council | Testimony under subpoena to the Committee of the Whole<br/>[Watch my opening statement](#council-testimony) (8:03) or [the full hearing](https://councilnyc.viebit.com/vod/?s=true&v=NYCC-PV-CH-CHA_261005-110828.mp4) (10:08:13) |
 | October 5th, 2026 | _New York_ magazine | Cover-story group Q&A with former frontier-lab staff, run with _Asterisk_ magazine<br/>[Read on PressReader](https://www.pressreader.com/usa/new-york-magazine/20261005/281535117930963) |
 | September–October 2026 | CodeMiko | Live-stream interview<br/>[Watch on YouTube](https://www.youtube.com/watch?v=qYSjy6AMEWI) (59:04) |
 | Late September 2026 | Palisade Research, _From Inside AI_ | Video interview in a [series with current and former lab employees](https://frominside.ai)<br/>[Watch on YouTube](https://www.youtube.com/watch?v=pokJbP5_55U) (18:09) |
@@ -58,9 +58,14 @@ I spoke with _CNN News Central_ on December 21st, 2026 about OpenAI shutting dow
 
 The Council subpoenaed me to testify at its October 5th hearing, "Oversight - Examining the Risks Posed by Artificial Intelligence." I testified remotely on the whistleblower panel alongside Daniel Kokotajlo and Jacob Coxon. The panel runs from 0:14:03 to 0:57:33 of the Council's recording, and my opening statement runs from 0:28:36 to 0:36:38.
 
-- [Official video](https://councilnyc.viebit.com/vod/?s=true&v=NYCC-PV-CH-CHA_261005-110828.mp4)
+<video aria-label="Alex Turner's opening statement to the New York City Council's Committee of the Whole on October 5th, 2026, introduced by the Speaker." controls="" width="100%" preload="metadata"><source src="https://assets.turntrout.com/static/media/2026-10-05-nyc-council-alex-turner-testimony.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/media/2026-10-05-nyc-council-alex-turner-testimony.webm" type="video/webm"/><track kind="captions" src="https://assets.turntrout.com/static/media/2026-10-05-nyc-council-alex-turner-testimony.vtt" srclang="en" label="English"></video>
+
+- My opening statement: [transcript](https://assets.turntrout.com/static/media/2026-10-05-nyc-council-alex-turner-testimony-transcript.txt) and [audio](https://assets.turntrout.com/static/media/2026-10-05-nyc-council-alex-turner-testimony.m4a)
+- Full hearing: [official video](https://councilnyc.viebit.com/vod/?s=true&v=NYCC-PV-CH-CHA_261005-110828.mp4), [archived video](https://assets.turntrout.com/static/media/2026-10-05-nyc-council-ai-risks-hearing.mp4) (7.7 GB), [audio](https://assets.turntrout.com/static/media/2026-10-05-nyc-council-ai-risks-hearing.m4a) (579 MB), [captions](https://assets.turntrout.com/static/media/2026-10-05-nyc-council-ai-risks-hearing.vtt), and [transcript](https://assets.turntrout.com/static/media/2026-10-05-nyc-council-ai-risks-hearing-transcript.txt)
 - [Legistar meeting record](https://nyc.legistar.com/MeetingDetail.aspx?LEGID=22752&GID=61&G=2FD004F1-D85B-4588-A648-0A736C77D6E3)
 - [Council press release](https://council.nyc.gov/press/2026/10/05/3278/)
 - [My written testimony](https://www.lesswrong.com/posts/dqSwccGTWyBgxrR58/turntrout-s-shortform-feed)
-- [Machine transcript by BetaNYC](https://github.com/BetaNYC/hearings-transcripts/tree/main/hearings/2026-10-05-committee-of-the-whole-ai)
+- [BetaNYC's machine transcript](https://github.com/BetaNYC/hearings-transcripts/tree/main/hearings/2026-10-05-committee-of-the-whole-ai)
 - [Fox News clip of my testimony](https://www.foxnews.com/video/6406291702112)
+
+The captions and transcripts hosted here are machine-generated, so expect some errors.
