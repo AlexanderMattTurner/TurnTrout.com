@@ -1,8 +1,8 @@
 import type { Page, Request } from "playwright"
 
 import { expect, type Locator, type TestInfo } from "@playwright/test"
-import { appendFileSync, mkdirSync } from "fs"
-import { join } from "path"
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "fs"
+import { basename, extname, join } from "path"
 import sanitize from "sanitize-filename"
 
 import { minDesktopWidth } from "../../styles/variables"
@@ -152,9 +152,22 @@ const IMAGE_PAINT_TIMEOUT_MS = 15000
 const VIDEO_PAINT_TIMEOUT_MS = 15000
 
 // Videos that declare a poster are captured as that poster (see
-// showVideoPosters); only the rest go through the decoded-frame helpers.
+// showVideoPosters), and WebKit captures the rest as stills (see
+// showVideoStills); only what remains goes through the decoded-frame helpers.
 const DECODED_VIDEO_SELECTOR = "video:not([poster])"
 const POSTER_STASH_ATTR = "data-visual-poster-stash"
+
+// First frames of the poster-less videos that WebKit captures, named after the
+// video file. See "Video stills" in .claude/dev-notes.md.
+const VIDEO_STILLS_DIR = join(
+  findGitRoot(),
+  "quartz",
+  "components",
+  "tests",
+  "fixtures",
+  "video-stills",
+)
+const VIDEO_STILL_ATTR = "data-visual-video-still"
 
 // WebKit's `document.fonts.ready` can hang indefinitely when a `@font-face`
 // request never settles, burning the whole test timeout. Bound the wait: the
@@ -407,7 +420,9 @@ export async function takeRegressionScreenshot(
     await forceHighQualityImageInterpolation(page)
     if (!skipMediaPause) {
       await showVideoPosters(elementToScreenshot ?? page)
-      await pinDecodableVideoSource(page, elementToScreenshot)
+      if (page.context().browser()?.browserType().name() === "webkit") {
+        await showVideoStills(elementToScreenshot ?? page)
+      }
       await pauseMediaElements(page, elementToScreenshot)
       await waitForVideosPainted(elementToScreenshot ?? page, playwrightScreenshotOptions.clip)
     }
@@ -660,30 +675,9 @@ export async function preventMediaPlayback(page: Page): Promise<void> {
   })
 }
 
-/**
- * Pauses audio at its end and every poster-less video on its first frame.
- *
- * A video that has played is reloaded rather than only rewound: WebKit can
- * leave the last played frame on the compositor after a paused seek, whereas a
- * freshly loaded, never-played resource has no frame but the first to show.
- */
 // skipcq: JS-0098
 export async function pauseMediaElements(page: Page, scope?: Locator): Promise<void> {
   const mediaScope = scope ?? page
-
-  // Remove the autoplay attribute so the Safari autoplay script
-  // (safari-autoplay.js) won't restart videos on user-interaction events,
-  // and so the reload below leaves them paused.
-  // Use elementHandle to avoid Locator auto-waiting: in search previews,
-  // video elements may become detached during re-renders, causing
-  // locator.evaluate() to hang indefinitely (no timeout).
-  for (const video of await mediaScope.locator("video[autoplay]").all()) {
-    const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
-    if (handle) {
-      await handle.evaluate((el) => el.removeAttribute("autoplay"))
-      await handle.dispose()
-    }
-  }
 
   const pauseMedia = async (
     selector: typeof DECODED_VIDEO_SELECTOR | "audio",
@@ -714,13 +708,12 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
         }
 
         const targetTime = target === "start" ? 0 : media.duration
-        const mustReload = target === "start" && media.played.length > 0
 
         // Per HTML spec: when readyState is HAVE_NOTHING (0), setting currentTime updates
         // an internal "default playback start position" but doesn't perform an actual seek.
         // We need readyState >= HAVE_METADATA (1) for currentTime assignment to take effect.
         // See: https://html.spec.whatwg.org/multipage/media.html#dom-media-currenttime
-        if (!mustReload && Number.isFinite(targetTime) && media.readyState >= 1) {
+        if (Number.isFinite(targetTime) && media.readyState >= 1) {
           return seekAndWait(targetTime)
         }
 
@@ -740,8 +733,10 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
               },
               { once: true },
             )
-            if (mustReload || media.readyState < 1) {
+            // Should only happen in Safari test
+            if (media.readyState < 1) {
               media.load()
+              console.warn("Media readyState < 1, loading")
             }
           }),
           new Promise<void>((resolve) => setTimeout(resolve, 1000)),
@@ -752,6 +747,19 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
   }
 
   await Promise.all([pauseMedia(DECODED_VIDEO_SELECTOR, "start"), pauseMedia("audio", "end")])
+
+  // Remove the autoplay attribute so the Safari autoplay script
+  // (safari-autoplay.js) won't restart videos on user-interaction events.
+  // Use elementHandle to avoid Locator auto-waiting: in search previews,
+  // video elements may become detached during re-renders, causing
+  // locator.evaluate() to hang indefinitely (no timeout).
+  for (const video of await mediaScope.locator("video[autoplay]").all()) {
+    const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
+    if (handle) {
+      await handle.evaluate((el) => el.removeAttribute("autoplay"))
+      await handle.dispose()
+    }
+  }
 }
 
 /**
@@ -788,8 +796,13 @@ export async function showVideoPosters(scope: Page | Locator): Promise<void> {
   }
 }
 
-/** Reattaches the media resources that `showVideoPosters` detached. */
+/** Undoes `showVideoPosters` and `showVideoStills`. */
 export async function restoreVideoSources(page: Page): Promise<void> {
+  await page.evaluate((stillAttr) => {
+    for (const still of document.querySelectorAll<VideoStill>(`video[${stillAttr}]`)) {
+      if (still.originalVideo) still.replaceWith(still.originalVideo)
+    }
+  }, VIDEO_STILL_ATTR)
   await page.evaluate((stashAttr) => {
     const stashes = document.querySelectorAll<HTMLTemplateElement>(`video > template[${stashAttr}]`)
     for (const stash of stashes) {
@@ -803,38 +816,65 @@ export async function restoreVideoSources(page: Page): Promise<void> {
   }, POSTER_STASH_ATTR)
 }
 
-/**
- * Repoints WebKit at the MP4 source when a video landed on the WebM one.
- *
- * WebKit's `<source>` matching accepts `type="video/webm"`, but the engine
- * produces no frame from the VP9 stream inside: the element fetches the whole
- * file and sits at readyState 0/1 forever, so the capture that follows has no
- * frame to paint. Only the HEVC MP4 decodes there, and assigning `src`
- * directly bypasses the type matching that chose WebM in the first place.
- *
- * A video that already has a decodable frame is left untouched, so this never
- * disturbs a playhead that a test positioned deliberately.
- */
-async function pinDecodableVideoSource(page: Page, scope?: Locator): Promise<void> {
-  if (page.context().browser()?.browserType().name() !== "webkit") return
+/** Returns the committed first frame of the video at `videoUrl` as a data URL. */
+export function videoStillDataUrl(videoUrl: string): string {
+  const { pathname } = new URL(videoUrl)
+  const stillPath = join(VIDEO_STILLS_DIR, `${basename(pathname, extname(pathname))}.avif`)
+  if (!existsSync(stillPath)) {
+    throw new Error(
+      `No first-frame still for ${videoUrl}. Add ${stillPath} (see "Video stills" in .claude/dev-notes.md).`,
+    )
+  }
+  return `data:image/avif;base64,${readFileSync(stillPath).toString("base64")}`
+}
 
-  const mediaScope = scope ?? page
-  for (const video of await mediaScope.locator(DECODED_VIDEO_SELECTOR).all()) {
+/**
+ * Captures every poster-less video as a still image of its first frame. Used
+ * for WebKit only.
+ *
+ * WebKit's media state doesn't describe its pixels on macOS runners: a video
+ * can report that it is paused at time 0 with data loaded and the seek done
+ * while the screen shows a later frame or nothing. Each video is therefore
+ * swapped for a copy that has the still as its poster and no media resource.
+ * It must be a copy because WebKit doesn't show a poster on an element that
+ * has played. `restoreVideoSources` swaps the originals back.
+ */
+export async function showVideoStills(scope: Page | Locator): Promise<void> {
+  for (const video of await scope.locator(DECODED_VIDEO_SELECTOR).all()) {
+    // A search preview can detach its videos when it re-renders.
     const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
     if (!handle) continue
-    await handle.evaluate((el) => {
+    const videoUrl = await handle.evaluate((el) => {
       const videoEl = el as HTMLVideoElement
-      if (videoEl.readyState >= 2 || !videoEl.currentSrc.endsWith(".webm")) return
-
-      const mp4Source = Array.from(videoEl.querySelectorAll("source")).find(
-        (source) => !source.src.endsWith(".webm"),
-      )
-      if (!mp4Source) return
-      videoEl.src = mp4Source.src
-      videoEl.load()
+      return videoEl.src || (videoEl.querySelector("source")?.src ?? "")
+    })
+    await handle.evaluate(swapVideoForStill, {
+      stillUrl: videoStillDataUrl(videoUrl),
+      stillAttr: VIDEO_STILL_ATTR,
     })
     await handle.dispose()
   }
+}
+
+type VideoStill = HTMLVideoElement & { originalVideo?: HTMLVideoElement }
+
+// Runs in the browser, so it must not reference module scope.
+async function swapVideoForStill(
+  el: Node,
+  { stillUrl, stillAttr }: { stillUrl: string; stillAttr: string },
+): Promise<void> {
+  const image = new Image()
+  image.src = stillUrl
+  await image.decode()
+
+  const original = el as HTMLVideoElement
+  const still = original.cloneNode(false) as VideoStill
+  still.removeAttribute("src")
+  still.removeAttribute("autoplay")
+  still.setAttribute(stillAttr, "")
+  still.poster = stillUrl
+  still.originalVideo = original
+  original.replaceWith(still)
 }
 
 /**

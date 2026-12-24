@@ -16,6 +16,7 @@ import {
   restoreVideoSources,
   setTheme,
   showVideoPosters,
+  showVideoStills,
   takeRegressionScreenshot,
   waitForImagesInElement,
   waitForTransitionEnd,
@@ -766,36 +767,6 @@ test.describe("pauseMediaElements", () => {
     expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(maxLength)
   })
 
-  for (const { hasPlayed, expectedLoads } of [
-    { hasPlayed: true, expectedLoads: 1 },
-    { hasPlayed: false, expectedLoads: 0 },
-  ]) {
-    test(`loads a ready video ${expectedLoads} times when hasPlayed is ${hasPlayed}`, async ({
-      page,
-    }) => {
-      await page.setContent(`<video id="ready-video" autoplay muted></video>`)
-      const video = page.locator("#ready-video")
-      // Stub the media state so the outcome doesn't depend on which codecs an
-      // engine decodes or on how promptly it presents frames.
-      await video.evaluate((el: HTMLVideoElement, played: boolean) => {
-        Object.defineProperty(el, "played", { value: { length: played ? 1 : 0 } })
-        Object.defineProperty(el, "readyState", { value: 4 })
-        el.dataset.loads = "0"
-        el.load = () => {
-          el.dataset.loads = String(Number(el.dataset.loads) + 1)
-          el.dataset.autoplayAtLoad = String(el.autoplay)
-          el.dispatchEvent(new Event("loadedmetadata"))
-        }
-      }, hasPlayed)
-
-      await pauseMediaElements(page)
-
-      await expect(video).toHaveAttribute("data-loads", String(expectedLoads))
-      await expect(video).not.toHaveAttribute("data-autoplay-at-load", "true")
-      await expect(video).not.toHaveAttribute("autoplay")
-    })
-  }
-
   test("does not affect non-media elements", async ({ page }) => {
     const notMedia = page.locator("#not-media")
     const initialHtml = await notMedia.innerHTML()
@@ -845,6 +816,47 @@ test.describe("video poster capture", () => {
 
     const { sources, stashes } = await readVideoState(page)
     expect({ sources, stashes }).toEqual({ sources: sourceUrls, stashes: 0 })
+  })
+})
+
+test.describe("video still capture", () => {
+  const setVideo = async (page: Page, name: string): Promise<void> => {
+    await page.route("**/*.{mp4,webm}", (route) => route.fulfill({ status: 204, body: "" }))
+    await page.setContent(`
+      <video class="invert" autoplay muted loop>
+        <source src="http://localhost:8080/images/${name}.mp4" type="video/mp4">
+      </video>
+    `)
+  }
+
+  const readVideo = (page: Page) =>
+    page.locator("video").evaluate((el: HTMLVideoElement) => ({
+      autoplay: el.autoplay,
+      className: el.className,
+      hasStill: el.poster.startsWith("data:image/avif;base64,"),
+      sources: el.querySelectorAll("source").length,
+    }))
+
+  test("shows the still without a media resource, then restores the video", async ({ page }) => {
+    await setVideo(page, "alignment-agendas")
+    const original = await readVideo(page)
+    expect(original).toEqual({ autoplay: true, className: "invert", hasStill: false, sources: 1 })
+
+    await showVideoStills(page)
+    expect(await readVideo(page)).toEqual({
+      autoplay: false,
+      className: "invert",
+      hasStill: true,
+      sources: 0,
+    })
+
+    await restoreVideoSources(page)
+    expect(await readVideo(page)).toEqual(original)
+  })
+
+  test("throws for a video that has no still", async ({ page }) => {
+    await setVideo(page, "unknown-video")
+    await expect(showVideoStills(page)).rejects.toThrow("No first-frame still for")
   })
 })
 

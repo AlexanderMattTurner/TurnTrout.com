@@ -1,7 +1,6 @@
 // TEMPORARY diagnostic: records every media event while the real capture runs.
 import { test } from "@playwright/test"
-import { mkdirSync, readFileSync, writeFileSync } from "fs"
-import { join } from "path"
+import { mkdirSync, writeFileSync } from "fs"
 
 import {
   pauseMediaElements,
@@ -14,11 +13,7 @@ const OUT = process.env.DIAG_OUT ?? "diag-out"
 const ORIGIN = "https://pr-1837.turntrout.pages.dev"
 void pauseMediaElements
 
-const stills = ["a", "b"].map(
-  (n) => `data:image/avif;base64,${readFileSync(join(import.meta.dirname, `${n}.avif`)).toString("base64")}`,
-)
-
-for (const variant of ["detach", "keep"] as const) {
+for (const variant of ["real", "real-repeat"] as const) {
   test(`video capture ${variant}`, async ({ page, request }, testInfo) => {
     mkdirSync(OUT, { recursive: true })
     const html = await (await request.get(`${ORIGIN}/test-page`)).text()
@@ -149,31 +144,10 @@ for (const variant of ["detach", "keep"] as const) {
         ])
       }, m)
     await mark("capture start")
-    await page.locator("article video").first().waitFor()
-    await page.evaluate(
-      async ({ urls, detach }) => {
-        const videos = Array.from(document.querySelectorAll<HTMLVideoElement>("article video"))
-        await Promise.all(
-          videos.map(async (v, i) => {
-            const img = new Image()
-            img.src = urls[i]
-            await img.decode()
-            v.removeAttribute("autoplay")
-            v.poster = urls[i]
-            if (detach) v.querySelectorAll("source").forEach((x) => x.remove())
-            v.load()
-            if (!detach && v.readyState < 1)
-              await new Promise((ok) => v.addEventListener("loadedmetadata", ok, { once: true }))
-          }),
-        )
-      },
-      { urls: stills, detach: variant === "detach" },
-    )
     const id = `${variant}-${testInfo.repeatEachIndex.toString().padStart(3, "0")}`
     let error = ""
     const png = await takeRegressionScreenshot(page, testInfo, `diag-${id}`, {
       elementToScreenshot: page.locator("article").first(),
-    skipMediaPause: true,
     }).catch((e: Error) => {
       error = e.message.slice(0, 300)
       return null
