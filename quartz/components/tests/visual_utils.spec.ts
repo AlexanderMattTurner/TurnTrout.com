@@ -766,6 +766,36 @@ test.describe("pauseMediaElements", () => {
     expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(maxLength)
   })
 
+  for (const { hasPlayed, expectedLoads } of [
+    { hasPlayed: true, expectedLoads: 1 },
+    { hasPlayed: false, expectedLoads: 0 },
+  ]) {
+    test(`loads a ready video ${expectedLoads} times when hasPlayed is ${hasPlayed}`, async ({
+      page,
+    }) => {
+      await page.setContent(`<video id="ready-video" autoplay muted></video>`)
+      const video = page.locator("#ready-video")
+      // Stub the media state so the outcome doesn't depend on which codecs an
+      // engine decodes or on how promptly it presents frames.
+      await video.evaluate((el: HTMLVideoElement, played: boolean) => {
+        Object.defineProperty(el, "played", { value: { length: played ? 1 : 0 } })
+        Object.defineProperty(el, "readyState", { value: 4 })
+        el.dataset.loads = "0"
+        el.load = () => {
+          el.dataset.loads = String(Number(el.dataset.loads) + 1)
+          el.dataset.autoplayAtLoad = String(el.autoplay)
+          el.dispatchEvent(new Event("loadedmetadata"))
+        }
+      }, hasPlayed)
+
+      await pauseMediaElements(page)
+
+      await expect(video).toHaveAttribute("data-loads", String(expectedLoads))
+      await expect(video).not.toHaveAttribute("data-autoplay-at-load", "true")
+      await expect(video).not.toHaveAttribute("autoplay")
+    })
+  }
+
   test("does not affect non-media elements", async ({ page }) => {
     const notMedia = page.locator("#not-media")
     const initialHtml = await notMedia.innerHTML()

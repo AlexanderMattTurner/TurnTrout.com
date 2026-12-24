@@ -660,9 +660,30 @@ export async function preventMediaPlayback(page: Page): Promise<void> {
   })
 }
 
+/**
+ * Pauses audio at its end and every poster-less video on its first frame.
+ *
+ * A video that has played is reloaded rather than only rewound: WebKit can
+ * leave the last played frame on the compositor after a paused seek, whereas a
+ * freshly loaded, never-played resource has no frame but the first to show.
+ */
 // skipcq: JS-0098
 export async function pauseMediaElements(page: Page, scope?: Locator): Promise<void> {
   const mediaScope = scope ?? page
+
+  // Remove the autoplay attribute so the Safari autoplay script
+  // (safari-autoplay.js) won't restart videos on user-interaction events,
+  // and so the reload below leaves them paused.
+  // Use elementHandle to avoid Locator auto-waiting: in search previews,
+  // video elements may become detached during re-renders, causing
+  // locator.evaluate() to hang indefinitely (no timeout).
+  for (const video of await mediaScope.locator("video[autoplay]").all()) {
+    const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
+    if (handle) {
+      await handle.evaluate((el) => el.removeAttribute("autoplay"))
+      await handle.dispose()
+    }
+  }
 
   const pauseMedia = async (
     selector: typeof DECODED_VIDEO_SELECTOR | "audio",
@@ -693,12 +714,13 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
         }
 
         const targetTime = target === "start" ? 0 : media.duration
+        const mustReload = target === "start" && media.played.length > 0
 
         // Per HTML spec: when readyState is HAVE_NOTHING (0), setting currentTime updates
         // an internal "default playback start position" but doesn't perform an actual seek.
         // We need readyState >= HAVE_METADATA (1) for currentTime assignment to take effect.
         // See: https://html.spec.whatwg.org/multipage/media.html#dom-media-currenttime
-        if (Number.isFinite(targetTime) && media.readyState >= 1) {
+        if (!mustReload && Number.isFinite(targetTime) && media.readyState >= 1) {
           return seekAndWait(targetTime)
         }
 
@@ -718,10 +740,8 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
               },
               { once: true },
             )
-            // Should only happen in Safari test
-            if (media.readyState < 1) {
+            if (mustReload || media.readyState < 1) {
               media.load()
-              console.warn("Media readyState < 1, loading")
             }
           }),
           new Promise<void>((resolve) => setTimeout(resolve, 1000)),
@@ -732,19 +752,6 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
   }
 
   await Promise.all([pauseMedia(DECODED_VIDEO_SELECTOR, "start"), pauseMedia("audio", "end")])
-
-  // Remove the autoplay attribute so the Safari autoplay script
-  // (safari-autoplay.js) won't restart videos on user-interaction events.
-  // Use elementHandle to avoid Locator auto-waiting: in search previews,
-  // video elements may become detached during re-renders, causing
-  // locator.evaluate() to hang indefinitely (no timeout).
-  for (const video of await mediaScope.locator("video[autoplay]").all()) {
-    const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
-    if (handle) {
-      await handle.evaluate((el) => el.removeAttribute("autoplay"))
-      await handle.dispose()
-    }
-  }
 }
 
 /**
