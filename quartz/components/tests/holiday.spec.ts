@@ -18,15 +18,10 @@ test.beforeEach(async ({ page }) => {
 })
 
 test("the tree stands behind the pond and the lights hang in front", async ({ page }) => {
+  test.skip(!isDesktopViewport(page), "Desktop-only test")
+
   const tree = page.locator("#christmas-tree")
   const lights = page.locator("#christmas-lights")
-
-  if (!isDesktopViewport(page)) {
-    await expect(tree).toBeHidden()
-    await expect(lights).toBeHidden()
-    return
-  }
-
   const pond = page.locator("#header-video-container")
   // The pond's blend mode must not mix the tree into the water.
   await expect(pond).toHaveCSS("isolation", "isolate")
@@ -45,6 +40,13 @@ test("the tree stands behind the pond and the lights hang in front", async ({ pa
     ["header-video-container", "relative"],
     ["christmas-lights", "absolute"],
   ])
+})
+
+test("the tree and lights are hidden along with the pond on mobile", async ({ page }) => {
+  test.skip(isDesktopViewport(page), "Mobile-only test")
+
+  await expect(page.locator("#christmas-tree")).toBeHidden()
+  await expect(page.locator("#christmas-lights")).toBeHidden()
 })
 
 for (const theme of ["light", "dark"] as const satisfies readonly Theme[]) {
