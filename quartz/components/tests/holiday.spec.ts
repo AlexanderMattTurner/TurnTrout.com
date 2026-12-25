@@ -117,6 +117,30 @@ test("starting the snow leaves the layers of the page in place", async ({ page }
   }
 })
 
+for (const [mode, isSmooth] of [
+  ["smooth", true],
+  ["stepped", false],
+] as const) {
+  test(`${mode} snow ${isSmooth ? "glides between" : "moves by"} whole pixels`, async ({
+    page,
+  }) => {
+    await waitForSnow(page)
+    await page.evaluate((flag) => {
+      document.documentElement.dataset.snowfall = flag
+    }, mode)
+
+    // Pausing at a set time makes the sampled position exact. The far layer
+    // falls 5px per second.
+    const offset = await page.locator(".snow-far").evaluate((layer) => {
+      const [animation] = layer.getAnimations()
+      animation.pause()
+      animation.currentTime = 1100
+      return new DOMMatrix(getComputedStyle(layer).transform).m42
+    })
+    expect(offset).toBeCloseTo(isSmooth ? 5.5 : 5)
+  })
+}
+
 test("the decorations hold still while search is open", async ({ page }) => {
   await waitForSnow(page)
   const animated = page.locator("#snowfall, .snow-layer, .holiday-bulbs")

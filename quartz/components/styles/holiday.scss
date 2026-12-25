@@ -86,8 +86,8 @@ $bulb-colors: ("red", "gold", "blue", "pink");
   }
 }
 
-// Every step redraws the whole viewport, which takes a full CPU core at the
-// display's frame rate on machines without a GPU. All layers step together.
+// Without a GPU, redrawing the whole viewport at the display's frame rate takes a
+// full CPU core, so there the snow falls in steps. All layers step together.
 $snow-steps-per-second: 5;
 
 #snowfall {
@@ -99,7 +99,7 @@ $snow-steps-per-second: 5;
   animation-duration: 3s;
   animation-timing-function: steps(3 * $snow-steps-per-second);
 
-  // Set by snowfall.inline.ts once the page has settled. The flag only fades in
+  // Set by snowfall.ts once the page has settled. The flag only fades in
   // and paints the flakes: the layers must exist from the start, because
   // browsers re-rasterize the content above a layer when it appears.
   :root[data-snowfall] & {
@@ -251,6 +251,13 @@ $snow-steps-per-second: 5;
   );
 
   opacity: 0.6;
+}
+
+:root[data-snowfall="smooth"] {
+  #snowfall,
+  .snow-layer {
+    animation-timing-function: linear;
+  }
 }
 
 // The search overlay blurs its backdrop, and re-blurring the page on every

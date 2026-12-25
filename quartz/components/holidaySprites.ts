@@ -129,7 +129,7 @@ export const christmasTree: Sprite = {
   ],
 }
 
-/** Floes float clear of the water that the trout and swan cross. */
+/** Floes float clear of the water that the trout and goose cross. */
 export const floes: readonly Sprite[] = [
   {
     x: 69,
