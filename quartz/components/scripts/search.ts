@@ -830,7 +830,7 @@ let lastRescrollWidth = 0
 /**
  * Fetches the content index in the background, so it is cached by the time
  * initializeSearch needs it. The index is about a megabyte, so the fetch waits
- * for the page to load instead of competing with its largest image. Opening
+ * until the page has loaded, leaving bandwidth for the largest image. Opening
  * search earlier fetches the index right away.
  *
  * @param signal - Cancels a fetch that is still waiting for the page to load
