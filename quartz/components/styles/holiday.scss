@@ -60,43 +60,29 @@
 }
 
 // The pond's art looks the same in both themes, so what sits on it does too.
-$sky: map.get($light-colors, "sky");
 $blue: map.get($light-colors, "blue");
 $green: map.get($light-colors, "green");
 $gold: map.get($dark-colors, "gold");
 $orange: map.get($dark-colors, "orange");
-$ribbon: color.adjust(map.get($light-colors, "red"), $saturation: 42%, $space: hsl);
-$pond-water: #22a0d8;
+$red: map.get($light-colors, "red");
 $pond-art-colors: (
   "snow": color.mix($background-light, $blue, 95%),
   "snow-shade": color.mix($background-light, $blue, 74%),
-  "snow-deep": color.mix($background-light, $blue, 56%),
-  "glint": $background-light,
-  "ice-white": rgba(color.mix($background-light, $sky, 90%), 0.92),
-  "ice": rgba(color.mix($background-light, $sky, 72%), 0.88),
-  "ice-clear": rgba(color.mix($background-light, $sky, 50%), 0.82),
-  "ice-white-opaque": color.mix($background-light, $sky, 87%),
-  "ice-opaque": color.mix($background-light, $pond-water, 64%),
-  "ice-clear-opaque": color.mix($background-light, $pond-water, 42%),
-  "ice-shadow": color.mix($background-light, $sky, 45%),
-  "ice-face": #17a7d0,
-  "ice-face-shadow": #0c5979,
-  "reflected-snow": #d4e7f4,
-  "reflected-wall": #8cb8d6,
-  "reflected-wall-shadow": #70a0c4,
-  "reflected-roof": #60a4ce,
-  "reflected-tree": #78b4ac,
-  "reflected-window": #f0d896,
-  "leaf-light": color.mix($green, map.get($dark-colors, "green"), 82%),
+  // The trout shows faintly through the ice as it swims below
+  "ice": rgba(#e2eef7, 0.73),
+  "ice-dark": rgba(#b8d0e2, 0.73),
+  "ice-opaque": #ceeaf6,
+  "ice-dark-opaque": #8ec8e2,
+  "water": #7adaf3,
+  "island-side": #17a7d0,
+  "island-side-shadow": #0c5979,
+  "castle-wall": #bec2c6,
+  "window": color.change($gold, $saturation: 100%, $lightness: 62%, $space: hsl),
+  "star": color.change($gold, $saturation: 100%, $lightness: 55%, $space: hsl),
+  "bow": color.change($red, $saturation: 85%, $lightness: 45%, $space: hsl),
   "leaf": $green,
   "leaf-shadow": color.mix($green, $foreground-light, 62%),
   "trunk": map.get($light-colors, "orange"),
-  "ribbon": color.change($ribbon, $lightness: 45%, $space: hsl),
-  "ribbon-shadow": color.change($ribbon, $lightness: 33%, $space: hsl),
-  "star": color.change($gold, $saturation: 100%, $lightness: 55%, $space: hsl),
-  "star-core": #fffae1,
-  "window": color.change($gold, $saturation: 100%, $lightness: 62%, $space: hsl),
-  "window-light": #fff0be,
 );
 
 @each $name, $color in $pond-art-colors {
@@ -133,20 +119,6 @@ $bulb-colors: (
 .holiday-bulb-highlight {
   fill: $background-light;
   opacity: 0.55;
-}
-
-// Each glow is two discs, so its core is painted twice.
-.pond-glow {
-  opacity: 0.22;
-}
-
-.pond-star-light,
-.pond-window-light {
-  fill: map.get($bulb-colors, "orange");
-}
-
-.pond-window-light > .pond-glow {
-  opacity: 0.13;
 }
 
 @keyframes twinkle {
