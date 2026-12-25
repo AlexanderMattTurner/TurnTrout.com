@@ -1,4 +1,5 @@
 @use "sass:list";
+@use "sass:string";
 @use "../../styles/variables.scss" as *;
 
 #pond-logo {
@@ -98,7 +99,6 @@ $bulb-colors: ("red", "gold", "blue", "pink");
   left: 0;
   width: 100%;
   height: calc(100% + var(--tile-height));
-  background-color: var(--midground-faint);
   transform: translateY(-100%);
 }
 
@@ -112,25 +112,37 @@ $bulb-colors: ("red", "gold", "blue", "pink");
   }
 }
 
-/// Tiles flakes, each an (x, y, radius) triple positioned relative to the tile.
-/// The whole tile is one SVG mask because painting a gradient per flake across
-/// the viewport delays the first paint on machines without a GPU.
-@mixin snow-tile($width, $height, $fall-duration, $flakes) {
-  --tile-height: #{$height};
-
+/// Paints one SVG tile holding every flake. Data URIs can't read custom
+/// properties, so the color is a literal.
+@mixin snow-image($width, $height, $flakes, $color) {
   $circles: "";
 
   @each $x, $y, $radius in $flakes {
     $circles: $circles + "%3Ccircle cx='#{$x}25' cy='#{$y}25' r='#{$radius}'/%3E";
   }
 
-  $svg-open: "%3Csvg xmlns='http://www.w3.org/2000/svg' width='#{$width}' height='#{$height}'%3E";
+  $fill: string.slice("#{$color}", 2);
+  $svg-open: "%3Csvg xmlns='http://www.w3.org/2000/svg' width='#{$width}' height='#{$height}' fill='%23#{$fill}'%3E";
 
-  mask-image: url("data:image/svg+xml,#{$svg-open}#{$circles}%3C/svg%3E");
-  mask-size: $width $height;
+  background-image: url("data:image/svg+xml,#{$svg-open}#{$circles}%3C/svg%3E");
+}
+
+/// Tiles flakes, each an (x, y, radius) triple positioned relative to the tile.
+/// The whole tile is one image because painting a gradient per flake across the
+/// viewport delays the first paint on machines without a GPU.
+@mixin snow-tile($width, $height, $fall-duration, $flakes) {
+  --tile-height: #{$height};
+
+  @include snow-image($width, $height, $flakes, $midground-faint-light);
+
+  background-size: $width $height;
 
   // The font subsetter's parser rejects `var()` in an animation shorthand
   animation: snowfall $fall-duration linear infinite;
+
+  :root[data-theme="dark"] & {
+    @include snow-image($width, $height, $flakes, $midground-faint-dark);
+  }
 }
 
 .snow-far {
