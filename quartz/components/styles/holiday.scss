@@ -93,13 +93,12 @@ $bulb-colors: ("red", "gold", "blue", "pink");
 // loop is seamless. At rest a layer sits above the viewport: with animations
 // off (reduced motion, screenshots) there is no snow.
 .snow-layer {
-  --flake: var(--midground-faint);
-
   position: absolute;
   top: calc(-1 * var(--tile-height));
   left: 0;
   width: 100%;
   height: calc(100% + var(--tile-height));
+  background-color: var(--midground-faint);
   transform: translateY(-100%);
 }
 
@@ -114,21 +113,21 @@ $bulb-colors: ("red", "gold", "blue", "pink");
 }
 
 /// Tiles flakes, each an (x, y, radius) triple positioned relative to the tile.
+/// The whole tile is one SVG mask because painting a gradient per flake across
+/// the viewport delays the first paint on machines without a GPU.
 @mixin snow-tile($width, $height, $fall-duration, $flakes) {
   --tile-height: #{$height};
 
-  $gradients: ();
+  $circles: "";
 
   @each $x, $y, $radius in $flakes {
-    $gradients: list.append(
-      $gradients,
-      radial-gradient(circle at $x $y, var(--flake) $radius, transparent #{$radius + 0.75px}),
-      $separator: comma
-    );
+    $circles: $circles + "%3Ccircle cx='#{$x}25' cy='#{$y}25' r='#{$radius}'/%3E";
   }
 
-  background-image: $gradients;
-  background-size: $width $height;
+  $svg-open: "%3Csvg xmlns='http://www.w3.org/2000/svg' width='#{$width}' height='#{$height}'%3E";
+
+  mask-image: url("data:image/svg+xml,#{$svg-open}#{$circles}%3C/svg%3E");
+  mask-size: $width $height;
 
   // The font subsetter's parser rejects `var()` in an animation shorthand
   animation: snowfall $fall-duration linear infinite;
