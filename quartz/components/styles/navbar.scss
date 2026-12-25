@@ -60,6 +60,13 @@
 }
 
 #menu-button {
+  --bar-height: calc(0.25 * #{$base-margin});
+  --bar-gap: calc(0.625 * #{$base-margin});
+
+  @media all and (max-width: $mobile-breakpoint) {
+    --bar-height: 2.5px;
+  }
+
   vertical-align: middle;
   width: 2rem;
   height: 2rem;
@@ -75,7 +82,7 @@
 
   & span {
     display: block;
-    height: calc(0.25 * $base-margin);
+    height: var(--bar-height);
     background-color: var(--midground);
 
     // Declared on the base so the X→hamburger reverse animation works too;
@@ -83,33 +90,24 @@
     transition: all $transition-duration-very-quick ease-in-out;
 
     &:not(:last-child) {
-      margin-bottom: calc(0.625 * $base-margin);
+      margin-bottom: var(--bar-gap);
     }
-  }
-}
 
-.x:nth-of-type(1) {
-  transform: rotate(45deg);
-  transform-origin: top left;
-  width: 24px;
+    // The outer bars move onto the middle bar's center and rotate about their
+    // own centers, so the arms bisect each other at any root font size.
+    // The stretch makes the rotated arms span the hamburger's width.
+    &.x:nth-of-type(1) {
+      transform: translateY(calc(var(--bar-height) + var(--bar-gap))) rotate(45deg) scaleX(1.25);
+    }
 
-  @media all and (max-width: $mobile-breakpoint) {
-    width: 23px;
-  }
-}
+    &.x:nth-of-type(2) {
+      transform: scaleX(0);
+    }
 
-.x:nth-of-type(2) {
-  transform-origin: center;
-  width: 0;
-}
-
-.x:nth-of-type(3) {
-  transform: rotate(-45deg);
-  transform-origin: bottom left;
-  width: 24px;
-
-  @media all and (max-width: $mobile-breakpoint) {
-    width: 23px;
+    &.x:nth-of-type(3) {
+      transform: translateY(calc(-1 * (var(--bar-height) + var(--bar-gap)))) rotate(-45deg)
+        scaleX(1.25);
+    }
   }
 }
 
@@ -117,10 +115,6 @@
   .darkmode #night-icon {
     width: 15px;
     height: 15px;
-  }
-
-  #menu-button span {
-    height: 2.5px;
   }
 }
 
