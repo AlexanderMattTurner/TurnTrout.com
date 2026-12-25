@@ -1,0 +1,77 @@
+import type { Page } from "@playwright/test"
+
+import { type Theme } from "../scripts/darkmode"
+import { expect, test } from "./fixtures"
+import { gotoPage, isDesktopViewport, setTheme } from "./visual_utils"
+
+const TEST_PAGE_URL = "http://localhost:8080/test-page"
+
+/** Top edges, in viewport pixels, of the layers that hold the snowflakes. */
+function getSnowLayerTops(page: Page): Promise<number[]> {
+  return page
+    .locator(".snow-layer")
+    .evaluateAll((layers) => layers.map((layer) => layer.getBoundingClientRect().top))
+}
+
+test.beforeEach(async ({ page }) => {
+  await gotoPage(page, TEST_PAGE_URL)
+})
+
+test("the tree stands behind the pond and the lights hang in front", async ({ page }) => {
+  const tree = page.locator("#christmas-tree")
+  const lights = page.locator("#christmas-lights")
+
+  if (!isDesktopViewport(page)) {
+    await expect(tree).toBeHidden()
+    await expect(lights).toBeHidden()
+    return
+  }
+
+  const pond = page.locator("#header-video-container")
+  await expect(tree).toBeVisible()
+  await expect(lights).toBeVisible()
+  const pondBox = await pond.boundingBox()
+  expect(await tree.boundingBox()).toEqual(pondBox)
+  expect(await lights.boundingBox()).toEqual(pondBox)
+
+  // All three share a stack level, so DOM order is paint order.
+  const layerIds = await page
+    .locator("#pond-logo > *")
+    .evaluateAll((layers) => layers.map((layer) => [layer.id, getComputedStyle(layer).position]))
+  expect(layerIds).toEqual([
+    ["christmas-tree", "absolute"],
+    ["header-video-container", "relative"],
+    ["christmas-lights", "absolute"],
+  ])
+})
+
+for (const theme of ["light", "dark"] as const satisfies readonly Theme[]) {
+  test(`snow falls behind the page in ${theme} mode`, async ({ page }) => {
+    await setTheme(page, theme)
+    const snowfall = page.locator("#snowfall")
+    await expect(snowfall).toHaveCSS("pointer-events", "none")
+    await expect(snowfall).toHaveCSS("z-index", "-1")
+
+    const initialTops = await getSnowLayerTops(page)
+    expect(initialTops).toHaveLength(3)
+    await expect
+      .poll(async () => {
+        const tops = await getSnowLayerTops(page)
+        return tops.every((top, index) => top > initialTops[index])
+      })
+      .toBe(true)
+  })
+}
+
+test("reduced motion keeps the snow out of the viewport", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" })
+  await expect
+    .poll(() =>
+      page
+        .locator(".snow-layer")
+        .evaluateAll((layers) =>
+          layers.every((layer) => layer.getBoundingClientRect().bottom <= 0),
+        ),
+    )
+    .toBe(true)
+})

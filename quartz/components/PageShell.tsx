@@ -1,6 +1,7 @@
 // skipcq: JS-W1028
 import React from "react"
 
+import { snowfall } from "./HolidayDecorations"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
 import accurateInvertScript from "./scripts/accurateInvert.inline"
@@ -108,6 +109,7 @@ const PageShell: QuartzComponent = ({ children }: QuartzComponentProps) => {
   return (
     <>
       {accurateInvertFilter}
+      {snowfall}
       {searchInterface}
       <div id="page-columns">{children}</div>
     </>
