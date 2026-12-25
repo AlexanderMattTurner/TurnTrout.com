@@ -1,6 +1,9 @@
+@use "sass:color";
 @use "sass:list";
+@use "sass:map";
 @use "sass:math";
 @use "sass:string";
+@use "../../styles/palette" as *;
 @use "../../styles/variables.scss" as *;
 
 #pond-logo {
@@ -13,12 +16,12 @@
 }
 
 // Light mode multiplies videos with their backdrop; the isolated group keeps
-// the tree out of that backdrop, so the water hides the tree's base.
+// the falling snow from showing through the pond.
 #pond-logo > #header-video-container {
   isolation: isolate;
 }
 
-.holiday-art {
+#pond-decorations {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -28,47 +31,51 @@
   shape-rendering: crispedges;
 }
 
-#christmas-tree {
-  --foliage: var(--green);
+// The pond's art looks the same in both themes, so what sits on it does too.
+.pond-snow {
+  $snow: color.mix($background-light, map.get($light-colors, "blue"), 94%);
 
-  // The dark palette's green is a pastel
-  :root[data-theme="dark"] & {
-    --foliage: color-mix(in srgb, var(--green) 60%, var(--dark));
-  }
+  fill: $snow;
+
+  // Covers the edge that scaling the video blurs outward
+  stroke: $snow;
+  stroke-width: 0.6;
+}
+
+.pond-snow-shade {
+  fill: color.mix($background-light, map.get($light-colors, "blue"), 72%);
+}
+
+.floe-ice {
+  fill: color.mix($background-light, map.get($light-colors, "sky"), 45%);
 }
 
 .tree-foliage {
-  fill: var(--foliage);
+  fill: map.get($light-colors, "green");
 }
 
 .tree-shadow {
-  fill: color-mix(in srgb, var(--foliage) 70%, var(--dark));
+  fill: color.mix(map.get($light-colors, "green"), $foreground-light, 65%);
 }
 
 .tree-trunk {
-  fill: var(--orange);
+  fill: map.get($light-colors, "orange");
 }
 
 .tree-star {
-  fill: var(--gold);
-}
-
-.light-wire {
-  fill: none;
-  stroke: var(--midground);
-  stroke-width: 0.5;
-  shape-rendering: auto;
+  fill: map.get($dark-colors, "gold");
 }
 
 .holiday-bulbs {
   animation: twinkle 4s steps(4) infinite;
 }
 
+// The dark palette's brighter colors stand out against the leaves
 $bulb-colors: ("red", "gold", "blue", "pink");
 
 @each $color in $bulb-colors {
   .holiday-bulbs-#{$color} {
-    fill: var(--#{$color});
+    fill: map.get($dark-colors, $color);
     animation-delay: #{-1s * list.index($bulb-colors, $color)};
   }
 }
@@ -245,8 +252,10 @@ $snow-steps-per-second: 5;
 }
 
 // The search overlay blurs its backdrop, and re-blurring the page on every
-// step takes over a full CPU core on machines without a GPU.
-:root:has(#search-container.active) {
+// step takes over a full CPU core on machines without a GPU. search.ts puts
+// this class on <body> while search is open; a `:has()` on the root would
+// restyle long pages repeatedly as they load.
+body.no-mix-blend-mode {
   #snowfall,
   .snow-layer,
   .holiday-bulbs {

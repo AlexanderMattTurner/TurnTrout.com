@@ -1,55 +1,57 @@
 // skipcq: JS-W1028
 import React from "react"
 
-/** A cell on the pond's pixel-art grid: one unit is four pixels of the 384px-wide video. */
+import {
+  castleSnow,
+  christmasTree,
+  floes,
+  islandSnow,
+  shrubSnow,
+  type Sprite,
+  SPRITE_CLASSES,
+} from "./holidaySprites"
+
+// One unit is one pixel of the pond's art, which is three pixels of the video.
+const GRID_SIZE = 128
+
 type Point = readonly [x: number, y: number]
 
-const GRID_SIZE = 96
-const viewBox = `0 0 ${GRID_SIZE} ${GRID_SIZE}`
+const SHRUB_BULB_SIZE = 2
+const SHRUB_BULBS: readonly Point[] = [
+  // Beside the castle
+  [21, 33],
+  [23, 36],
+  [20, 37],
+  [22, 40],
+  [51, 35],
+  [52, 38],
+  [50, 40],
+  // In front of the pond
+  [80, 107],
+  [84, 110],
+  [86, 104],
+  [90, 108],
+  [93, 101],
+  [96, 105],
+  [100, 100],
+  [101, 104],
+  [106, 97],
+  [107, 103],
+  [112, 93],
+  [113, 100],
+  [118, 92],
+  [118, 98],
+]
 
-const TREE_CENTER_X = 56
-const TREE_TOP_Y = 15
-// Distance from the trunk to the edge of the foliage, one entry per pixel row.
-const TREE_ROW_HALF_WIDTHS = [
-  0, 1, 1, 2, 3, 4, 2, 3, 4, 5, 6, 7, 4, 5, 6, 7, 8, 9, 6, 7, 8, 9, 10, 11,
-] as const
+const TREE_BULB_SIZE = 1
 const TREE_BULBS: readonly Point[] = [
-  [54, 19],
-  [57, 21],
-  [53, 24],
-  [59, 25],
-  [55, 27],
-  [51, 30],
-  [57, 31],
-  [62, 32],
-  [47, 36],
-  [53, 35],
-  [59, 36],
-  [64, 37],
-]
-
-// The string runs from the castle to the treetop, then along the pond's front rim.
-const CASTLE_STRING_BULBS: readonly Point[] = [
-  [33, 17],
-  [37, 20],
-  [41, 22],
-  [45, 21],
-  [50, 18],
-]
-const RIM_BULBS: readonly Point[] = [
-  [3, 67],
-  [8, 72],
-  [14, 76],
-  [21, 79],
-  [28, 81],
-  [36, 82],
-  [44, 82],
-  [52, 82],
-  [60, 81],
-  [68, 79],
-  [75, 76],
-  [82, 73],
-  [88, 68],
+  [64, 83],
+  [63, 85],
+  [65, 86],
+  [62, 88],
+  [66, 88],
+  [61, 89],
+  [64, 89],
 ]
 
 const BULB_COLORS = ["red", "gold", "blue", "pink"] as const
@@ -59,55 +61,47 @@ function pixelBlock(x: number, y: number, width: number, height: number): string
   return `M${x} ${y}h${width}v${height}h${-width}z`
 }
 
-const foliagePath = TREE_ROW_HALF_WIDTHS.map((halfWidth, row) =>
-  pixelBlock(TREE_CENTER_X - halfWidth, TREE_TOP_Y + row, 2 * halfWidth + 1, 1),
-).join("")
+/** Draws every horizontal run of one character in a sprite. */
+function spritePath({ x, y, rows }: Sprite, character: string): string {
+  return rows
+    .flatMap((row, rowIndex) =>
+      [...row.matchAll(/(.)\1*/g)]
+        .filter(([run]) => run.startsWith(character))
+        .map((match) => pixelBlock(x + match.index, y + rowIndex, match[0].length, 1)),
+    )
+    .join("")
+}
 
-const foliageShadowPath = TREE_ROW_HALF_WIDTHS.map((halfWidth, row) => {
-  const shadowWidth = Math.ceil(halfWidth / 2)
-  return pixelBlock(TREE_CENTER_X + halfWidth + 1 - shadowWidth, TREE_TOP_Y + row, shadowWidth, 1)
-}).join("")
-
-const trunkPath = pixelBlock(TREE_CENTER_X - 1, TREE_TOP_Y + TREE_ROW_HALF_WIDTHS.length, 3, 5)
-
-const starPath =
-  pixelBlock(TREE_CENTER_X, TREE_TOP_Y - 4, 1, 5) +
-  pixelBlock(TREE_CENTER_X - 2, TREE_TOP_Y - 2, 5, 1) +
-  pixelBlock(TREE_CENTER_X - 1, TREE_TOP_Y - 3, 3, 3)
+/** Renders one path per color, so the page carries few elements. */
+function renderSprites(sprites: readonly Sprite[]) {
+  return Object.entries(SPRITE_CLASSES).map(([character, className]) => {
+    const path = sprites.map((sprite) => spritePath(sprite, character)).join("")
+    return path && <path key={className} className={className} d={path} />
+  })
+}
 
 /** Renders one path per color, so that each color twinkles as a group. */
-function renderBulbs(bulbs: readonly Point[]) {
+function renderBulbs(bulbs: readonly Point[], size: number) {
   return BULB_COLORS.map((color, colorIndex) => (
     <path
       key={color}
       className={`holiday-bulbs holiday-bulbs-${color}`}
       d={bulbs
         .filter((_, bulbIndex) => bulbIndex % BULB_COLORS.length === colorIndex)
-        .map(([x, y]) => pixelBlock(x, y, 2, 2))
+        .map(([x, y]) => pixelBlock(x, y, size, size))
         .join("")}
     />
   ))
 }
 
-function wirePoints(bulbs: readonly Point[]): string {
-  return bulbs.map(([x, y]) => `${x + 1},${y}`).join(" ")
-}
-
-export const christmasTree = (
-  <svg id="christmas-tree" className="holiday-art" viewBox={viewBox} aria-hidden="true">
-    <path className="tree-trunk" d={trunkPath} />
-    <path className="tree-foliage" d={foliagePath} />
-    <path className="tree-shadow" d={foliageShadowPath} />
-    <path className="tree-star" d={starPath} />
-    {renderBulbs(TREE_BULBS)}
-  </svg>
-)
-
-export const christmasLights = (
-  <svg id="christmas-lights" className="holiday-art" viewBox={viewBox} aria-hidden="true">
-    <polyline className="light-wire" points={`28,12 ${wirePoints(CASTLE_STRING_BULBS)} 55,14`} />
-    <polyline className="light-wire" points={wirePoints(RIM_BULBS)} />
-    {renderBulbs([...CASTLE_STRING_BULBS, ...RIM_BULBS])}
+export const pondDecorations = (
+  <svg id="pond-decorations" viewBox={`0 0 ${GRID_SIZE} ${GRID_SIZE}`} aria-hidden="true">
+    {renderSprites([castleSnow, islandSnow, shrubSnow, ...floes])}
+    {renderBulbs(SHRUB_BULBS, SHRUB_BULB_SIZE)}
+    <g id="christmas-tree">
+      {renderSprites([christmasTree])}
+      {renderBulbs(TREE_BULBS, TREE_BULB_SIZE)}
+    </g>
   </svg>
 )
 

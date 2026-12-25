@@ -30,36 +30,32 @@ test.beforeEach(async ({ page }) => {
   await gotoPage(page, TEST_PAGE_URL)
 })
 
-test("the tree stands behind the pond and the lights hang in front", async ({ page }) => {
+test("the winter decorations sit on top of the pond", async ({ page }) => {
   test.skip(!isDesktopViewport(page), "Desktop-only test")
 
-  const tree = page.locator("#christmas-tree")
-  const lights = page.locator("#christmas-lights")
+  const decorations = page.locator("#pond-decorations")
   const pond = page.locator("#header-video-container")
-  // The pond's blend mode must not mix the tree into the water.
+  // The pond's blend mode must not mix in the snow falling behind it.
   await expect(pond).toHaveCSS("isolation", "isolate")
-  await expect(tree).toBeVisible()
-  await expect(lights).toBeVisible()
-  const pondBox = await pond.boundingBox()
-  expect(await tree.boundingBox()).toEqual(pondBox)
-  expect(await lights.boundingBox()).toEqual(pondBox)
+  await expect(decorations).toBeVisible()
+  await expect(decorations).toHaveCSS("pointer-events", "none")
+  await expect(page.locator("#christmas-tree")).toBeVisible()
+  expect(await decorations.boundingBox()).toEqual(await pond.boundingBox())
 
-  // All three share a stack level, so DOM order is paint order.
+  // Both share a stack level, so DOM order is paint order.
   const layerIds = await page
     .locator("#pond-logo > *")
     .evaluateAll((layers) => layers.map((layer) => [layer.id, getComputedStyle(layer).position]))
   expect(layerIds).toEqual([
-    ["christmas-tree", "absolute"],
     ["header-video-container", "relative"],
-    ["christmas-lights", "absolute"],
+    ["pond-decorations", "absolute"],
   ])
 })
 
-test("the tree and lights are hidden along with the pond on mobile", async ({ page }) => {
+test("the decorations are hidden along with the pond on mobile", async ({ page }) => {
   test.skip(isDesktopViewport(page), "Mobile-only test")
 
-  await expect(page.locator("#christmas-tree")).toBeHidden()
-  await expect(page.locator("#christmas-lights")).toBeHidden()
+  await expect(page.locator("#pond-decorations")).toBeHidden()
 })
 
 for (const theme of ["light", "dark"] as const satisfies readonly Theme[]) {

@@ -5,7 +5,7 @@ import React from "react"
 
 import { type FullSlug, pathToRoot, resolveRelative } from "../util/path"
 import { defaultTitle, pondVideoId } from "./constants"
-import { christmasLights, christmasTree } from "./HolidayDecorations"
+import { pondDecorations } from "./HolidayDecorations"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
 import script from "./scripts/navbar.inline"
@@ -195,9 +195,8 @@ const NavbarComponent: QuartzComponent = ({ cfg, fileData }: QuartzComponentProp
     <div id="navbar" className="navbar">
       <div id="navbar-left">
         <div id="pond-logo">
-          {christmasTree}
           {headerVideoSpan}
-          {christmasLights}
+          {pondDecorations}
         </div>
         <h2>
           <a href={baseDir} className="internal">
