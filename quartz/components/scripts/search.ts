@@ -828,6 +828,23 @@ let searchListenerController: AbortController | null = null
 let lastRescrollWidth = 0
 
 /**
+ * Fetches the content index in the background, so it is cached by the time
+ * initializeSearch needs it. The index is about a megabyte, so the fetch waits
+ * for the page to load instead of competing with its largest image. Opening
+ * search earlier fetches the index right away.
+ *
+ * @param signal - Cancels a fetch that is still waiting for the page to load
+ */
+export function prefetchContentIndex(signal: AbortSignal): void {
+  if (document.readyState === "complete") {
+    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
+    void getContentIndex()
+    return
+  }
+  window.addEventListener("load", () => void getContentIndex(), { once: true, signal })
+}
+
+/**
  * Handles navigation events by setting up search functionality
  * @param e - Navigation event
  */
@@ -854,11 +871,7 @@ function onNav(e: CustomEventMap["nav"]) {
     throw new Error("getContentIndex not initialized - check script injection order")
   }
 
-  // Start fetching content index in the background (cached for later use
-  // by initializeSearch). Don't block handler registration on the fetch —
-  // data is only needed when the user actually performs a search.
-  // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-  void getContentIndex()
+  prefetchContentIndex(signal)
 
   results = document.createElement("div")
   const container = document.getElementById("search-container")
@@ -1531,7 +1544,7 @@ async function initializeSearch(): Promise<void> {
       // Create the index
       index = createSearchIndex()
 
-      // Ensure content index is available (fetch started by onNav, cached, and
+      // Ensure content index is available (prefetched after page load, cached, and
       // self-healed on tab refocus by the loader injected in renderPage.tsx).
       // getContentIndex may not exist in unit tests.
       if (!data && typeof getContentIndex === "function") {

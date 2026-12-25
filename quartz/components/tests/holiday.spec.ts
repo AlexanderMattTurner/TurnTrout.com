@@ -118,6 +118,7 @@ test("starting the snow leaves the layers of the page in place", async ({ page }
 })
 
 test("the decorations hold still while search is open", async ({ page }) => {
+  await waitForSnow(page)
   const animated = page.locator("#snowfall, .snow-layer, .holiday-bulbs")
   const getPlayStates = (): Promise<string[]> =>
     animated.evaluateAll((elements) => [

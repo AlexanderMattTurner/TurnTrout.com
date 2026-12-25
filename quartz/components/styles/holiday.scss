@@ -96,12 +96,14 @@ $snow-steps-per-second: 5;
   z-index: $z-below;
   overflow: hidden;
   pointer-events: none;
+  animation-duration: 3s;
+  animation-timing-function: steps(3 * $snow-steps-per-second);
 
   // Set by snowfall.inline.ts once the page has settled. The flag only fades in
   // and paints the flakes: the layers must exist from the start, because
   // browsers re-rasterize the content above a layer when it appears.
   :root[data-snowfall] & {
-    animation: snow-fade-in 3s steps(3 * $snow-steps-per-second);
+    animation-name: snow-fade-in;
   }
 
   @media print {
