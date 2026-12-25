@@ -10,9 +10,10 @@
   }
 }
 
-// Positioned so that it paints over the tree, which precedes it in the DOM
+// Light mode multiplies videos with their backdrop; the isolated group keeps
+// the tree out of that backdrop, so the water hides the tree's base.
 #pond-logo > #header-video-container {
-  position: relative;
+  isolation: isolate;
 }
 
 .holiday-art {

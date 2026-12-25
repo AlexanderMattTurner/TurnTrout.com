@@ -105,11 +105,11 @@ test("Dark mode toggle changes icon's visual state", async ({ page }) => {
   const helper = new DarkModeHelper(page)
   await helper.verifyTheme(AUTO_THEME)
   const initialSpan = page.locator("#darkmode-span")
-  const initialIcon = await initialSpan.screenshot()
+  const initialIcon = await initialSpan.screenshot({ animations: "disabled" })
 
   await helper.clickToggle()
   await expect(async () => {
-    expect(await initialSpan.screenshot()).not.toEqual(initialIcon)
+    expect(await initialSpan.screenshot({ animations: "disabled" })).not.toEqual(initialIcon)
   }).toPass()
 })
 
@@ -218,12 +218,12 @@ test("No flash of unstyled content on page load", async ({ page }) => {
     await page.setContent(minimalHtml, { waitUntil: "domcontentloaded" })
 
     // Take first screenshot immediately after script injection
-    const firstScreenshot = await page.screenshot()
+    const firstScreenshot = await page.screenshot({ animations: "disabled" })
 
     // Wait for styles to be applied.
     // eslint-disable-next-line no-restricted-syntax -- setContent fixture without the navbar video, so the load event fires deterministically
     await page.waitForLoadState("load")
-    const afterLoadScreenshot = await page.screenshot()
+    const afterLoadScreenshot = await page.screenshot({ animations: "disabled" })
     afterScreenshots.set(initialTheme, afterLoadScreenshot)
 
     // Compare screenshots - they should be identical if no FOUC occurred

@@ -28,6 +28,8 @@ test("the tree stands behind the pond and the lights hang in front", async ({ pa
   }
 
   const pond = page.locator("#header-video-container")
+  // The pond's blend mode must not mix the tree into the water.
+  await expect(pond).toHaveCSS("isolation", "isolate")
   await expect(tree).toBeVisible()
   await expect(lights).toBeVisible()
   const pondBox = await pond.boundingBox()

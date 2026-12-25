@@ -154,7 +154,7 @@ test.describe("Faux-bold underlines", () => {
         height: box.height * 0.5 + 4,
       }
       const capture = async (): Promise<Strip> => {
-        const buffer = await page.screenshot({ clip })
+        const buffer = await page.screenshot({ animations: "disabled", clip })
         const { data, info } = await sharp(buffer)
           .ensureAlpha()
           .raw()
