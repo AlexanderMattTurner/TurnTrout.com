@@ -84,9 +84,20 @@ $bulb-colors: ("red", "gold", "blue", "pink");
   z-index: $z-below;
   overflow: hidden;
   pointer-events: none;
+  display: none;
 
-  @media print {
-    display: none;
+  // Set by snowfall.inline.ts once the page has settled
+  @media screen {
+    :root[data-snowfall] & {
+      display: block;
+      animation: snow-fade-in 3s ease-out;
+    }
+  }
+}
+
+@keyframes snow-fade-in {
+  from {
+    opacity: 0;
   }
 }
 

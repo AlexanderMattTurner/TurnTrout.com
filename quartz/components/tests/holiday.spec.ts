@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test"
 
 import { type Theme } from "../scripts/darkmode"
 import { expect, test } from "./fixtures"
-import { gotoPage, isDesktopViewport, setTheme } from "./visual_utils"
+import { gotoPage, isDesktopViewport, setTheme, triggerAndWaitForSPANav } from "./visual_utils"
 
 const TEST_PAGE_URL = "http://localhost:8080/test-page"
 
@@ -53,6 +53,7 @@ for (const theme of ["light", "dark"] as const satisfies readonly Theme[]) {
   test(`snow falls behind the page in ${theme} mode`, async ({ page }) => {
     await setTheme(page, theme)
     const snowfall = page.locator("#snowfall")
+    await expect(snowfall).toBeVisible()
     await expect(snowfall).toHaveCSS("pointer-events", "none")
     await expect(snowfall).toHaveCSS("z-index", "-1")
 
@@ -69,6 +70,7 @@ for (const theme of ["light", "dark"] as const satisfies readonly Theme[]) {
 
 test("reduced motion keeps the snow out of the viewport", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
+  await expect(page.locator("#snowfall")).toBeVisible()
   await expect
     .poll(() =>
       page
@@ -78,4 +80,15 @@ test("reduced motion keeps the snow out of the viewport", async ({ page }) => {
         ),
     )
     .toBe(true)
+})
+
+test("snow keeps falling after an SPA navigation", async ({ page }) => {
+  const snowfall = page.locator("#snowfall")
+  await expect(snowfall).toBeVisible()
+
+  await triggerAndWaitForSPANav(page, () =>
+    page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin))),
+  )
+  await expect(page).toHaveURL(/\/about/)
+  await expect(snowfall).toBeVisible()
 })

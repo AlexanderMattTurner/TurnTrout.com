@@ -25,6 +25,9 @@ import scrollIndicatorScript from "./scripts/scroll-indicator.inline"
 import smallCapsCopyScript from "./scripts/smallcaps-copy.inline"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
+import snowfallScript from "./scripts/snowfall.inline"
+// @ts-expect-error Not a module but a script
+// skipcq: JS-W1028
 import spoilerScript from "./scripts/spoiler.inline"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
@@ -124,6 +127,7 @@ PageShell.afterDOMLoaded = [
   dropcapCopyScript,
   scrollIndicatorScript,
   punctilioDemoScript,
+  snowfallScript,
   spoilerScript,
   tweetMediaFadeScript,
 ]
