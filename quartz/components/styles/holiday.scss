@@ -101,7 +101,6 @@ $bulb-colors: ("red", "gold", "blue", "pink");
   width: 100%;
   height: calc(100% + var(--tile-height));
   transform: translateY(-100%);
-  animation: snowfall var(--fall-duration) linear infinite;
 }
 
 @keyframes snowfall {
@@ -117,7 +116,6 @@ $bulb-colors: ("red", "gold", "blue", "pink");
 /// Tiles flakes, each an (x, y, radius) triple positioned relative to the tile.
 @mixin snow-tile($width, $height, $fall-duration, $flakes) {
   --tile-height: #{$height};
-  --fall-duration: #{$fall-duration};
 
   $gradients: ();
 
@@ -131,6 +129,9 @@ $bulb-colors: ("red", "gold", "blue", "pink");
 
   background-image: $gradients;
   background-size: $width $height;
+
+  // The font subsetter's parser rejects `var()` in an animation shorthand
+  animation: snowfall $fall-duration linear infinite;
 }
 
 .snow-far {
