@@ -1,4 +1,5 @@
 @use "sass:list";
+@use "sass:math";
 @use "sass:string";
 @use "../../styles/variables.scss" as *;
 
@@ -60,7 +61,7 @@
 }
 
 .holiday-bulbs {
-  animation: twinkle 4s ease-in-out infinite;
+  animation: twinkle 4s steps(4) infinite;
 }
 
 $bulb-colors: ("red", "gold", "blue", "pink");
@@ -78,20 +79,26 @@ $bulb-colors: ("red", "gold", "blue", "pink");
   }
 }
 
+// Every step redraws the whole viewport, which takes a full CPU core at the
+// display's frame rate on machines without a GPU. All layers step together.
+$snow-steps-per-second: 5;
+
 #snowfall {
   position: fixed;
   inset: 0;
   z-index: $z-below;
   overflow: hidden;
   pointer-events: none;
-  display: none;
 
-  // Set by snowfall.inline.ts once the page has settled
-  @media screen {
-    :root[data-snowfall] & {
-      display: block;
-      animation: snow-fade-in 3s ease-out;
-    }
+  // Set by snowfall.inline.ts once the page has settled. The flag only fades in
+  // and paints the flakes: the layers must exist from the start, because
+  // browsers re-rasterize the content above a layer when it appears.
+  :root[data-snowfall] & {
+    animation: snow-fade-in 3s steps(3 * $snow-steps-per-second);
+  }
+
+  @media print {
+    display: none;
   }
 }
 
@@ -141,17 +148,22 @@ $bulb-colors: ("red", "gold", "blue", "pink");
 /// Tiles flakes, each an (x, y, radius) triple positioned relative to the tile.
 /// The whole tile is one image because painting a gradient per flake across the
 /// viewport delays the first paint on machines without a GPU.
-@mixin snow-tile($width, $height, $fall-duration, $flakes) {
-  --tile-height: #{$height};
+@mixin snow-tile($width, $height, $step, $flakes) {
+  $step-count: math.div($height, $step);
+  $fall-duration: math.div($step-count, $snow-steps-per-second) * 1s;
 
-  @include snow-image($width, $height, $flakes, $midground-faint-light);
+  --tile-height: #{$height};
 
   background-size: $width $height;
 
   // The font subsetter's parser rejects `var()` in an animation shorthand
-  animation: snowfall $fall-duration linear infinite;
+  animation: snowfall $fall-duration steps($step-count) infinite;
 
-  :root[data-theme="dark"] & {
+  :root[data-snowfall] & {
+    @include snow-image($width, $height, $flakes, $midground-faint-light);
+  }
+
+  :root[data-snowfall][data-theme="dark"] & {
     @include snow-image($width, $height, $flakes, $midground-faint-dark);
   }
 }
@@ -160,7 +172,7 @@ $bulb-colors: ("red", "gold", "blue", "pink");
   @include snow-tile(
     $width: 610px,
     $height: 730px,
-    $fall-duration: 73s,
+    $step: 1px,
     $flakes: (
       (95%, 3%, 1px),
       (57%, 9%, 1px),
@@ -188,7 +200,7 @@ $bulb-colors: ("red", "gold", "blue", "pink");
   @include snow-tile(
     $width: 830px,
     $height: 890px,
-    $fall-duration: 59s,
+    $step: 2px,
     $flakes: (
       (6%, 4%, 1.5px),
       (65%, 12%, 1.5px),
@@ -212,8 +224,8 @@ $bulb-colors: ("red", "gold", "blue", "pink");
 .snow-near {
   @include snow-tile(
     $width: 1090px,
-    $height: 1130px,
-    $fall-duration: 56s,
+    $height: 1131px,
+    $step: 3px,
     $flakes: (
       (94%, 5%, 2px),
       (61%, 14%, 2.5px),

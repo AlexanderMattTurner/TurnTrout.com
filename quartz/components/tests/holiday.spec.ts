@@ -13,6 +13,13 @@ function getSnowLayerTops(page: Page): Promise<number[]> {
     .evaluateAll((layers) => layers.map((layer) => layer.getBoundingClientRect().top))
 }
 
+/** Waits until every snow layer has its flakes. */
+async function waitForSnow(page: Page): Promise<void> {
+  for (const layer of ["far", "middle", "near"]) {
+    await expect(page.locator(`.snow-${layer}`)).toHaveCSS("background-image", /^url\(/)
+  }
+}
+
 test.beforeEach(async ({ page }) => {
   await gotoPage(page, TEST_PAGE_URL)
 })
@@ -53,6 +60,7 @@ for (const theme of ["light", "dark"] as const satisfies readonly Theme[]) {
   test(`snow falls behind the page in ${theme} mode`, async ({ page }) => {
     await setTheme(page, theme)
     const snowfall = page.locator("#snowfall")
+    await waitForSnow(page)
     await expect(snowfall).toBeVisible()
     await expect(snowfall).toHaveCSS("pointer-events", "none")
     await expect(snowfall).toHaveCSS("z-index", "-1")
@@ -70,7 +78,7 @@ for (const theme of ["light", "dark"] as const satisfies readonly Theme[]) {
 
 test("reduced motion keeps the snow out of the viewport", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" })
-  await expect(page.locator("#snowfall")).toBeVisible()
+  await waitForSnow(page)
   await expect
     .poll(() =>
       page
@@ -83,12 +91,26 @@ test("reduced motion keeps the snow out of the viewport", async ({ page }) => {
 })
 
 test("snow keeps falling after an SPA navigation", async ({ page }) => {
-  const snowfall = page.locator("#snowfall")
-  await expect(snowfall).toBeVisible()
+  await waitForSnow(page)
 
   await triggerAndWaitForSPANav(page, () =>
     page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin))),
   )
   await expect(page).toHaveURL(/\/about/)
-  await expect(snowfall).toBeVisible()
+  await waitForSnow(page)
+  await expect(page.locator("#snowfall")).toBeVisible()
+})
+
+test("starting the snow leaves the layers of the page in place", async ({ page }) => {
+  await waitForSnow(page)
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.snowfall
+  })
+
+  for (const layer of ["far", "middle", "near"]) {
+    const snowLayer = page.locator(`.snow-${layer}`)
+    await expect(snowLayer).toHaveCSS("background-image", "none")
+    await expect(snowLayer).toHaveCSS("animation-name", "snowfall")
+    await expect(snowLayer).toBeVisible()
+  }
 })
