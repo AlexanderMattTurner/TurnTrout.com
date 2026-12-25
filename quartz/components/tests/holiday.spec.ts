@@ -46,8 +46,16 @@ test("the winter decorations sit on top of the pond", async ({ page }) => {
   await expect(pond).toHaveCSS("isolation", "isolate")
   await expect(decorations).toBeVisible()
   await expect(decorations).toHaveCSS("pointer-events", "none")
-  await expect(page.locator("#christmas-tree")).toBeVisible()
   expect(await decorations.boundingBox()).toEqual(await pond.boundingBox())
+  // The theme mutes the video and the art on top of it alike.
+  for (const [theme, filter] of [
+    ["light", "none"],
+    ["dark", "grayscale(0.5)"],
+  ] as const) {
+    await setTheme(page, theme)
+    await expect(page.locator("#pond-video")).toHaveCSS("filter", filter)
+    await expect(decorations).toHaveCSS("filter", filter)
+  }
 
   // Both share a stack level, so DOM order is paint order.
   const layerIds = await page
@@ -80,8 +88,10 @@ test.describe("snow in the margins", () => {
   for (const theme of ["light", "dark"] as const satisfies readonly Theme[]) {
     test(`snow stays out of the center column in ${theme} mode`, async ({ page }) => {
       await setTheme(page, theme)
-      const column = await page.locator("#center-content").boundingBox()
-      if (!column) throw new Error("The center column has no box")
+      const column = await page.locator("#center-content").evaluate((content) => {
+        const { x, width } = content.getBoundingClientRect()
+        return { x, width }
+      })
       const height = page.viewportSize()?.height ?? 0
       const center = { x: column.x, y: 0, width: column.width, height }
       const margin = { x: 0, y: 0, width: column.x, height }

@@ -31,53 +31,122 @@
   shape-rendering: crispedges;
 }
 
+// The castle's two round trees are cut out of the video, because the firs drawn
+// in their place leave some of their pixels empty. Units are the art's pixels.
+#pond-video {
+  $pixel: math.div(100%, 128);
+  $castle-left: 25 * $pixel;
+  $wall-left: 27 * $pixel;
+  $castle-right: 49 * $pixel;
+  $wall-right: 48 * $pixel;
+  $wall-top: 31 * $pixel;
+  $wall-top-right: 33 * $pixel;
+  $lawn-top: 43 * $pixel;
+
+  clip-path: polygon(
+    #{$castle-left} 0,
+    #{$castle-right} 0,
+    #{$castle-right} #{$wall-top-right},
+    #{$wall-right} #{$wall-top-right},
+    #{$wall-right} #{$lawn-top},
+    100% #{$lawn-top},
+    100% 100%,
+    0 100%,
+    0 #{$lawn-top},
+    #{$wall-left} #{$lawn-top},
+    #{$wall-left} #{$wall-top},
+    #{$castle-left} #{$wall-top}
+  );
+}
+
 // The pond's art looks the same in both themes, so what sits on it does too.
+$sky: map.get($light-colors, "sky");
+$blue: map.get($light-colors, "blue");
+$green: map.get($light-colors, "green");
+$gold: map.get($dark-colors, "gold");
+$orange: map.get($dark-colors, "orange");
+$ribbon: color.adjust(map.get($light-colors, "red"), $saturation: 42%, $space: hsl);
+$pond-water: #22a0d8;
+$pond-art-colors: (
+  "snow": color.mix($background-light, $blue, 95%),
+  "snow-shade": color.mix($background-light, $blue, 74%),
+  "snow-deep": color.mix($background-light, $blue, 56%),
+  "glint": $background-light,
+  "ice-white": rgba(color.mix($background-light, $sky, 90%), 0.92),
+  "ice": rgba(color.mix($background-light, $sky, 72%), 0.88),
+  "ice-clear": rgba(color.mix($background-light, $sky, 50%), 0.82),
+  "ice-white-opaque": color.mix($background-light, $sky, 87%),
+  "ice-opaque": color.mix($background-light, $pond-water, 64%),
+  "ice-clear-opaque": color.mix($background-light, $pond-water, 42%),
+  "ice-shadow": color.mix($background-light, $sky, 45%),
+  "ice-face": #17a7d0,
+  "ice-face-shadow": #0c5979,
+  "reflected-snow": #d4e7f4,
+  "reflected-wall": #8cb8d6,
+  "reflected-wall-shadow": #70a0c4,
+  "reflected-roof": #60a4ce,
+  "reflected-tree": #78b4ac,
+  "reflected-window": #f0d896,
+  "leaf-light": color.mix($green, map.get($dark-colors, "green"), 82%),
+  "leaf": $green,
+  "leaf-shadow": color.mix($green, $foreground-light, 62%),
+  "trunk": map.get($light-colors, "orange"),
+  "ribbon": color.change($ribbon, $lightness: 45%, $space: hsl),
+  "ribbon-shadow": color.change($ribbon, $lightness: 33%, $space: hsl),
+  "star": color.change($gold, $saturation: 100%, $lightness: 55%, $space: hsl),
+  "star-core": #fffae1,
+  "window": color.change($gold, $saturation: 100%, $lightness: 62%, $space: hsl),
+  "window-light": #fff0be,
+);
+
+@each $name, $color in $pond-art-colors {
+  .pond-#{$name} {
+    fill: $color;
+  }
+}
+
 .pond-snow {
-  $snow: color.mix($background-light, map.get($light-colors, "blue"), 94%);
-
-  fill: $snow;
-
   // Covers the edge that scaling the video blurs outward
-  stroke: $snow;
+  stroke: map.get($pond-art-colors, "snow");
   stroke-width: 0.6;
 }
 
-.pond-snow-shade {
-  fill: color.mix($background-light, map.get($light-colors, "blue"), 72%);
-}
-
-.floe-ice {
-  fill: color.mix($background-light, map.get($light-colors, "sky"), 45%);
-}
-
-.tree-foliage {
-  fill: map.get($light-colors, "green");
-}
-
-.tree-shadow {
-  fill: color.mix(map.get($light-colors, "green"), $foreground-light, 65%);
-}
-
-.tree-trunk {
-  fill: map.get($light-colors, "orange");
-}
-
-.tree-star {
-  fill: map.get($dark-colors, "gold");
-}
+// Classic Christmas light colors
+$bulb-colors: (
+  "red": #de2228,
+  "green": color.change($green, $saturation: 85%, $lightness: 42%, $space: hsl),
+  "orange": color.change($orange, $saturation: 95%, $lightness: 53%, $space: hsl),
+  "blue": color.change($blue, $saturation: 85%, $lightness: 50%, $space: hsl),
+);
 
 .holiday-bulbs {
   animation: twinkle 4s steps(4) infinite;
 }
 
-// The dark palette's brighter colors stand out against the leaves
-$bulb-colors: ("red", "gold", "blue", "pink");
-
-@each $color in $bulb-colors {
-  .holiday-bulbs-#{$color} {
-    fill: map.get($dark-colors, $color);
-    animation-delay: #{-1s * list.index($bulb-colors, $color)};
+@each $name, $color in $bulb-colors {
+  .holiday-bulbs-#{$name} {
+    fill: $color;
+    animation-delay: #{-1s * list.index(map.keys($bulb-colors), $name)};
   }
+}
+
+.holiday-bulb-highlight {
+  fill: $background-light;
+  opacity: 0.55;
+}
+
+// Each glow is two discs, so its core is painted twice.
+.pond-glow {
+  opacity: 0.22;
+}
+
+.pond-star-light,
+.pond-window-light {
+  fill: map.get($bulb-colors, "orange");
+}
+
+.pond-window-light > .pond-glow {
+  opacity: 0.13;
 }
 
 @keyframes twinkle {
