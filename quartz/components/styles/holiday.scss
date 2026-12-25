@@ -106,8 +106,36 @@ $snow-steps-per-second: 5;
     animation-name: snow-fade-in;
   }
 
-  @media print {
+  // Narrower pages have no margins for the snow to fall in
+  @media print, all and (max-width: $tablet-breakpoint) {
     display: none;
+  }
+
+  // Keeps the snow in the margins: a strip of the page's background covers the
+  // flakes behind the center column and fades out on either side of it.
+  &::after {
+    $clearance: 3rem;
+    $fade: 3rem;
+    $half-width: calc(#{0.5 * $page-width} + #{$clearance + $fade});
+
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(50% - #{$half-width});
+    width: calc(2 * #{$half-width});
+    background: linear-gradient(
+      to right,
+      transparent,
+      var(--background) $fade,
+      var(--background) calc(100% - #{$fade}),
+      transparent
+    );
+
+    // The sidebars differ in width, which shifts the column off center
+    @media all and (min-width: $min-desktop-width) {
+      transform: translateX(0.5 * ($left-sidebar-width - $right-sidebar-width));
+    }
   }
 }
 
