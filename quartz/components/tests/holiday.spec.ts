@@ -2,7 +2,13 @@ import type { Page } from "@playwright/test"
 
 import { type Theme } from "../scripts/darkmode"
 import { expect, test } from "./fixtures"
-import { gotoPage, isDesktopViewport, setTheme, triggerAndWaitForSPANav } from "./visual_utils"
+import {
+  gotoPage,
+  isDesktopViewport,
+  openSearch,
+  setTheme,
+  triggerAndWaitForSPANav,
+} from "./visual_utils"
 
 const TEST_PAGE_URL = "http://localhost:8080/test-page"
 
@@ -113,4 +119,19 @@ test("starting the snow leaves the layers of the page in place", async ({ page }
     await expect(snowLayer).toHaveCSS("animation-name", "snowfall")
     await expect(snowLayer).toBeVisible()
   }
+})
+
+test("the decorations hold still while search is open", async ({ page }) => {
+  const animated = page.locator("#snowfall, .snow-layer, .holiday-bulbs")
+  const getPlayStates = (): Promise<string[]> =>
+    animated.evaluateAll((elements) => [
+      ...new Set(elements.map((element) => getComputedStyle(element).animationPlayState)),
+    ])
+  expect(await getPlayStates()).toEqual(["running"])
+
+  await openSearch(page)
+  await expect.poll(getPlayStates).toEqual(["paused"])
+
+  await page.keyboard.press("Escape")
+  await expect.poll(getPlayStates).toEqual(["running"])
 })

@@ -243,3 +243,13 @@ $snow-steps-per-second: 5;
 
   opacity: 0.6;
 }
+
+// The search overlay blurs its backdrop, and re-blurring the page on every
+// step takes over a full CPU core on machines without a GPU.
+:root:has(#search-container.active) {
+  #snowfall,
+  .snow-layer,
+  .holiday-bulbs {
+    animation-play-state: paused;
+  }
+}
