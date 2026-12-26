@@ -578,7 +578,12 @@ export function shouldIncludeFavicon(
 
   const normalizedCountKey = normalizePathForCounting(countKey)
   const count = faviconCounts.get(normalizedCountKey) || 0
-  const isAllowlisted = faviconCountAllowlistComputed.some((entry) => imgPath.includes(entry))
+  // Bare domains match at `_` boundaries: "x_com" covers "api_x_com", not "fox_com".
+  const isAllowlisted = faviconCountAllowlistComputed.some((entry) =>
+    entry.includes("/")
+      ? imgPath.includes(entry)
+      : imgPath.includes(`/${entry}`) || imgPath.includes(`_${entry}`),
+  )
   return isAllowlisted || count >= minFaviconCount
 }
 

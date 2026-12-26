@@ -1,8 +1,8 @@
-import type { Page, Request } from "playwright"
+import type { ElementHandle, Page, Request } from "playwright"
 
 import { expect, type Locator, type TestInfo } from "@playwright/test"
-import { appendFileSync, mkdirSync } from "fs"
-import { join } from "path"
+import { appendFileSync, mkdirSync, readFileSync } from "fs"
+import { join, parse } from "path"
 import sanitize from "sanitize-filename"
 
 import { minDesktopWidth } from "../../styles/variables"
@@ -155,6 +155,8 @@ const VIDEO_PAINT_TIMEOUT_MS = 15000
 // showVideoPosters); only the rest go through the decoded-frame helpers.
 const DECODED_VIDEO_SELECTOR = "video:not([poster])"
 const POSTER_STASH_ATTR = "data-visual-poster-stash"
+// See "Video stills" in .claude/dev-notes.md.
+const VIDEO_STILLS_DIR = join(findGitRoot(), "quartz/components/tests/fixtures/video-stills")
 
 // WebKit's `document.fonts.ready` can hang indefinitely when a `@font-face`
 // request never settles, burning the whole test timeout. Bound the wait: the
@@ -406,10 +408,12 @@ export async function takeRegressionScreenshot(
   try {
     await forceHighQualityImageInterpolation(page)
     if (!skipMediaPause) {
+      if (page.context().browser()?.browserType().name() === "webkit") {
+        await addStillPosters(elementToScreenshot ?? page)
+      }
       await showVideoPosters(elementToScreenshot ?? page)
-      await pinDecodableVideoSource(page, elementToScreenshot)
       await pauseMediaElements(page, elementToScreenshot)
-      await waitForVideosPainted(elementToScreenshot ?? page)
+      await waitForVideosPainted(elementToScreenshot ?? page, playwrightScreenshotOptions.clip)
     }
 
     if (!skipStabilityWait) {
@@ -797,42 +801,30 @@ export async function restoreVideoSources(page: Page): Promise<void> {
 }
 
 /**
- * Repoints WebKit at the MP4 source when a video landed on the WebM one.
- *
- * WebKit's `<source>` matching accepts `type="video/webm"`, but the engine
- * produces no frame from the VP9 stream inside: the element fetches the whole
- * file and sits at readyState 0/1 forever, so the capture that follows has no
- * frame to paint. Only the HEVC MP4 decodes there, and assigning `src`
- * directly bypasses the type matching that chose WebM in the first place.
- *
- * A video that already has a decodable frame is left untouched, so this never
- * disturbs a playhead that a test positioned deliberately.
+ * Gives each poster-less video its committed first frame as a poster, for
+ * `showVideoPosters` to capture. WebKit can report a video paused on frame 0
+ * while the screen shows a later frame or nothing. Each video is replaced by a
+ * copy because WebKit shows no poster on an element that has played.
  */
-async function pinDecodableVideoSource(page: Page, scope?: Locator): Promise<void> {
-  if (page.context().browser()?.browserType().name() !== "webkit") return
-
-  const mediaScope = scope ?? page
-  for (const video of await mediaScope.locator(DECODED_VIDEO_SELECTOR).all()) {
-    const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
-    if (!handle) continue
-    await handle.evaluate((el) => {
-      const videoEl = el as HTMLVideoElement
-      if (videoEl.readyState >= 2 || !videoEl.currentSrc.endsWith(".webm")) return
-
-      const mp4Source = Array.from(videoEl.querySelectorAll("source")).find(
-        (source) => !source.src.endsWith(".webm"),
-      )
-      if (!mp4Source) return
-      videoEl.src = mp4Source.src
-      videoEl.load()
-    })
-    await handle.dispose()
+export async function addStillPosters(scope: Page | Locator): Promise<void> {
+  // Resolved up front: a video stops matching the selector once it has a poster.
+  for (const handle of await scope.locator(DECODED_VIDEO_SELECTOR).elementHandles()) {
+    const video = handle as ElementHandle<HTMLVideoElement>
+    const src = await video.evaluate((el) => el.querySelector("source")?.src ?? el.src)
+    const still = readFileSync(join(VIDEO_STILLS_DIR, `${parse(src).name}.avif`), "base64")
+    await video.evaluate((el, poster) => {
+      const copy = el.cloneNode(true) as HTMLVideoElement
+      copy.autoplay = false
+      copy.poster = poster
+      el.replaceWith(copy)
+    }, `data:image/avif;base64,${still}`)
   }
 }
 
 /**
  * Blocks until every poster-less video has actually painted its frame-0 to the
- * compositor. Videos that a clipping ancestor hides entirely are skipped.
+ * compositor. Videos that a clipping ancestor hides entirely, or that lie above
+ * or below `clip`, are skipped.
  *
  * `pauseMediaElements` seeks videos to currentTime 0, but `paused`/`currentTime
  * === 0` are satisfied even when the engine (notably WebKit) has presented no
@@ -844,8 +836,13 @@ async function pinDecodableVideoSource(page: Page, scope?: Locator): Promise<voi
  * screenshot proceed: a blank-video capture that gets approved poisons the
  * shared R2 baselines for every later run.
  */
-export async function waitForVideosPainted(scope: Page | Locator): Promise<void> {
+export async function waitForVideosPainted(
+  scope: Page | Locator,
+  clip?: Readonly<{ y: number; height: number }>,
+): Promise<void> {
   for (const video of await scope.locator(DECODED_VIDEO_SELECTOR).all()) {
+    const box = clip && (await video.boundingBox())
+    if (box && (box.y >= clip.y + clip.height || box.y + box.height <= clip.y)) continue
     const handle = await video.elementHandle()
     if (!handle) throw new Error("Could not get element handle for video")
     await handle.evaluate(

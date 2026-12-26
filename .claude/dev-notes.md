@@ -312,6 +312,15 @@ PIN_SCREENSHOT_ASSETS=refresh pnpm test:visual              # download every fet
 
 **Superseded waves pass; direct cancels fail.** Each unified status job (`visual-testing`, `playwright-tests`, `site-build-checks`, `a11y`) runs `if: always()` so it can still report when `should-run` gates everything off. `always()` jobs are immune to the cancellation that `cancel-in-progress` sends the rest of a superseded run, so a naive `always()` job would run to completion and report a false failure once a newer push cancels its `needs`. Skipping the job on `contains(needs.*.result, 'cancelled')` would fix that noise but open a hole: branch protection counts a _skipped_ required check as passing, so a directly-cancelled run (e.g. manually cancelling a hung run while auto-merge is armed) would then merge untested. Instead the job stays `always()` and, when any `needs` is cancelled, runs the `classify-cancellation` composite action: it queries the Actions API for a newer run of the same workflow on the same head branch + event (monotonic `run_number` greater than ours). A newer run exists → we were superseded → the classify step passes and the "Check results" step is skipped (green, and harmless because branch protection evaluates the _new_ head SHA anyway). No newer run → this was a direct cancel → classify exits non-zero → the required check goes red and blocks. The API call fails closed (red) after three retries. Needs `actions: read` (already the workflow default) and a checkout so the local action resolves; both are gated on the cancellation to keep normal runs untouched.
 
+### Video stills
+
+WebKit screenshots show each poster-less video as a committed first frame, because WebKit on macOS runners can paint the wrong frame or none. A missing still fails the capture with its path. To make one:
+
+```bash
+ffmpeg -i <video URL> -frames:v 1 -vf "scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24" still.png
+uv run --with pillow python -c "from PIL import Image; Image.open('still.png').save('quartz/components/tests/fixtures/video-stills/<video name>.avif', quality=90, subsampling='4:4:4')"
+```
+
 ## Commit timestamping (OpenTimestamps, async)
 
 `git commit` enqueues the commit hash and hands off to a **detached** background worker (`.hooks/post-commit` → `.hooks/timestamp-worker.sh`), so the commit returns immediately instead of blocking ~3s on network I/O. The worker holds a single `mkdir` lock (portable; `flock` is absent on macOS), drains every queued hash, creates each OpenTimestamps proof (`ots stamp`), commits it into the `.timestamps` repo, then pushes the whole batch in **one** pull/push.
