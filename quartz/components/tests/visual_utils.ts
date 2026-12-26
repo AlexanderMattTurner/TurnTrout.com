@@ -417,7 +417,10 @@ export async function takeRegressionScreenshot(
       }
       await showVideoPosters(elementToScreenshot ?? page)
       await pauseMediaElements(page, elementToScreenshot)
-      await waitForAudioAtEnd(page, elementToScreenshot)
+      await waitForAudioAtEnd(page, {
+        scope: elementToScreenshot,
+        clip: playwrightScreenshotOptions.clip,
+      })
       await waitForVideosPainted(elementToScreenshot ?? page, playwrightScreenshotOptions.clip)
     }
 
@@ -769,9 +772,17 @@ function isHiddenByClipping(element: Element): boolean {
   return false
 }
 
+type VerticalClip = Readonly<{ y: number; height: number }>
+
+/** Whether `media` lies above or below `clip`, or a clipping ancestor hides it entirely. */
+async function isOutsideCapture(media: Locator, clip?: VerticalClip): Promise<boolean> {
+  const box = clip && (await media.boundingBox())
+  if (box && (box.y >= clip.y + clip.height || box.y + box.height <= clip.y)) return true
+  return media.evaluate(isHiddenByClipping)
+}
+
 /**
- * Blocks until every audio player shows its playhead at the end. Players that a
- * clipping ancestor hides entirely are skipped.
+ * Blocks until every audio player in the capture shows its playhead at the end.
  *
  * `pauseMediaElements` owns the seek, which it runs as soon as the metadata
  * arrives, but it moves on after a second. A player draws its playhead and
@@ -780,11 +791,14 @@ function isHiddenByClipping(element: Element): boolean {
  */
 export async function waitForAudioAtEnd(
   page: Page,
-  scope?: Locator,
-  timeoutMs: number = AUDIO_SEEK_TIMEOUT_MS,
+  {
+    scope,
+    clip,
+    timeoutMs = AUDIO_SEEK_TIMEOUT_MS,
+  }: Readonly<{ scope?: Locator; clip?: VerticalClip; timeoutMs?: number }> = {},
 ): Promise<void> {
   for (const audio of await (scope ?? page).locator("audio[controls]").all()) {
-    if (await audio.evaluate(isHiddenByClipping)) continue
+    if (await isOutsideCapture(audio, clip)) continue
     const isAtEnd = async (): Promise<boolean> => {
       const fetchFailed = await audio.evaluate((el: HTMLAudioElement) => {
         // Lazy loading may hold back a player that sits below the viewport
@@ -795,10 +809,9 @@ export async function waitForAudioAtEnd(
       })
       // A reload puts the playhead back at the start
       if (fetchFailed) await pauseMediaElements(page, scope)
-      return audio.evaluate((el: HTMLAudioElement) => {
-        // The last sample can fall just short of the reported duration
-        return !el.seeking && el.duration - el.currentTime < 0.5
-      })
+      // The end can't be compared with `duration`, which Chromium only estimates
+      // until the seek and then corrects by seconds.
+      return audio.evaluate((el: HTMLAudioElement) => !el.seeking && el.currentTime > 0)
     }
     await expect
       .poll(isAtEnd, { message: "Audio never reached its end", timeout: timeoutMs })
@@ -904,15 +917,13 @@ export async function addStillPosters(scope: Page | Locator): Promise<void> {
  */
 export async function waitForVideosPainted(
   scope: Page | Locator,
-  clip?: Readonly<{ y: number; height: number }>,
+  clip?: VerticalClip,
 ): Promise<void> {
   for (const video of await scope.locator(DECODED_VIDEO_SELECTOR).all()) {
-    const box = clip && (await video.boundingBox())
-    if (box && (box.y >= clip.y + clip.height || box.y + box.height <= clip.y)) continue
+    // WebKit may never advance the load of a video that stays out of view
+    if (await isOutsideCapture(video, clip)) continue
     const handle = await video.elementHandle()
     if (!handle) throw new Error("Could not get element handle for video")
-    // WebKit may never advance the load of a video that stays out of view
-    if (await handle.evaluate(isHiddenByClipping)) continue
     await handle.evaluate(
       (el, dataTimeoutMs) =>
         new Promise<void>((resolve, reject) => {

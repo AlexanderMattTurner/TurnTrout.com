@@ -823,9 +823,35 @@ test.describe("waitForAudioAtEnd", () => {
   })
 
   test("throws when the audio never loads", async ({ page }) => {
-    await expect(waitForAudioAtEnd(page, undefined, 500)).rejects.toThrow(
+    await expect(waitForAudioAtEnd(page, { timeoutMs: 500 })).rejects.toThrow(
       "Audio never reached its end",
     )
+  })
+
+  test("accepts a duration that the seek corrects", async ({ page }) => {
+    await page.setContent("<audio controls></audio>")
+    const audio = page.locator("audio")
+    await audio.evaluate((el: HTMLAudioElement) => {
+      let currentTime = 0
+      Object.defineProperties(el, {
+        readyState: { get: () => 1 },
+        duration: { get: () => (currentTime ? 2844.4 : 2842.1) },
+        currentTime: {
+          get: () => currentTime,
+          set: (time: number) => {
+            currentTime = time
+          },
+        },
+      })
+    })
+    await pauseMediaElements(page)
+    await expect(waitForAudioAtEnd(page, { timeoutMs: 500 })).resolves.toBeUndefined()
+  })
+
+  test("skips audio outside the capture rect", async ({ page }) => {
+    const options = { clip: { y: 0, height: 5 }, timeoutMs: 500 }
+    await page.setContent('<audio controls style="margin-top: 200px"></audio>')
+    await expect(waitForAudioAtEnd(page, options)).resolves.toBeUndefined()
   })
 
   test("skips audio that is scrolled out of its container", async ({ page }) => {
@@ -835,7 +861,7 @@ test.describe("waitForAudioAtEnd", () => {
         <audio controls></audio>
       </div>
     `)
-    await expect(waitForAudioAtEnd(page, undefined, 500)).resolves.toBeUndefined()
+    await expect(waitForAudioAtEnd(page, { timeoutMs: 500 })).resolves.toBeUndefined()
   })
 
   for (const failsAfterMetadata of [false, true]) {
