@@ -1024,7 +1024,7 @@ describe("elementToJsx", () => {
     } as unknown as RootContent
     const result = elementToJsx(elementWithEmptyChildren)
 
-    // Should handle empty children array gracefully
+    // An empty children array renders without throwing
     const jsxElement = expectJSXElement(result)
     expect(jsxElement.type).toBe("span")
     expect(jsxElement.props.children).toHaveLength(0)

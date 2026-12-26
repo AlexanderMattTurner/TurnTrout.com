@@ -198,7 +198,7 @@ def update_readme_copyright_year(current_datetime: date) -> bool:
     )
     readme_start_year = match.group("start_year")
     new_readme_content = COPYRIGHT_PATTERN.sub(
-        rf"© {readme_start_year}-{current_year}", readme_content
+        lambda _match: f"© {readme_start_year}-{current_year}", readme_content
     )
     _README_PATH.write_text(new_readme_content, encoding="utf-8")
     return True

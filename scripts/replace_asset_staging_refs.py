@@ -53,7 +53,9 @@ def _replace_content(content: str, filename: str) -> str:
     # different asset such as ``sad-trout.png``. The trailing ``(?!\w)`` keeps
     # ``example.png`` from matching ``example.png123``.
     pattern = rf"(?<![\w/:.\-]){re.escape(filename)}(?!\w)"
-    return re.sub(pattern, f"static/images/posts/{filename}", content)
+    return re.sub(
+        pattern, lambda _match: f"static/images/posts/{filename}", content
+    )
 
 
 def _process_markdown_file(

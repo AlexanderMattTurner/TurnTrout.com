@@ -5,7 +5,7 @@ name: Cancel Stale PR Runs
 # macOS minute pool after a PR merges. Cancel them when the PR closes.
 
 on:
-  pull_request:
+  pull_request: # concurrency-not-required: this workflow is the canceller; cancelling it would leave stale runs alive
     types: [closed]
 
 permissions:
