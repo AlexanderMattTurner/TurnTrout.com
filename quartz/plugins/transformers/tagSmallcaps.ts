@@ -340,6 +340,45 @@ function smallcapped(text: string, capitalize: boolean, after = ""): ReplaceFnRe
   }
 }
 
+/** The small-caps replacement for a `combinedRegex` match. */
+function smallCapsReplacement(match: RegExpMatchArray, shouldCapitalize: boolean): ReplaceFnResult {
+  // The named groups carry the exact boundaries the combined match found. A
+  // sub-regex re-run on the isolated match text would re-anchor lookarounds
+  // like `(?<!^)` to the fragment's start, so REGEX_ALL_CAPS_PHRASE would
+  // skip a leading single-capital token (the "X" of "Model X API").
+  const groups = match.groups ?? /* istanbul ignore next */ {}
+  if (groups.phrase !== undefined) {
+    return smallcapped(groups.phrase, shouldCapitalize)
+  }
+  if (groups.acronym !== undefined) {
+    return smallcapped(groups.acronym, shouldCapitalize, groups.suffix || "")
+  }
+  if (groups.number !== undefined) {
+    const { number, abbreviation } = groups
+    return {
+      before: "",
+      replacedMatch: number + abbreviation.toLowerCase(),
+      after: "",
+      originalText: number + abbreviation,
+    }
+  }
+
+  // Only the version-number branch of combinedRegex has no named groups.
+  // Render the V at full cap height so it aligns with the lining digit:
+  // small caps would render it at ~70–80% of cap height. Original casing is
+  // preserved in data-original-text.
+  const versionNumber = match[0]
+  return {
+    before: "",
+    replacedMatch: h(
+      `abbr.${SMALL_CAPS_CLASS}.${VERSION_NUM_CLASS}`,
+      { "data-original-text": versionNumber },
+      versionNumber.toUpperCase(),
+    ),
+    after: "",
+  }
+}
+
 /** Wraps the acronyms, all-caps phrases, units and version numbers in `node` in small caps. */
 export function replaceSCInNode(node: Text, ancestors: Parent[]): void {
   const parent = ancestors[ancestors.length - 1]
@@ -358,43 +397,7 @@ export function replaceSCInNode(node: Text, ancestors: Parent[]): void {
       if (!isInAllowList(matchText) && isRomanNumeral(matchText)) {
         return { before: matchText, replacedMatch: "", after: "" }
       }
-
-      // The named groups carry the exact boundaries the combined match found. A
-      // sub-regex re-run on the isolated matchText would re-anchor lookarounds
-      // like `(?<!^)` to the fragment's start, so REGEX_ALL_CAPS_PHRASE would
-      // skip a leading single-capital token (the "X" of "Model X API").
-      const groups = match.groups ?? /* istanbul ignore next */ {}
-      const shouldCapitalize = shouldCapitalizeMatch(match, node, index, ancestors)
-      if (groups.phrase !== undefined) {
-        return smallcapped(groups.phrase, shouldCapitalize)
-      }
-      if (groups.acronym !== undefined) {
-        return smallcapped(groups.acronym, shouldCapitalize, groups.suffix || "")
-      }
-
-      if (groups.number !== undefined) {
-        const { number, abbreviation } = groups
-        return {
-          before: "",
-          replacedMatch: number + abbreviation.toLowerCase(),
-          after: "",
-          originalText: number + abbreviation,
-        }
-      }
-
-      // Only the version-number branch of combinedRegex has no named groups.
-      // Render the V at full cap height so it aligns with the lining digit:
-      // small caps would render it at ~70–80% of cap height. Original casing is
-      // preserved in data-original-text.
-      return {
-        before: "",
-        replacedMatch: h(
-          `abbr.${SMALL_CAPS_CLASS}.${VERSION_NUM_CLASS}`,
-          { "data-original-text": matchText },
-          matchText.toUpperCase(),
-        ),
-        after: "",
-      }
+      return smallCapsReplacement(match, shouldCapitalizeMatch(match, node, index, ancestors))
     },
     (nd: Text) => shouldSkipNode(nd, ancestors),
     `abbr.${SMALL_CAPS_CLASS}`,
