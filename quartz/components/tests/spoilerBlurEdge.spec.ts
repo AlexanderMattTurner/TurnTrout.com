@@ -402,6 +402,10 @@ test("Popover spoilers dissolve at the column edge", async ({ page }) => {
 
   const popover = page.locator(".popover")
   await expect(popover).toHaveClass(/popover-visible/, { timeout: 10_000 })
+  // Page text shows through the popover until its fade-in ends.
+  await popover.evaluate((el) =>
+    Promise.all(el.getAnimations().map((animation) => animation.finished)),
+  )
 
   const spoiler = popover.locator(".spoiler-container").first()
   await spoiler.scrollIntoViewIfNeeded()
