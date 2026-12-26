@@ -22,8 +22,6 @@ similar_posts:
 date_published: 2026-10-21
 ---
 
-I've spoken publicly since [leaving Google DeepMind](/why-i-left-google-deepmind).
-
 | Outlet | Appearance |
 | ---: | :--- |
 | CBC News<br/><span class="subtitle">December 21st, 2026</span> | [Television interview with Angie Seth](https://www.cbc.ca/player/play/video/9.7470731) |
@@ -31,7 +29,7 @@ I've spoken publicly since [leaving Google DeepMind](/why-i-left-google-deepmind
 | Zeteo<br/><span class="subtitle">December 11th, 2026</span> | [Video interview with Mehdi Hasan](https://zeteo.com/p/google-whistleblower-1-in-3-chance) (paywalled) |
 | Nine Network, _60 Minutes_ Australia<br/><span class="subtitle">November 8th, 2026</span> | [Television segment by Adam Hegarty on whether AI can still be slowed down](https://www.youtube.com/watch?v=XMxcSf9XkbQ) |
 | ProSieben, _Galileo_<br/><span class="subtitle">November 8th, 2026</span> | [German-language television segment](https://www.youtube.com/watch?v=0DhkXesMksQ) |
-| NDTV World Summit<br/><span class="subtitle">October 23rd, 2026</span> | [Talk and Q&A, "Sounding the Alarm: Will AI Wipe Out Humanity?"](https://www.youtube.com/watch?v=5fNXQxiXx_U), also available as [just the talk](https://www.youtube.com/watch?v=UM70QDXG7bg) or [my annotated transcript](/ndtv-world-summit-talk) |
+| NDTV World Summit<br/><span class="subtitle">October 23rd, 2026</span> | ["Sounding the Alarm: Will AI Wipe Out Humanity?"](/ndtv-world-summit-talk) |
 | New York City Council<br/><span class="subtitle">October 5th, 2026</span> | [Testimony under subpoena to the Committee of the Whole](https://assets.turntrout.com/static/media/2026-10-05-nyc-council-alex-turner-testimony.mp4), from [the full hearing](https://councilnyc.viebit.com/vod/?s=true&v=NYCC-PV-CH-CHA_261005-110828.mp4) |
 | _New York_ magazine<br/><span class="subtitle">October 5th, 2026</span> | [Cover-story group Q&A with former frontier-lab staff](https://www.pressreader.com/usa/new-york-magazine/20261005/281535117930963), run with _Asterisk_ magazine |
 | CodeMiko<br/><span class="subtitle">September–October 2026</span> | [Live-stream interview](https://www.youtube.com/watch?v=qYSjy6AMEWI) |
