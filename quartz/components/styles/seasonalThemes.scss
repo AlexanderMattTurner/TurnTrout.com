@@ -4,7 +4,7 @@
 [data-seasonal-theme="christmas"] {
   &::before,
   &::after {
-    --tile: 730px;
+    --tile: 30rem;
 
     content: "";
     position: fixed;
@@ -16,13 +16,15 @@
   }
 
   &::after {
-    --tile: 1300px;
+    --tile: 54rem;
   }
 
-  // The page's own snow falls only beside the text, where there is room
+  // On the page itself, snow falls only beside the center column, which the sidebars offset
   &:root::before,
   &:root::after {
-    mask: linear-gradient(90deg, #000 calc(50% - 28rem), #0000 0 calc(50% + 24rem), #000 0);
+    $edge: calc(($page-width + $right-sidebar-width - $left-sidebar-width) / 2);
+
+    mask: linear-gradient(90deg, #000 calc(50% - $edge), #0000 0 calc(50% + $edge), #000 0);
 
     @media print, (prefers-reduced-motion: reduce), (max-width: $tablet-breakpoint) {
       content: none;
