@@ -909,7 +909,7 @@ test.describe("Admonitions", () => {
 
       // Initial state should be collapsed
       await expect(admonition).toHaveClass(/.*is-collapsed.*/)
-      const initialScreenshot = await admonition.screenshot({ animations: "disabled" })
+      const initialScreenshot = await admonition.screenshot()
 
       // Click anywhere on admonition should open it
       await admonition.click()
@@ -918,7 +918,7 @@ test.describe("Admonitions", () => {
       // The opened and after-content-click captures compare byte-for-byte,
       // so both must be stable frames rather than raw one-shot captures.
       const openedScreenshot = await captureStableScreenshot(
-        () => admonition.screenshot({ animations: "disabled" }),
+        () => admonition.screenshot(),
         `admonition-opened-${theme}`,
       )
       expect(openedScreenshot).not.toEqual(initialScreenshot)
@@ -928,7 +928,7 @@ test.describe("Admonitions", () => {
       await content.click()
       await expect(admonition).not.toHaveClass(/.*is-collapsed.*/)
       const afterContentClickScreenshot = await captureStableScreenshot(
-        () => admonition.screenshot({ animations: "disabled" }),
+        () => admonition.screenshot(),
         `admonition-after-content-click-${theme}`,
       )
       expect(afterContentClickScreenshot).toEqual(openedScreenshot)
@@ -1001,10 +1001,10 @@ test.describe("Clipboard button", () => {
     test(`Clicking the button changes it in ${theme} mode`, async ({ page }) => {
       await setTheme(page, theme as "light" | "dark")
       const clipboardButton = page.locator(".clipboard-button").first()
-      const screenshotBeforeClicking = await clipboardButton.screenshot({ animations: "disabled" })
+      const screenshotBeforeClicking = await clipboardButton.screenshot()
 
       await clipboardButton.click()
-      const screenshotAfterClicking = await clipboardButton.screenshot({ animations: "disabled" })
+      const screenshotAfterClicking = await clipboardButton.screenshot()
       expect(screenshotAfterClicking).not.toEqual(screenshotBeforeClicking)
     })
   })
@@ -1242,13 +1242,13 @@ test.describe("Spoilers", () => {
     await spoiler.scrollIntoViewIfNeeded()
     await expect(spoiler).toBeVisible()
 
-    const initialScreenshot = await spoiler.screenshot({ animations: "disabled" })
+    const initialScreenshot = await spoiler.screenshot()
 
     // Click to reveal
     await spoiler.click()
     await expect(spoiler).toHaveClass(/revealed/)
 
-    const revealedScreenshot = await spoiler.screenshot({ animations: "disabled" })
+    const revealedScreenshot = await spoiler.screenshot()
     expect(revealedScreenshot).not.toEqual(initialScreenshot)
 
     // Click again to re-hide
@@ -1256,7 +1256,7 @@ test.describe("Spoilers", () => {
     await expect(spoiler).not.toHaveClass(/revealed/)
 
     // Visually verify the spoiler is hidden again
-    const rehiddenScreenshot = await spoiler.screenshot({ animations: "disabled" })
+    const rehiddenScreenshot = await spoiler.screenshot()
     expect(rehiddenScreenshot).not.toEqual(revealedScreenshot)
   })
 })
@@ -1457,7 +1457,7 @@ test("First paragraph is the same before and after clicking on a heading", async
   // before the first one and each capture must be a stable frame.
   await waitForFontsReady(page)
   const screenshotBefore = await captureStableScreenshot(
-    () => firstParagraph.screenshot({ animations: "disabled" }),
+    () => firstParagraph.screenshot(),
     "first-paragraph-before-anchor-nav",
   )
 
@@ -1467,7 +1467,7 @@ test("First paragraph is the same before and after clicking on a heading", async
 
   // The paragraph should look identical after the navigation.
   const screenshotAfter = await captureStableScreenshot(
-    () => firstParagraph.screenshot({ animations: "disabled" }),
+    () => firstParagraph.screenshot(),
     "first-paragraph-after-anchor-nav",
   )
   expect(screenshotAfter).toEqual(screenshotBefore)

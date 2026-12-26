@@ -127,6 +127,7 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
               minify: true,
               platform: "browser",
               format: "esm",
+              plugins: [sassPlugin({ type: "css-text" })],
             })
             const rawMod: string = transpiled.outputFiles[0].text
             return {

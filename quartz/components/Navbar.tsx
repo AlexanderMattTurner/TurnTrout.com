@@ -5,10 +5,12 @@ import React from "react"
 
 import { type FullSlug, pathToRoot, resolveRelative } from "../util/path"
 import { defaultTitle, pondVideoId } from "./constants"
-import { pondDecorations } from "./HolidayDecorations"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
 import script from "./scripts/navbar.inline"
+// @ts-expect-error Not a module but a script
+// skipcq: JS-W1028
+import seasonalThemeScript from "./seasonal/seasonalTheme.inline"
 import navbarStyle from "./styles/navbar.scss"
 import {
   type QuartzComponent,
@@ -194,10 +196,7 @@ const NavbarComponent: QuartzComponent = ({ cfg, fileData }: QuartzComponentProp
   return (
     <div id="navbar" className="navbar">
       <div id="navbar-left">
-        <div id="pond-logo">
-          {headerVideoSpan}
-          {pondDecorations}
-        </div>
+        {headerVideoSpan}
         <h2>
           <a href={baseDir} className="internal">
             {title}
@@ -228,6 +227,7 @@ const NavbarComponent: QuartzComponent = ({ cfg, fileData }: QuartzComponentProp
 
 const Navbar = (() => {
   NavbarComponent.css = navbarStyle
+  NavbarComponent.beforeDOMLoaded = seasonalThemeScript
   NavbarComponent.afterDOMLoaded = script
   return NavbarComponent
 }) satisfies QuartzComponentConstructor

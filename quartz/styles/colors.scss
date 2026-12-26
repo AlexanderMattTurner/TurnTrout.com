@@ -95,8 +95,7 @@
   & img,
   & video:not(:fullscreen),
   // Unsure why this selector is needed
-  & #pond-video,
-  & #pond-decorations {
+  & #pond-video {
     filter: grayscale(50%);
   }
 

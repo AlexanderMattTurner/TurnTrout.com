@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 
-import { expect, routeCdnAssetStubs, test } from "./fixtures"
+import { disableSeasonalThemes, expect, routeCdnAssetStubs, test } from "./fixtures"
 import { gotoPage, reloadPage, requireBoundingBox, triggerAndWaitForSPANav } from "./visual_utils"
 
 // Helper to get collapsible admonitions
@@ -410,6 +410,7 @@ test.describe("Collapsible admonition state persistence", () => {
   test(TEST_MANAGES_OWN_CONTEXT, async ({ browser }) => {
     // Create a fresh context with localStorage pre-set BEFORE any navigation
     const context = await browser.newContext()
+    await disableSeasonalThemes(context)
     await routeCdnAssetStubs(context)
     const page = await context.newPage()
 

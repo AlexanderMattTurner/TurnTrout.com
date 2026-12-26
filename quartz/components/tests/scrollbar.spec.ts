@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test"
 
 import { minDesktopWidth } from "../../styles/variables"
-import { expect, routeCdnAssetStubs, test } from "./fixtures"
+import { disableSeasonalThemes, expect, routeCdnAssetStubs, test } from "./fixtures"
 import { gotoPage, isDesktopViewport, moveMouseToSafePosition } from "./visual_utils"
 
 const testPageUrl = "http://localhost:8080/test-page"
@@ -159,6 +159,7 @@ test.describe("Sidebar scrollbar (touch device at desktop width)", () => {
       deviceScaleFactor: 1,
     })
     try {
+      await disableSeasonalThemes(context)
       await routeCdnAssetStubs(context)
       const page = await context.newPage()
       await gotoPage(page, testPageUrl, "domcontentloaded")

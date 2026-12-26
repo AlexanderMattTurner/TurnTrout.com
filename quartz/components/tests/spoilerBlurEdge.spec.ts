@@ -185,7 +185,6 @@ async function measureEdge(
   }
 
   const buffer = await page.screenshot({
-    animations: "disabled",
     clip: { x: clipLeft, y: band.y, width: clipRight - clipLeft, height: band.height },
   })
   const { data, info } = await sharp(buffer)
@@ -242,7 +241,6 @@ async function haloReachAboveFirstLine(page: Page, spoiler: Locator): Promise<re
   const box = await requireBoundingBox(spoiler.locator(".spoiler-content"))
   const inset = box.width * HALO_SAMPLE_INSET
   const buffer = await page.screenshot({
-    animations: "disabled",
     clip: {
       x: box.x + inset,
       y: line.y - bandHeight,
