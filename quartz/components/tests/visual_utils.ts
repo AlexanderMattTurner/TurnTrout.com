@@ -383,7 +383,9 @@ export async function takeRegressionScreenshot(
   screenshotSuffix: string,
   options?: RegressionScreenshotOptions,
 ): Promise<Buffer> {
-  // Only Playwright-native options (currently just `clip`) may reach `.screenshot()`.
+  // Destructure every custom key out explicitly: only Playwright-native
+  // screenshot options (currently just `clip`) may reach `.screenshot()`,
+  // which silently ignores keys it doesn't know.
   const {
     elementToScreenshot,
     elementAboutWhichToIsolateDOM,
@@ -393,8 +395,12 @@ export async function takeRegressionScreenshot(
     ...playwrightScreenshotOptions
   } = options ?? {}
 
-  // Reduced motion freezes JS-driven motion for the capture only; it is reset
-  // afterward so later interactions in the spec still see real transitions.
+  // Scope reduced-motion to the capture, not the whole test run: it freezes
+  // JS-driven motion for the screenshot (defense-in-depth over the site's own
+  // reduced-motion kill-switch) without altering the motion/transition-driven
+  // interactions that non-screenshot specs assert on. Reset afterward so a
+  // later interaction in the same spec (which may wait on a transition that
+  // never fires at duration 0) still runs under normal motion.
   await page.emulateMedia({ reducedMotion: "reduce" })
   try {
     await forceHighQualityImageInterpolation(page)
@@ -504,9 +510,14 @@ export async function requireBoundingBox(
 
 /** Open the search UI by clicking the search icon.
  *
- *  Waits for `window.__searchHandlersReady`, which search.ts sets once `onNav`
- *  has re-registered its handlers, so the click is never dropped. A DOM morph
- *  can still swallow the first click, so it is retried exactly once. */
+ *  Waits for search event handlers to be fully registered (signalled by
+ *  `onNav` in search.ts setting `window.__searchHandlersReady`) before
+ *  clicking: after SPA navigation (e.g. goBack), onNav() re-registers them
+ *  asynchronously.
+ *
+ *  The click itself can still race with DOM updates (e.g. the SPA morphing
+ *  the page after goBack), so if the first click doesn't activate search we
+ *  retry once. This is bounded to exactly 2 attempts — not a polling loop. */
 export async function openSearch(page: Page) {
   await page.waitForFunction(() => window.__searchHandlersReady === true, null, {
     timeout: 15_000,
@@ -521,6 +532,7 @@ export async function openSearch(page: Page) {
   }
   const isActive = await searchContainer.evaluate((el) => el.classList.contains("active"))
   if (!isActive) {
+    // Retry: re-click in case the first was swallowed by a DOM update
     await page.locator("#search-icon").click()
   }
   await expect(searchContainer).toHaveClass(/active/, { timeout: 5_000 })
@@ -556,6 +568,7 @@ export async function waitForSearchBar(page: Page): Promise<Locator> {
   return searchBar
 }
 
+// NOTE: Assumes search is opened
 // skipcq: JS-0098
 export async function search(page: Page, term: string) {
   await waitForSearchBar(page)
@@ -603,12 +616,17 @@ export async function search(page: Page, term: string) {
 
 /**
  * Freezes every `<video>`/`<audio>` on frame 0 for the life of the page.
- * WebKit reliably presents a frame only during playback, so each play attempt
- * may present exactly its first frame: `requestVideoFrameCallback` fires on
- * that presentation and pauses the video with its clock back at 0. Audio, and
- * media with nothing to present, pause immediately. Call before navigation so
- * the listener exists when autoplay fires; only for specs that never assert
- * real playback.
+ * Screenshot determinism requires frame 0 on the compositor at capture time,
+ * and WebKit only reliably presents a frame *during playback* — a paused
+ * video may never paint (seeked frames are not reliably presented, and a
+ * never-played video can stay blank). So each play attempt is allowed to
+ * present exactly its first frame: playback starts at the current position,
+ * `requestVideoFrameCallback` fires on that first presentation (mediaTime 0
+ * for a fresh start), and the video is paused right there with its clock
+ * snapped back to 0 before any drift accumulates. Audio, and media with no
+ * data to present, are paused immediately. Must be called before navigation
+ * so the listener exists when autoplay first fires. Only for specs that
+ * never assert real playback.
  */
 export async function preventMediaPlayback(page: Page): Promise<void> {
   await page.addInitScript(() => {
@@ -986,8 +1004,11 @@ export async function gotoPage(
   // subresource loaded pass "load" explicitly.
   loadState: Parameters<Page["waitForLoadState"]>[0] = "domcontentloaded",
 ): Promise<void> {
-  // `waitUntil` covers the whole navigation in one call: WebKit can destroy
-  // the execution context between a `commit` goto and a later wait.
+  // Pass the caller's loadState directly as waitUntil so Playwright manages
+  // the full navigation lifecycle in one call. WebKit/Safari can destroy the
+  // execution context between a goto that resolves at "commit" and a separate
+  // waitForLoadState(), causing "Execution context was destroyed" errors on
+  // page.evaluate / page.waitForFunction calls.
   //
   // Collect failed sub-resource fetches during this navigation and append
   // them to .logs/gotoPage-failed-requests.log so the CI logs artifact
@@ -1038,11 +1059,14 @@ function logFailedRequests(url: string, failures: Array<{ url: string; reason: s
   appendFileSync(failedRequestsLogPath, lines.join("\n"))
 }
 
-/** Reload the current page by bouncing through an empty same-origin page.
- *  WebKit's `page.reload()` can crash the driver, and a same-URL goto may
- *  soft-refresh without rerunning init scripts. Staying same-origin preserves
- *  sessionStorage; serving empty HTML keeps the SPA from intercepting the
- *  return navigation. */
+/** Reload the current page by navigating away and back to the original URL.
+ *  Avoids page.reload() which can trigger "WebKit encountered an internal
+ *  error" crashes in the Safari driver.  A same-URL goto() in Safari/WebKit
+ *  may be treated as a soft refresh that skips re-running init scripts, so we
+ *  bounce through a minimal same-origin page first to force a full page load.
+ *  Using a same-origin page (not about:blank) preserves sessionStorage, and
+ *  returning empty HTML avoids loading the SPA framework which could intercept
+ *  the subsequent navigation. */
 export async function reloadPage(
   page: Page,
   // Defaults to "domcontentloaded" for the same reason as gotoPage: the

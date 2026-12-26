@@ -48,12 +48,14 @@ export const charsToSpace: readonly string[] = [
 // Glyphs that overhang so far right (per the same audit) that they need a
 // larger nudge than charsToSpace provides.
 export const charsToSpaceMost: readonly string[] = ["f", "Q", "/"]
-// Italic glyphs lean rightward, so the overhang set differs. With no audit for
+// The serif sets above come from the perceptual audit and stay its property.
+// Italic glyphs lean rightward, so the overhang set differs; with no audit for
 // the italic face, membership derives from measured ink clearance within the
-// favicon's vertical band (0.2em-0.7em above the baseline): glyphs whose
-// in-band ink reaches their advance edge get a nudge, and those overhanging by
-// more than 0.1em get the larger one. Glyphs no nudge can fix (italic "~", "^")
-// stay out; they never end link text.
+// favicon's vertical band (0.2em-0.7em above the baseline). Among glyphs that
+// plausibly end link text, those whose in-band ink reaches their advance edge
+// get a nudge, and those overhanging by more than 0.1em get the larger one.
+// Glyphs that overhang past what the larger nudge corrects (italic "~", "^")
+// stay out: no nudge restores their gap, and they never end link text.
 export const charsToSpaceItalic: readonly string[] = [
   "T",
   "Y",
@@ -81,13 +83,15 @@ export const charsToSpaceItalic: readonly string[] = [
 ]
 export const charsToSpaceMostItalic: readonly string[] = ["V", "f", "/", "W"]
 // FiraCode centers every glyph in one fixed advance, so its right side bearing
-// swings from ~0.01em ("W") to ~0.4em ("L"), and the uniform monospace
-// correction in CSS (`code .favicon`) is calibrated to the middle of that
-// range. Membership derives from each glyph's ink clearance within the
-// favicon's vertical band (0.2em–0.7em above the baseline): below ~0.067em the
-// correction runs short by half a `close-text` step, below ~0.042em by a full
-// one. The superscript marks sit high and narrow, so they join "W" in the tight
-// tier. Glyphs whose bearing already covers the gap take no class.
+// swings from ~0.01em ("W") to ~0.4em ("L") — the uniform monospace correction
+// in CSS (`code .favicon`) is calibrated to the middle of that range and leaves
+// the tight end crowded. Membership derives from each glyph's ink clearance
+// within the favicon's vertical band (0.2em–0.7em above the baseline), as for
+// the italic sets: below ~0.067em the uniform correction runs short by half a
+// `close-text` step, below ~0.042em by a full one. The superscript marks sit
+// high and narrow, so they land in the tight tier alongside "W". Glyphs whose
+// bearing already covers the gap ("m" is the tightest common letter at
+// 0.059em) take no class.
 export const charsToSpaceCode: readonly string[] = [
   "K",
   "M",

@@ -66,7 +66,6 @@ export function repoOf(item: SearchItem): string {
   return item.repository_url.replace("https://api.github.com/repos/", "")
 }
 
-/** The snapshot entry for a search item, before any copy-landing upgrade. */
 export function toContribution(item: SearchItem): Contribution {
   return {
     repo: repoOf(item),
@@ -117,22 +116,25 @@ function authorshipKey(commit: Commit): string {
   return `${subjectOf(commit.commit.message)}\n${Date.parse(commit.commit.author.date)}`
 }
 
-type RepoRef = { owner: string; repo: string }
-
 /**
- * Default-branch commits by the PR's commit authors whose subject and author
- * date equal a PR commit's, so another PR with the same subject never matches.
+ * Default-branch commits that may carry a closed pull request's work. A commit
+ * by one of its commit authors counts when its subject and author date equal
+ * a PR commit's, so another PR with the same subject never matches. A commit
+ * whose message mentions the PR (a `referenced` timeline event) counts when
+ * its subject is in `subjects`.
  */
-async function commitsCopyingAuthorship(
-  repo: RepoRef,
+async function candidateCommits(
+  repo: { owner: string; repo: string },
+  pr: SearchItem,
   defaultBranch: string,
   prCommits: readonly Commit[],
+  subjects: ReadonlySet<string>,
   github: GitHub,
 ): Promise<Commit[]> {
+  const candidates = new Map<string, Commit>()
   const authorships = new Set(prCommits.map(authorshipKey))
   const authors = prCommits.map((commit) => commit.commit.author)
   const since = new Date(Math.min(...authors.map((author) => Date.parse(author.date))))
-  const matches: Commit[] = []
   for (const email of new Set(authors.map((author) => author.email))) {
     const authored = await github.paginate(github.rest.repos.listCommits, {
       ...repo,
@@ -142,30 +144,15 @@ async function commitsCopyingAuthorship(
       per_page: PER_PAGE,
     })
     for (const commit of authored as Commit[]) {
-      if (authorships.has(authorshipKey(commit))) matches.push(commit)
+      if (authorships.has(authorshipKey(commit))) candidates.set(commit.sha, commit)
     }
   }
-  return matches
-}
-
-/**
- * Default-branch commits whose message mentions the PR (a `referenced`
- * timeline event) and whose subject is in `subjects`.
- */
-async function commitsReferencingPr(
-  repo: RepoRef,
-  pr: SearchItem,
-  defaultBranch: string,
-  subjects: ReadonlySet<string>,
-  github: GitHub,
-): Promise<Commit[]> {
   const timeline = await github.paginate(github.rest.issues.listEventsForTimeline, {
     ...repo,
     issue_number: pr.number,
     per_page: PER_PAGE,
   })
   const repoApi = `https://api.github.com/repos/${repo.owner}/${repo.repo}/`
-  const matches: Commit[] = []
   for (const event of timeline) {
     // A commit in a fork also references the pull request, but never lands here.
     if (event.event !== "referenced" || !("commit_url" in event)) continue
@@ -178,42 +165,9 @@ async function commitsReferencingPr(
       github.rest.repos.compareCommits({ ...repo, base: defaultBranch, head: commit.sha }),
     )
     const status = comparison?.data.status
-    if (status === "behind" || status === "identical") matches.push(commit)
+    if (status === "behind" || status === "identical") candidates.set(commit.sha, commit)
   }
-  return matches
-}
-
-/** Default-branch commits that may carry a closed pull request's work, deduplicated by SHA. */
-async function candidateCommits(
-  repo: RepoRef,
-  pr: SearchItem,
-  defaultBranch: string,
-  prCommits: readonly Commit[],
-  subjects: ReadonlySet<string>,
-  github: GitHub,
-): Promise<Commit[]> {
-  const candidates = new Map<string, Commit>()
-  const found = [
-    ...(await commitsCopyingAuthorship(repo, defaultBranch, prCommits, github)),
-    ...(await commitsReferencingPr(repo, pr, defaultBranch, subjects, github)),
-  ]
-  for (const commit of found) candidates.set(commit.sha, commit)
   return [...candidates.values()]
-}
-
-/** Whether `commit` came from a merged pull request by one of `own`. */
-async function isOwnResubmission(
-  repo: RepoRef,
-  commit: Commit,
-  own: ReadonlySet<string>,
-  github: GitHub,
-): Promise<boolean> {
-  const pulls = await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit, {
-    ...repo,
-    commit_sha: commit.sha,
-    per_page: PER_PAGE,
-  })
-  return pulls.some((pull) => pull.merged_at && own.has(pull.user?.login.toLowerCase() ?? ""))
 }
 
 /**
@@ -255,9 +209,15 @@ export async function landedAsCopy(
     github,
   )
   for (const candidate of candidates) {
-    if (!(await isOwnResubmission(repo, candidate, own, github))) {
-      landed.add(subjectOf(candidate.commit.message))
-    }
+    const pulls = await github.paginate(github.rest.repos.listPullRequestsAssociatedWithCommit, {
+      ...repo,
+      commit_sha: candidate.sha,
+      per_page: PER_PAGE,
+    })
+    const resubmitted = pulls.some(
+      (pull) => pull.merged_at && own.has(pull.user?.login.toLowerCase() ?? ""),
+    )
+    if (!resubmitted) landed.add(subjectOf(candidate.commit.message))
   }
   return landed.has(title) || [...commitSubjects].every((subject) => landed.has(subject))
 }

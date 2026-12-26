@@ -40,44 +40,6 @@ export interface RefreshResult {
   pruned: string[]
 }
 
-type SourceOutcome = "written" | "unchanged" | "failed"
-
-/** Fetches one source and rewrites its snapshot if the upstream content changed. */
-async function refreshSource(source: GitHubMarkdownSource, github: GitHub): Promise<SourceOutcome> {
-  const snapshotPath = githubSnapshotPath(source)
-  // The snapshot filename identifies a source uniquely, ref and path included.
-  const name = path.basename(snapshotPath)
-  let content: string
-  try {
-    content = await fetchReadme(source, github)
-  } catch (error) {
-    console.error(`✗ ${name}: ${(error as Error).message}`)
-    return "failed"
-  }
-
-  if (fs.existsSync(snapshotPath) && fs.readFileSync(snapshotPath, "utf-8") === content) {
-    console.log(`= ${name}: unchanged`)
-    return "unchanged"
-  }
-  fs.writeFileSync(snapshotPath, content, "utf-8")
-  console.log(`✓ ${name}: wrote ${snapshotPath}`)
-  return "written"
-}
-
-/** Deletes snapshots that match no configured source, returning their filenames. */
-function pruneStaleSnapshots(sources: readonly GitHubMarkdownSource[]): string[] {
-  const expectedPaths = new Set(sources.map(githubSnapshotPath))
-  const pruned: string[] = []
-  for (const fileName of fs.readdirSync(README_SNAPSHOT_DIR)) {
-    const filePath = path.join(README_SNAPSHOT_DIR, fileName)
-    if (expectedPaths.has(filePath)) continue
-    fs.rmSync(filePath)
-    console.log(`- ${fileName}: pruned (no longer configured)`)
-    pruned.push(fileName)
-  }
-  return pruned
-}
-
 /**
  * Fetches every GitHub source and rewrites snapshots whose upstream content
  * changed. Sources that fail after retries keep their existing snapshot and
@@ -90,11 +52,40 @@ export async function refreshSnapshots(
 ): Promise<RefreshResult> {
   fs.mkdirSync(README_SNAPSHOT_DIR, { recursive: true })
   const result: RefreshResult = { written: [], unchanged: [], failed: [], pruned: [] }
+
   for (const source of sources) {
-    const outcome = await refreshSource(source, github)
-    result[outcome].push(path.basename(githubSnapshotPath(source)))
+    // The snapshot filename identifies a source uniquely, ref and path included.
+    const name = path.basename(githubSnapshotPath(source))
+    let content: string
+    try {
+      content = await fetchReadme(source, github)
+    } catch (error) {
+      console.error(`✗ ${name}: ${(error as Error).message}`)
+      result.failed.push(name)
+      continue
+    }
+
+    const snapshotPath = githubSnapshotPath(source)
+    if (fs.existsSync(snapshotPath) && fs.readFileSync(snapshotPath, "utf-8") === content) {
+      console.log(`= ${name}: unchanged`)
+      result.unchanged.push(name)
+      continue
+    }
+    fs.writeFileSync(snapshotPath, content, "utf-8")
+    console.log(`✓ ${name}: wrote ${snapshotPath}`)
+    result.written.push(name)
   }
-  result.pruned = pruneStaleSnapshots(sources)
+
+  const expectedPaths = new Set(sources.map(githubSnapshotPath))
+  for (const fileName of fs.readdirSync(README_SNAPSHOT_DIR)) {
+    const filePath = path.join(README_SNAPSHOT_DIR, fileName)
+    if (!expectedPaths.has(filePath)) {
+      fs.rmSync(filePath)
+      console.log(`- ${fileName}: pruned (no longer configured)`)
+      result.pruned.push(fileName)
+    }
+  }
+
   return result
 }
 

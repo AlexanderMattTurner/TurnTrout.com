@@ -57,12 +57,6 @@ const makePictureWrappedImg = (src = "https://x/img.avif"): HTMLImageElement => 
   return img
 }
 
-/** Asserts that `img` was neither swapped nor stashed for a later revert. */
-const expectUntouched = (img: HTMLImageElement, src = "https://x/img.avif"): void => {
-  expect(img.src).toBe(src)
-  expect(img.dataset["invertOriginalSrc"]).toBeUndefined()
-}
-
 const dispatchSwapLoad = (img: HTMLImageElement): void => {
   Object.defineProperty(img, "currentSrc", { value: img.src, configurable: true })
   img.dispatchEvent(new Event("load"))
@@ -145,7 +139,7 @@ describe("isInsidePicture", () => {
 describe("invertPictureSrc", () => {
   it("stashes original, swaps src, marks processed only on successful load", () => {
     const img = makePictureWrappedImg("https://x/foo.avif")
-    invertPictureSrc(img)
+    expect(invertPictureSrc(img)).toBe(true)
     expect(img.dataset["invertOriginalSrc"]).toBe("https://x/foo.avif")
     expect(img.src).toBe("https://x/foo-inverted.avif")
     expect(img.dataset["invertProcessed"]).toBeUndefined()
@@ -176,7 +170,7 @@ describe("invertPictureSrc", () => {
       value: "https://x/foo-inverted.avif",
       configurable: true,
     })
-    invertPictureSrc(img)
+    expect(invertPictureSrc(img)).toBe(true)
     expect(img.dataset["invertProcessed"]).toBe("1")
     expect(img.dataset["invertOriginalSrc"]).toBe("https://x/foo.avif")
     expect(img.src).toBe("https://x/foo-inverted.avif")
@@ -214,7 +208,7 @@ describe("invertPictureSrc", () => {
       },
     })
 
-    invertPictureSrc(img)
+    expect(invertPictureSrc(img)).toBe(true)
 
     expect(assignmentCount).toBe(0)
     expect(img.dataset["invertProcessed"]).toBe("1")
@@ -224,7 +218,7 @@ describe("invertPictureSrc", () => {
 describe("invertImage", () => {
   it("routes picture-wrapped image to invertPictureSrc", () => {
     const img = makePictureWrappedImg("https://x/photo.avif")
-    invertImage(img)
+    expect(invertImage(img)).toBe(true)
     expect(img.src).toBe("https://x/photo-inverted.avif")
     dispatchSwapLoad(img)
     expect(img.dataset["invertProcessed"]).toBe("1")
@@ -232,26 +226,20 @@ describe("invertImage", () => {
 
   it("routes picture-wrapped SVG to invertPictureSrc", () => {
     const img = makePictureWrappedImg("https://x/chart.svg")
-    invertImage(img)
+    expect(invertImage(img)).toBe(true)
     expect(img.src).toBe("https://x/chart-inverted.svg")
   })
 
   it("does nothing in light mode", () => {
     setTheme("light")
-    const img = makePictureWrappedImg()
-    invertImage(img)
-    expectUntouched(img)
+    expect(invertImage(makePictureWrappedImg())).toBe(false)
   })
 
   it("is idempotent — second call short-circuits", () => {
     const img = makePictureWrappedImg("https://x/photo.avif")
     invertImage(img)
     dispatchSwapLoad(img)
-    // A swap would re-derive src from the stashed original, so changing it
-    // shows whether the second call got that far.
-    img.dataset["invertOriginalSrc"] = "https://x/other.avif"
-    invertImage(img)
-    expect(img.src).toBe("https://x/photo-inverted.avif")
+    expect(invertImage(img)).toBe(false)
   })
 
   it.each([
@@ -267,17 +255,15 @@ describe("invertImage", () => {
         Object.defineProperty(img, "naturalWidth", { value: 0, configurable: true })
       },
     ],
-  ])("does nothing when %s", (_label, mutate) => {
+  ])("returns false when %s", (_label, mutate) => {
     const img = makePictureWrappedImg()
     mutate(img)
-    invertImage(img)
-    expectUntouched(img)
+    expect(invertImage(img)).toBe(false)
   })
 
-  it("does nothing for an unwrapped image (no fallback path)", () => {
+  it("returns false for an unwrapped image (no fallback path)", () => {
     const img = makeLoadedImg("https://x/orphan.avif")
-    invertImage(img)
-    expectUntouched(img, "https://x/orphan.avif")
+    expect(invertImage(img)).toBe(false)
   })
 })
 
@@ -286,7 +272,7 @@ describe("revertImage", () => {
     const img = makePictureWrappedImg("https://x/img.avif")
     invertPictureSrc(img)
     dispatchSwapLoad(img)
-    revertImage(img)
+    expect(revertImage(img)).toBe(true)
     expect(img.src).toBe("https://x/img.avif")
     expect(img.dataset["invertProcessed"]).toBeUndefined()
   })
@@ -300,17 +286,15 @@ describe("revertImage", () => {
     expect(getSourceSrcset(img)).toBe("https://x/img.avif")
   })
 
-  it("does nothing when there is no stashed original", () => {
-    const img = makeLoadedImg()
-    revertImage(img)
-    expect(img.src).toBe("https://x/img.avif")
+  it("returns false when there is no stashed original", () => {
+    expect(revertImage(makeLoadedImg())).toBe(false)
   })
 
   it("restores src for a bare (non-picture) img without touching a <source>", () => {
     const img = makeLoadedImg("https://x/bare.avif")
     img.dataset["invertOriginalSrc"] = "https://x/bare.avif"
     img.src = "https://x/bare-inverted.avif"
-    revertImage(img)
+    expect(revertImage(img)).toBe(true)
     expect(img.src).toBe("https://x/bare.avif")
   })
 

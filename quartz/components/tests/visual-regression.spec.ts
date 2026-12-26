@@ -122,11 +122,16 @@ async function hideForceHslInvertInFirefox(page: Page, testInfo: TestInfo): Prom
 }
 
 /**
- * A fixed stand-in for the sidebar and mobile TOCs, which mirror every heading
- * in test-page.md and would churn every TOC-including screenshot whenever a
- * section changed. The entries still carry the markup real headings render
- * into (small-caps, inline code, italics, a number prefix) so those styles
- * stay covered.
+ * The sidebar and mobile TOCs mirror every heading in test-page.md, so any
+ * screenshot including them would churn whenever a section is added, removed,
+ * or reordered — regardless of position on the page. Swap in a fixed stub list
+ * so every TOC-including shot (the whole-page integration screenshot and the
+ * dedicated "Table of contents" screenshots) stays decoupled from the page's
+ * heading set. The TOC component's data-driven behavior (active-heading
+ * tracking, click delegation) is covered by non-visual tests elsewhere in this
+ * file, which don't depend on the stub's exact structure. The stub entries
+ * still carry the markup real headings render into (small-caps, inline code,
+ * italics, a full-size number prefix) so those styles stay covered here too.
  */
 const STUB_TOC_OL = `<ol>
   <li><a href="#stub-one" class="internal same-page-link" data-for="stub-one"><span><abbr class="small-caps">Nasa</abbr> and the moon</span></a></li>
@@ -1097,13 +1102,16 @@ test.describe("Right sidebar", () => {
       ol.innerHTML = Array.from({ length: 40 }, () => "<li><a>Test heading</a></li>").join("")
     })
 
-    // A fixed offset keeps the capture identical run to run, since sidebar
-    // content keeps settling after any geometry measurement. 40 entries
-    // overflow well past it, so both fades stay active.
+    // Scroll by a fixed offset: the capture must be identical run to run, and
+    // sidebar content keeps settling (late-loading images, font swaps) after
+    // any geometry measurement, so a target derived from `scrollHeight` lands
+    // a few pixels apart between runs. 40 synthetic entries overflow well past
+    // this offset, so both fades stay active — asserted below.
     //
-    // `behavior: "instant"` overrides the sidebar's smooth scrolling: the
-    // capture's reduced-motion emulation would flip it mid-animation, and Blink
-    // freezes the scroll wherever it had reached.
+    // `behavior: "instant"` overrides the sidebar's `scroll-behavior: smooth`.
+    // The capture's own reduced-motion emulation flips that property to `auto`,
+    // and Blink abandons an in-flight smooth scroll wherever it has reached,
+    // freezing the sidebar a couple of pixels short of the target.
     const scrollOffsetPx = 200
     await rightSidebar.evaluate((el, offset) => {
       el.scrollTo({ top: offset, behavior: "instant" })

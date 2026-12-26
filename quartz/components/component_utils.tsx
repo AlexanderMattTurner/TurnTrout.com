@@ -22,8 +22,14 @@ export function formatTitle(title: string): string {
 }
 
 /**
- * Applies Twemoji, then acronym small-caps, to a hast subtree in place. Content
- * injected after those pipeline passes have run must call this.
+ * Single source of truth for the site's node-producing inline transforms:
+ * emoji → Twemoji `<img>` and acronym small-caps, applied in pipeline order
+ * (Twemoji before TagSmallcaps) over an existing hast subtree in place.
+ *
+ * Content injected after those two passes have run (the "Similar posts" block,
+ * sequence links, backlinks) must re-apply them here. Smart-quote / arrow /
+ * nbsp transforms are string-level and belong upstream in the caller
+ * (`formatTitle` for titles, `applyTextTransforms` for descriptions).
  *
  * `workTitle` marks text that names a work (a page or sequence title), whose
  * acronyms render as plain caps: the small-caps pass is skipped.
@@ -100,7 +106,8 @@ function imgToJsx(elt: Element): JSX.Element {
 
 /**
  * Renders a hast inline node (as produced by {@link applyInlineFormattingTransforms})
- * to JSX. Semantic inline tags keep their tag; other elements become a `<span>`.
+ * to JSX. Shared by every component that displays a title. Semantic inline tags
+ * keep their tag; other elements become a `<span>`.
  */
 export function elementToJsx(elt: RootContent): JSX.Element {
   if (elt.type === "text") {
@@ -125,8 +132,11 @@ export function elementToJsx(elt: RootContent): JSX.Element {
 }
 
 /**
- * Parses a formatted title, which may carry inline HTML such as `<abbr>`, into
- * a {@link WORK_TITLE_CLASS} span. For plain-text titles, see
+ * Parses an already-typography-formatted title string and applies the shared
+ * inline-formatting pipeline (Twemoji; the small-caps pass is skipped for work
+ * titles), returning the resulting hast inline nodes wrapped in a
+ * {@link WORK_TITLE_CLASS} span. Titles may carry inline HTML (e.g. `<abbr>`),
+ * so the string is parsed before transforming. For plain-text titles, see
  * {@link renderInlineFormatting}.
  */
 export function renderTitleNodes(formattedTitle: string): RootContent[] {

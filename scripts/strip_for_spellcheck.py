@@ -18,7 +18,7 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-# Allow direct invocation as `python scripts/strip_for_spellcheck.py`.
+# Add the project root to sys.path
 # pylint: disable=wrong-import-position
 sys.path.append(str(Path(__file__).parent.parent))
 # skipcq: FLK-E402
@@ -26,9 +26,11 @@ from scripts import utils as script_utils  # noqa: E402
 
 _QUOTE_CALLOUT_RE = re.compile(r"^(?:>\s*)+\[!quote\][+-]?")
 
-# Callout marker (Obsidian syntax: `> [!type]` with optional `+`/`-`), matched
-# only at the start of a blockquote line so plain prose containing
-# `[!something]` isn't touched.
+# Generic callout marker (Obsidian syntax: `> [!type]` with optional `+`/`-`).
+# Matched only at the start of a blockquote line so plain prose containing
+# `[!something]` isn't touched. Quote callouts are handled separately by
+# `strip_quote_blocks`, which blanks them entirely; this pattern blanks the
+# marker on any remaining callout lines.
 _CALLOUT_MARKER_RE = re.compile(
     r"(?m)^(?P<prefix>(?:>\s*)+)(?P<marker>\[![a-zA-Z]+\][+-]?)"
 )
@@ -45,7 +47,12 @@ _MATH_RE = re.compile(
 # Footnote reference/definition label: `[^label]`, optionally followed by `:`.
 _FOOTNOTE_LABEL_RE = re.compile(r"\[\^(?P<label>[^\]\s]+)\]")
 
-# A `<span>`/`<div>` whose class includes `dropcap`, capturing its inner text.
+# Dropcap span/div pattern: `<span class="dropcap" ...>L</span>` followed
+# by the rest of the word. Replacing the whole tag with just the inner
+# letter fuses it with the following text so the spellchecker sees the
+# full word — `<span class="dropcap">d</span>ropcap` becomes `dropcap`.
+# Narrow to `class="...dropcap..."` so we don't strip unrelated HTML
+# (which could expose code-block contents to spellcheck false positives).
 _DROPCAP_TAG_RE = re.compile(
     r'<(?P<tag>span|div)\b[^>]*\bclass="[^"]*\bdropcap\b[^"]*"[^>]*>'
     r"(?P<inner>[^<]*)</(?P=tag)>"
@@ -82,18 +89,19 @@ def strip_quote_blocks(text: str) -> str:
     removes `[!quote]` blocks, not other callout types like `[!note]`,
     `[!warning]`, etc.
     """
+    lines = text.split("\n")
     result: list[str] = []
-    line_iter = iter(text.split("\n"))
+    line_iter = enumerate(lines)
 
-    for line in line_iter:
+    for _i, line in line_iter:
         if not is_quote_callout_start(line):
             result.append(line)
             continue
 
-        # Blank every following line at this nesting level or deeper.
+        # Strip all lines at this nesting level or deeper
         level = get_quote_level(line)
         result.append("")
-        for next_line in line_iter:
+        for _j, next_line in line_iter:
             if get_quote_level(next_line) < level:
                 result.append(next_line)
                 break

@@ -101,18 +101,23 @@ def check_frontmatter_key_casing(metadata: dict) -> list[str]:
 
 def check_cover_image_alt(metadata: dict) -> list[str]:
     """If a card_image is specified, card_image_alt must also be provided."""
+    errors: list[str] = []
     card_url = metadata.get("card_image")
-    if not card_url:
-        return []
+    if not metadata or not metadata.get("card_image"):
+        return errors
+
+    # Check if there's a custom card_image
     card_image_alt = metadata.get("card_image_alt") or ""
     if not str(card_image_alt).strip():
-        return [f"Custom card_image ({card_url}) requires card_image_alt"]
-    return []
+        errors.append(f"Custom card_image ({card_url}) requires card_image_alt")
+
+    return errors
 
 
 def get_max_card_image_size_kb() -> int:
     """Get the max card image size from config."""
-    return script_utils.load_shared_constants()["maxCardImageSizeKb"]
+    constants = script_utils.load_shared_constants()
+    return constants["maxCardImageSizeKb"]
 
 
 def _check_card_image_domain(card_url: str) -> list[str]:
@@ -142,6 +147,7 @@ def _check_card_image_accessibility(card_url: str) -> list[str]:
     This check is best-effort: network/SSL issues should not crash long-running
     asset pipelines.
     """
+    errors: list[str] = []
     try:
         response = _http_session.head(
             card_url,
@@ -149,20 +155,25 @@ def _check_card_image_accessibility(card_url: str) -> list[str]:
             allow_redirects=True,
             headers=_CARD_REQUEST_HEADERS,
         )
-    except requests.RequestException as e:  # skipcq: PYL-W0706
-        return [f"Failed to load card image URL '{card_url}': {str(e)}"]
 
-    if not response.ok:
-        return [
-            f"Card image URL '{card_url}' returned status {response.status_code}"
-        ]
-    size_kb = int(response.headers.get("Content-Length") or 0) / 1024
-    max_size_kb = get_max_card_image_size_kb()
-    if size_kb > max_size_kb:
-        return [
-            f"card_image is {size_kb:.1f}KB, should be under {max_size_kb}KB: {card_url}"
-        ]
-    return []
+        if not response.ok:
+            errors.append(
+                f"Card image URL '{card_url}' returned status {response.status_code}"
+            )
+        else:
+            # Check size if request was successful
+            content_length = response.headers.get("Content-Length")
+            if content_length:
+                size_kb = int(content_length) / 1024
+                max_size_kb = get_max_card_image_size_kb()
+                if size_kb > max_size_kb:
+                    errors.append(
+                        f"card_image is {size_kb:.1f}KB, should be under {max_size_kb}KB: {card_url}"
+                    )
+    except requests.RequestException as e:  # skipcq: PYL-W0706
+        errors.append(f"Failed to load card image URL '{card_url}': {str(e)}")
+
+    return errors
 
 
 def _check_card_image_dimensions(card_url: str) -> list[str]:
@@ -277,18 +288,30 @@ def check_url_uniqueness(
     return errors
 
 
-def _aliases(metadata: dict) -> list:
-    """The frontmatter ``aliases`` as a list (a scalar alias becomes a one-item
-    list, so it isn't iterated character by character)."""
-    aliases = metadata.get("aliases") or []
-    return [aliases] if isinstance(aliases, str) else list(aliases)
-
-
 def get_all_urls(metadata: dict) -> set[str]:
-    """Extract all URLs (the permalink and aliases) from metadata."""
-    urls = set(_aliases(metadata))
+    """
+    Extract all URLs (permalinks and aliases) from metadata.
+
+    Args:
+        metadata: The file's frontmatter metadata
+
+    Returns:
+        Set of all URLs defined in the metadata
+    """
+    urls = set()
+
+    # Add permalink if it exists
     if permalink := metadata.get("permalink"):
         urls.add(permalink)
+
+    # Add all aliases if they exist
+    if aliases := metadata.get("aliases", []):
+        # Handle both string and list aliases
+        if isinstance(aliases, str):
+            urls.add(aliases)
+        else:
+            urls.update(aliases)
+
     return urls
 
 
@@ -391,10 +414,6 @@ def _slug_in_metadata(slug: str, target_metadata: dict) -> bool:
 
 
 SequenceDirection = Literal["next", "prev"]
-_DIRECTION_PAIRS: tuple[tuple[SequenceDirection, SequenceDirection], ...] = (
-    ("next", "prev"),
-    ("prev", "next"),
-)
 
 
 def check_post_titles(
@@ -457,7 +476,10 @@ def check_sequence_relationships(
         key for key, value in sequence_data.items() if value is current_mapping
     }
 
-    for key, target_field_prefix in _DIRECTION_PAIRS:
+    direction_pairs: tuple[
+        tuple[SequenceDirection, str], tuple[SequenceDirection, str]
+    ] = (("next", "prev"), ("prev", "next"))
+    for key, target_field_prefix in direction_pairs:
         slug_field = f"{key}-post-slug"
         if slug_field not in current_mapping:
             continue
@@ -478,8 +500,14 @@ def check_sequence_relationships(
                 f"currently has {target_slug_value}"
             )
 
+        # Check titles match
         errors.extend(
-            check_post_titles(current_mapping, target_mapping, target_slug, key)
+            check_post_titles(
+                current_mapping,
+                target_mapping,
+                target_slug,
+                key,
+            )
         )
 
     return errors
@@ -530,42 +558,55 @@ def check_table_alignments(text: str) -> list[str]:
 _REPLACEMENT_CHAR = "\uffff"  # Private use area character
 
 
-def _blank_spans(
-    text: str, block_pattern: str, inline_pattern: str, mark_boundaries: bool
-) -> str:
+def remove_code(text: str, mark_boundaries: bool = False) -> str:
     """
-    Strip block spans and then inline spans from text.
+    Strip all code blocks and inline code from text.
 
-    A multi-line block leaves its newlines behind so later line numbers still
-    match the original text. Any other removed span becomes the boundary
-    marker when ``mark_boundaries`` is set, and nothing otherwise.
+    Args:
+        text: The text to process
+        mark_boundaries: Whether to mark the boundaries of where code elements
+            were removed
     """
     replacement_char = _REPLACEMENT_CHAR if mark_boundaries else ""
 
+    # Preserve newlines in code blocks to maintain line structure
     def replace_preserving_newlines(match: re.Match) -> str:
-        newline_count = match.group(0).count("\n")
+        content = match.group(0)
+        newline_count = content.count("\n")
         return "\n" * newline_count if newline_count > 0 else replacement_char
 
-    without_blocks = re.sub(
-        block_pattern, replace_preserving_newlines, text, flags=re.DOTALL
+    no_code_block_text = re.sub(
+        r"```.*?```", replace_preserving_newlines, text, flags=re.DOTALL
     )
-    return re.sub(inline_pattern, replacement_char, without_blocks)
-
-
-def remove_code(text: str, mark_boundaries: bool = False) -> str:
-    """Strip all code blocks and inline code (which never crosses a newline)."""
-    return _blank_spans(
-        text, r"```.*?```", r"(?<!\\)`[^`\n]*(?<!\\)`", mark_boundaries
+    # Match inline code but don't cross newlines
+    return re.sub(
+        r"(?<!\\)`[^`\n]*(?<!\\)`", replacement_char, no_code_block_text
     )
 
 
 def remove_math(text: str, mark_boundaries: bool = False) -> str:
-    """Strip all math blocks and inline math (which never crosses a newline)."""
-    return _blank_spans(
-        text,
-        r"\$\$.*?\$\$",
-        r"(?<!\\)\$[^$\n]*?(?<!\\)\$",
-        mark_boundaries,
+    """
+    Strip all math elements from text.
+
+    Args:
+        text: The text to process
+        mark_boundaries: Whether to mark the boundaries of where math elements
+            were removed
+    """
+    replacement_char = _REPLACEMENT_CHAR if mark_boundaries else ""
+
+    # Preserve newlines in math blocks to maintain line structure
+    def replace_preserving_newlines(match: re.Match) -> str:
+        content = match.group(0)
+        newline_count = content.count("\n")
+        return "\n" * newline_count if newline_count > 0 else replacement_char
+
+    no_math_block_text = re.sub(
+        r"\$\$.*?\$\$", replace_preserving_newlines, text, flags=re.DOTALL
+    )
+    # Match inline math but don't cross newlines
+    return re.sub(
+        r"(?<!\\)\$[^$\n]*?(?<!\\)\$", replacement_char, no_math_block_text
     )
 
 
@@ -576,8 +617,16 @@ _END_OF_LINE_BRACES_REGEX = r"{[^$`\\]*}\s*$"
 
 
 def check_unescaped_braces(text: str) -> list[str]:
-    """Check for unescaped braces outside code, math, and end-of-line brace
-    pairs."""
+    """
+    Check for unescaped braces in markdown files that aren't at beginning/end of
+    line or inside of katex element.
+
+    Args:
+        file_path: Path to the markdown file to check
+
+    Returns:
+        List of error messages for unescaped braces found
+    """
     content_no_eol_braces = re.sub(
         _END_OF_LINE_BRACES_REGEX,
         "",
@@ -772,37 +821,43 @@ def check_description_list_continuations(text: str) -> list[str]:
 
     Code and math blocks are ignored during checking.
     """
+    # Remove code and math blocks while preserving line structure
     processed_text = remove_math(
         remove_code(text, mark_boundaries=True), mark_boundaries=True
     )
-    lines = processed_text.split("\n")
 
     errors = []
-    for index, (current, next_line, continuation) in enumerate(
-        zip(lines, lines[1:], lines[2:])
-    ):
+    lines = processed_text.split("\n")
+
+    i = 0
+    while i < len(lines) - 2:
+        current = lines[i]
+        next_line = lines[i + 1]
+        line_after_next = lines[i + 2]
         after_definition = current.startswith(": ") and not next_line.strip()
-        if not after_definition:
-            continue
-        error = _continuation_error(continuation)
-        if error is not None:
-            errors.append(f"Line {index + 3}: {error}")
+
+        if after_definition and _is_indented_prose_continuation(
+            line_after_next
+        ):
+            errors.append(
+                f"Line {i + 3}: Description list continuation should start "
+                f"with `: `, not be indented. "
+                f"Found: {line_after_next[:60]}..."
+            )
+            i += 2
+        elif after_definition and _is_colon_prefixed_list_continuation(
+            line_after_next
+        ):
+            errors.append(
+                f"Line {i + 3}: Description list sub-list should be indented "
+                f"(2 spaces), not start with `: `. "
+                f"Found: {line_after_next[:60]}..."
+            )
+            i += 2
+        else:
+            i += 1
+
     return errors
-
-
-def _continuation_error(line: str) -> str | None:
-    """Describe how a line continuing a definition is misformatted, if it is."""
-    if _is_indented_prose_continuation(line):
-        return (
-            "Description list continuation should start with `: `, not be "
-            f"indented. Found: {line[:60]}..."
-        )
-    if _is_colon_prefixed_list_continuation(line):
-        return (
-            "Description list sub-list should be indented (2 spaces), not "
-            f"start with `: `. Found: {line[:60]}..."
-        )
-    return None
 
 
 def check_html_with_braces(text: str) -> list[str]:
@@ -871,23 +926,17 @@ def _load_heading_case_config() -> tuple[frozenset[str], frozenset[str]]:
 _HEADING_PROPER_NOUNS, _HEADING_ALLOWLIST = _load_heading_case_config()
 
 
-def _is_acronym_like(bare: str) -> bool:
-    """Whether ``bare`` is an acronym (optionally pluralized or possessive) or
-    an ACRONYM-prefixed compound such as POWER-seeking."""
-    leading_segment = bare.split("-")[0]
-    if leading_segment.isalpha() and leading_segment.isupper():
-        return True
-    core = bare.replace("-", "").rstrip("s")
-    return bare.isupper() or (core.isalpha() and core.isupper())
-
-
 def _heading_word_keeps_caps(word: str, proper_nouns: frozenset[str]) -> bool:
     """Whether a non-initial heading word may legitimately stay capitalized."""
     if any(char.isdigit() for char in word):
         return True  # model / version identifiers, e.g. GPT-2-XL, Llama-2-13B
     bare = _POSSESSIVE_RE.sub("", word.rstrip(".,?!:;"))
-    if _is_acronym_like(bare):
-        return True  # CSS, LLMs, AI's, POWER-seeking
+    leading_segment = bare.split("-")[0]
+    if leading_segment.isalpha() and leading_segment.isupper():
+        return True  # ACRONYM-prefixed compound, e.g. POWER-seeking, VNM-incoherence
+    core = bare.replace("-", "").rstrip("s")
+    if bare.isupper() or (core.isalpha() and core.isupper()):
+        return True  # acronym, optionally pluralized: CSS, LLMs, AI's
     if not (word[0].isupper() and any(char.islower() for char in word)):
         return True  # not a Title-Case word in the first place
     return bare in proper_nouns
@@ -1174,35 +1223,25 @@ def check_footnote_continuation_indents(text: str) -> list[str]:
         if kind == "inside":
             last_footnote_line = line
             continue
-        error = _footnote_exit_error(kind, line_num, line, open_name)
-        if error is not None:
-            errors.append(error)
-        if kind == "follows":
+        if kind == "under_indented":
+            errors.append(
+                f"Line {line_num}: footnote '{open_name}' continuation is "
+                f"indented {_indent_width(line)} space(s), so it falls out "
+                f"of the footnote. Indent it {_FOOTNOTE_CONTINUATION_INDENT} "
+                f"spaces. Found: {line[:60]}..."
+            )
+        elif kind == "after_lead_in":
+            errors.append(
+                f"Line {line_num}: unindented block follows a lead-in colon "
+                f"in footnote '{open_name}', so it falls out of the "
+                f"footnote. Indent it {_FOOTNOTE_CONTINUATION_INDENT} spaces. "
+                f"Found: {line[:60]}..."
+            )
+        elif kind == "follows":
             following_block = (open_name, line_num)
         open_name = None
 
     return errors
-
-
-def _footnote_exit_error(
-    kind: _FootnoteLineKind, line_num: int, line: str, footnote: str
-) -> str | None:
-    """Describe the mistake when ``line`` ends a footnote as ``kind``, if it is
-    one."""
-    indent_hint = f"Indent it {_FOOTNOTE_CONTINUATION_INDENT} spaces."
-    if kind == "under_indented":
-        return (
-            f"Line {line_num}: footnote '{footnote}' continuation is "
-            f"indented {_indent_width(line)} space(s), so it falls out "
-            f"of the footnote. {indent_hint} Found: {line[:60]}..."
-        )
-    if kind == "after_lead_in":
-        return (
-            f"Line {line_num}: unindented block follows a lead-in colon "
-            f"in footnote '{footnote}', so it falls out of the "
-            f"footnote. {indent_hint} Found: {line[:60]}..."
-        )
-    return None
 
 
 _NON_VOID_ELEMENTS = frozenset(
@@ -1387,21 +1426,19 @@ def check_sentence_initial_numerals(text: str) -> list[str]:
             )
             continue
         for match in _SENTENCE_INITIAL_MID_RE.finditer(content):
-            if _ends_with_abbreviation(content[: match.start() + 1]):
+            trailing = _TRAILING_WORD_RE.search(content[: match.start() + 1])
+            word = (
+                trailing.group("word").replace(".", "").lower()
+                if trailing
+                else ""
+            )
+            if word in _SENTENCE_END_ABBREVIATIONS:
                 continue
             errors.append(
                 f"Sentence-initial numeral at line {line_num}: "
                 f"{content[max(0, match.start() - 20) : match.start() + 20]}"
             )
     return errors
-
-
-def _ends_with_abbreviation(text: str) -> bool:
-    """Whether ``text``'s final word is an abbreviation whose period does not
-    end a sentence."""
-    trailing = _TRAILING_WORD_RE.search(text)
-    word = trailing.group("word").replace(".", "").lower() if trailing else ""
-    return word in _SENTENCE_END_ABBREVIATIONS
 
 
 _DATE_MONTH_NAMES = (
@@ -1600,46 +1637,30 @@ def check_file_data(
 
     if check_publication_dates:
         issues["publication_date"] = check_publication_date(metadata)
+
     if metadata:
-        issues.update(
-            _cross_file_issues(metadata, existing_urls, file_path, site_index)
+        urls = get_all_urls(metadata)
+        if urls:
+            issues["duplicate_urls"] = check_url_uniqueness(
+                urls, existing_urls, file_path
+            )
+        issues["post_slug_relationships"] = check_sequence_relationships(
+            metadata.get("permalink", ""), site_index["sequence_data"]
         )
+        issues["card_image"] = check_card_image(metadata)
+
     return issues
 
 
-def _cross_file_issues(
-    metadata: dict,
-    existing_urls: PathMap,
-    file_path: Path,
-    site_index: SiteIndex,
-) -> MetadataIssues:
-    """Check the frontmatter fields that must agree with other posts or remote
-    assets."""
-    issues: MetadataIssues = {}
-    urls = get_all_urls(metadata)
-    if urls:
-        issues["duplicate_urls"] = check_url_uniqueness(
-            urls, existing_urls, file_path
-        )
-    issues["post_slug_relationships"] = check_sequence_relationships(
-        metadata.get("permalink", ""), site_index["sequence_data"]
-    )
-    issues["card_image"] = check_card_image(metadata)
-    return issues
-
-
-def print_issues(file_path: Path, issues: MetadataIssues) -> bool:
-    """Print the non-empty sections of ``issues``; ``True`` when there were
-    any."""
-    sections = {name: errors for name, errors in issues.items() if errors}
-    if not sections:
-        return False
-    print(f"\nIssues found in {file_path}:")
-    for check_name, errors in sections.items():
-        print(f"  {check_name}:")
-        for error in errors:
-            print(f"    - {error}")
-    return True
+def print_issues(file_path: Path, issues: MetadataIssues) -> None:
+    """Print issues found in a file."""
+    if any(lst for lst in issues.values()):
+        print(f"\nIssues found in {file_path}:")
+        for check_name, errors in issues.items():
+            if errors:  # Only print sections that have errors
+                print(f"  {check_name}:")
+                for error in errors:
+                    print(f"    - {error}")
 
 
 def compile_scss(scss_file_path: Path) -> str:
@@ -1705,9 +1726,18 @@ def check_font_files(css_content: str, base_dir: Path) -> list[str]:
     return missing_fonts
 
 
-# System and fallback fonts that need no @font-face declaration.
-_SYSTEM_FONTS = frozenset(
-    {
+def check_font_families(css_content: str) -> list[str]:
+    """
+    Check if all referenced font families are properly declared.
+
+    Args:
+        css_content: Compiled CSS content
+
+    Returns:
+        List of undeclared font family names
+    """
+    # Common system and fallback fonts to ignore
+    system_fonts = {
         "serif",
         "sans-serif",
         "monospace",
@@ -1722,40 +1752,32 @@ _SYSTEM_FONTS = frozenset(
         "courier new",
         "jetbrains mono",
     }
-)
 
-# A quoted font-family list assigned to a CSS custom property.
-_FONT_VARIABLE_PATTERN = re.compile(
-    r'--[^:]*?:\s*["\'](?P<fonts>.*?)["\']\s*(?:,|;)'
-)
+    def clean_font_name(name: str) -> str:
+        """Clean font name by removing quotes and OpenType feature tags."""
+        name = name.strip().strip("\"'").lower()
+        # Remove OpenType feature tags (e.g., :+swsh, :smcp)
+        return name.split(":")[0]
 
-
-def _clean_font_name(name: str) -> str:
-    """Lowercase a font name and drop its quotes and OpenType feature tags (e.g.
-    ``:+swsh``, ``:smcp``)."""
-    return name.strip().strip("\"'").lower().split(":")[0]
-
-
-def check_font_families(css_content: str) -> list[str]:
-    """
-    Check if all referenced font families are properly declared.
-
-    Args:
-        css_content: Compiled CSS content
-
-    Returns:
-        List of undeclared font family names
-    """
+    # Find all @font-face declarations and their font families
     declared_fonts = {
-        _clean_font_name(match.group("family"))
+        clean_font_name(match.group("family"))
         for match in _FONT_FACE_FAMILY_PATTERN.finditer(css_content)
     }
+
+    # Find all font-family references in CSS custom properties
     missing_fonts = []
-    for match in _FONT_VARIABLE_PATTERN.finditer(css_content):
-        for font in match.group("fonts").split(","):
-            font = _clean_font_name(font)
-            if font not in _SYSTEM_FONTS and font not in declared_fonts:
+    font_ref_pattern = re.compile(
+        r'--[^:]*?:\s*["\'](?P<fonts>.*?)["\']\s*(?:,|;)'
+    )
+
+    for match in font_ref_pattern.finditer(css_content):
+        fonts = match.group("fonts").split(",")
+        for font in fonts:
+            font = clean_font_name(font)
+            if font not in system_fonts and font not in declared_fonts:
                 missing_fonts.append(f"Undeclared font family: {font}")
+
     return missing_fonts
 
 
@@ -1783,29 +1805,36 @@ def check_scss_font_files(scss_file_path: Path, base_dir: Path) -> list[str]:
     return missing_files + undeclared_families
 
 
-_SEQUENCE_KEYS = (
-    "title",
-    "next-post-slug",
-    "prev-post-slug",
-    "next-post-title",
-    "prev-post-title",
-)
-
-
 def build_sequence_data(markdown_files: list[Path]) -> dict[str, dict]:
     """Build a mapping of post slugs to their forward and previous post
     slugs."""
     all_sequence_data: dict[str, dict] = {}
     for file_path in markdown_files:
         metadata, _ = script_utils.split_yaml(file_path)
-        if not metadata:
-            continue
-        slug_mapping = {
-            key: metadata[key] for key in _SEQUENCE_KEYS if key in metadata
-        }
-        for slug in (metadata.get("permalink", ""), *_aliases(metadata)):
-            if slug:
-                all_sequence_data[slug] = slug_mapping
+        if metadata:
+            # Build a mapping with only the forward and previous post slugs
+            slug_mapping: dict[str, str] = {}
+            for key in (
+                "title",
+                "next-post-slug",
+                "prev-post-slug",
+                "next-post-title",
+                "prev-post-title",
+            ):
+                if key in metadata:
+                    slug_mapping[key] = metadata[key]
+            if permalink := metadata.get("permalink", ""):
+                all_sequence_data[permalink] = slug_mapping
+            if aliases := metadata.get("aliases", []):
+                # ``aliases`` may be a single scalar string or a list; normalize
+                # to a list so a scalar isn't iterated character-by-character.
+                if isinstance(aliases, str):
+                    aliases = [aliases]
+                for alias in aliases:
+                    if not alias:
+                        continue
+                    all_sequence_data[alias] = slug_mapping
+
     return all_sequence_data
 
 
@@ -1818,11 +1847,12 @@ def build_slug_titles(markdown_files: list[Path]) -> dict[str, str]:
         title = metadata.get("title") if metadata else None
         if not title:
             continue
-        for slug in (
-            file_path.stem,
-            metadata.get("permalink"),
-            *_aliases(metadata),
-        ):
+        aliases = metadata.get("aliases") or []
+        # ``aliases`` may be a single scalar string or a list; normalize to a
+        # list so a scalar isn't iterated character-by-character.
+        if isinstance(aliases, str):
+            aliases = [aliases]
+        for slug in (file_path.stem, metadata.get("permalink"), *aliases):
             if slug:
                 slug_titles[str(slug).strip("/")] = str(title)
     return slug_titles
@@ -1841,27 +1871,30 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def _check_markdown_files(
-    git_root: Path, check_publication_dates: bool
-) -> bool:
-    """Check every published markdown file; ``True`` when any has issues."""
-    markdown_files = list(
-        script_utils.get_files(
-            dir_to_search=git_root / script_utils.CONTENT_DIR_NAME,
-            filetypes_to_match=(".md",),
-            use_git_ignore=True,
-            ignore_dirs=["templates", "drafts", "partials"],
-        )
-    )
-    site_index: SiteIndex = {
-        "sequence_data": build_sequence_data(markdown_files),
-        "slug_titles": build_slug_titles(markdown_files),
-    }
+def main(check_publication_dates: bool = False) -> None:
+    """Check source files for issues."""
+    git_root = script_utils.get_git_root()
+    content_dir = git_root / script_utils.CONTENT_DIR_NAME
     existing_urls: PathMap = {}
     has_errors = False
+
+    # Check markdown files
+    markdown_files = script_utils.get_files(
+        dir_to_search=content_dir,
+        filetypes_to_match=(".md",),
+        use_git_ignore=True,
+        ignore_dirs=["templates", "drafts", "partials"],
+    )
+
+    site_index: SiteIndex = {
+        "sequence_data": build_sequence_data(list(markdown_files)),
+        "slug_titles": build_slug_titles(list(markdown_files)),
+    }
+
     for file_path in markdown_files:
         metadata, _ = script_utils.split_yaml(file_path)
         if metadata:
+            rel_path = file_path.relative_to(git_root)
             issues = check_file_data(
                 metadata,
                 existing_urls,
@@ -1869,32 +1902,22 @@ def _check_markdown_files(
                 site_index,
                 check_publication_dates=check_publication_dates,
             )
-            has_errors |= print_issues(file_path.relative_to(git_root), issues)
-    return has_errors
+            if any(lst for lst in issues.values()):
+                has_errors = True
+                print_issues(rel_path, issues)
 
+    if _report_default_card_image_errors():
+        has_errors = True
 
-def _report_missing_fonts(git_root: Path) -> bool:
-    """Print font files fonts.scss references but the repo lacks; ``True`` when
-    any are missing."""
+    # Check font files
     fonts_scss_path = git_root / "quartz" / "styles" / "fonts.scss"
-    missing_fonts = check_scss_font_files(fonts_scss_path, git_root)
-    if not missing_fonts:
-        return False
-    print("\nMissing font files:")
-    for font in missing_fonts:
-        print(f"  - {font}")
-    return True
+    if missing_fonts := check_scss_font_files(fonts_scss_path, git_root):
+        has_errors = True
+        print("\nMissing font files:")
+        for font in missing_fonts:
+            print(f"  - {font}")
 
-
-def main(check_publication_dates: bool = False) -> None:
-    """Check source files for issues; exit 1 if any are found."""
-    git_root = script_utils.get_git_root()
-    reports = [
-        _check_markdown_files(git_root, check_publication_dates),
-        _report_default_card_image_errors(),
-        _report_missing_fonts(git_root),
-    ]
-    if any(reports):
+    if has_errors:
         sys.exit(1)
 
 

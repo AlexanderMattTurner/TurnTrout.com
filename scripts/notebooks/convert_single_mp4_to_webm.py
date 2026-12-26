@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Final
 
@@ -43,6 +44,12 @@ VIDEO_TAG_RE = re.compile(
     r"(\s*(?!<source).*?</video>)",
     re.IGNORECASE | re.DOTALL,
 )
+
+
+def _find_single_mp4_videos_for_update(content: str) -> Iterator[re.Match]:
+    """Finds <video> tags with a single MP4 source and yields the match
+    object."""
+    yield from VIDEO_TAG_RE.finditer(content)
 
 
 def _download_mp4(mp4_url: str, temp_dir: Path) -> Path | None:
@@ -135,81 +142,6 @@ def _upload_and_move_webm(
         return False
 
 
-def _generate_webm(
-    mp4_url: str, r2_key_webm: str, webm_url: str, temp_dir: Path
-) -> bool:
-    """
-    Download the MP4, convert it to WEBM, and upload the result; ``True`` on
-    success.
-
-    Temporary files are always removed.
-    """
-    local_mp4_path = None
-    local_webm_path = None
-    try:
-        local_mp4_path = _download_mp4(mp4_url, temp_dir)
-        if not local_mp4_path:
-            print(
-                f"  Skipping due to download failure: {mp4_url}",
-                file=sys.stderr,
-            )
-            return False
-        local_webm_path = _convert_to_webm(local_mp4_path)
-        if not local_webm_path:
-            print(
-                f"  Skipping due to conversion failure: {mp4_url}",
-                file=sys.stderr,
-            )
-            return False
-        if not _upload_and_move_webm(local_webm_path, r2_key_webm, webm_url):
-            print(
-                f"  Skipping due to upload failure: {mp4_url}",
-                file=sys.stderr,
-            )
-            return False
-        print(f"  Successfully generated and uploaded {r2_key_webm}")
-        return True
-    finally:
-        if local_mp4_path:
-            local_mp4_path.unlink(missing_ok=True)
-        if local_webm_path and local_webm_path.exists():
-            local_webm_path.unlink(missing_ok=True)
-
-
-def _ensure_webm(mp4_url: str, temp_dir: Path) -> str | None:
-    """Return the WEBM sibling's URL once it exists on R2, generating it if
-    missing; None if generation failed."""
-    webm_url = mp4_url.replace(".mp4", ".webm")
-    r2_key_webm = webm_url.replace(f"{R2_BASE_URL}/", "")
-    print(f"  Found MP4 video: {mp4_url}")
-    if r2_upload.check_exists_on_r2(f"r2:{R2_BUCKET_NAME}/{r2_key_webm}"):
-        print(f"  WEBM exists: {r2_key_webm}")
-        return webm_url
-    print(f"  WEBM missing for {mp4_url}. Generating...")
-    if _generate_webm(mp4_url, r2_key_webm, webm_url, temp_dir):
-        return webm_url
-    return None
-
-
-def _with_webm_source(match: re.Match, temp_dir: Path) -> str:
-    """The video block with a WEBM source added before its MP4 source, or
-    unchanged if no WEBM could be provided."""
-    before_mp4_tag, indentation, mp4_source_tag, mp4_url, after_mp4_tag = (
-        match.groups()
-    )
-    webm_url = _ensure_webm(mp4_url, temp_dir)
-    if webm_url is None:
-        return match.group(0)
-    print(f"  Adding WEBM source tag for {mp4_url}")
-    webm_source_tag = (
-        f'{indentation}<source src="{webm_url}" type="video/webm">'
-    )
-    return (
-        f"{before_mp4_tag}{webm_source_tag}\n"
-        f"{indentation}{mp4_source_tag}{after_mp4_tag}"
-    )
-
-
 def process_markdown_file(md_path: Path, temp_dir: Path) -> None:
     """Finds MP4 videos, ensures WEBM versions exist, and updates markdown."""
     print(f"Processing: {md_path.name}")
@@ -219,17 +151,110 @@ def process_markdown_file(md_path: Path, temp_dir: Path) -> None:
         print(f"  Error reading file {md_path}: {e}", file=sys.stderr)
         return
 
-    new_content = VIDEO_TAG_RE.sub(
-        lambda match: _with_webm_source(match, temp_dir), original_content
-    )
-    if new_content == original_content:
-        return
+    new_content_parts = []
+    last_index = 0
+    content_modified = False
 
-    print(f"  Writing changes to {md_path.name}")
-    try:
-        md_path.write_text(new_content, encoding="utf-8")
-    except Exception as e:
-        print(f"  Error writing changes to {md_path}: {e}", file=sys.stderr)
+    for match in _find_single_mp4_videos_for_update(original_content):
+        # Add content before the current match
+        new_content_parts.append(original_content[last_index : match.start()])
+
+        # Extract parts from the match
+        before_mp4_tag = match.group(1)
+        indentation = match.group(2)
+        mp4_source_tag = match.group(3)
+        mp4_url = match.group(4)
+        after_mp4_tag = match.group(5)
+
+        webm_url = mp4_url.replace(".mp4", ".webm")
+        r2_key_webm = webm_url.replace(f"{R2_BASE_URL}/", "")
+        print(f"  Found MP4 video: {mp4_url}")
+
+        webm_exists = r2_upload.check_exists_on_r2(
+            f"r2:{R2_BUCKET_NAME}/{r2_key_webm}"
+        )
+
+        if webm_exists:
+            print(f"  WEBM exists: {r2_key_webm}")
+        else:
+            print(f"  WEBM missing for {mp4_url}. Generating...")
+            local_mp4_path = None
+            local_webm_path = None
+            try:
+                local_mp4_path = _download_mp4(mp4_url, temp_dir)
+                if not local_mp4_path:
+                    print(
+                        f"  Skipping due to download failure: {mp4_url}",
+                        file=sys.stderr,
+                    )
+                    # Add original match back and continue
+                    new_content_parts.append(match.group(0))
+                    last_index = match.end()
+                    continue
+
+                local_webm_path = _convert_to_webm(local_mp4_path)
+                if not local_webm_path:
+                    print(
+                        f"  Skipping due to conversion failure: {mp4_url}",
+                        file=sys.stderr,
+                    )
+                    new_content_parts.append(match.group(0))
+                    last_index = match.end()
+                    continue
+
+                if _upload_and_move_webm(
+                    local_webm_path, r2_key_webm, webm_url
+                ):
+                    webm_exists = (
+                        True  # Mark as existing after successful upload
+                    )
+                    print(
+                        f"  Successfully generated and uploaded {r2_key_webm}"
+                    )
+                else:
+                    print(
+                        f"  Skipping due to upload failure: {mp4_url}",
+                        file=sys.stderr,
+                    )
+                    new_content_parts.append(match.group(0))
+                    last_index = match.end()
+                    continue
+
+            finally:
+                # Clean up temporary files
+                if local_mp4_path:
+                    local_mp4_path.unlink(missing_ok=True)
+                if local_webm_path and local_webm_path.exists():
+                    local_webm_path.unlink(missing_ok=True)
+
+        # If WEBM exists (either found or generated), construct the updated tag
+        if webm_exists:
+            webm_source_tag = (
+                f'{indentation}<source src="{webm_url}" type="video/webm">'
+            )
+            updated_video_block = (
+                f"{before_mp4_tag}{webm_source_tag}\n"
+                f"{indentation}{mp4_source_tag}{after_mp4_tag}"
+            )
+            new_content_parts.append(updated_video_block)
+            content_modified = True
+            print(f"  Adding WEBM source tag for {mp4_url}")
+        else:
+            # If WEBM still doesn't exist (generation failed), keep the original block
+            new_content_parts.append(match.group(0))
+
+        last_index = match.end()
+
+    # Add the remaining content after the last match
+    new_content_parts.append(original_content[last_index:])
+
+    # Write the changes back to the file if modified
+    if content_modified:
+        print(f"  Writing changes to {md_path.name}")
+        try:
+            md_path.write_text("".join(new_content_parts), encoding="utf-8")
+        except Exception as e:
+            print(f"  Error writing changes to {md_path}: {e}", file=sys.stderr)
 
 
 def main() -> None:

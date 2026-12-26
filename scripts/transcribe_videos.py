@@ -26,8 +26,6 @@ import sys
 import time
 from pathlib import Path
 
-import requests
-
 try:
     from . import utils as script_utils
 except ImportError:  # pragma: no cover
@@ -124,43 +122,41 @@ def _config() -> tuple[str | None, str | None]:
     )
 
 
-def _request(
-    method: str, path: str, base_url: str, api_key: str, **kwargs
-) -> requests.Response:
-    """Call a Scriberr transcription endpoint, raising on an HTTP error."""
-    send = getattr(_http_session, method)
-    response = send(
-        f"{base_url}{_TRANSCRIPTION_PATH}/{path}",
-        headers={"X-API-Key": api_key},
-        timeout=_REQUEST_TIMEOUT,
-        **kwargs,
-    )
-    response.raise_for_status()
-    return response
+def _headers(api_key: str) -> dict[str, str]:
+    return {"X-API-Key": api_key}
 
 
 def _upload(video: Path, base_url: str, api_key: str) -> str:
     """Upload *video* to Scriberr and return the created job id."""
+    url = f"{base_url}{_TRANSCRIPTION_PATH}/upload-video"
     # skipcq: PTC-W6004 - server-side asset path from get_files, not user-facing
     with open(video, "rb") as handle:
-        response = _request(
-            "post",
-            "upload-video",
-            base_url,
-            api_key,
+        response = _http_session.post(
+            url,
+            headers=_headers(api_key),
             files={_UPLOAD_FIELD: (video.name, handle, "video/mp4")},
+            timeout=_REQUEST_TIMEOUT,
         )
+    response.raise_for_status()
     return str(response.json()["id"])
 
 
 def _start(job_id: str, base_url: str, api_key: str) -> None:
     """Enqueue the transcription job, letting Scriberr's default model apply."""
-    _request("post", f"{job_id}/start", base_url, api_key, json={})
+    url = f"{base_url}{_TRANSCRIPTION_PATH}/{job_id}/start"
+    response = _http_session.post(
+        url, headers=_headers(api_key), json={}, timeout=_REQUEST_TIMEOUT
+    )
+    response.raise_for_status()
 
 
 def _get_status(job_id: str, base_url: str, api_key: str) -> str:
     """Return the current status string for *job_id*."""
-    response = _request("get", f"{job_id}/status", base_url, api_key)
+    url = f"{base_url}{_TRANSCRIPTION_PATH}/{job_id}/status"
+    response = _http_session.get(
+        url, headers=_headers(api_key), timeout=_REQUEST_TIMEOUT
+    )
+    response.raise_for_status()
     return str(response.json().get("status"))
 
 
@@ -185,7 +181,12 @@ def _poll_until_done(job_id: str, base_url: str, api_key: str) -> None:
 
 def _get_transcript(job_id: str, base_url: str, api_key: str) -> dict:
     """Fetch the finished transcript object for *job_id*."""
-    data = _request("get", f"{job_id}/transcript", base_url, api_key).json()
+    url = f"{base_url}{_TRANSCRIPTION_PATH}/{job_id}/transcript"
+    response = _http_session.get(
+        url, headers=_headers(api_key), timeout=_REQUEST_TIMEOUT
+    )
+    response.raise_for_status()
+    data = response.json()
     if not data.get("available"):
         raise RuntimeError(
             f"Scriberr transcript for job {job_id} is not available"
@@ -317,19 +318,20 @@ def _has_cues(vtt: str) -> bool:
     """
     Return True iff *vtt* contains at least one cue timing line.
 
-    Cue text escapes ``>``, so ``-->`` can only come from timings.
+    Cue text
+    escapes ``>``, so ``-->`` can only come from timings.
     """
     return "-->" in vtt
 
 
-def transcribe_video_asset(mp4_path: Path, references_dir: Path) -> None:
+def transcribe_video_asset(mp4_path: Path, references_dir: Path) -> bool:
     """
     Transcribe one ``.mp4`` asset and wire up its captions.
 
-    Skips transcription when a sibling VTT exists or the video has no real
-    audio. A pre-existing VTT still gets a ``<track>`` injected into blocks
-    missing one, so video blocks written after the original transcription
-    pick up captions on the next run.
+    Returns True when a new VTT was produced; False when transcription was
+    skipped (existing sibling VTT or no real audio). A pre-existing VTT still
+    gets a ``<track>`` injected into blocks missing one, so video blocks
+    written after the original transcription pick up captions on the next run.
     """
     vtt_path = mp4_path.with_suffix(".vtt")
     if vtt_path.exists():
@@ -340,10 +342,10 @@ def transcribe_video_asset(mp4_path: Path, references_dir: Path) -> None:
             )
         print(f"Skipping {mp4_path.name}: sibling .vtt already exists")
         inject_caption_track(mp4_path, references_dir)
-        return
+        return False
     if not has_real_audio(mp4_path):
         print(f"Skipping {mp4_path.name}: no real (non-silent) audio")
-        return
+        return False
 
     print(f"Transcribing {mp4_path.name} via Scriberr...")
     transcript = transcribe(mp4_path)
@@ -356,26 +358,11 @@ def transcribe_video_asset(mp4_path: Path, references_dir: Path) -> None:
     vtt_path.write_text(vtt, encoding="utf-8")
     inject_caption_track(mp4_path, references_dir)
     print(f"Wrote captions: {vtt_path.name}")
+    return True
 
 
-def _videos_to_transcribe(args: argparse.Namespace) -> list[Path]:
-    """The explicit ``--videos``, else every ``.mp4`` in the asset directory."""
-    if not args.videos:
-        return list(
-            script_utils.get_files(
-                dir_to_search=args.asset_directory,
-                filetypes_to_match=(".mp4",),
-                use_git_ignore=False,
-            )
-        )
-    for video in args.videos:
-        if not video.is_file():
-            raise FileNotFoundError(f"Video not found: {video}")
-    return list(args.videos)
-
-
-def _build_parser() -> argparse.ArgumentParser:
-    """The command-line parser for :func:`main`."""
+def main() -> None:
+    """Transcribe every eligible ``.mp4`` in the asset directory."""
     parser = argparse.ArgumentParser(
         description="Transcribe videos with real audio via Scriberr."
     )
@@ -406,21 +393,6 @@ def _build_parser() -> argparse.ArgumentParser:
         default=[],
         help="List of filenames to ignore during transcription",
     )
-    return parser
-
-
-def _skip_message(video: Path, ignore_files: list[str]) -> str | None:
-    """Why ``video`` is left untranscribed, or ``None`` to transcribe it."""
-    if video.name in ignore_files:
-        return f"Ignoring file: {video}"
-    if video.name.startswith("."):
-        return f"Skipping hidden file: {video}"
-    return None
-
-
-def main() -> None:
-    """Transcribe every eligible ``.mp4`` in the asset directory."""
-    parser = _build_parser()
     args = parser.parse_args()
 
     base_url, api_key = _config()
@@ -435,10 +407,27 @@ def main() -> None:
     if not args.videos and not args.asset_directory:
         parser.error("Provide --videos or --asset-directory.")
 
-    for video in _videos_to_transcribe(args):
-        skip_message = _skip_message(video, args.ignore_files)
-        if skip_message:
-            print(skip_message)
+    videos: list[Path]
+    if args.videos:
+        for video in args.videos:
+            if not video.is_file():
+                raise FileNotFoundError(f"Video not found: {video}")
+        videos = list(args.videos)
+    else:
+        videos = list(
+            script_utils.get_files(
+                dir_to_search=args.asset_directory,
+                filetypes_to_match=(".mp4",),
+                use_git_ignore=False,
+            )
+        )
+
+    for video in videos:
+        if video.name in args.ignore_files:
+            print(f"Ignoring file: {video}")
+            continue
+        if video.name.startswith("."):
+            print(f"Skipping hidden file: {video}")
             continue
         transcribe_video_asset(video, args.references_dir)
 

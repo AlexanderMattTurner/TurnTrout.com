@@ -20,7 +20,7 @@ import {
   type QuartzComponentProps,
 } from "./types"
 
-/** Parser-blocking scripts that set theme and scroll state before first paint. */
+/** Parser-blocking scripts that set theme and scroll state before first paint, preventing FOUC. */
 const BLOCKING_SCRIPTS = [
   { id: "detect-initial-state", src: "/static/scripts/detectInitialState.js" },
   { id: "instant-scroll-restoration", src: "/static/scripts/instantScrollRestoration.js" },
@@ -36,8 +36,10 @@ const DEFERRED_SCRIPTS = [
   "img-comparison-slider",
 ] as const
 
-// The body font's swap repaint is the LCP on text-heavy pages, so preload it.
 const PRELOADED_FONTS = [
+  // Main body font — preloading it prevents a font-swap LCP delay (text first
+  // renders with a fallback font, then repaints with the web font, and that
+  // repaint IS the LCP event on text-heavy pages).
   "EBGaramond/EBGaramond08-Regular",
   "EBGaramond/EBGaramond-InitialsF1",
   "EBGaramond/EBGaramond-InitialsF2",
@@ -55,48 +57,6 @@ function renderBlockingScript(id: string, src: string): JSX.Element {
       data-cfasync="false" // Prevent Cloudflare Rocketloader from delaying the script
       id={id}
       src={src}
-      data-spa-preserve
-    />
-  )
-}
-
-/** Preloads the SVG icons of the admonitions the page uses. */
-function renderIconPreloads(icons: readonly string[]): JSX.Element[] {
-  return icons.map((icon) => (
-    <link
-      key={icon}
-      rel="preload"
-      href={`${cdnBaseUrl}/static/icons/${icon}.svg`}
-      as="image"
-      type="image/svg+xml"
-      crossorigin="anonymous"
-      data-spa-preserve
-    />
-  ))
-}
-
-/** Preloads the fonts in {@link PRELOADED_FONTS}. */
-function renderFontPreloads(): JSX.Element[] {
-  return PRELOADED_FONTS.map((font) => (
-    <link
-      key={font}
-      href={`/static/styles/fonts/${font}.woff2`}
-      as="font"
-      type="font/woff2"
-      crossorigin="anonymous"
-      data-spa-preserve
-      rel="preload"
-    />
-  ))
-}
-
-/** The deferred Umami analytics script. */
-function renderAnalyticsScript(): JSX.Element {
-  return (
-    <script
-      defer
-      src="https://cloud.umami.is/script.js"
-      data-website-id="fa8c3e1c-3a3c-4f6d-a913-6f580765bfae"
       data-spa-preserve
     />
   )
@@ -151,11 +111,15 @@ export default (() => {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        {/* Preloads and preconnects precede the blocking scripts so downloads start while they run. */}
+        {/* Preload hints and preconnects BEFORE sync scripts so the browser
+            starts downloading CSS and establishing connections while scripts
+            block the parser. */}
         <link rel="preconnect" href={cdnBaseUrl} crossOrigin="anonymous" />
         <link rel="preconnect" href="https://cloud.umami.is" crossOrigin="anonymous" />
         <link rel="preload" href="/index.css" as="style" data-spa-preserve />
-        {/* optimizeLcpImage() adds the LCP image's preload to the final HTML. */}
+        {/* First content image preload is handled by optimizeLcpImage() in
+            the render pipeline — it post-processes the final HTML to add a
+            <link rel="preload"> for the LCP image on every page. */}
         {BLOCKING_SCRIPTS.map(({ id, src }) => renderBlockingScript(id, src))}
         <link rel="stylesheet" href="/index.css" data-spa-preserve />
         {headJsx}
@@ -165,8 +129,28 @@ export default (() => {
         {(fileData.usesKatex || backlinkExcerptsUseKatex(allFiles, fileData)) && (
           <link rel="stylesheet" href="/static/styles/katex.min.css" data-spa-preserve />
         )}
-        {renderIconPreloads(fileData.usedAdmonitionIcons ?? [])}
-        {renderFontPreloads()}
+        {(fileData.usedAdmonitionIcons ?? []).map((icon) => (
+          <link
+            key={icon}
+            rel="preload"
+            href={`${cdnBaseUrl}/static/icons/${icon}.svg`}
+            as="image"
+            type="image/svg+xml"
+            crossorigin="anonymous"
+            data-spa-preserve
+          />
+        ))}
+        {PRELOADED_FONTS.map((font) => (
+          <link
+            key={font}
+            href={`/static/styles/fonts/${font}.woff2`}
+            as="font"
+            type="font/woff2"
+            crossorigin="anonymous"
+            data-spa-preserve
+            rel="preload"
+          />
+        ))}
         {DEFERRED_SCRIPTS.map((name) => (
           <script key={name} defer src={`/static/scripts/${name}.js`} data-spa-preserve />
         ))}
@@ -176,7 +160,12 @@ export default (() => {
             dangerouslySetInnerHTML={{ __html: NOSCRIPT_CSS }}
           />
         </noscript>
-        {renderAnalyticsScript()}
+        <script
+          defer
+          src="https://cloud.umami.is/script.js"
+          data-website-id="fa8c3e1c-3a3c-4f6d-a913-6f580765bfae"
+          data-spa-preserve
+        />
         {externalResources.js
           .filter((resource) => resource.loadTime === "beforeDOMReady")
           .map((res) => JSResourceToScriptElement(res))}

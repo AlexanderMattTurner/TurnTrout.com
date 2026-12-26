@@ -149,19 +149,6 @@ const randomPostItem = (
   </li>
 )
 
-const subscribeItem = (
-  <li>
-    <a
-      href="https://turntrout.substack.com/subscribe"
-      className="external"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      Subscribe
-    </a>
-  </li>
-)
-
 /** A menu link to `page`, marked `aria-current` when it is the current page. */
 function renderPageLink(page: Page, currentSlug: FullSlug) {
   const isCurrent = currentSlug === page.slug.replace(/^\//, "")
@@ -191,7 +178,16 @@ function renderMenu(pages: readonly Page[], currentSlug: FullSlug) {
     <nav className="menu" id="nav-menu">
       <ul>
         {orderedLinks}
-        {subscribeItem}
+        <li>
+          <a
+            href="https://turntrout.substack.com/subscribe"
+            className="external"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Subscribe
+          </a>
+        </li>
       </ul>
     </nav>
   )

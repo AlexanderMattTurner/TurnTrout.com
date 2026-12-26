@@ -88,6 +88,8 @@ export const replaceRegex = (
   }
 
   const text = node.value
+  // matchAll starts from the regex's own lastIndex, which a shared global regex
+  // may carry over from earlier use.
   regex.lastIndex = 0
   const matches = [...text.matchAll(regex)].filter((match) => match[0].length > 0)
   if (matches.length === 0) return
@@ -286,13 +288,17 @@ function classList(value: unknown): string[] | undefined {
   return undefined
 }
 
-/** True when `node` carries `className` in either its `className` or `class` property. */
+/** True when `node` carries `className` in its `className` or `class` property (hastscript uses `class`). */
 export function hasClass(node: Element, className: string): boolean {
   const classes = classList(node.properties?.className || node.properties?.class)
   return classes?.includes(className) ?? false
 }
 
-/** Appends a class, keeping a string `className` a string and making an absent one an array. */
+/**
+ * Appends a class, preserving any existing classes and their shape: a string
+ * `className` stays a string, an array stays an array, and an absent one becomes
+ * an array. No-op when the class is already present.
+ */
 export function addClass(node: Element, className: string): void {
   const existing = node.properties?.className
   const list = classList(existing) ?? []
@@ -305,7 +311,11 @@ export function addClass(node: Element, className: string): void {
   node.properties = { ...node.properties, className: list }
 }
 
-/** Removes a class from both `className` and `class`, keeping each value's string or array shape. */
+/**
+ * Removes a class, keeping each value's string or array shape. Handles both the
+ * `className` and `class` forms that `hasClass` honors, so a class found by
+ * `hasClass` is always strippable. No-op when the class is absent.
+ */
 export function removeClass(node: Element, className: string): void {
   for (const key of ["className", "class"] as const) {
     const existing = node.properties?.[key]
@@ -353,9 +363,13 @@ export const ITALIC_TAGS: ReadonlySet<string> = new Set(["em", "i"])
  * decide sentence-initial capitalization, and inlineCodeSpacing ascends out of
  * them to find the character preceding inline code.
  *
- * `<abbr>` is excluded because tagSmallcaps emits it and skips its text.
- * `favicons.ts` keeps its own `tagsToZoomInto`: it descends into `<code>` and
- * excludes `<a>`.
+ * `<abbr>` is excluded because tagSmallcaps emits `<abbr class="small-caps">` as
+ * its own output and skips text inside `<abbr>`, so it is a processing terminal
+ * rather than a passthrough wrapper.
+ *
+ * `favicons.ts` keeps its own `tagsToZoomInto` instead: favicon placement
+ * descends into `<code>` and excludes `<a>` (links are handled separately), so
+ * its membership intentionally differs.
  */
 export const INLINE_PASSTHROUGH_TAGS: ReadonlySet<string> = new Set([
   "a",

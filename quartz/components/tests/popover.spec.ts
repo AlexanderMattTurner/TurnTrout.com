@@ -26,10 +26,12 @@ type TestFixtures = {
   dummyLink: Locator
 }
 
-// The test page's first internal link is repointed here at test time, so
-// popover screenshots don't churn when the page it normally targets changes.
-// The fixture is excluded from the live site (see the RemoveFixtures filter).
-// The `./` prefix matches the form Quartz emits for internal links.
+// Repoint the test page's first internal link at the popover fixture at
+// test time so popover screenshots aren't churned by edits to whatever
+// page the link normally targets. The fixture lives outside the live
+// site (see RemoveFixtures filter), so no user-facing link references it.
+// Use the `./`-prefixed form Quartz emits for internal links, which the
+// `linkHref.replace("./", "")` paths in this file rely on.
 export const DUMMY_LINK_FIXTURE_HREF = "./popover-fixture#anchor-target"
 
 /** Point the loaded test page's dummy link at the popover fixture. */
@@ -381,9 +383,13 @@ test("Popovers do not appear in search previews", async ({ page }) => {
   const previewContainer = page.locator("#preview-container")
   await expect(previewContainer).toBeVisible({ timeout: 10_000 })
 
-  // Mouse events are locked for 100ms after results render, so dispatch
-  // mouseenter until the preview switches to test-page. (`hover()` is a no-op
-  // once the pointer is already over the card.)
+  // Ensure the test-page result exists and trigger preview via mouseenter.
+  // dispatchEvent is more reliable than hover() inside the toPass loop —
+  // once the pointer is already over the card, hover() becomes a no-op and
+  // won't re-fire the listener that switches the preview to test-page.
+  // Mouse events are locked for 100ms after search results render, so the
+  // dispatch retries via toPass until displayPreview fires and the fetched
+  // content appears in #preview-container.
   const testPageCard = page.locator('.result-card[id*="test-page"]').first()
   await expect(testPageCard).toBeVisible()
   const searchDummyLink = previewContainer.locator("a#first-link-test-page")
@@ -462,7 +468,10 @@ test("Popover does not show on navbar", async ({ page }) => {
   await expect(element).toBeVisible()
 
   // The popover handler only attaches to anchors with `can-trigger-popover`
-  // (see quartz/plugins/transformers/links.ts).
+  // (see quartz/plugins/transformers/links.ts). Assert the class is absent
+  // on every descendant link, which is the real invariant — hovering each
+  // anchor individually would be many no-op pointer moves and risks timing
+  // out on slower browsers.
   const popoverCapableCount = element.locator("a.can-trigger-popover")
   await expect(popoverCapableCount).toHaveCount(0)
 })

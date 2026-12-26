@@ -285,7 +285,10 @@ class AssetProcessor {
       : await AssetProcessor.getLocalAssetDimensions(assetSrc)
   }
 
-  /** Returns the src of a video element, else that of its first `<source>` child. */
+  /**
+   * Returns the src of a video element, else that of its first `<source>` child.
+   * In this project, each video element should have two source elements, one for mp4 and one for webm.
+   */
   public static getVideoSource(node: Element): string | undefined {
     const directSrc = node.properties?.src as string | undefined
     if (directSrc) return directSrc
@@ -320,7 +323,7 @@ class AssetProcessor {
     const videos: { node: Element; src: string }[] = []
     visit(tree, "element", (node: Element) => {
       const imageSrc = this.imageSource(node)
-      if (imageSrc) images.push({ node, src: imageSrc })
+      if (imageSrc !== null) images.push({ node, src: imageSrc })
       const videoSrc = node.tagName === "video" ? AssetProcessor.getVideoSource(node) : undefined
       if (videoSrc) videos.push({ node, src: videoSrc })
     })
@@ -384,17 +387,16 @@ export const assetProcessor = new AssetProcessor()
 
 export { AssetProcessor }
 
-/**
- * Stamps `width`, `height`, and an `aspect-ratio` style on an image or video.
- * A video reports no usable intrinsic width until its resource loads, so a
- * shrink-to-fit float-right figure would size to the 300px default and then
- * jump; `--natural-width` gives CSS the real width up front.
- */
+/** Stamps `width`, `height`, and an `aspect-ratio` style on an image or video. */
 function applyDimensions(node: Element, dims: AssetDimensions): void {
   node.properties = node.properties || {}
   node.properties.width = dims.width
   node.properties.height = dims.height
   let styles = `aspect-ratio: ${dims.width} / ${dims.height};`
+  // A video reports no usable intrinsic width until its resource loads, so a
+  // shrink-to-fit float-right figure sizes to the 300px default object width
+  // and then jumps to the real width on load. Expose the known width so CSS
+  // can give such figures a definite width up front.
   if (node.tagName === "video") {
     styles += ` --natural-width: ${dims.width}px;`
   }

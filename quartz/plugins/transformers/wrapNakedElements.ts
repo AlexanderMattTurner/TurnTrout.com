@@ -112,10 +112,6 @@ function promoteFloatRightToFigure(element: Element): void {
   removeClass(floatChild, "float-right")
 }
 
-function isFloatRightElement(node: RootContent | undefined): boolean {
-  return node?.type === "element" && hasClass(node, "float-right")
-}
-
 /**
  * Gives every float-right element a `<figure>`. A paragraph holding only a
  * float-right element becomes the figure; any other non-paragraph parent of a
@@ -127,7 +123,10 @@ function wrapFloatRight(element: Element, ancestors: Parent[]): void {
 
   const parent = ancestors[ancestors.length - 1]
   const isParagraph = element.tagName === "p"
-  if (element.children.some(isFloatRightElement)) {
+  const hasFloatRightChild = element.children.some(
+    (child) => child.type === "element" && hasClass(child, "float-right"),
+  )
+  if (hasFloatRightChild) {
     if (!isParagraph) {
       wrapElement(element, parent, "figure")
       return
@@ -137,6 +136,8 @@ function wrapFloatRight(element: Element, ancestors: Parent[]): void {
       element.tagName = "figure"
       return
     }
+    // A paragraph with other content stays; the float-right child is wrapped
+    // directly when the walk reaches it.
   }
 
   const parentIsRootOrParagraph =

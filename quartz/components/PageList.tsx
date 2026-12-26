@@ -77,6 +77,8 @@ export function createPageItemElement(
   const tags = [...(page.frontmatter?.tags ?? [])].sort((a, b) => b.length - a.length)
   const dateObj = getDate(cfg, page)
   const date = dateObj?.toLocaleDateString(locale) || ""
+  // Build a machine-readable `datetime` from the same Date's local calendar
+  // fields so it matches the locale-formatted visible text and stays valid HTML.
   const datetime = dateObj ? toISODate(dateObj) : ""
   const pageSlug = page.slug || ("" as FullSlug)
 

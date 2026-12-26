@@ -48,51 +48,46 @@ function isHatTipSlash(view: ProseView, slashIdx: number): boolean {
 }
 
 /**
- * True when visible content precedes the slash, looking past one plain space
- * (`spaceBefore`) to the character before it.
- */
-function hasSlashLeftContext(
-  view: ProseView,
-  slashIdx: number,
-  leftBoundary: boolean,
-  spaceBefore: boolean,
-): boolean {
-  if (leftBoundary) return true
-  return passesLeftSlashGuard(view, spaceBefore ? slashIdx - 1 : slashIdx)
-}
-
-/**
- * True when content follows the slash, at most one plain space away, and does
- * not start a "//" run unless a boundary separates the two slashes.
- */
-function hasSlashRightContent(view: ProseView, lookIdx: number): boolean {
-  const lookChar = view.text[lookIdx]
-  if (lookChar === undefined || SLASH_PLAIN_SPACES.has(lookChar)) return false
-  return lookChar !== "/" || view.hasBoundary(lookIdx)
-}
-
-/**
  * Pad one slash so it gets breathing room. The slash binds to the preceding
  * word (NBSP on its left, matching the site's dash policy) while the right
  * side stays a plain space, so a line may break after the slash but never
- * start with one.
+ * start with one. Each side is decided independently:
  *
- * A plain space on the left becomes an NBSP; one on the right is kept. At an
- * element boundary the neighboring node's text is left untouched and the
- * padding is glued onto the slash's side, so empty inline elements never
- * swallow the slash or its padding.
+ * - on the left, a plain space is converted to NBSP; on the right, a plain
+ *   space is kept as-is;
+ * - at an element boundary, the neighboring node's text (including any space
+ *   it carries) is left untouched and the padding character is glued onto the
+ *   slash's side of the boundary instead — empty inline elements must never
+ *   swallow the slash or its padding;
+ * - otherwise the padding character is inserted directly against the slash.
  *
  * Returns true when the slash matched, so the digit-slash rule doesn't
  * double-process it.
  */
 function applyMainSlashRule(view: ProseView, slashIdx: number): boolean {
+  const text = view.text
   const leftBoundary = view.hasBoundary(slashIdx)
-  const spaceBefore = !leftBoundary && view.text[slashIdx - 1] === " "
-  if (!hasSlashLeftContext(view, slashIdx, leftBoundary, spaceBefore)) return false
+  const spaceBefore = !leftBoundary && text[slashIdx - 1] === " "
+  const guardOk =
+    leftBoundary ||
+    (spaceBefore ? passesLeftSlashGuard(view, slashIdx - 1) : passesLeftSlashGuard(view, slashIdx))
+  if (!guardOk) {
+    return false
+  }
 
   const afterIdx = slashIdx + 1
-  const spaceAfter = view.text[afterIdx] === " "
-  if (!hasSlashRightContent(view, afterIdx + (spaceAfter ? 1 : 0))) return false
+  const rightBoundary = view.hasBoundary(afterIdx)
+  const spaceAfter = text[afterIdx] === " "
+  const lookIdx = afterIdx + (spaceAfter ? 1 : 0)
+  const lookChar = text[lookIdx]
+  // The slash needs following content (at most one plain space away), and
+  // must not start a "//" run unless a boundary separates the two slashes.
+  if (lookChar === undefined || SLASH_PLAIN_SPACES.has(lookChar)) {
+    return false
+  }
+  if (lookChar === "/" && !view.hasBoundary(lookIdx)) {
+    return false
+  }
 
   if (leftBoundary) {
     view.replace(slashIdx, slashIdx, NBSP, { bind: "right" })
@@ -101,7 +96,7 @@ function applyMainSlashRule(view: ProseView, slashIdx: number): boolean {
   } else {
     view.replace(slashIdx, slashIdx, NBSP)
   }
-  if (view.hasBoundary(afterIdx)) {
+  if (rightBoundary) {
     view.replace(afterIdx, afterIdx, " ", { bind: "left" })
   } else if (!spaceAfter) {
     view.replace(afterIdx, afterIdx, " ")

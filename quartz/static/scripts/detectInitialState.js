@@ -1,40 +1,49 @@
 /* global SAVED_THEME_KEY, AUTOPLAY_STORAGE_KEY, DROPCAP_COLORS, COLOR_DROPCAP_PROBABILITY -- injected at build time by Static emitter (see buildStaticScriptDefines) */
-;(function applyTheme() {
+;(() => {
   const themeMode = localStorage.getItem(SAVED_THEME_KEY) || "auto"
   document.documentElement.setAttribute("data-theme-mode", themeMode)
 
-  const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-  const actualTheme = themeMode === "auto" ? systemTheme : themeMode
-  document.documentElement.setAttribute("data-theme", actualTheme)
-
-  /** Points a themed <picture> <source> at the variant for `actualTheme`. */
-  const fixSource = (el) => {
-    if (el.tagName !== "SOURCE" || el.parentElement?.tagName !== "PICTURE") return
-    if (!el.media || !el.media.includes("prefers-color-scheme")) return
-    if (actualTheme === "light") {
-      el.setAttribute(
-        "srcset",
-        (el.getAttribute("srcset") || "").replace(/-inverted(\.[^.]+)$/, "$1"),
-      )
-    } else {
-      el.removeAttribute("media")
-    }
+  // Determine the actual theme to apply
+  let actualTheme = themeMode
+  if (themeMode === "auto") {
+    const windowMatchMedia = window.matchMedia("(prefers-color-scheme: dark)")
+    actualTheme = windowMatchMedia.matches ? "dark" : "light"
   }
+
+  document.documentElement.setAttribute("data-theme", actualTheme)
 
   // When the manual theme disagrees with system preference, the browser's
   // <picture> source selection would show the wrong variant during parse.
   // Intercept <source> elements as they're added and fix them before paint.
-  if (actualTheme !== systemTheme) {
-    const fixAddedNode = (n) => {
-      if (n.nodeType !== 1) return
-      if (n.tagName === "SOURCE") fixSource(n)
-      else if (n.querySelectorAll) n.querySelectorAll("picture > source[media]").forEach(fixSource)
+  if (themeMode !== "auto") {
+    const systemIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches
+    const systemTheme = systemIsDark ? "dark" : "light"
+    if (actualTheme !== systemTheme) {
+      const fixSource = (el) => {
+        if (el.tagName !== "SOURCE" || el.parentElement?.tagName !== "PICTURE") return
+        if (!el.media || !el.media.includes("prefers-color-scheme")) return
+        if (actualTheme === "light") {
+          el.setAttribute(
+            "srcset",
+            (el.getAttribute("srcset") || "").replace(/-inverted(\.[^.]+)$/, "$1"),
+          )
+        } else {
+          el.removeAttribute("media")
+        }
+      }
+      const srcObs = new MutationObserver((muts) => {
+        for (const m of muts) {
+          for (const n of m.addedNodes) {
+            if (n.nodeType !== 1) continue
+            if (n.tagName === "SOURCE") fixSource(n)
+            else if (n.querySelectorAll)
+              n.querySelectorAll("picture > source[media]").forEach(fixSource)
+          }
+        }
+      })
+      srcObs.observe(document.documentElement, { childList: true, subtree: true })
+      document.addEventListener("DOMContentLoaded", () => srcObs.disconnect(), { once: true })
     }
-    const srcObs = new MutationObserver((muts) => {
-      for (const m of muts) m.addedNodes.forEach(fixAddedNode)
-    })
-    srcObs.observe(document.documentElement, { childList: true, subtree: true })
-    document.addEventListener("DOMContentLoaded", () => srcObs.disconnect(), { once: true })
   }
 
   // Set theme label content in CSS custom property - show the mode, not the resolved theme
@@ -42,23 +51,23 @@
     "--theme-label-content",
     `"${themeMode[0].toUpperCase()}${themeMode.slice(1)}"`,
   )
-})()
-;(function setUpRandomDropcapColor() {
+
   // Random chance of a colored dropcap (keep in sync with --dropcap-background-* in colors.scss)
   // Re-rolls on every SPA navigation via the "nav" event listener below.
+  const colors = DROPCAP_COLORS
   function rollDropcapColor() {
-    if (Math.random() >= COLOR_DROPCAP_PROBABILITY) {
+    if (Math.random() < COLOR_DROPCAP_PROBABILITY) {
+      const color = colors[Math.floor(Math.random() * colors.length)]
+      document.documentElement.style.setProperty(
+        "--random-dropcap-color",
+        `var(--dropcap-background-${color})`,
+      )
+    } else {
       document.documentElement.style.removeProperty("--random-dropcap-color")
-      return
     }
-    const color = DROPCAP_COLORS[Math.floor(Math.random() * DROPCAP_COLORS.length)]
-    document.documentElement.style.setProperty(
-      "--random-dropcap-color",
-      `var(--dropcap-background-${color})`,
-    )
   }
   rollDropcapColor()
-  // Skip the first "nav" event (initial page load) since we already
+  // Skip the first "nav" event (initial page load) since the IIFE already
   // rolled above. Only re-roll on subsequent SPA navigations.
   let isInitialNav = true
   document.addEventListener("nav", () => {
@@ -68,10 +77,9 @@
     }
     rollDropcapColor()
   })
-})()
-;(function applyVideoAutoplayState() {
+
   // Set video autoplay button state in CSS custom properties
-  const autoplayEnabled = localStorage.getItem(AUTOPLAY_STORAGE_KEY) === "true"
+  const autoplayEnabled = localStorage.getItem(AUTOPLAY_STORAGE_KEY) === "true" // Default to true
   document.documentElement.style.setProperty(
     "--video-play-display",
     autoplayEnabled ? "none" : "block",
@@ -80,8 +88,7 @@
     "--video-pause-display",
     autoplayEnabled ? "block" : "none",
   )
-})()
-;(function preloadBooleanStates() {
+
   // Pre-load boolean states from localStorage into Maps
   const loadBooleanStates = (keyPattern) => {
     const states = new Map()
@@ -92,13 +99,12 @@
   }
   window.__quartz_checkbox_states = loadBooleanStates("-checkbox-")
   window.__quartz_collapsible_states = loadBooleanStates("-collapsible-")
-})()
-;(function setUpCollapsibleState() {
-  /** djb2 hash → 8-char hex. */
-  const hash = (str) => {
-    let h = 5381
-    for (let i = 0; i < str.length; i++) h = ((h << 5) + h) ^ str.charCodeAt(i)
-    return (h >>> 0).toString(16).padStart(8, "0")
+
+  /** djb2 hash → 8-char hex. Exposed on window for reuse by other scripts. */
+  window.__quartz_hash = (str) => {
+    let hash = 5381
+    for (let i = 0; i < str.length; i++) hash = ((hash << 5) + hash) ^ str.charCodeAt(i)
+    return (hash >>> 0).toString(16).padStart(8, "0")
   }
 
   const hashCounts = new Map()
@@ -106,11 +112,11 @@
 
   /** Generates collapsible ID from content hash with index tiebreaker for duplicates. */
   window.__quartz_collapsible_id = (slug, content) => {
-    const contentHash = hash(content || "empty")
-    const key = `${slug}-${contentHash}`
+    const hash = window.__quartz_hash(content || "empty")
+    const key = `${slug}-${hash}`
     const index = hashCounts.get(key) || 0
     hashCounts.set(key, index + 1)
-    return `${slug}-collapsible-${contentHash}-${index}`
+    return `${slug}-collapsible-${hash}-${index}`
   }
 
   /** Applies saved state immediately when element added to DOM (prevents layout shift). */
@@ -122,12 +128,15 @@
     // is added but before its .admonition-title child is parsed. An empty title
     // produces a wrong hash, causing the Map lookup to miss and the default
     // is-collapsed class to persist. Defer to setupAdmonition() on "nav" instead.
-    const title = element.querySelector(".admonition-title")?.textContent?.trim()
-    if (!title) return
-    const id = window.__quartz_collapsible_id(slug, title)
-    element.dataset.collapsibleId = id
-    const states = window.__quartz_collapsible_states
-    if (states.has(id)) element.classList.toggle("is-collapsed", states.get(id))
+    const titleEl = element.querySelector(".admonition-title")
+    if (!titleEl?.textContent?.trim()) return
+    const title = titleEl.textContent.trim()
+    element.dataset.collapsibleId = window.__quartz_collapsible_id(slug, title)
+    if (window.__quartz_collapsible_states.has(element.dataset.collapsibleId))
+      element.classList.toggle(
+        "is-collapsed",
+        window.__quartz_collapsible_states.get(element.dataset.collapsibleId),
+      )
   }
 
   // MutationObserver applies saved state before first paint
@@ -142,8 +151,7 @@
   })
   collapsibleObserver.observe(document.documentElement, { childList: true, subtree: true })
   window.addEventListener("load", () => collapsibleObserver.disconnect(), { once: true })
-})()
-;(function restoreCheckboxStates() {
+
   // Restore checkbox states as soon as they appear in the DOM (before first paint).
   // Reads from the pre-loaded cache first, then falls back to localStorage directly
   // (handles edge cases where the cache was populated before values were available).
@@ -163,7 +171,8 @@
   }
 
   const restoreAllCheckboxes = () => {
-    document.querySelectorAll("input.checkbox-toggle").forEach(restoreCheckboxState)
+    const checkboxes = document.querySelectorAll("input.checkbox-toggle")
+    if (checkboxes.length > 0) checkboxes.forEach(restoreCheckboxState)
   }
 
   const checkboxObserver = new MutationObserver(restoreAllCheckboxes)

@@ -26,10 +26,14 @@ function aliasDir(filePath: FilePath | undefined, directory: string): string {
  * Redirect slugs for a file: its aliases, plus its original slug when a
  * permalink relocates the canonical page.
  *
- * Trailing-slash slugs normalize to explicit `index` files. Slugs that
- * case-insensitively equal the canonical slug are dropped: on a
- * case-insensitive filesystem their stub would overwrite the real page and
- * redirect to itself, which WebKit reloads forever.
+ * Trailing-slash slugs normalize to explicit `index` files. Any slug that
+ * case-insensitively equals the canonical slug is dropped: it would emit a
+ * stub that redirects to itself, fighting the real page for one output path.
+ * Exact matches collide on every filesystem (only emitter order decides
+ * whether the stub or the page survives); case variants collide once the
+ * output lands on a case-insensitive filesystem (macOS/Windows checkouts,
+ * CI caches), where the stub can clobber the page and browsers that follow
+ * same-URL meta refreshes (WebKit) reload forever.
  */
 function redirectSlugs(
   file: {
@@ -56,7 +60,10 @@ function canonicalSlugOf(file: ProcessedContent[1]): FullSlug {
   return (typeof permalink === "string" ? permalink : (file.data.slug ?? "")) as FullSlug
 }
 
-/** A stub page that carries the canonical page's metadata and redirects to it. */
+/**
+ * A stub page that redirects to the canonical page, carrying its metadata (Open
+ * Graph, Twitter Cards) for SEO and social sharing.
+ */
 function redirectHtml(headHtml: string, redirectUrl: string): string {
   return `
             <!DOCTYPE html>
@@ -103,8 +110,10 @@ export const AliasRedirects: QuartzEmitterPlugin = () => ({
     for (const [, file] of content) {
       const canonicalSlug = canonicalSlugOf(file)
       const slugs = redirectSlugs(file, argv.directory, canonicalSlug)
-      // Later emitters (e.g. ContentIndex) read file.data.slug, so commit the
-      // canonical slug here for them to index the page at its canonical URL.
+      // Emitters that run after this one (e.g. ContentIndex) read
+      // file.data.slug directly rather than re-deriving it from frontmatter,
+      // so the canonical slug must be committed here for them to index the
+      // page at its canonical URL.
       file.data.slug = canonicalSlug
 
       for (const slug of slugs) {

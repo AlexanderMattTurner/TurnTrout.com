@@ -1,8 +1,10 @@
 /**
- * Tests spa.inline.ts: client-side routing, scroll behavior, hash navigation,
- * and the accessibility route announcer.
+ * This spec file is designed to test the functionality of spa.inline.ts,
+ * including client-side routing, scroll behavior, hash navigation,
+ * and the route announcer for accessibility.
  *
- * Watch out for Playwright implicitly scrolling when clicking an anchor.
+ * Watch out for:
+ *  - Playwright implicitly scrolling when clicking on an anchor
  */
 
 import type { Page } from "@playwright/test"
@@ -29,6 +31,8 @@ import {
 } from "../tests/visual_utils"
 
 const { pondVideoId } = simpleConstants
+
+const testingPageSlug = testPageSlug
 
 /*
  * Use this when you're waiting for the browser to complete a scroll. It's a good proxy.
@@ -142,7 +146,7 @@ test.beforeEach(async ({ page }) => {
   // Log any console errors to help diagnose issues
   page.on("pageerror", (error) => console.error("Page Error:", error))
 
-  await gotoPage(page, `http://localhost:8080/${testPageSlug}`, "domcontentloaded")
+  await gotoPage(page, `http://localhost:8080/${testingPageSlug}`, "domcontentloaded")
 
   // Dispatch the 'nav' event to ensure the router is properly initialized
   await page.evaluate(() => {
@@ -246,7 +250,7 @@ test.describe("Local Link Navigation", () => {
 test.describe("Scroll Behavior", () => {
   test("handles hash navigation by scrolling to element", async ({ page }) => {
     const anchorId = await createFinalAnchor(page)
-    await gotoPage(page, `http://localhost:8080/${testPageSlug}#${anchorId}`, "domcontentloaded")
+    await gotoPage(page, `http://localhost:8080/${testingPageSlug}#${anchorId}`, "domcontentloaded")
     await waitForHistoryScrollNotEquals(page)
 
     const scrollPosition = await page.evaluate(() => window.scrollY)
@@ -258,14 +262,18 @@ test.describe("Scroll Behavior", () => {
 
     // Scroll down the page
     const finalAnchor = await createFinalAnchor(page)
-    await gotoPage(page, `http://localhost:8080/${testPageSlug}#${finalAnchor}`, "domcontentloaded")
-    await page.waitForURL(`**/${testPageSlug}#${finalAnchor}`)
+    await gotoPage(
+      page,
+      `http://localhost:8080/${testingPageSlug}#${finalAnchor}`,
+      "domcontentloaded",
+    )
+    await page.waitForURL(`**/${testingPageSlug}#${finalAnchor}`)
     await waitForHistoryScrollNotEquals(page)
 
     await clickTocTitle(page)
 
     // Verify the URL is no longer the anchor
-    await page.waitForURL(`**/${testPageSlug}`)
+    await page.waitForURL(`**/${testingPageSlug}`)
   })
 
   test("even when the page is scrolled down, clicking the TOC title scrolls to the top", async ({
@@ -297,7 +305,11 @@ test.describe("Scroll Behavior", () => {
       page,
     }) => {
       const anchorId = await createFinalAnchor(page)
-      await gotoPage(page, `http://localhost:8080/${testPageSlug}#${anchorId}`, "domcontentloaded")
+      await gotoPage(
+        page,
+        `http://localhost:8080/${testingPageSlug}#${anchorId}`,
+        "domcontentloaded",
+      )
 
       // Wait for hash scroll to complete and be saved to history
       await waitForHashScrollComplete(page)
@@ -326,7 +338,7 @@ test.describe("Scroll Behavior", () => {
   // NOTE on Safari, sometimes px is ~300 and sometimes it's 517 (like the other browsers); seems to be ~300 when run alone?
   test("restores scroll position when refreshing on hash", async ({ page }) => {
     const anchorId = await createFinalAnchor(page)
-    await gotoPage(page, `http://localhost:8080/${testPageSlug}#${anchorId}`, "domcontentloaded")
+    await gotoPage(page, `http://localhost:8080/${testingPageSlug}#${anchorId}`, "domcontentloaded")
     await page.waitForFunction(() => window.history.state?.scroll, null, {
       polling: WAIT_POLL_INTERVAL_MS,
     })
@@ -341,7 +353,7 @@ test.describe("Scroll Behavior", () => {
     const nonExistentTerm = "xyznonexistentterm123"
     await gotoPage(
       page,
-      `http://localhost:8080/${testPageSlug}#:~:text=${nonExistentTerm}`,
+      `http://localhost:8080/${testingPageSlug}#:~:text=${nonExistentTerm}`,
       "domcontentloaded",
     )
 
@@ -369,8 +381,11 @@ test.describe("Instant Scroll Restoration", () => {
       }
     })
 
-    // A real browser reload preserves history.state.scroll, which reloadPage's
-    // bounce navigation would lose.
+    // Use location.reload() instead of reloadPage (about:blank → goto) because
+    // reloadPage creates a new history entry, losing history.state.scroll.
+    // Real users do browser reloads which preserve history.state. Playwright's
+    // page.reload() crashes on Safari, but location.reload() is a standard
+    // browser navigation that preserves state and doesn't trigger the CDP crash.
     await page
       .evaluate(() => location.reload())
       .catch((error: Error) => {
@@ -382,8 +397,11 @@ test.describe("Instant Scroll Restoration", () => {
       })
     await page.waitForLoadState("domcontentloaded")
 
-    // Safari may restore scroll after domcontentloaded. Waiting and reading in
-    // one evaluation survives a late SPA navigation destroying the context.
+    // Wait for scroll restoration — iPad Pro Safari may restore scroll
+    // asynchronously after domcontentloaded.  Use waitForFunction to both
+    // wait AND read the value in a single evaluation, avoiding a race where
+    // a late SPA navigation destroys the execution context between separate
+    // waitForFunction + page.evaluate calls (seen on Firefox & Safari).
     const handle = await page.waitForFunction(
       ({ target, tolerance }) => {
         if (Math.abs(window.scrollY - target) <= tolerance) return window.scrollY
@@ -400,7 +418,7 @@ test.describe("Instant Scroll Restoration", () => {
     const anchorId = "lists"
 
     // Navigate to hash and record position
-    await gotoPage(page, `http://localhost:8080/${testPageSlug}#${anchorId}`, "domcontentloaded")
+    await gotoPage(page, `http://localhost:8080/${testingPageSlug}#${anchorId}`, "domcontentloaded")
     // The browser's anchor scroll can land a beat after domcontentloaded
     // (notably on WebKit); wait for the non-zero position with the same
     // single-evaluation read used after the reload below.
@@ -415,8 +433,10 @@ test.describe("Instant Scroll Restoration", () => {
     // Reload and wait for completion
     await reloadPage(page, "domcontentloaded")
 
-    // Wait and read in one evaluation, so a late SPA navigation can't destroy
-    // the context in between.
+    // Wait until the page has scrolled somewhere below the top.
+    // Use waitForFunction to both wait AND read the value in a single
+    // evaluation, avoiding a race where a late SPA navigation destroys
+    // the execution context between separate calls.
     const handle = await page.waitForFunction(
       () => (window.scrollY > 0 ? window.scrollY : false),
       null,
@@ -501,10 +521,13 @@ test.describe("Instant Scroll Restoration", () => {
   }) => {
     test.skip(isSafariBrowser(page), "location.reload() via page.evaluate is unreliable on WebKit")
 
-    // Patches window.scrollTo to round its target down by 1px, as Safari does
-    // at Retina DPRs. If the restoration loop's early-exit tolerance were
-    // tighter than that gap, it would run all MAX_ATTEMPTS frames (~3s),
-    // locking user scroll input.
+    // Reproduces the Safari "stuck for 3s after reload" bug deterministically
+    // across all browsers by monkey-patching window.scrollTo to round its
+    // target down by 1px — the same subpixel-rounding behavior real Safari
+    // exhibits at Retina DPRs (a real-DPR Playwright WebKit repro is too
+    // flaky to rely on). If the restoration loop's early-exit tolerance is
+    // tighter than that 1px gap, the loop runs all MAX_ATTEMPTS frames (~3s
+    // @ 60fps), locking user scroll input the whole time.
     const scrollPos = 500
     await page.evaluate((pos) => window.scrollTo(0, pos), scrollPos)
     await waitForHistoryState(page, scrollPos)
@@ -752,7 +775,11 @@ test.describe("Same-page navigation", () => {
       // Don't click the heading, just navigate to it
       const headingId = await heading.getAttribute("href")
       expect(headingId?.startsWith("#")).toBe(true)
-      await gotoPage(page, `http://localhost:8080/${testPageSlug}${headingId}`, "domcontentloaded")
+      await gotoPage(
+        page,
+        `http://localhost:8080/${testingPageSlug}${headingId}`,
+        "domcontentloaded",
+      )
 
       // Wait for scroll to complete and stabilize
       const previousScroll =
@@ -914,8 +941,8 @@ test.describe("Critical CSS", () => {
     await expect(cssLocator).toHaveCount(0)
 
     const hash = await createFinalAnchor(page)
-    await gotoPage(page, `http://localhost:8080/${testPageSlug}#${hash}`, "domcontentloaded")
-    await page.waitForURL(`**/${testPageSlug}#${hash}`)
+    await gotoPage(page, `http://localhost:8080/${testingPageSlug}#${hash}`, "domcontentloaded")
+    await page.waitForURL(`**/${testingPageSlug}#${hash}`)
 
     await expect(cssLocator).toHaveCount(0)
   })
@@ -953,7 +980,7 @@ test.describe("Page-specific stylesheets", () => {
       link.id = "math-page-link"
       link.textContent = "Math"
       document.body.appendChild(link)
-    }, testPageSlug)
+    }, testingPageSlug)
     await triggerAndWaitForSPANav(page, () => page.locator("#math-page-link").click())
 
     await expect(katexCss).toHaveCount(1)
@@ -970,7 +997,7 @@ test.describe("Network Behavior", () => {
     let requestMade = false
 
     // Intercept requests for the same page.
-    await page.route(`**/${testPageSlug}`, (route) => {
+    await page.route(`**/${testingPageSlug}`, (route) => {
       requestMade = true
       // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
       void route.continue()
@@ -1054,7 +1081,7 @@ test.describe("Document Head & Body Updates", () => {
 
     // Go back
     await triggerAndWaitForSPANav(page, () => page.goBack())
-    await page.waitForURL(`**/${testPageSlug}`)
+    await page.waitForURL(`**/${testingPageSlug}`)
     await page.waitForFunction(() => document.title !== "", null, {
       polling: WAIT_POLL_INTERVAL_MS,
     })
@@ -1203,7 +1230,7 @@ test.describe("Document Head & Body Updates", () => {
 
     // Navigate back to home
     await triggerAndWaitForSPANav(page, () => page.goBack())
-    await page.waitForURL(`**/${testPageSlug}`)
+    await page.waitForURL(`**/${testingPageSlug}`)
 
     // Navigate forward to about again
     await triggerAndWaitForSPANav(page, () => page.goForward())

@@ -7,14 +7,6 @@ import { createWinstonLogger } from "../util/log"
 import { PerfTimer } from "../util/perf"
 import { trace } from "../util/trace"
 
-/** Logs each emitted file path when `--verbose` is set. */
-function logEmittedFiles(emitterName: string, emitted: readonly string[], verbose: boolean): void {
-  if (!verbose) return
-  for (const file of emitted) {
-    console.log(`[emit:${emitterName}] ${file}`)
-  }
-}
-
 export async function emitContent(ctx: BuildCtx, content: ProcessedContent[]): Promise<void> {
   const { argv, cfg } = ctx
   const perf = new PerfTimer()
@@ -30,7 +22,11 @@ export async function emitContent(ctx: BuildCtx, content: ProcessedContent[]): P
       const emitted = await emitter.emit(ctx, content, staticResources)
       emittedPaths.push(...emitted)
 
-      logEmittedFiles(emitter.name, emitted, argv.verbose)
+      if (argv.verbose) {
+        for (const file of emitted) {
+          console.log(`[emit:${emitter.name}] ${file}`)
+        }
+      }
     } catch (err) {
       trace(`Failed to emit from plugin \`${emitter.name}\``, err)
     }

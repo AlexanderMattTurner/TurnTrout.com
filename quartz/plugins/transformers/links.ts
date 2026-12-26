@@ -121,8 +121,7 @@ function processExternalLink(
 }
 
 /**
- * Marks an internal link, which can trigger a popover unless it sits in a
- * heading. Unless it is an anchor or absolute URL, resolves it via
+ * Marks an internal link. Unless it is an anchor or absolute URL, resolves it via
  * `transformLink`, records it as outgoing, and applies prettyLinks.
  */
 function processInternalLink(
@@ -133,6 +132,7 @@ function processInternalLink(
   ctx: CrawlContext,
 ): void {
   classes.push("internal")
+  // Header links (e.g. clickable section titles) shouldn't trigger popovers
   const isLinkInsideHeader = parent?.type === "element" && HEADING_TAGS.has(parent.tagName)
   if (!isLinkInsideHeader) {
     classes.push(CAN_TRIGGER_POPOVER_CLASS)

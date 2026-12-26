@@ -60,10 +60,10 @@ export function headingTextAndSlug(heading: Heading): { text: string; slug: stri
 }
 
 /**
- * Tracks whether the walk is inside an embedded external README. READMEs are
- * inlined as raw HTML, so their headings are not nested under the wrapper at the
- * mdast stage; counting the wrapper's `<div>` nesting in document order finds
- * them. Their headings are namespaced and belong to third parties.
+ * The `<div>` nesting depth inside an embedded external README after an html
+ * node; 0 means outside one. READMEs are inlined as raw HTML, so their headings
+ * aren't nested under the wrapper at the mdast stage. Counting divs in document
+ * order finds where the wrapper ends, and tolerates divs inside the README itself.
  */
 function readmeDepthAfter(htmlValue: string, depth: number): number {
   if (depth === 0) {
@@ -72,38 +72,6 @@ function readmeDepthAfter(htmlValue: string, depth: number): number {
   const opens = htmlValue.match(/<div\b/g)?.length ?? 0
   const closes = htmlValue.match(/<\/div>/g)?.length ?? 0
   return depth + opens - closes
-}
-
-interface CollectedHeadings {
-  toc: TocEntry[]
-  highestDepth: number
-  hasFootnotes: boolean
-}
-
-/** Collects the TOC entries of headings outside blockquotes and external READMEs. */
-function collectTocEntries(tree: Root, maxDepth: number): CollectedHeadings {
-  const toc: TocEntry[] = []
-  let highestDepth = maxDepth
-  let hasFootnotes = false
-  let readmeDivDepth = 0
-
-  visitParents(tree, (node: Node, ancestors: Node[]) => {
-    if (node.type === "html") {
-      readmeDivDepth = readmeDepthAfter((node as Html).value ?? "", readmeDivDepth)
-      return undefined
-    }
-    if (readmeDivDepth > 0) return undefined
-    if (node.type === "blockquote" || ancestors.some((a) => a.type === "blockquote")) return SKIP
-
-    if (node.type === "footnoteDefinition") hasFootnotes = true
-    if (node.type !== "heading" || (node as Heading).depth > maxDepth) return undefined
-
-    const heading = node as Heading
-    highestDepth = Math.min(highestDepth, heading.depth)
-    toc.push({ depth: heading.depth, ...headingTextAndSlug(heading) })
-    return undefined
-  })
-  return { toc, highestDepth, hasFootnotes }
 }
 
 /** Collects the page's headings (plus a Footnotes entry) into `file.data.toc`. */
@@ -120,9 +88,36 @@ export const TableOfContents: QuartzTransformerPlugin<Partial<Options> | undefin
           resetSlugger()
           if (!(file.data.frontmatter?.enableToc ?? opts.showByDefault)) return
 
-          const { toc, highestDepth, hasFootnotes } = collectTocEntries(tree, opts.maxDepth)
+          const toc: TocEntry[] = []
+          let highestDepth: number = opts.maxDepth
+          let hasFootnotes = false
+          let readmeDivDepth = 0
+
+          visitParents(tree, (node: Node, ancestors: Node[]) => {
+            if (node.type === "html") {
+              readmeDivDepth = readmeDepthAfter((node as Html).value ?? "", readmeDivDepth)
+              return undefined
+            }
+            // README headings are namespaced and belong to third parties.
+            if (readmeDivDepth > 0) return undefined
+            if (node.type === "blockquote" || ancestors.some((a) => a.type === "blockquote")) {
+              return SKIP
+            }
+
+            if (node.type === "footnoteDefinition") hasFootnotes = true
+            if (node.type !== "heading" || (node as Heading).depth > opts.maxDepth) return undefined
+
+            const heading = node as Heading
+            highestDepth = Math.min(highestDepth, heading.depth)
+            toc.push({ depth: heading.depth, ...headingTextAndSlug(heading) })
+            return undefined
+          })
+
           if (hasFootnotes) {
-            // At `highestDepth`, Footnotes normalizes to depth 0, the top of the TOC.
+            // Push at `highestDepth` so the `entry.depth - highestDepth` shift
+            // below lands Footnotes at 0, the top of the rendered TOC, even when
+            // the shallowest body heading is h2+. TableOfContents.buildNestedList
+            // silently drops an entry with a negative depth.
             toc.push({ depth: highestDepth, text: "Footnotes", slug: footnoteHeadingId })
           }
           if (toc.length === 0 || toc.length < opts.minEntries) return

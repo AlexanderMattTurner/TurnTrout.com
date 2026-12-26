@@ -294,15 +294,6 @@ class Neighbor(TypedDict):
     excerpt: str
 
 
-def _as_neighbor(article: Article) -> Neighbor:
-    """The fields of ``article`` that its "Similar links" entry renders."""
-    return Neighbor(
-        permalink=article.permalink,
-        title=article.title,
-        excerpt=article.excerpt,
-    )
-
-
 def _rank_neighbors(
     row: Sequence[float],
     self_idx: int,
@@ -335,7 +326,13 @@ def _rank_neighbors(
         # floor every later one does too.
         if neighbors and score < min_score:
             break
-        neighbors.append(_as_neighbor(other))
+        neighbors.append(
+            Neighbor(
+                permalink=other.permalink,
+                title=other.title,
+                excerpt=other.excerpt,
+            )
+        )
         if len(neighbors) >= top_n:
             break
     return neighbors
@@ -396,7 +393,13 @@ def resolve_override(
                 f"{article.permalink} similar_posts references unknown or "
                 f"non-embeddable permalink {target!r}"
             )
-        neighbors.append(_as_neighbor(other))
+        neighbors.append(
+            Neighbor(
+                permalink=other.permalink,
+                title=other.title,
+                excerpt=other.excerpt,
+            )
+        )
     return neighbors
 
 
@@ -420,16 +423,16 @@ def _select_to_embed(
 ) -> list[Article]:
     """Articles whose cached vector is missing or stale (hash/model
     mismatch)."""
-
-    def is_fresh(article: Article) -> bool:
+    stale: list[Article] = []
+    for article in articles:
         entry = cache.get(article.permalink)
-        return (
-            entry is not None
-            and entry["text_hash"] == article.text_hash
-            and entry["model"] == model
-        )
-
-    return [article for article in articles if not is_fresh(article)]
+        if (
+            entry is None
+            or entry["text_hash"] != article.text_hash
+            or entry["model"] != model
+        ):
+            stale.append(article)
+    return stale
 
 
 @dataclass(frozen=True)
@@ -464,39 +467,6 @@ def _embed_and_cache(
     save_cache(cache, config.cache_path)
 
 
-def _write_neighbors(
-    articles: Sequence[Article],
-    cache: Mapping[str, CacheEntry],
-    config: GenerateConfig,
-) -> dict[str, list[Neighbor]]:
-    """Rank every article's neighbors, apply author overrides, and write the map
-    to ``config.neighbors_path``."""
-    by_permalink = {a.permalink: a for a in articles}
-    embeddings = {
-        permalink: entry["embedding"]
-        for permalink, entry in cache.items()
-        if permalink in by_permalink and entry["model"] == config.model
-    }
-    neighbors = compute_neighbors(
-        embeddings, by_permalink, top_n=config.top_n, min_score=config.min_score
-    )
-    # Author overrides replace the computed neighbors for their permalink. The
-    # assignment is unconditional so an overridden post gets an entry even
-    # without its own embedding (and thus never counts as uncovered).
-    for article in articles:
-        if article.override is not None:
-            neighbors[article.permalink] = resolve_override(
-                article, by_permalink
-            )
-    script_utils.atomic_write_json(
-        neighbors, config.neighbors_path, sort_keys=True
-    )
-    logger.info(
-        "Wrote %d permalinks to %s", len(neighbors), config.neighbors_path
-    )
-    return neighbors
-
-
 def generate(
     config: GenerateConfig,
     *,
@@ -504,6 +474,7 @@ def generate(
 ) -> RunResult:
     """Embed new/changed articles (within budget) and write the neighbor map."""
     articles = gather_articles(config.content_dir)
+    by_permalink = {a.permalink: a for a in articles}
 
     cache = load_cache(config.cache_path)
     stale = _select_to_embed(articles, cache, config.model)
@@ -527,7 +498,29 @@ def generate(
 
     if to_embed:
         _embed_and_cache(to_embed, cache, config, embed)
-    neighbors = _write_neighbors(articles, cache, config)
+
+    embeddings = {
+        permalink: entry["embedding"]
+        for permalink, entry in cache.items()
+        if permalink in by_permalink and entry["model"] == config.model
+    }
+    neighbors = compute_neighbors(
+        embeddings, by_permalink, top_n=config.top_n, min_score=config.min_score
+    )
+    # Author overrides replace the computed neighbors for their permalink. The
+    # assignment is unconditional so an overridden post gets an entry even
+    # without its own embedding (and thus never counts as uncovered).
+    for article in articles:
+        if article.override is not None:
+            neighbors[article.permalink] = resolve_override(
+                article, by_permalink
+            )
+    script_utils.atomic_write_json(
+        neighbors, config.neighbors_path, sort_keys=True
+    )
+    logger.info(
+        "Wrote %d permalinks to %s", len(neighbors), config.neighbors_path
+    )
 
     uncovered = tuple(
         a.permalink for a in articles if a.permalink not in neighbors
@@ -540,8 +533,8 @@ def generate(
     )
 
 
-def _parse_args(argv: list[str] | None) -> argparse.Namespace:
-    """Parse the command-line arguments."""
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET)
     parser.add_argument("--content-dir", type=Path, default=CONTENT_DIR)
@@ -559,11 +552,18 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
             "neighbor entry. By default an incomplete run fails."
         ),
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
 
+    can_embed = bool(os.environ.get("VOYAGE_API_KEY"))
+    read_only = not args.dry_run and not can_embed
+    if read_only:
+        logger.warning(
+            "VOYAGE_API_KEY not set: ranking with the cached embeddings from "
+            "%s; new or changed articles are not re-embedded.",
+            CACHE_CDN_URL,
+        )
 
-def _run(args: argparse.Namespace, *, read_only: bool) -> RunResult:
-    """Fetch the vector cache, generate, and upload any new vectors."""
     with tempfile.TemporaryDirectory() as tmp:
         cache_path = Path(tmp) / "related-posts-voyage.json"
         if read_only:
@@ -581,13 +581,14 @@ def _run(args: argparse.Namespace, *, read_only: bool) -> RunResult:
         )
         if not args.dry_run and result.embedded:
             upload_cache_to_r2(cache_path)
-    return result
 
+    logger.info(
+        "Done: embedded=%d reused=%d skipped=%d",
+        result.embedded,
+        result.reused,
+        result.skipped_over_budget,
+    )
 
-def _exit_code(
-    result: RunResult, args: argparse.Namespace, *, read_only: bool
-) -> int:
-    """Fail when articles were left uncovered, unless that is expected."""
     if read_only and result.uncovered:
         logger.warning(
             "%d content article(s) have no cached embedding and get no "
@@ -606,29 +607,6 @@ def _exit_code(
         )
         return 1
     return 0
-
-
-def main(argv: list[str] | None = None) -> int:
-    """CLI entry point."""
-    args = _parse_args(argv)
-    logging.basicConfig(level=logging.INFO, format="%(message)s")
-
-    read_only = not args.dry_run and not os.environ.get("VOYAGE_API_KEY")
-    if read_only:
-        logger.warning(
-            "VOYAGE_API_KEY not set: ranking with the cached embeddings from "
-            "%s; new or changed articles are not re-embedded.",
-            CACHE_CDN_URL,
-        )
-
-    result = _run(args, read_only=read_only)
-    logger.info(
-        "Done: embedded=%d reused=%d skipped=%d",
-        result.embedded,
-        result.reused,
-        result.skipped_over_budget,
-    )
-    return _exit_code(result, args, read_only=read_only)
 
 
 if __name__ == "__main__":

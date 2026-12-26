@@ -40,6 +40,50 @@ export function createSpoilerNode(content: string | Element[]): Element {
   )
 }
 
+/** True when a text node holds only the spoiler marker "!" (plus whitespace). */
+function isEmptySpoilerLine(node: Text): boolean {
+  return node.value.trim() === "!"
+}
+
+/**
+ * Replaces a blockquote with a spoiler container when every paragraph in it
+ * is spoiler-marked; any other blockquote is left alone. A lone "!" line
+ * becomes a blank paragraph.
+ */
+export function modifyNode(node: Element, index: number | undefined, parent: Parent | undefined) {
+  if (index === undefined || parent === undefined) return
+  if (node?.tagName !== "blockquote") return
+
+  const spoilerContent: Element[] = []
+
+  for (const child of node.children) {
+    if (child.type === "element" && child.tagName === "p") {
+      const processedParagraph = processParagraph(child)
+      if (!processedParagraph) {
+        return
+      }
+      spoilerContent.push(processedParagraph)
+      continue
+    }
+
+    if (child.type === "text" && isEmptySpoilerLine(child)) {
+      spoilerContent.push(h("p", {}))
+      continue
+    }
+
+    if (child.type === "text" && child.value.trim() === "") {
+      continue
+    }
+
+    return
+  }
+
+  /* istanbul ignore next -- spoilerContent is always non-empty when all children pass spoiler checks */
+  if (spoilerContent.length > 0) {
+    parent.children[index] = createSpoilerNode(spoilerContent)
+  }
+}
+
 /**
  * Split a text node's value on newlines into an alternating sequence of text
  * nodes and <br> elements. A value with no newlines yields a single text node.
@@ -111,47 +155,6 @@ export function processParagraph(paragraph: Element): Element | null {
   }
 
   return isSpoiler ? { ...paragraph, children: newChildren } : null
-}
-
-/** True when a text node holds only the spoiler marker "!" (plus whitespace). */
-function isEmptySpoilerLine(node: Text): boolean {
-  return node.value.trim() === "!"
-}
-
-/**
- * The processed paragraphs (plus a blank paragraph per lone "!" line) of a
- * blockquote, or null when anything in it is not spoiler-marked.
- */
-function collectSpoilerContent(blockquote: Element): Element[] | null {
-  const spoilerContent: Element[] = []
-
-  for (const child of blockquote.children) {
-    if (child.type === "element" && child.tagName === "p") {
-      const processedParagraph = processParagraph(child)
-      if (!processedParagraph) return null
-      spoilerContent.push(processedParagraph)
-    } else if (child.type === "text" && isEmptySpoilerLine(child)) {
-      spoilerContent.push(h("p", {}))
-    } else if (child.type !== "text" || child.value.trim() !== "") {
-      return null
-    }
-  }
-  return spoilerContent
-}
-
-/**
- * Replaces a blockquote with a spoiler container when every paragraph in it
- * is spoiler-marked; any other blockquote is left alone.
- */
-export function modifyNode(node: Element, index: number | undefined, parent: Parent | undefined) {
-  if (index === undefined || parent === undefined) return
-  if (node?.tagName !== "blockquote") return
-
-  const spoilerContent = collectSpoilerContent(node)
-  /* istanbul ignore next -- spoilerContent is always non-empty when all children pass spoiler checks */
-  if (spoilerContent !== null && spoilerContent.length > 0) {
-    parent.children[index] = createSpoilerNode(spoilerContent)
-  }
 }
 
 /**

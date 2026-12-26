@@ -1,14 +1,20 @@
 @use "./variables.scss" as *;
 
 // Faux bold widens every glyph's ink $faux-bold-offset rightward, so the
-// shadow and the favicon compensation (--favicon-bold-nudge, read by the
-// left-gap model in favicon.scss) must always travel together. These mixins
-// are the only sanctioned way to apply or remove faux bold.
+// shadow and the favicon compensation (--favicon-bold-nudge, consumed by the
+// left-gap model in favicon.scss) must always travel together: a context with
+// the shadow but not the nudge crowds every favicon it contains, and vice
+// versa. These mixins are the only sanctioned way to apply or remove faux
+// bold.
 
-// The offset stays purely horizontal. A text-shadow repaints text decorations
-// too, so a vertical component would stack a second underline below the first,
-// painted inconsistently per segment. Horizontally, the copy of a rule lands
-// back on the rule, leaving text-decoration-thickness in sole charge.
+// The displacement stays purely horizontal. A text-shadow repaints the
+// element's text decorations along with its glyphs, so any vertical component
+// drops a second copy of every underline below the first and makes the line's
+// weight depend on a paint pass engines are free to split per segment: a word
+// whose descender forces its own decoration segment renders visibly thinner
+// than the words beside it. At zero vertical offset the shadow copy of a
+// horizontal rule lands back on the rule, leaving text-decoration-thickness in
+// sole charge of how heavy an underline looks.
 @mixin faux-bold($color: null) {
   --favicon-bold-nudge: #{$faux-bold-offset};
 

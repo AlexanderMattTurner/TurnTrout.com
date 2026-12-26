@@ -1,43 +1,37 @@
 /* global INSTANT_SCROLL_RESTORE_KEY, SCROLL_POSITION_KEY_PREFIX, SCROLL_POSITION_TIMESTAMP_KEY_PREFIX, SCROLL_POSITION_MAX_AGE_MS -- injected at build time by Static emitter (see buildStaticScriptDefines) */
 ;(function () {
+  // Force manual scroll restoration across all browsers
   if ("scrollRestoration" in window.history) {
     window.history.scrollRestoration = "manual"
   }
-
-  const MAX_ATTEMPTS = 180 // 3 seconds @ 60fps
-
-  // Safari at Retina DPRs snaps scrollTo's result to a half-pixel boundary,
-  // leaving a structural 1px gap between target and actual scrollY. The
-  // initial loop accepts a delta within this tolerance ('<='), and the
-  // post-restoration drift monitor only re-corrects strictly beyond it
-  // ('>'), so the monitor never fights its own subpixel rounding.
-  const SUBPIXEL_TOLERANCE_PX = 1
-
-  // Scroll deltas from the restored position: at most SMALL is layout noise;
-  // beyond LARGE without prior interaction is either Safari settling or the user.
-  const SMALL_DELTA_THRESHOLD = 10 // px
-  const LARGE_DELTA_THRESHOLD = 60 // px
-
-  /** Scroll position saved in history state for this entry, or null. */
-  function readHistoryScroll() {
-    return typeof history.state?.scroll === "number" ? history.state.scroll : null
+  if ("scrollRestoration" in window) {
+    window.scrollRestoration = "manual"
   }
 
-  /** Firefox sometimes loses history.state on reload, so SPA scrolls also go to sessionStorage. Consumed on read. */
-  function readSessionScroll() {
-    const parsed = parseInt(sessionStorage.getItem(INSTANT_SCROLL_RESTORE_KEY), 10)
-    if (isNaN(parsed)) return null
-    console.debug("[InstantScrollRestoration] Using sessionStorage fallback:", parsed)
-    sessionStorage.removeItem(INSTANT_SCROLL_RESTORE_KEY)
-    return parsed
+  // Firefox sometimes loses history.state on reload, so check multiple sources
+  let savedScroll = null
+  if (history.state && typeof history.state.scroll === "number") {
+    savedScroll = history.state.scroll
+  } else if (window.history.state && typeof window.history.state.scroll === "number") {
+    savedScroll = window.history.state.scroll
+  } else if (typeof Storage !== "undefined") {
+    // Fallback for Firefox: check sessionStorage
+    const sessionScroll = sessionStorage.getItem(INSTANT_SCROLL_RESTORE_KEY)
+    if (sessionScroll) {
+      const parsed = parseInt(sessionScroll, 10)
+      if (!isNaN(parsed)) {
+        savedScroll = parsed
+        console.debug("[InstantScrollRestoration] Using sessionStorage fallback:", savedScroll)
+        // Clear it after use to avoid stale data
+        sessionStorage.removeItem(INSTANT_SCROLL_RESTORE_KEY)
+      }
+    }
   }
 
-  /**
-   * Cross-session fallback: the scroll position persisted in localStorage.
-   * Positions older than SCROLL_POSITION_MAX_AGE_MS are stale—a reader returning
-   * a week later expects a fresh top-of-page view—so evict them instead of restoring.
-   */
-  function readLocalScroll() {
+  // Cross-session fallback: check localStorage for persisted scroll position.
+  // Positions older than SCROLL_POSITION_MAX_AGE_MS are stale—a reader returning
+  // a week later expects a fresh top-of-page view—so evict them instead of restoring.
+  if (savedScroll === null && typeof Storage !== "undefined") {
     const scrollKey = SCROLL_POSITION_KEY_PREFIX + location.pathname
     const timestampKey = SCROLL_POSITION_TIMESTAMP_KEY_PREFIX + location.pathname
     const localScroll = localStorage.getItem(scrollKey)
@@ -45,18 +39,20 @@
 
     const savedAtRaw = localStorage.getItem(timestampKey)
     const savedAt = savedAtRaw ? parseInt(savedAtRaw, 10) : NaN
-    if (!isNaN(savedAt) && Date.now() - savedAt > SCROLL_POSITION_MAX_AGE_MS) {
+    const isStale = !isNaN(savedAt) && Date.now() - savedAt > SCROLL_POSITION_MAX_AGE_MS
+
+    if (isStale) {
       localStorage.removeItem(scrollKey)
       localStorage.removeItem(timestampKey)
       console.debug("[InstantScrollRestoration] Evicted stale localStorage scroll position")
-      return null
+    } else if (!isNaN(parsed) && parsed > 0) {
+      savedScroll = parsed
+      console.debug(
+        "[InstantScrollRestoration] Using localStorage cross-session fallback:",
+        savedScroll,
+      )
     }
-    if (isNaN(parsed) || parsed <= 0) return null
-    console.debug("[InstantScrollRestoration] Using localStorage cross-session fallback:", parsed)
-    return parsed
   }
-
-  const savedScroll = readHistoryScroll() ?? readSessionScroll() ?? readLocalScroll()
 
   console.debug("[InstantScrollRestoration] savedScroll:", savedScroll, "hash:", location.hash)
 
@@ -68,8 +64,13 @@
   // to win the race via RAF re-application rather than mutating the URL.
   const expectHashConflict = savedScroll !== null && location.hash.length > 1
 
-  /** The element's computed scroll-margin-top in px, or 0 if unparsable. */
+  /**
+   * Returns the computed scroll-margin-top (in px) for a given element.
+   * Falls back to 0 if the property is unavailable or unparsable.
+   */
   function getScrollMarginTop(elt) {
+    if (!elt || typeof window === "undefined" || !window.getComputedStyle) return 0
+
     const style = window.getComputedStyle(elt)
     // Some browsers expose the camelCase property, others require the CSS name
     const raw = style.scrollMarginTop || style.getPropertyValue("scroll-margin-top")
@@ -82,25 +83,50 @@
   let cachedHashTarget = null
 
   /**
-   * Target scroll from the saved position or the URL hash. Returns null while
-   * the hash element is not yet in the DOM.
+   * Determine target scroll based on history state or hash.
+   * Returns null if neither is applicable yet (e.g., hash element not in DOM yet).
    */
   function computeTarget() {
-    if (savedScroll !== null) return savedScroll
+    if (savedScroll !== null) {
+      console.debug("[InstantScrollRestoration] Using saved scroll:", savedScroll)
+      return savedScroll
+    }
     if (cachedHashTarget !== null) return cachedHashTarget
-    if (!shouldRestoreHash) return null
 
-    const elt = document.getElementById(decodeURIComponent(location.hash.slice(1)))
-    if (!elt) return null
-    cachedHashTarget = elt.getBoundingClientRect().top + window.scrollY - getScrollMarginTop(elt)
-    console.debug("[InstantScrollRestoration] Hash target found:", cachedHashTarget)
-    return cachedHashTarget
+    if (shouldRestoreHash) {
+      const id = decodeURIComponent(location.hash.slice(1))
+      const elt = document.getElementById(id)
+      if (elt) {
+        const target = elt.getBoundingClientRect().top + window.scrollY
+        const marginTop = getScrollMarginTop(elt)
+        cachedHashTarget = target - marginTop
+        console.debug(
+          "[InstantScrollRestoration] Hash target found:",
+          target,
+          "scroll-margin-top:",
+          marginTop,
+        )
+        return cachedHashTarget
+      } else {
+        console.debug("[InstantScrollRestoration] Hash element not found yet:", id)
+      }
+    }
+    return null
   }
 
-  // Marks programmatic scrolls so scroll listeners can ignore them
+  let attempts = 0
+  const MAX_ATTEMPTS = 180 // 3 seconds @ 60fps
+
+  // Safari at Retina DPRs snaps scrollTo's result to a half-pixel boundary,
+  // leaving a structural 1px gap between target and actual scrollY. The
+  // initial loop accepts a delta within this tolerance ('<='), and the
+  // post-restoration drift monitor only re-corrects strictly beyond it
+  // ('>'), so the monitor never fights its own subpixel rounding.
+  const SUBPIXEL_TOLERANCE_PX = 1
+
+  // Flag & helper to mark programmatic scrolls so scroll listeners can ignore them
   let programmaticScroll = false
 
-  /** Scrolls to `y`, flagged as programmatic until the next frame. */
   function scrollToProgrammatic(y) {
     programmaticScroll = true
     window.scrollTo(0, y)
@@ -108,9 +134,6 @@
     requestAnimationFrame(() => (programmaticScroll = false))
   }
 
-  let attempts = 0
-
-  /** Scrolls to the target each frame until it sticks, then watches for drift. */
   function tryScroll() {
     const target = computeTarget()
     console.debug(
@@ -124,7 +147,10 @@
       scrollToProgrammatic(target)
       // scrollY must be read here: the document may not yet be tall enough
       // to honor the requested target, in which case we retry next frame.
-      if (Math.abs(window.scrollY - target) <= SUBPIXEL_TOLERANCE_PX || attempts >= MAX_ATTEMPTS) {
+      const actualScroll = window.scrollY
+      console.debug("[InstantScrollRestoration] Scrolled to:", actualScroll, "target was:", target)
+
+      if (Math.abs(actualScroll - target) <= SUBPIXEL_TOLERANCE_PX || attempts >= MAX_ATTEMPTS) {
         console.debug(
           "[InstantScrollRestoration] Initial scroll complete, waiting for layout stability",
         )
@@ -141,84 +167,109 @@
     }
   }
 
-  /**
-   * Late layout shifts (e.g. Safari after images load) also emit scroll events,
-   * so a large delta counts as user scrolling only after a real wheel, touch,
-   * pointer, or key interaction. Returns a getter for whether one has happened.
-   */
-  function trackUserInteraction() {
-    let interacted = false
+  function waitForLayoutStability(targetPos) {
+    // Monitor for a few frames to catch Firefox layout drift.
+    // When a hash conflict is expected (saved scroll + URL hash), WebKit's native
+    // hash-scroll can fire much later, so we monitor for longer.
+    let frameCount = 0
+    const MAX_MONITOR_FRAMES = expectHashConflict ? 60 : 15
+    let userHasScrolled = false
+
+    // Track explicit user interaction separate from scroll events, since some browsers
+    // may emit additional scroll events due to late layout shifts (e.g., Safari after
+    // images load). We only treat a large scroll delta as a _user_ scroll if it was
+    // preceded by an actual interaction such as wheel, touch, pointer, or key press.
+    let userInteracted = false
     const markInteraction = () => {
-      interacted = true
+      userInteracted = true
     }
     for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
       window.addEventListener(event, markInteraction, { passive: true, once: true })
     }
-    return () => interacted
-  }
 
-  /**
-   * Re-applies `targetPos` for a few frames to undo late layout drift (Firefox)
-   * and late native hash-scrolls (WebKit), stopping as soon as the user scrolls.
-   */
-  function waitForLayoutStability(targetPos) {
-    let frameCount = 0
-    const MAX_MONITOR_FRAMES = expectHashConflict ? 60 : 15
-    let userHasScrolled = false
-    const hasUserInteracted = trackUserInteraction()
-
-    // Safari can briefly jump by a large amount while layout settles after
-    // reload, so one large drift within the first few frames is forgiven.
+    // Track if we've already seen an unexplained large drift during the initial few frames.
+    // Safari can briefly jump by a large amount while layout settles after reload, so we
+    // allow one correction very early in the monitoring window before considering the
+    // movement as user input. After the first few frames—or after some time has elapsed—
+    // large deltas are treated as user-driven again.
     let largeDriftForgiven = false
     const monitoringStart = performance.now()
-
-    const stopMonitoring = () => {
-      userHasScrolled = true
-      window.removeEventListener("scroll", scrollHandler, { passive: true })
-      console.log("[InstantScrollRestoration] Monitoring canceled due to user input")
-    }
-
+    // Scroll handler for monitoring drift
     const scrollHandler = () => {
       if (programmaticScroll) return
 
-      const delta = Math.abs(window.scrollY - targetPos)
+      const currentScroll = window.scrollY
+
+      // Determine if this scroll likely originates from the user. Explicit interaction
+      // (wheel/touch/pointer/keyboard) is a strong signal. In addition, repeated large
+      // deltas without any recorded interaction are treated as user input, but the first
+      // occurrence is forgiven to allow layout drift correction on Safari.
+      const delta = Math.abs(currentScroll - targetPos)
+      const SMALL_DELTA_THRESHOLD = 10 // px
+      const LARGE_DELTA_THRESHOLD = 60 // px
+
       if (delta <= SMALL_DELTA_THRESHOLD) {
         largeDriftForgiven = false
         return
       }
 
-      if (hasUserInteracted()) {
-        stopMonitoring()
+      const cancelMonitoringDueToUser = () => {
+        userHasScrolled = true
+        console.debug(
+          "[InstantScrollRestoration] User scroll detected, canceling layout monitoring",
+        )
+        window.removeEventListener("scroll", scrollHandler, { passive: true })
+      }
+
+      if (userInteracted) {
+        cancelMonitoringDueToUser()
         return
       }
 
-      if (delta <= LARGE_DELTA_THRESHOLD) return
-      // With a saved scroll and a URL hash, uninitiated large drifts come from
-      // the browser's native hash-scroll, not the user.
-      if (expectHashConflict) return
+      if (delta > LARGE_DELTA_THRESHOLD) {
+        // When we expect the browser to hash-scroll (saved scroll + URL hash),
+        // forgive all large drifts that aren't preceded by user interaction —
+        // they come from the browser's native hash-scroll, not the user.
+        if (expectHashConflict) {
+          return
+        }
 
-      const elapsed = performance.now() - monitoringStart
-      if (!largeDriftForgiven && frameCount < 3 && elapsed < 150) {
-        largeDriftForgiven = true
-        return
+        const elapsed = performance.now() - monitoringStart
+        const withinForgivenessWindow = !largeDriftForgiven && frameCount < 3 && elapsed < 150
+
+        if (withinForgivenessWindow) {
+          largeDriftForgiven = true
+          return
+        }
+
+        cancelMonitoringDueToUser()
       }
-
-      stopMonitoring()
     }
 
     window.addEventListener("scroll", scrollHandler, { passive: true })
 
     const monitorScroll = () => {
-      if (userHasScrolled || programmaticScroll) return
+      // Cancel if user has started scrolling
+      if (userHasScrolled) {
+        window.removeEventListener("scroll", scrollHandler, { passive: true })
+        console.log("[InstantScrollRestoration] Monitoring canceled due to user input")
+        return
+      }
+
+      if (programmaticScroll) return
 
       const currentScroll = window.scrollY
 
       // Only correct beyond the subpixel-rounding noise the initial loop accepted.
       if (Math.abs(currentScroll - targetPos) > SUBPIXEL_TOLERANCE_PX) {
-        // Scroll events fire after rAF callbacks, so scrollHandler may not have
-        // seen this drift yet—but the interaction flag is set synchronously.
-        if (hasUserInteracted()) {
-          stopMonitoring()
+        // If a user interaction event (wheel/touch/pointer/key) has been detected,
+        // this "drift" is actually user-initiated scroll. Scroll events fire
+        // asynchronously after rAF callbacks, so the scrollHandler may not have
+        // run yet—but the interaction flag is set synchronously and is reliable.
+        if (userInteracted) {
+          userHasScrolled = true
+          window.removeEventListener("scroll", scrollHandler, { passive: true })
+          console.log("[InstantScrollRestoration] Monitoring canceled due to user input")
           return
         }
         console.debug(

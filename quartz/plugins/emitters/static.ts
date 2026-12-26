@@ -21,7 +21,8 @@ export function shouldCopyToRoot(fp: FilePath): boolean {
 
 /**
  * The esbuild `define` map that replaces identifiers in static scripts
- * (e.g. `SAVED_THEME_KEY`) with their values from constants.json.
+ * (e.g. `SAVED_THEME_KEY`) with their values from constants.json at build time,
+ * so the scripts don't hardcode values that also appear there.
  */
 export function buildStaticScriptDefines(): Record<string, string> {
   return {

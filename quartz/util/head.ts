@@ -71,34 +71,31 @@ function ogUrlPath(
   return (fileData.permalink as string) || (fileData.frontmatter?.permalink as string) || slug
 }
 
-/** The page description, with typographic transforms but no non-breaking spaces. */
-function pageDescription(fileData: QuartzPluginData): string {
-  return applyTextTransforms(fileData.frontmatter?.description?.trim() ?? defaultDescription, {
-    useNbsp: false,
-  })
-}
-
-/** The social-card image and its alt text; a custom image without alt text uses `description`. */
-function cardImage(fileData: QuartzPluginData, description: string): { url: string; alt: string } {
-  const url = (fileData.frontmatter?.card_image as string) ?? defaultCardUrl
-  if (url === defaultCardUrl) return { url, alt: defaultCardAlt }
-  return { url, alt: (fileData.frontmatter?.card_image_alt as string | undefined) ?? description }
-}
-
 /** Returns the inner HTML for the document `<head>`: title, OG/Twitter cards, icons, theme colors. */
 export function renderHead({ cfg, fileData, slug, redirect }: HeadProps): string {
   const title = formatTitle(fileData.frontmatter?.title ?? defaultTitle)
-  const description = pageDescription(fileData)
+  const description = applyTextTransforms(
+    fileData.frontmatter?.description?.trim() ?? defaultDescription,
+    { useNbsp: false },
+  )
 
   const url = new URL(`https://${cfg.baseUrl ?? "turntrout.com"}`)
   const pageUrl = new URL(slug, url).href
   // og:url must be absolute; frontmatter permalinks are bare slugs like "design".
   const ogUrl = new URL(ogUrlPath(fileData, slug, redirect), url).href
 
-  const card = cardImage(fileData, description)
-  const videoTags = maybeProduceVideoTag(
-    fileData.frontmatter?.video_preview_link as string | undefined,
-  )
+  const cardImageString = fileData.frontmatter?.card_image as string
+  const cardImageUrl = cardImageString ?? defaultCardUrl
+  const hasCustomCardImage = cardImageUrl !== defaultCardUrl
+  let altCardText = defaultCardAlt
+  if (hasCustomCardImage) {
+    altCardText = (fileData.frontmatter?.card_image_alt as string | undefined) ?? description
+  }
+  const imageTags = renderImageTags(cardImageUrl, altCardText)
+
+  const authors = fileData.frontmatter?.authors
+  const videoPreview = fileData.frontmatter?.video_preview_link as string | undefined
+  const videoTags = videoPreview ? maybeProduceVideoTag(videoPreview) : ""
 
   return `
     <title>${escapeHTML(title)}</title>
@@ -112,7 +109,7 @@ export function renderHead({ cfg, fileData, slug, redirect }: HeadProps): string
     <meta property="og:site_name" content="${escapeHTML(defaultTitle)}" />
     <meta property="og:description" content="${escapeHTML(description)}">
     ${videoTags}
-    ${renderImageTags(card.url, card.alt)}
+    ${imageTags}
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${escapeHTML(title)}" />
@@ -120,9 +117,9 @@ export function renderHead({ cfg, fileData, slug, redirect }: HeadProps): string
       name="twitter:description"
       content="${escapeHTML(description)}"
     />
-    <meta name="twitter:image" content="${escapeHTML(card.url)}" />
+    <meta name="twitter:image" content="${escapeHTML(cardImageUrl)}" />
     <meta name="twitter:site" content="@Turn_Trout" />
-    ${maybeRenderAuthorTags(fileData.frontmatter?.authors)}
+    ${maybeRenderAuthorTags(authors)}
 
     <link rel="icon" href="${escapeHTML(faviconUrl)}" type="${escapeHTML(faviconMimeType)}" />
     <link rel="apple-touch-icon" href="${escapeHTML(appleTouchIconUrl)}" />

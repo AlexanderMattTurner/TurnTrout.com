@@ -134,8 +134,10 @@ export const generateMetadataAdmonition = (): ContentGenerator => {
 }
 
 /**
- * Renders the design page's live "Links to this page" block with the real
- * Backlinks component, so the design essay demonstrates the feature in place.
+ * Renders the live "Links to this page" block for the design page, injected into
+ * the design essay so the backlinks feature is demonstrated in place. Uses the
+ * real Backlinks component over the site's actual link graph, so it stays in
+ * sync with whatever currently cites `/design`.
  */
 export const generateBacklinksDemo = (content: ProcessedContent[]): ContentGenerator => {
   return (): Element[] => {
@@ -147,7 +149,8 @@ export const generateBacklinksDemo = (content: ProcessedContent[]): ContentGener
     if (!designData) return []
 
     const props = { fileData: designData, allFiles } as unknown as QuartzComponentProps
-    // Backlinks is typed as a QuartzComponent union, which is not directly callable.
+    // Backlinks is typed as a QuartzComponent union (not directly callable); render
+    // it like renderPostStatistics by invoking it for a VNode `render` accepts.
     const renderBacklinks = Backlinks as unknown as (
       props: QuartzComponentProps,
     ) => Parameters<typeof render>[0]
@@ -173,35 +176,29 @@ function displayedFaviconUrl(
   return shouldIncludeFavicon(url, pathWithoutExt, faviconCounts) ? url : null
 }
 
-/** URLs of every displayed favicon, most-linked first. */
-function displayedFaviconUrls(faviconCounts: ReadonlyMap<string, number>): string[] {
-  return [...faviconCounts.entries()]
-    .sort(([, a], [, b]) => b - a)
-    .map(([path]) => displayedFaviconUrl(path, faviconCounts))
-    .filter((url): url is string => url !== null)
-}
-
-/** A table row showing the favicon after lowercase text, a period, and an exclamation mark. */
-function faviconTableRow(url: string): Element {
-  const faviconElement = createFaviconElement(url)
-  return h("tr", [
-    h("td", [h("span", ["test", faviconElement])]),
-    h("td", [h("span", ["test.", faviconElement])]),
-    h("td", [h("span", ["test!", faviconElement])]),
-  ])
-}
-
 /** Generates a table of every displayed favicon, built from the link counts. */
 export const generateFaviconContent = (): ContentGenerator => {
   return async (): Promise<Element[]> => {
     const faviconCounts = await getFaviconCounts()
     logger.info(`Got ${faviconCounts.size} favicon counts for table generation`)
 
-    const urls = displayedFaviconUrls(faviconCounts)
+    // Most-linked first
+    const urls = [...faviconCounts.entries()]
+      .sort(([, a], [, b]) => b - a)
+      .map(([pathWithoutExt]) => displayedFaviconUrl(pathWithoutExt, faviconCounts))
+      .filter((url): url is string => url !== null)
     logger.info(`After filtering, ${urls.length} valid favicons for table`)
 
     const header = h("tr", [h("th", "Lowercase"), h("th", "Punctuation"), h("th", "Exclamation")])
-    return [h("table", { class: "center-table-headings" }, [header, ...urls.map(faviconTableRow)])]
+    const rows = urls.map((url) => {
+      const faviconElement = createFaviconElement(url)
+      return h("tr", [
+        h("td", [h("span", ["test", faviconElement])]),
+        h("td", [h("span", ["test.", faviconElement])]),
+        h("td", [h("span", ["test!", faviconElement])]),
+      ])
+    })
+    return [h("table", { class: "center-table-headings" }, [header, ...rows])]
   }
 }
 
@@ -268,6 +265,7 @@ export const populateElements = async (
 
   if (!modified) return []
 
+  // Add favicons only to links within populated containers, not the entire page.
   // The favicon transformer already processed the rest of the page.
   for (const element of faviconElements) {
     await addFaviconsToLinks(element)
@@ -306,7 +304,8 @@ const createPopulatorMap = (
   })
   return new Map([
     ["populate-metadata-admonition", { generator: generateMetadataAdmonition() }],
-    // The demo mirrors the layout's favicon-less "Links to this page" block.
+    // The demo mirrors the layout's favicon-less "Links to this page" block, so its
+    // excerpts must not sprout trailing favicons.
     ["populate-backlinks-demo", { generator: generateBacklinksDemo(content), skipFavicons: true }],
     ["populate-favicon-container", { generator: generateFaviconContent() }],
     ["populate-favicon-threshold", constant(minFaviconCount)],

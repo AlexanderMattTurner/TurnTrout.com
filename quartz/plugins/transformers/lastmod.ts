@@ -23,7 +23,7 @@ function parseDayOnlyDate(fp: string, d: string, groups: Record<string, string>)
 
 /**
  * Parses a frontmatter date; an absent date becomes now. Throws on an
- * unparseable date, naming the file `fp`.
+ * unparsable date, naming the file `fp`.
  */
 export function coerceDate(fp: string, d: MaybeDate): Date {
   const dayOnlyGroups = typeof d === "string" ? DAY_ONLY_DATE_RE.exec(d)?.groups : undefined

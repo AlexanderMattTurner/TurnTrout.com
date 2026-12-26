@@ -539,9 +539,11 @@ export const AddFavicons = () => {
       const offline = ctx.argv.offline ?? false
       if (offline) return []
 
-      // Read the counts file once per processor, lazily inside the first page's
-      // transform, so a corrupt counts file fails that page through the parser's
-      // trace() rather than as an unhandled rejection.
+      // Read the counts file once per processor and share the result across the
+      // hundreds of pages in a build, mirroring RelatedPosts' lazy memoization.
+      // The read starts on first await (inside the per-file try context), so a
+      // corrupt/unreadable counts file fails per page via the parser's trace()
+      // rather than surfacing as an unhandled rejection.
       let countsPromise: Promise<ReadonlyMap<string, number>> | null = null
       const counts = () => (countsPromise ??= readFaviconCounts())
       return [

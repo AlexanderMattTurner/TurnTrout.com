@@ -327,21 +327,6 @@ function cacheKeyFor(source: GitHubMarkdownSource | LocalMarkdownSource): string
   return `${source.owner}/${source.repo}/${ref}/${filePath}`
 }
 
-/** Reads a single-document source, naming the placeholder and source when that fails. */
-function loadSource(
-  name: string,
-  source: GitHubMarkdownSource | LocalMarkdownSource,
-  label: string,
-): string {
-  try {
-    return isLocalSource(source) ? fetchLocalContentSync(source) : readGitHubSnapshotSync(source)
-  } catch (error) {
-    throw new Error(`Failed to load content for placeholder "${name}" from ${label}`, {
-      cause: error,
-    })
-  }
-}
-
 /** The transformed markdown a placeholder named `name` expands to, cached per source. */
 function getContent(name: string, source: MarkdownSource): string {
   if (isSectionListSource(source)) return renderSectionList(name, source)
@@ -351,7 +336,14 @@ function getContent(name: string, source: MarkdownSource): string {
   if (cached !== undefined) return cached
 
   const label = isLocalSource(source) ? source.filePath : `${source.owner}/${source.repo}`
-  const content = loadSource(name, source, label)
+  let content: string
+  try {
+    content = isLocalSource(source) ? fetchLocalContentSync(source) : readGitHubSnapshotSync(source)
+  } catch (error) {
+    throw new Error(`Failed to load content for placeholder "${name}" from ${label}`, {
+      cause: error,
+    })
+  }
   const transformed = source.transform ? source.transform(content) : content
 
   contentCache.set(cacheKey, transformed)

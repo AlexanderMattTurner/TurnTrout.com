@@ -2,7 +2,7 @@ import subprocess
 import tempfile
 from datetime import date, datetime
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, call, patch
 
 import pytest
 import yaml
@@ -887,6 +887,62 @@ def test_update_readme_copyright_year_pattern_not_found(
 
     with pytest.raises(ValueError, match="Could not find copyright line"):
         update_lib.update_readme_copyright_year(mock_current_datetime)
+
+
+def test_commit_changes():
+    mock_diff_result = MagicMock()
+    mock_diff_result.returncode = 1  # Has staged changes
+
+    with (
+        patch(
+            "scripts.update_date_on_publish.script_utils.find_executable",
+            return_value="git",
+        ),
+        patch(
+            "scripts.update_date_on_publish.subprocess.run",
+            side_effect=[
+                MagicMock(),  # git add -A
+                # git diff --cached --quiet (returncode=1 means changes exist)
+                mock_diff_result,
+                MagicMock(),  # git commit
+            ],
+        ) as mock_run,
+    ):
+        test_message = "chore: test message"
+        update_lib.commit_changes(test_message)
+        expected_calls = [
+            call(
+                ["git", "add", "-A"], check=True
+            ),  # cwd-git-ok: asserts the argv of a mocked subprocess.run; no git process starts
+            call(["git", "diff", "--cached", "--quiet"], check=False),
+            call(
+                ["git", "commit", "-m", test_message], check=True
+            ),  # cwd-git-ok: asserts the argv of a mocked subprocess.run; no git process starts
+        ]
+        mock_run.assert_has_calls(expected_calls, any_order=False)
+
+
+def test_commit_changes_nothing_to_commit():
+    mock_diff_result = MagicMock()
+    mock_diff_result.returncode = 0  # No staged changes
+
+    with (
+        patch(
+            "scripts.update_date_on_publish.script_utils.find_executable",
+            return_value="git",
+        ),
+        patch(
+            "scripts.update_date_on_publish.subprocess.run",
+            side_effect=[
+                MagicMock(),  # git add -A
+                # git diff --cached --quiet (returncode=0 means no changes)
+                mock_diff_result,
+            ],
+        ) as mock_run,
+    ):
+        update_lib.commit_changes("chore: test")
+        # Should not call git commit
+        assert mock_run.call_count == 2
 
 
 def test_main_no_changes_no_modifications(
