@@ -150,8 +150,8 @@ function renameFootnoteDescribedBy(tree: Root): void {
   visit(tree, "element", (node) => {
     const describedBy = node.properties?.ariaDescribedBy
     if (!Array.isArray(describedBy) || !describedBy.includes(UPSTREAM_FOOTNOTE_HEADING_ID)) return
-    node.properties.ariaDescribedBy = describedBy.map((v) =>
-      v === UPSTREAM_FOOTNOTE_HEADING_ID ? footnoteHeadingId : v,
+    node.properties.ariaDescribedBy = describedBy.map((id) =>
+      id === UPSTREAM_FOOTNOTE_HEADING_ID ? footnoteHeadingId : id,
     )
   })
 }

@@ -148,7 +148,7 @@ function fixOrphanedDefinitionLists(tree: Root): void {
 
   // Process in reverse so parent splices don't invalidate earlier indices
   for (const { node: dl, index: dlIndex, parentChildren } of dlNodes.reverse()) {
-    const hasDt = dl.children.some((c) => c.type === "element" && c.tagName === "dt")
+    const hasDt = dl.children.some((child) => child.type === "element" && child.tagName === "dt")
     if (hasDt || adoptPrecedingSiblingAsDt(dl, dlIndex, parentChildren)) continue
 
     dl.tagName = "div"

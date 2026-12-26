@@ -93,7 +93,10 @@ function collectHeadings(
     }
     // README headings are namespaced and belong to third parties.
     if (readmeDivDepth > 0) return undefined
-    if (node.type === "blockquote" || ancestors.some((a) => a.type === "blockquote")) {
+    if (
+      node.type === "blockquote" ||
+      ancestors.some((ancestor) => ancestor.type === "blockquote")
+    ) {
       return SKIP
     }
 
