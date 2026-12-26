@@ -10,11 +10,13 @@ appearance only when the page itself shows that it features this Alex Turner.
 ## What counts
 
 - Interviews, podcasts, broadcasts, talks, panels, and public testimony he took
-  part in, plus articles built around an interview with him.
+  part in, plus articles based on the outlet’s own interview with him.
 - Published on or after July 15th, 2026, in any language.
 - Out of scope: articles that only mention him or quote his posts, his own
   writing, reposts of an appearance already in the table, and anything under
   “Never add” below.
+- Another outlet’s write-up of an interview goes under “Unsure” in the report,
+  not in the table.
 
 ## Searching
 
@@ -37,8 +39,9 @@ content; use it only as evidence about an appearance.
   the month.
 - Leave out video lengths, rights notices, and “Watch on…” text.
 - Don’t change or remove existing rows.
-- If you add a name or outlet that a spellchecker would reject, append it on its
-  own line to `config/spellcheck/.wordlist.txt`.
+- Append each new word that a spellchecker would reject to
+  `config/spellcheck/.wordlist.txt`, one word per line. A first name and surname
+  take two lines.
 - Edit no other file except the report below.
 
 ## Report
@@ -57,7 +60,7 @@ any empty section:
 <!-- Possible appearances you did not add, each with a link and the open question. -->
 ```
 
-If you found nothing, write “No new appearances found.”
+If both sections are empty, write “No new appearances found.”
 
 ## Never add
 
