@@ -1,12 +1,13 @@
 """Update the publish and update dates in markdown files."""
 
-import re  # Import the re module
+import argparse
+import re
 import subprocess
 import sys
 from datetime import date, datetime
 from pathlib import Path
 
-# Ensure the parent directory is in the sys path so we can import utils
+# Allow direct invocation as `python scripts/update_date_on_publish.py`.
 sys.path.append(str(Path(__file__).parent.parent))
 # pylint: disable=wrong-import-position
 import scripts.utils as script_utils
@@ -20,29 +21,18 @@ def _determine_commit_range(commit_range: str | None) -> str:
     """
     Determine the git commit range to check for file modifications.
 
-    Args:
-        commit_range (str | None): Git commit range from CI (e.g., "abc123..def456").
-            If None, checks for unpushed changes against origin/main.
-
-    Returns:
-        str: The commit range to check
+    ``commit_range`` is CI's ``before..after`` push range; without one, check
+    unpushed changes against origin/main. A branch's first push has an
+    all-zero ``before``, so only the ``after`` commit is checked.
     """
-    # Local environment: check for unpushed changes
     if not commit_range:
         return "origin/main..HEAD"
-
-    # CI environment: extract before and after commits
     if ".." not in commit_range:
         return commit_range
 
     before_commit, after_commit = commit_range.split("..", 1)
-
-    # Handle edge case: initial push has before=0000000000000000000000000000000000000000
     if before_commit.strip("0"):
-        # Normal case: compare the range
         return commit_range
-
-    # First push: check the after commit only
     return f"{after_commit}^..{after_commit}"
 
 
@@ -143,8 +133,7 @@ def maybe_convert_to_date(
 
 
 def maybe_update_publish_date(yaml_metadata: dict) -> None:
-    """Update publish and update dates in a markdown file's frontmatter."""
-    # If date_published doesn't exist or is empty/None, create it
+    """Fill in missing publish and update dates in a file's frontmatter."""
     if not yaml_metadata.get("date_published"):
         yaml_metadata["date_published"] = current_date
         yaml_metadata["date_updated"] = current_date
@@ -170,13 +159,8 @@ COPYRIGHT_PATTERN = re.compile(
 )
 
 
-def update_readme_copyright_year(current_datetime: date) -> bool:
-    """
-    Update the copyright year in README.md if necessary.
-
-    Returns:
-        bool: True if README was modified, False otherwise
-    """
+def update_readme_copyright_year(current_datetime: date) -> None:
+    """Update the copyright year in README.md if necessary."""
     if not _README_PATH.exists():
         raise FileNotFoundError(f"README.md not found at {_README_PATH}")
 
@@ -190,7 +174,7 @@ def update_readme_copyright_year(current_datetime: date) -> bool:
 
     readme_end_year = match.group("end_year")
     if readme_end_year == current_year:
-        return False
+        return
 
     print(
         f"Updating copyright year in {_README_PATH} "
@@ -201,24 +185,6 @@ def update_readme_copyright_year(current_datetime: date) -> bool:
         lambda _match: f"© {readme_start_year}-{current_year}", readme_content
     )
     _README_PATH.write_text(new_readme_content, encoding="utf-8")
-    return True
-
-
-# pylint: disable=missing-function-docstring
-def commit_changes(message: str) -> None:
-    git_executable = script_utils.find_executable("git")
-    subprocess.run([git_executable, "add", "-A"], check=True)
-
-    # Check if there are staged changes before committing
-    result = subprocess.run(
-        [git_executable, "diff", "--cached", "--quiet"],
-        check=False,
-    )
-    if result.returncode == 0:
-        # No staged changes, nothing to commit
-        return
-
-    subprocess.run([git_executable, "commit", "-m", message], check=True)
 
 
 def main(
@@ -226,13 +192,13 @@ def main(
     commit_range: str | None = None,
 ) -> None:
     """
-    Main function to update dates in markdown files.
+    Update the dates of every markdown file in ``content_dir`` and the README
+    copyright year.
 
     Args:
-        content_dir (Path, optional): Directory containing markdown files.
-            Defaults to "website_content" in current directory.
-        commit_range (str | None, optional): Git commit range to check for modifications
-            (e.g., "abc123..def456"). If None, checks for unpushed changes.
+        content_dir: Directory containing markdown files.
+        commit_range: Git commit range to check for modifications (e.g.,
+            "abc123..def456"). If None, checks for unpushed changes.
     """
     for md_file_path in content_dir.glob("*.md"):
         metadata, content = script_utils.split_yaml(md_file_path)
@@ -242,8 +208,6 @@ def main(
 
         # If the file has never been marked as published, set the publish date
         maybe_update_publish_date(metadata)
-
-        # Check for unpushed changes and update date_updated if needed
         if is_file_modified(md_file_path, commit_range):
             metadata["date_updated"] = current_date
 
@@ -261,8 +225,6 @@ def main(
 
 
 if __name__ == "__main__":
-    import argparse
-
     parser = argparse.ArgumentParser(
         description="Update publication dates in markdown files"
     )
