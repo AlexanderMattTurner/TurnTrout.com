@@ -106,9 +106,9 @@ _SVG_COLOR_ATTRS: Final[tuple[str, ...]] = (
     "lighting-color",
 )
 
-_HEX_RE = re.compile(r"^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
+_HEX_RE = re.compile(r"^#(?P<digits>[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$")
 _RGB_RGBA_RE = re.compile(
-    r"^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})"
+    r"^rgba?\(\s*(?P<r>\d{1,3})\s*,\s*(?P<g>\d{1,3})\s*,\s*(?P<b>\d{1,3})"
     r"(?:\s*,\s*[\d.]+)?\s*\)$"
 )
 
@@ -149,7 +149,7 @@ def _parse_color(token: str) -> tuple[int, int, int] | None:
         return _CSS_NAMED_COLORS[low]
     m = _HEX_RE.match(token)
     if m:
-        digits = m.group(1)
+        digits = m.group("digits")
         if len(digits) == 3:
             return (
                 int(digits[0] * 2, 16),
@@ -159,7 +159,7 @@ def _parse_color(token: str) -> tuple[int, int, int] | None:
         return int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16)
     m = _RGB_RGBA_RE.match(token)
     if m:
-        return int(m.group(1)), int(m.group(2)), int(m.group(3))
+        return int(m.group("r")), int(m.group("g")), int(m.group("b"))
     return None
 
 
