@@ -1,8 +1,9 @@
 name: Update visual baselines
 
-# A maintainer dispatches this workflow from GitHub after reviewing a visual
-# diff gallery. It downloads the selected run's `*-actual.png` artifacts and
-# uploads them to R2 as the new baselines.
+# A maintainer approves a visual diff gallery, either by ticking the checkbox in
+# the PR's visual-diff-report comment or by dispatching this workflow. It
+# downloads the reviewed run's `*-actual.png` artifacts and uploads them to R2
+# as the new baselines.
 #
 # For open PRs it reruns the reviewed Visual Testing run. For main runs it
 # posts a synthetic passing `visual-testing`
@@ -22,14 +23,17 @@ name: Update visual baselines
 # merge can still carry through to main.
 
 on:
+  issue_comment:
+    types: [edited]
   workflow_dispatch:
     inputs:
       run_id:
-        description: "visual-testing run ID whose actuals to adopt"
-        required: true
+        description: "visual-testing run ID to adopt (blank = newest run on main)"
+        required: false
         type: string
+        default: ""
       pr_number:
-        description: "PR number to retrigger + comment on (blank = main run)"
+        description: "PR number to retrigger + comment on, with its run_id (blank = main run)"
         required: false
         type: string
         default: ""
@@ -44,15 +48,24 @@ permissions:
   pull-requests: write
   issues: write
 
-concurrency:
-  # Key on PR number when one is supplied so concurrent approvals on
-  # the same PR queue cleanly. Main-run dispatches fall through to a
-  # per-run key so they never block each other.
-  group: update-visual-baselines-${{ github.event.inputs.pr_number || github.run_id }}
-  cancel-in-progress: false
-
 jobs:
   approve:
+    # A comment edit counts as an approval only when it ticks the box in the
+    # bot-authored report comment.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.issue.pull_request &&
+      github.event.comment.user.login == 'github-actions[bot]' &&
+      contains(github.event.comment.body, '<!-- visual-diff-report -->') &&
+      contains(github.event.changes.body.from, '- [ ]') &&
+      contains(github.event.comment.body, '- [x]'))
+    concurrency:
+      # Key on PR number when there is one so concurrent approvals on the same
+      # PR queue cleanly. Main-run dispatches fall through to a per-run key so
+      # they never block each other. Job-level, so that unrelated comment edits
+      # (skipped by `if`) never displace a queued approval.
+      group: update-visual-baselines-${{ github.event.issue.number || inputs.pr_number || github.run_id }}
+      cancel-in-progress: false
     runs-on: ubuntu-24.04
     # 5 min R2 upload + up to 20 min waiting for main's post-merge
     # visual-testing run + up to 15 min polling deploy.yaml.
@@ -70,20 +83,59 @@ jobs:
           DISPATCH_RUN_ID: ${{ inputs.run_id }}
         with:
           script: |
-            const prNumber = process.env.DISPATCH_PR_NUMBER || '';
-            const runId = process.env.DISPATCH_RUN_ID;
+            let prNumber = process.env.DISPATCH_PR_NUMBER || '';
+            let runId = process.env.DISPATCH_RUN_ID || '';
+            if (context.eventName === 'issue_comment') {
+              const { comment, issue, sender } = context.payload;
+              const { data: access } = await github.rest.repos.getCollaboratorPermissionLevel({
+                ...context.repo,
+                username: sender.login,
+              });
+              if (!['admin', 'write'].includes(access.permission)) {
+                throw new Error(`${sender.login} needs write access to approve baselines.`);
+              }
+              prNumber = String(issue.number);
+              core.setOutput('pr_number', prNumber);
+              const ticked = comment.body.match(/^- \[x\] .*<!-- approve-run:([1-9]\d*) -->/m);
+              if (!ticked) {
+                throw new Error('The ticked box does not name a Visual Testing run.');
+              }
+              runId = ticked[1];
+            }
             if (context.ref !== 'refs/heads/main') {
               throw new Error('Run this workflow on main.');
             }
-            if (!/^[1-9]\d*$/.test(runId) || (prNumber && !/^[1-9]\d*$/.test(prNumber))) {
-              throw new Error('Enter a numeric run ID and, for a PR gallery, a numeric PR number.');
+            if ([runId, prNumber].some((value) => value && !/^[1-9]\d*$/.test(value))) {
+              throw new Error('The run ID and PR number must be numeric or blank.');
             }
+            if (prNumber && !runId) {
+              throw new Error(`Enter the run ID shown in PR #${prNumber}'s gallery.`);
+            }
+            if (!runId) {
+              const { data: main } = await github.rest.repos.getBranch({ ...context.repo, branch: 'main' });
+              const { data } = await github.rest.actions.listWorkflowRuns({
+                ...context.repo,
+                workflow_id: 'visual-testing.yaml',
+                branch: 'main',
+                head_sha: main.commit.sha,
+                status: 'completed',
+              });
+              const newest = data.workflow_runs.find(({ event }) => event !== 'pull_request');
+              if (!newest) {
+                throw new Error(`No completed Visual Testing run for ${main.commit.sha}.`);
+              }
+              runId = String(newest.id);
+            }
+            core.info(`Approving Visual Testing run ${runId}`);
             const { data: run } = await github.rest.actions.getWorkflowRun({
               ...context.repo,
               run_id: Number(runId),
             });
+            if (run.status !== 'completed') {
+              throw new Error(`Run ${runId} is still running. Wait for it to finish.`);
+            }
             if (run.path.split('@')[0] !== '.github/workflows/visual-testing.yaml' ||
-                run.status !== 'completed' || run.conclusion !== 'failure') {
+                run.conclusion !== 'failure') {
               throw new Error(`Run ${runId} must be a failed Visual Testing run.`);
             }
             if (prNumber) {
@@ -127,6 +179,7 @@ jobs:
               }
             }
             core.setOutput('head_sha', run.head_sha);
+            core.setOutput('run_id', runId);
 
       - name: Checkout default branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] the persisted GITHUB_TOKEN is used by the retrigger push below
@@ -139,7 +192,7 @@ jobs:
           pattern: blob-report-*
           path: ./all-blob-reports
           merge-multiple: true
-          run-id: ${{ github.event.inputs.run_id }}
+          run-id: ${{ steps.resolve.outputs.run_id }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Python
@@ -170,7 +223,7 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PR_NUMBER: ${{ steps.resolve.outputs.pr_number }}
-          RUN_ID: ${{ inputs.run_id }}
+          RUN_ID: ${{ steps.resolve.outputs.run_id }}
           HEAD_SHA: ${{ steps.resolve.outputs.head_sha }}
         with:
           script: |
@@ -328,7 +381,7 @@ jobs:
         if: success() && (steps.resolve.outputs.pr_number == '' || steps.cover.outputs.covered == 'true')
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          VISUAL_RUN_ID: ${{ steps.resolve.outputs.pr_number == '' && github.event.inputs.run_id || steps.find-main-run.outputs.main_run_id }}
+          VISUAL_RUN_ID: ${{ steps.resolve.outputs.pr_number == '' && steps.resolve.outputs.run_id || steps.find-main-run.outputs.main_run_id }}
         with:
           script: |
             const runId = Number(process.env.VISUAL_RUN_ID);
@@ -463,7 +516,7 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           PR_NUMBER: ${{ steps.resolve.outputs.pr_number }}
-          RUN_ID: ${{ github.event.inputs.run_id }}
+          RUN_ID: ${{ steps.resolve.outputs.run_id }}
           MERGED_AT: ${{ steps.pr-state.outputs.merged_at }}
           RERAN: ${{ steps.pr-state.outputs.reran }}
           MAIN_RUN_ID: ${{ steps.find-main-run.outputs.main_run_id }}
@@ -510,5 +563,5 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: Number(process.env.PR_NUMBER),
-              body: `Approve-baselines failed: ${runUrl}`,
+              body: `Approve-baselines failed: ${runUrl}\n\nIf Visual Testing is rerunning, wait for its result. To retry, untick the approval box and tick it again.`,
             });
