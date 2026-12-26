@@ -37,6 +37,6 @@ Stay a while! The water's great.
 
 And browse [all of my posts](/posts).
 
-<div style="overflow: hidden; aspect-ratio: 476 / 240; border-radius: 5px;">
-<video aria-label="A calming, looping pixel art animation of koi fish swimming peacefully in a pond with lily pads." autoplay="" loop="" muted="" playsinline="" style="margin: 0; transform: translateY(-43%);"><source class="no-vsc" src="https://assets.turntrout.com/static/pond-calming.mp4" type="video/mp4; codecs=hvc1"/><source class="no-vsc" src="https://assets.turntrout.com/static/pond-calming.webm" type="video/webm"/></video>
+<div style="overflow: hidden; width: 80%; margin: 0 auto; aspect-ratio: 380 / 262; border-radius: 5px;">
+<video aria-label="A calming, looping pixel art animation of koi fish swimming peacefully in a pond with lily pads." autoplay="" loop="" muted="" playsinline="" style="margin: 0; width: 125.3%; max-width: none; transform: translate(-20.2%, -41.5%);"><source class="no-vsc" src="https://assets.turntrout.com/static/pond-calming.mp4" type="video/mp4; codecs=hvc1"/><source class="no-vsc" src="https://assets.turntrout.com/static/pond-calming.webm" type="video/webm"/></video>
 </div>
