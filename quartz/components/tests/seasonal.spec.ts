@@ -109,6 +109,38 @@ test.describe("at Christmas", () => {
     expect(snowyMargin.equals(await page.screenshot({ clip: margin }))).toBe(false)
   })
 
+  test("snow stays behind the sidebars", async ({ page }) => {
+    test.skip(!isDesktopViewport(page), "Desktop-only test")
+
+    // Solid snow, holding still, would show wherever it isn't covered
+    await page.addStyleTag({
+      content: `#pond-video { visibility: hidden }
+        html::before, html::after { animation: none !important }
+        html.snowed-in::before { background: red !important }`,
+    })
+    for (const id of ["left-sidebar", "right-sidebar"]) {
+      const { x, y, width, height } = (await page.locator(`#${id}`).boundingBox()) ?? {
+        x: 0,
+        y: 0,
+        width: 0,
+        height: 0,
+      }
+      const inside = { x, y, width, height: Math.min(height, 400) }
+      const above = { x, y: 0, width, height: 10 }
+      const setSnowedIn = (on: boolean) =>
+        page.evaluate((value) => document.documentElement.classList.toggle("snowed-in", value), on)
+
+      await setSnowedIn(false)
+      const [sidebar, margin] = [
+        await page.screenshot({ clip: inside }),
+        await page.screenshot({ clip: above }),
+      ]
+      await setSnowedIn(true)
+      expect(sidebar.equals(await page.screenshot({ clip: inside }))).toBe(true)
+      expect(margin.equals(await page.screenshot({ clip: above }))).toBe(false)
+    }
+  })
+
   test("reduced motion turns the snow off", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     expect(await getSnowContent(page)).toBe("none")

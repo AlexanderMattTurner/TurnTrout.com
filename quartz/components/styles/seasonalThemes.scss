@@ -9,11 +9,11 @@
 
     content: "";
     position: fixed;
-    z-index: $z-accent;
+    z-index: $z-below;
     inset: calc(-1 * var(--tile)) 0 0;
     background: url("/static/themes/christmas/snow.svg") 0 0 / auto var(--tile);
     pointer-events: none;
-    animation: snowfall 120s steps(3600) infinite;
+    animation: snowfall 90s steps(2700) infinite;
   }
 
   &::after {
@@ -27,14 +27,23 @@
 
     mask: linear-gradient(
       90deg,
-      #000 calc(50% - $edge - $base-margin),
+      #000 calc(50% - $edge - 2 * $base-margin),
       #0000 calc(50% - $edge) calc(50% + $edge),
-      #000 calc(50% + $edge + $base-margin)
+      #000 calc(50% + $edge + 2 * $base-margin)
     );
 
     @media print, (prefers-reduced-motion: reduce), (max-width: $tablet-breakpoint) {
       content: none;
     }
+  }
+}
+
+// Snow falls behind the page and fades out as it nears text
+@media (min-width: $min-desktop-width) {
+  [data-seasonal-theme="christmas"] .sidebar {
+    background: var(--background);
+    box-shadow: 0 0 $base-margin $base-margin var(--background);
+    mask-clip: no-clip; // The right sidebar's scroll fade would cut off its shadow
   }
 }
 
@@ -44,6 +53,9 @@
   border: 2px var(--midground) solid;
   border-radius: 5px;
   text-align: center;
+  text-shadow:
+    0 0 $base-margin var(--background),
+    0 0 $base-margin var(--background);
 
   & .pond-preview {
     display: block;
