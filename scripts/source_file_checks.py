@@ -12,7 +12,7 @@ import subprocess
 import sys
 from collections.abc import Iterator, Mapping
 from pathlib import Path
-from typing import Literal, TypedDict
+from typing import Literal, NamedTuple, TypedDict
 
 import requests
 from PIL import Image
@@ -1110,15 +1110,26 @@ def _closes_fence(line: str, fence: str) -> bool:
     return len(marker) >= len(fence) and set(marker) == {fence[0]}
 
 
-def _iter_nonblank_lines(text: str) -> Iterator[tuple[int, str, bool]]:
+class _NonblankLine(NamedTuple):
     """
-    Yield ``(line number, line, after_break)`` for each non-blank line.
+    A non-blank line of a document.
 
     ``after_break`` is True when the line follows a blank line or a closed code
-    fence, so it cannot continue the previous paragraph. HTML comments are
-    removed first (the site build strips them before parsing), so a line
-    holding only a comment counts as blank. The opening line of a fenced code
-    block is yielded; its body and closing fence are skipped.
+    fence, so it cannot continue the previous paragraph.
+    """
+
+    number: int
+    text: str
+    after_break: bool
+
+
+def _iter_nonblank_lines(text: str) -> Iterator[_NonblankLine]:
+    """
+    Yield each non-blank line.
+
+    HTML comments are removed first (the site build strips them before parsing),
+    so a line holding only a comment counts as blank. The opening line of a
+    fenced code block is yielded; its body and closing fence are skipped.
     """
     without_comments = _HTML_COMMENT_RE.sub(
         lambda match: "\n" * match.group(0).count("\n"), text
@@ -1136,7 +1147,7 @@ def _iter_nonblank_lines(text: str) -> Iterator[tuple[int, str, bool]]:
             continue
         fence = _FENCE_RE.match(line)
         open_fence = fence.group("fence") if fence else ""
-        yield line_num, line, after_break
+        yield _NonblankLine(line_num, line, after_break)
         after_break = False
 
 

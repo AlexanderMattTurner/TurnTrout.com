@@ -66,16 +66,9 @@ jobs:
 
       - name: Record installed subfont SHA
         run: |
-          set -e
-          INSTALLED=$(pnpm -g list --depth 0 --json | node -e '
-            let s = "";
-            process.stdin.on("data", d => s += d);
-            process.stdin.on("end", () => {
-              const pkgs = JSON.parse(s).flatMap(e => Object.entries(e.dependencies || {}));
-              const subfont = pkgs.find(([name]) => name === "subfont");
-              console.log(subfont ? subfont[1].version || subfont[1].from || JSON.stringify(subfont[1]) : "NOT FOUND");
-            });
-          ')
+          set -eo pipefail
+          INSTALLED=$(pnpm -g list --depth 0 --json |
+            jq -r '[.[].dependencies.subfont // empty] | if length == 0 then "NOT FOUND" else .[0] | .version // .from // tojson end')
           echo "Installed subfont: $INSTALLED"
           echo "installed=$INSTALLED" >> "$GITHUB_OUTPUT"
         id: record

@@ -243,7 +243,7 @@ def test_cli_with_approve_flags(
     traces = tmp_path / "traces"
     report = tmp_path / "report"
     report.mkdir()
-    # Approval instructions render when there is at least one failing tile, so
+    # The approve button renders when there is at least one failing tile, so
     # plant a minimal *-actual.png the gallery generator can pick up.
     _png(traces / "shard" / "img-actual.png")
 
@@ -265,9 +265,9 @@ def test_cli_with_approve_flags(
     runpy.run_module("scripts.generate_visual_gallery", run_name="__main__")
 
     page = (report / "index.html").read_text(encoding="utf-8")
-    assert f'href="{gvg.APPROVAL_WORKFLOW_URL}"' in page
-    assert "<code>run_id</code> <code>987654</code>" in page
-    assert "<code>pr_number</code> <code>42</code>" in page
+    assert f'href="{gvg.REPO_URL}/pull/42#approve-baselines"' in page
+    assert "Tick the box for run 987654 in the PR comment" in page
+    assert "<code>run_id</code>" not in page
     assert "nightly drift sentinel" in page
 
 
@@ -282,23 +282,23 @@ def test_cli_wrong_arg_count(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_render_html_omits_approve_without_config() -> None:
-    """The gallery needs approval inputs to render the workflow link."""
+    """The gallery needs a run ID to render the approve button."""
     page = gvg.render_html([gvg.Tile("t", None, "a.avif", None)])
-    assert gvg.APPROVAL_WORKFLOW_URL not in page
+    assert '<p class="approve">' not in page
 
 
 def test_render_html_includes_approve_with_config() -> None:
-    """A main run needs only its run ID."""
+    """A main run has no PR comment, so its button opens the workflow."""
     page = gvg.render_html(
         [gvg.Tile("t", None, "a.avif", None)],
         approve=gvg.ApproveConfig(run_id="123"),
     )
     assert f'href="{gvg.APPROVAL_WORKFLOW_URL}"' in page
     assert "<code>run_id</code> <code>123</code>" in page
-    assert "<code>pr_number</code>" not in page
+    assert "#approve-baselines" not in page
 
 
 def test_render_html_omits_approve_on_clean_gallery() -> None:
     """A passing run has no screenshots to adopt as baselines."""
     page = gvg.render_html([], approve=gvg.ApproveConfig(run_id="123"))
-    assert gvg.APPROVAL_WORKFLOW_URL not in page
+    assert '<p class="approve">' not in page

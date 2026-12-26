@@ -9,7 +9,7 @@ on:
     types: [closed]
 
 env:
-  TEMPLATE_REPO: "alexander-turner/claude-automation-template"
+  TEMPLATE_REPO: "AlexanderMattTurner/claude-automation-template"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
@@ -23,6 +23,9 @@ jobs:
     if: github.event.pull_request.merged == true
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,14 +40,19 @@ jobs:
             const run = require('./.github/scripts/phone-home-extract.js')
             await run({github, context, core})
 
+      - name: Cache gitleaks tarball
+        if: steps.extract.outputs.has_lessons == 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ci-tools
+          key: gitleaks-${{ env.GITLEAKS_VERSION }}
+
       - name: Scan lessons for leaked secrets
         if: steps.extract.outputs.has_lessons == 'true'
-        env:
-          GITLEAKS_VERSION: "8.30.1"
         run: |
-          curl --proto '=https' -sSfL \
+          bash .github/scripts/install-release-tool.sh \
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
-            | tar xz -C /usr/local/bin gitleaks
+            "${GITLEAKS_SHA256}" gitleaks
           gitleaks detect --no-git -s /tmp/phone-home -v
 
       - name: Submit to template repo

@@ -20,6 +20,8 @@ name: Build/publish failure notify
 on: # zizmor: ignore[dangerous-triggers]
   workflow_run:
     types: [completed]
+    # Matches the triggering run's head branch: the branches that deploy.
+    branches: [main, dev]
     workflows:
       - "Deploy to Cloudflare"
       - "Monthly Newsletter Draft"

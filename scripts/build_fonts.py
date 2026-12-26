@@ -37,7 +37,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
-from typing import Any, Final
+from typing import Any, Final, NamedTuple
 
 from fontTools.otlLib.builder import (
     PairPosBuilder,
@@ -771,15 +771,23 @@ def _add_fixed_kern_pairs(
             builder.addGlyphPair(None, src, val, tgt, None)
 
 
-_FIXED_KERN_SPECS: Final[
-    tuple[tuple[tuple[str, ...], tuple[str, ...], int | dict[str, int]], ...]
-] = (
-    (_OPEN_PUNCT_GLYPHS, _DESCENDER_GLYPHS, _OPEN_DESCENDER_KERN),
-    (_OPEN_PUNCT_GLYPHS, _CAP_DESCENDER_GLYPHS, _OPEN_CAP_DESCENDER_KERN),
-    (_DESCENDER_GLYPHS, _CLOSE_PUNCT_GLYPHS, _CLOSE_DESCENDER_KERN),
-    (_CAP_OVERHANG_GLYPHS, _CLOSE_PUNCT_GLYPHS, _CAP_CLOSE_KERN),
-    (_OPEN_QUOTE_GLYPHS, ("bracketleft",), _QUOTE_BRACKET_KERN),
-    (("bracketright",), _CLOSE_QUOTE_GLYPHS, _QUOTE_BRACKET_KERN),
+class _KernSpec(NamedTuple):
+    """Kern between every source and target glyph, keyed by source if a dict."""
+
+    sources: tuple[str, ...]
+    targets: tuple[str, ...]
+    values: int | dict[str, int]
+
+
+_FIXED_KERN_SPECS: Final[tuple[_KernSpec, ...]] = (
+    _KernSpec(_OPEN_PUNCT_GLYPHS, _DESCENDER_GLYPHS, _OPEN_DESCENDER_KERN),
+    _KernSpec(
+        _OPEN_PUNCT_GLYPHS, _CAP_DESCENDER_GLYPHS, _OPEN_CAP_DESCENDER_KERN
+    ),
+    _KernSpec(_DESCENDER_GLYPHS, _CLOSE_PUNCT_GLYPHS, _CLOSE_DESCENDER_KERN),
+    _KernSpec(_CAP_OVERHANG_GLYPHS, _CLOSE_PUNCT_GLYPHS, _CAP_CLOSE_KERN),
+    _KernSpec(_OPEN_QUOTE_GLYPHS, ("bracketleft",), _QUOTE_BRACKET_KERN),
+    _KernSpec(("bracketright",), _CLOSE_QUOTE_GLYPHS, _QUOTE_BRACKET_KERN),
 )
 
 
@@ -788,8 +796,8 @@ def _add_kerning(font: TTFont, f_glyphs: tuple[str, ...]) -> None:
     builder = PairPosBuilder(font, None)
 
     _add_overhang_kern_pairs(builder, font, f_glyphs)
-    for sources, targets, values in _FIXED_KERN_SPECS:
-        _add_fixed_kern_pairs(builder, sources, targets, values)
+    for spec in _FIXED_KERN_SPECS:
+        _add_fixed_kern_pairs(builder, spec.sources, spec.targets, spec.values)
     _add_lsb_tighten_pairs(
         builder, font, _CLOSE_PUNCT_GLYPHS, _TIGHTEN_TARGET_GLYPHS
     )
