@@ -10,6 +10,7 @@ import { EXIT, visit } from "unist-util-visit"
 import { Backlinks } from "../../components/Backlinks"
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
 import { renderPostStatistics } from "../../components/ContentMeta"
+import { seasonalThemes } from "../../components/seasonalThemes"
 import { type QuartzComponentProps } from "../../components/types"
 import { createWinstonLogger } from "../../util/log"
 import {
@@ -157,6 +158,28 @@ export const generateBacklinksDemo = (content: ProcessedContent[]): ContentGener
     return renderWithoutId(renderBacklinks(props), "backlinks")
   }
 }
+
+const pondAttributes = {
+  autoplay: true,
+  loop: true,
+  muted: true,
+  playsInline: true,
+  ariaHidden: "true",
+} as const
+
+/** Shows each seasonal theme's pond in simulated light and dark mode. */
+export const generateThemePreviews = (): Element[] =>
+  [...seasonalThemes].flatMap(([id, { pond }]) =>
+    ["Light", "Dark"].map((mode) =>
+      h(`div.theme-preview.${mode.toLowerCase()}-mode`, { dataSeasonalTheme: id }, [
+        `${mode} mode`,
+        h("video.pond-preview.no-vsc", { ...pondAttributes, poster: `${pond}/pond_frame.avif` }, [
+          h("source", { src: `${pond}/pond.mov`, type: "video/mp4; codecs=hvc1" }),
+          h("source", { src: `${pond}/pond.webm`, type: "video/webm" }),
+        ]),
+      ]),
+    ),
+  )
 
 /**
  * The URL of the favicon a counted path displays, or null when the path
@@ -329,6 +352,7 @@ const createPopulatorMap = (
         ),
       },
     ],
+    ["populate-theme-previews", { generator: generateThemePreviews }],
     ["populate-commit-count", constant(stats.commitCount.toLocaleString())],
     [
       "populate-human-commit-count",
