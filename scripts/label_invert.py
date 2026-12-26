@@ -561,20 +561,33 @@ def _load_candidates(dimensions_path: Path) -> tuple[str, ...]:
     return enumerate_candidates(dims)
 
 
+@dataclass(frozen=True)
+class _ServerOptions:
+    """Settings for the labeling server."""
+
+    host: str
+    port: int
+    no_browser: bool
+    dimensions: Path
+    labels: Path
+    luminance: Path
+    skip_luminance: bool
+
+
 def _autolabel(
-    args: argparse.Namespace, candidates: tuple[str, ...]
+    options: _ServerOptions, candidates: tuple[str, ...]
 ) -> Mapping[str, float]:
     """Compute luminances and auto-label unlabeled candidates by them."""
     reviewed_urls = frozenset(
         url
-        for url, label in load_labels(args.labels).items()
+        for url, label in load_labels(options.labels).items()
         if label["reviewed"]
     )
     luminances = ensure_luminances(
-        candidates, cache_path=args.luminance, skip=reviewed_urls
+        candidates, cache_path=options.luminance, skip=reviewed_urls
     )
     new = autolabel_by_luminance(
-        candidates, luminances, labels_path=args.labels
+        candidates, luminances, labels_path=options.labels
     )
     if new:
         inverts = sum(1 for v in new.values() if v)
@@ -590,32 +603,34 @@ def _autolabel(
 
 
 def _run_server(
-    args: argparse.Namespace, *, exit_when_complete: bool = False
+    options: _ServerOptions, *, exit_when_complete: bool = False
 ) -> int:
     """Serve the labeler until interrupted, or until every candidate is reviewed
     when ``exit_when_complete``."""
-    candidates = _load_candidates(args.dimensions)
+    candidates = _load_candidates(options.dimensions)
     if not candidates:
-        logger.error("No candidate assets found in %s", args.dimensions)
+        logger.error("No candidate assets found in %s", options.dimensions)
         return 1
 
-    luminances = {} if args.skip_luminance else _autolabel(args, candidates)
+    luminances = (
+        {} if options.skip_luminance else _autolabel(options, candidates)
+    )
 
     shutdown = DeferredShutdown()
     app = create_app(
         candidates,
-        labels_path=args.labels,
+        labels_path=options.labels,
         luminances=luminances,
         on_all_reviewed=(
             shutdown.request_shutdown if exit_when_complete else None
         ),
     )
-    server = make_server(args.host, args.port, app)
+    server = make_server(options.host, options.port, app)
     shutdown.bind(server)
 
-    url = f"http://{args.host}:{server.port}/"
+    url = f"http://{options.host}:{server.port}/"
     logger.info("Labeling %d candidates. Open %s", len(candidates), url)
-    if not args.no_browser:
+    if not options.no_browser:
         open_browser_async(url)
     try:
         server.serve_forever()
@@ -624,10 +639,10 @@ def _run_server(
     return 0
 
 
-def _run_check_and_launch(args: argparse.Namespace) -> int:
+def _run_check_and_launch(options: _ServerOptions) -> int:
     """Launch the labeler iff any candidate needs review; otherwise exit 0."""
-    candidates = _load_candidates(args.dimensions)
-    labels = load_labels(args.labels)
+    candidates = _load_candidates(options.dimensions)
+    labels = load_labels(options.labels)
     missing = find_unreviewed(candidates, labels)
     if not missing:
         logger.info(
@@ -642,15 +657,15 @@ def _run_check_and_launch(args: argparse.Namespace) -> int:
     )
     for url in missing:
         logger.info("  needs review: %s", url)
-    return _run_server(args, exit_when_complete=True)
+    return _run_server(options, exit_when_complete=True)
 
 
-def _run_apply_annotations(args: argparse.Namespace) -> int:
+def _run_apply_annotations(content_dir: Path, labels_path: Path) -> int:
     """Record markdown invert annotations in the labels JSON."""
-    result = apply_markdown_annotations(args.content, labels_path=args.labels)
+    result = apply_markdown_annotations(content_dir, labels_path=labels_path)
     logger.info(
         "Applied annotations from %s: %d decisions across %d file(s).",
-        args.content,
+        content_dir,
         len(result.decisions),
         len(result.files_modified),
     )
@@ -659,8 +674,8 @@ def _run_apply_annotations(args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    """CLI entry point."""
+def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+    """Parse the command-line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--apply-annotations",
@@ -691,13 +706,27 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Skip computing luminance + auto-labeling on server start.",
     )
-    args = parser.parse_args(argv)
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point."""
+    args = _parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if args.apply_annotations:
-        return _run_apply_annotations(args)
+        return _run_apply_annotations(args.content, args.labels)
+    options = _ServerOptions(
+        host=args.host,
+        port=args.port,
+        no_browser=args.no_browser,
+        dimensions=args.dimensions,
+        labels=args.labels,
+        luminance=args.luminance,
+        skip_luminance=args.skip_luminance,
+    )
     if args.check_and_launch:
-        return _run_check_and_launch(args)
-    return _run_server(args)
+        return _run_check_and_launch(options)
+    return _run_server(options)
 
 
 if __name__ == "__main__":

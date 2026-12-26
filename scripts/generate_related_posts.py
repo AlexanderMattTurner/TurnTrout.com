@@ -537,7 +537,18 @@ def generate(
     )
 
 
-def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+@dataclass(frozen=True)
+class _Options:
+    """The command-line options."""
+
+    budget: int
+    content_dir: Path
+    neighbors: Path
+    dry_run: bool
+    allow_incomplete: bool
+
+
+def _parse_args(argv: list[str] | None) -> _Options:
     """Parse the command-line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET)
@@ -556,27 +567,27 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
             "neighbor entry. By default an incomplete run fails."
         ),
     )
-    return parser.parse_args(argv)
+    return _Options(**vars(parser.parse_args(argv)))
 
 
-def _run(args: argparse.Namespace, *, read_only: bool) -> RunResult:
+def _run(options: _Options, *, read_only: bool) -> RunResult:
     """Fetch the vector cache, generate, and upload any new vectors."""
     with tempfile.TemporaryDirectory() as tmp:
         cache_path = Path(tmp) / "related-posts-voyage.json"
         if read_only:
             download_cache_from_cdn(cache_path)
-        elif not args.dry_run:
+        elif not options.dry_run:
             download_cache_from_r2(cache_path)
         result = generate(
             GenerateConfig(
                 cache_path=cache_path,
-                content_dir=args.content_dir,
-                neighbors_path=args.neighbors,
-                budget=0 if read_only else args.budget,
-                dry_run=args.dry_run,
+                content_dir=options.content_dir,
+                neighbors_path=options.neighbors,
+                budget=0 if read_only else options.budget,
+                dry_run=options.dry_run,
             )
         )
-        if not args.dry_run and result.embedded:
+        if not options.dry_run and result.embedded:
             upload_cache_to_r2(cache_path)
     return result
 
@@ -602,10 +613,10 @@ def _report_uncovered(uncovered: Sequence[str], *, read_only: bool) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point."""
-    args = _parse_args(argv)
+    options = _parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
-    read_only = not args.dry_run and not os.environ.get("VOYAGE_API_KEY")
+    read_only = not options.dry_run and not os.environ.get("VOYAGE_API_KEY")
     if read_only:
         logger.warning(
             "VOYAGE_API_KEY not set: ranking with the cached embeddings from "
@@ -613,7 +624,7 @@ def main(argv: list[str] | None = None) -> int:
             CACHE_CDN_URL,
         )
 
-    result = _run(args, read_only=read_only)
+    result = _run(options, read_only=read_only)
     logger.info(
         "Done: embedded=%d reused=%d skipped=%d",
         result.embedded,
@@ -621,9 +632,9 @@ def main(argv: list[str] | None = None) -> int:
         result.skipped_over_budget,
     )
 
-    if not result.uncovered or args.dry_run:
+    if not result.uncovered or options.dry_run:
         return 0
-    if not read_only and args.allow_incomplete:
+    if not read_only and options.allow_incomplete:
         return 0
     _report_uncovered(result.uncovered, read_only=read_only)
     return 0 if read_only else 1

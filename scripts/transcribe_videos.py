@@ -359,20 +359,22 @@ def transcribe_video_asset(mp4_path: Path, references_dir: Path) -> bool:
     return True
 
 
-def _videos_to_transcribe(args: argparse.Namespace) -> list[Path]:
+def _videos_to_transcribe(
+    videos: list[Path] | None, asset_directory: Path | None
+) -> list[Path]:
     """The explicit ``--videos``, else every ``.mp4`` in the asset directory."""
-    if not args.videos:
+    if not videos:
         return list(
             script_utils.get_files(
-                dir_to_search=args.asset_directory,
+                dir_to_search=asset_directory,
                 filetypes_to_match=(".mp4",),
                 use_git_ignore=False,
             )
         )
-    for video in args.videos:
+    for video in videos:
         if not video.is_file():
             raise FileNotFoundError(f"Video not found: {video}")
-    return list(args.videos)
+    return videos
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -427,7 +429,7 @@ def main() -> None:
     if not args.videos and not args.asset_directory:
         parser.error("Provide --videos or --asset-directory.")
 
-    for video in _videos_to_transcribe(args):
+    for video in _videos_to_transcribe(args.videos, args.asset_directory):
         if video.name in args.ignore_files:
             print(f"Ignoring file: {video}")
             continue
