@@ -201,6 +201,12 @@ During the build process, I convert all naive CSS assignments of `color:red` (<s
 
 I color [@title-lower](#inline-favicons) using muted shades from the site's palette. For sites like [YouTube](https://youtube.com) and [Google Drive](https://drive.google.com), colored favicons enhance recognition and orient the reader.
 
+## Seasonal themes
+
+The Pond harbors festivities, from time to time. Apply manually by appending e.g. `?theme=christmas`.
+
+<div class="populate-theme-previews" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1.5rem;"></div>
+
 # Site responsiveness
 
 As a static webpage, my life is much simpler than the lives of most web developers. However, by default, users would have to wait a few seconds for each page to load, which I consider unacceptable. I want my site to be responsive even on mobile on slow connections.
