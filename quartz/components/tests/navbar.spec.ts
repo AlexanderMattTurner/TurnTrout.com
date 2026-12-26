@@ -634,7 +634,9 @@ test("A stalled video is asked to play until it moves", async ({ page }) => {
   })
   const getPlayCalls = async () => Number(await video.getAttribute("data-play-calls"))
 
-  await page.clock.install()
+  // An installed clock keeps running. Once paused, only runFor() moves it.
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(60 * 60 * 1000)
   await autoplayToggle.click()
   await page.clock.runFor(30_000)
   const callsWhileStalled = await getPlayCalls()
