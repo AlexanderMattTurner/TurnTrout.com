@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       since_commit:
-        description: "Override start commit hash. Leave empty to use last reviewed commit."
+        description: "Override start commit hash. Leave empty to cover the past month."
         required: false
         type: string
 
@@ -31,15 +31,6 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Restore last reviewed commit
-        id: cache-commit
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .last-newsletter-commit
-          key: newsletter-last-commit-
-          restore-keys: |
-            newsletter-last-commit-
-
       - name: Determine commit range
         id: range
         env:
@@ -51,32 +42,7 @@ jobs:
         env:
           START_COMMIT: ${{ steps.range.outputs.start_commit }}
           END_COMMIT: ${{ steps.range.outputs.end_commit }}
-        run: |
-          RANGE="${START_COMMIT}..${END_COMMIT}"
-          GIT_LOG="git log $RANGE --author=Alex Turner"
-
-          # Get commit count
-          COMMIT_COUNT=$($GIT_LOG --oneline | wc -l)
-          echo "commit_count=$COMMIT_COUNT" >> "$GITHUB_OUTPUT"
-
-          if [ "$COMMIT_COUNT" -eq 0 ]; then
-            echo "No new commits since last newsletter. Skipping."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
-          # Get detailed commit log
-          $GIT_LOG --format="%h %ad %s" --date=short > /tmp/commits.txt
-
-          # Get new/modified content files
-          $GIT_LOG --name-only --pretty=format: -- "website_content/*.md" | sort -u | grep -v '^$' > /tmp/content_files.txt || true
-
-          # Get feature/fix commits
-          ONELINE=$($GIT_LOG --oneline)
-          echo "$ONELINE" | grep -iE "^[a-f0-9]+ (feat|feature|add)" > /tmp/features.txt || true
-          echo "$ONELINE" | grep -iE "^[a-f0-9]+ fix" > /tmp/fixes.txt || true
-
-          echo "Gathered $COMMIT_COUNT commits"
+        run: bash .github/scripts/gather-newsletter-commits.sh /tmp
 
       - name: Extract article metadata
         if: steps.commits.outputs.skip != 'true'
@@ -109,18 +75,3 @@ jobs:
           START_COMMIT: ${{ steps.range.outputs.start_commit }}
           END_COMMIT: ${{ steps.range.outputs.end_commit }}
         run: bash .github/scripts/email-newsletter.sh
-
-      - name: Update last reviewed commit
-        if: steps.commits.outputs.skip != 'true'
-        env:
-          END_COMMIT: ${{ steps.range.outputs.end_commit }}
-        run: |
-          echo "$END_COMMIT" > .last-newsletter-commit
-          echo "Updated last reviewed commit to ${END_COMMIT:0:7}"
-
-      - name: Save last reviewed commit to cache
-        if: steps.commits.outputs.skip != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .last-newsletter-commit
-          key: newsletter-last-commit-${{ steps.range.outputs.end_commit }}

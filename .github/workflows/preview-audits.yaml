@@ -182,7 +182,7 @@ jobs:
       # action's bundled node_modules (~35 MB) can exceed when GitHub is slow.
       # A git checkout retries and has no such cap.
       - name: Fetch the Lighthouse action
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           repository: treosh/lighthouse-ci-action
@@ -220,7 +220,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Fetch the Lighthouse action
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           repository: treosh/lighthouse-ci-action
@@ -258,7 +258,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Fetch the Lighthouse action
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           repository: treosh/lighthouse-ci-action
