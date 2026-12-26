@@ -171,8 +171,10 @@ def process_file(file_path: Path) -> None:
     print(f"No description found in {file_path}. Generating one...")
     data["description"] = _ask_for_accepted_description(content)
 
+    # Opening for writing empties the post, so its new text must be ready first.
+    updated_content = _with_front_matter(content, data)
     with open(file_path, "w", encoding="utf-8") as file:
-        file.write(_with_front_matter(content, data))
+        file.write(updated_content)
 
     print(f"Updated {file_path} with new description.")
     print("\n")
