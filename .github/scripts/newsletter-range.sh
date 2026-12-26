@@ -1,30 +1,24 @@
 #!/usr/bin/env bash
 # Write the newsletter's start_commit and end_commit to GITHUB_OUTPUT.
-# Env: INPUT_COMMIT (optional override)
+# Env: INPUT_COMMIT (optional start override)
 set -euo pipefail
 
-# Default: last commit before Claude Code usage began (Jan 25 2026)
-DEFAULT_COMMIT="71f1b32"
+end_commit=$(git rev-parse HEAD)
 
-# Check for manual override
-if [ -n "$INPUT_COMMIT" ]; then
-  START_COMMIT="$INPUT_COMMIT"
-else
-  if [ -f .last-newsletter-commit ]; then
-    START_COMMIT=$(cat .last-newsletter-commit)
-  else
-    START_COMMIT="$DEFAULT_COMMIT"
-  fi
+# The default start is what the branch held a month ago. Rounding down to
+# midnight makes consecutive drafts overlap by hours when a scheduled run is late.
+start_commit="${INPUT_COMMIT:-}"
+if [ -z "$start_commit" ]; then
+  start_commit=$(git rev-list -1 --first-parent --before="midnight 1 month ago" "$end_commit")
 fi
 
-# Validate that start commit exists in the repo
-if ! git cat-file -t "$START_COMMIT" &>/dev/null; then
-  echo "::error::START_COMMIT '$START_COMMIT' is not a valid git object"
+if ! git rev-parse --quiet --verify "${start_commit}^{commit}" >/dev/null; then
+  echo "::error::No commit to start from (got '$start_commit')"
   exit 1
 fi
 
-END_COMMIT=$(git rev-parse HEAD)
-
-echo "start_commit=$START_COMMIT" >>"$GITHUB_OUTPUT"
-echo "end_commit=$END_COMMIT" >>"$GITHUB_OUTPUT"
-echo "Generating newsletter for commits ${START_COMMIT:0:7}..${END_COMMIT:0:7}"
+{
+  echo "start_commit=$start_commit"
+  echo "end_commit=$end_commit"
+} >>"$GITHUB_OUTPUT"
+echo "Generating newsletter for commits ${start_commit:0:7}..${end_commit:0:7}"
