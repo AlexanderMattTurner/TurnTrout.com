@@ -11,7 +11,8 @@
   "mutate": [
     "quartz/util/path.ts",
     "quartz/plugins/transformers/formatting_improvement_text.ts",
-    "quartz/plugins/transformers/formatting_improvement_html.ts"
+    "quartz/plugins/transformers/formatting_improvement_html.ts",
+    "quartz/plugins/transformers/slashSpacing.ts"
   ],
   "checkers": [],
   "ignorePatterns": [

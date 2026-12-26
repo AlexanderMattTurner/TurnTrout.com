@@ -1,29 +1,16 @@
-/**
- * This file implements the TableOfContents component for Quartz.
- * It renders a table of contents based on the headings in the current page,
- * supporting small caps and LaTeX rendering in headings.
- */
-
-import type { Element, Parent, Root, RootContent } from "hast"
+import type { Element, Parent, Root, RootContent, Text } from "hast"
 import type { JSX } from "preact"
 
 import { fromHtml } from "hast-util-from-html"
+import { renderToString } from "katex"
 // skipcq: JS-W1028
 import React from "react"
 
-import {
-  arrowsToWrap,
-  lowerArrowsBeforeShortRuns,
-} from "../plugins/transformers/formatting_improvement_html"
+import { arrowsToWrap, lowerArrowsBeforeShortRuns } from "../plugins/transformers/arrows"
+import { replaceSCInNode } from "../plugins/transformers/tagSmallcaps"
 import { type TocEntry } from "../plugins/vfile"
 import { createWinstonLogger, getLogLevel } from "../util/log"
-import {
-  formatTitle,
-  processInlineCode,
-  processKatex,
-  processSmallCaps,
-  processTextWithArrows,
-} from "./component_utils"
+import { abbrToJsx, formatTitle } from "./component_utils"
 import { CAN_TRIGGER_POPOVER_CLASS, MONOSPACE_ARROW_CLASS } from "./constants"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
@@ -36,12 +23,10 @@ import {
 } from "./types"
 
 const logger = createWinstonLogger("TableOfContents", getLogLevel())
+
 /**
- * TableOfContents component for rendering a table of contents.
- *
- * @param props - The component props.
- * @param props.fileData - Data for the current file.
- * @returns The rendered table of contents or null if disabled.
+ * The desktop sidebar table of contents, or null when the page has no headings
+ * or sets `toc: false`.
  */
 export const CreateTableOfContents: QuartzComponent = ({
   fileData,
@@ -80,15 +65,12 @@ export const CreateTableOfContents: QuartzComponent = ({
 }
 
 /**
- * Recursively builds a nested list for the table of contents.
+ * Builds the `<li>` items for the entries from `currentIndex` that sit at
+ * `currentDepth`, nesting deeper entries under the item before them. Returns the
+ * items and the index of the first entry it did not consume.
  *
- * @param entries - The TOC entries to process.
- * @param currentIndex - The current index in the entries array.
- * @param currentDepth - The current depth in the TOC hierarchy.
- * @param canTriggerPopover - Whether generated links should be popover-capable.
- *   The mobile ToC passes `false`: its links stay clickable but never trigger
- *   a hover popover, since popovers are desktop-only.
- * @returns A tuple containing an array of JSX elements and the next index to process.
+ * The mobile ToC passes `canTriggerPopover: false`: its links stay clickable but
+ * never trigger a hover popover, since popovers are desktop-only.
  */
 export function buildNestedList(
   entries: readonly TocEntry[],
@@ -112,21 +94,14 @@ export function buildNestedList(
         entry.depth,
         canTriggerPopover,
       )
-      if (listItems.length > 0) {
-        const lastItem = listItems[listItems.length - 1]
-        listItems[listItems.length - 1] = (
-          <li key={`li-${index}`}>
-            {lastItem.props.children}
-            <ol key={`ol-${index}`}>{nestedListItems}</ol>
-          </li>
-        )
-      } else {
-        listItems.push(
-          <li key={`li-${index}`}>
-            <ol key={`ol-${index}`}>{nestedListItems}</ol>
-          </li>,
-        )
-      }
+      // The nested list joins the previous item, or opens a bare item if there is none.
+      const parentItem = listItems.pop()
+      listItems.push(
+        <li key={`li-${index}`}>
+          {parentItem?.props.children}
+          <ol key={`ol-${index}`}>{nestedListItems}</ol>
+        </li>,
+      )
       index = nextIndex
     } else {
       listItems.push(<li key={`li-${index}`}>{toJSXListItem(entry, canTriggerPopover)}</li>)
@@ -137,26 +112,7 @@ export function buildNestedList(
   return [listItems, index]
 }
 
-/**
- * Generates the table of contents as a nested list.
- *
- * @param entries - The TOC entries to process.
- * @returns A JSX element representing the nested TOC.
- */
-export function addListItem(entries: TocEntry[]): JSX.Element {
-  logger.debug(`addListItem called with ${entries.length} entries`)
-
-  const [listItems] = buildNestedList(entries)
-  logger.debug(`Returning ${listItems.length} JSX elements`)
-  return <ol>{listItems}</ol>
-}
-
-/**
- * Converts a table of contents entry into a JSX list item link.
- * @param entry - The TocEntry object representing the entry to convert.
- * @param canTriggerPopover - Whether the link should be popover-capable.
- * @returns A JSX.Element representing the link list item.
- */
+/** The same-page link for one TOC entry. */
 export function toJSXListItem(entry: TocEntry, canTriggerPopover = true): JSX.Element {
   const entryParent: Parent = processTocEntry(entry)
   const className = canTriggerPopover
@@ -173,38 +129,67 @@ const arrowRegex = new RegExp(`(?<arrow>${arrowsToWrap.join("|")})`)
 const latexRegex = /(?<latex>\$[^$]+\$)/u
 const inlineCodeRegex = /(?<code>`[^`]+`)/u
 const regexSource = [arrowRegex, latexRegex, inlineCodeRegex].map((r) => r.source).join("|")
-/**
- * Processes small caps, LaTeX, arrows, and inline code in a TOC entry.
- *
- * @param entry - The TOC entry to process.
- * @returns A Parent object representing the processed entry.
- */
+
+/** Appends `text` to `parent`, tagging its acronyms as small caps. */
+export function processSmallCaps(text: string, parent: Parent): void {
+  const textNode = { type: "text", value: text } as Text
+  parent.children.push(textNode)
+  replaceSCInNode(textNode, [parent])
+}
+
+/** Appends `text` to `parent` as inline code. */
+export function processInlineCode(text: string, parent: Parent): void {
+  const codeBlock = {
+    type: "element",
+    tagName: "code",
+    properties: { className: ["inline-code"] },
+    children: [{ type: "text", value: text }],
+  } as Element
+  parent.children.push(codeBlock)
+}
+
+/** Appends LaTeX to `parent` as a KaTeX-rendered span. */
+export function processKatex(latex: string, parent: Parent): void {
+  const html = renderToString(latex, { throwOnError: false })
+  const katexNode: Element = {
+    type: "element",
+    tagName: "span",
+    properties: { className: ["katex-toc"] },
+    children: [{ type: "raw", value: html }],
+  } as Element
+  parent.children.push(katexNode)
+}
+
+/** Appends an arrow to `parent`, wrapped in a monospace span. */
+export function processTextWithArrows(text: string, parent: Parent): void {
+  const arrowSpan: Element = {
+    type: "element",
+    tagName: "span",
+    properties: { className: [MONOSPACE_ARROW_CLASS] },
+    children: [{ type: "text", value: text }],
+  }
+  parent.children.push(arrowSpan)
+}
+
+/** Converts a TOC entry's text to HAST, rendering LaTeX, inline code, arrows, and small caps. */
 export function processTocEntry(entry: TocEntry): Parent {
   logger.debug(`Processing TOC entry: ${entry.text}`)
   const parent = { type: "element", tagName: "span", properties: {}, children: [] } as Parent
 
-  const parts = entry.text.split(new RegExp(regexSource))
-  parts.forEach((part) => {
-    if (!part) {
-      return
-    }
+  for (const part of entry.text.split(new RegExp(regexSource))) {
+    if (!part) continue
 
     if (part.startsWith("$") && part.endsWith("$")) {
-      // LaTeX expression
-      const latex = part.slice(1, -1)
-      processKatex(latex, parent)
+      processKatex(part.slice(1, -1), parent)
     } else if (part.startsWith("`") && part.endsWith("`")) {
-      // Inline code
-      const code = part.slice(1, -1)
-      processInlineCode(code, parent)
+      processInlineCode(part.slice(1, -1), parent)
     } else if (arrowsToWrap.includes(part)) {
       processTextWithArrows(part, parent)
     } else {
       // Parse as HTML and process for things like leading numbers and smallcaps
-      const htmlAst = fromHtml(part, { fragment: true })
-      processHtmlAst(htmlAst, parent)
+      processHtmlAst(fromHtml(part, { fragment: true }), parent)
     }
-  })
+  }
 
   // A ToC entry mirrors its heading, so its arrows take the same drop the
   // article's do.
@@ -212,38 +197,33 @@ export function processTocEntry(entry: TocEntry): Parent {
   return parent
 }
 
-/**
- * Processes the HTML AST, handling text nodes and elements recursively.
- *
- * @param htmlAst - The HTML AST to process.
- * @param parent - The parent node to add processed nodes to.
- */
+// eslint-disable-next-line regexp/no-super-linear-backtracking -- anchored ^...$; \d+ only backtracks once before \S succeeds
+const leadingNumberRegex = /^(?<numberPart>\d+:? *)(?<restText>\S.*)$/
+
+/** Appends `text` to `parent`, splitting a leading section number (e.g. "2: ") into its own span. */
+function processText(text: string, parent: Parent): void {
+  const groups = text.match(leadingNumberRegex)?.groups
+  if (!groups) {
+    processSmallCaps(text, parent)
+    return
+  }
+
+  const numberSpan = {
+    type: "element",
+    tagName: "span",
+    properties: { className: ["number-prefix"] },
+    children: [{ type: "text", value: groups.numberPart }],
+  } as Element
+  parent.children.push(numberSpan)
+  processSmallCaps(groups.restText, parent)
+}
+
+/** Copies an HTML AST into `parent`, processing its text nodes. */
 export function processHtmlAst(htmlAst: Root | Element, parent: Parent): void {
   htmlAst.children.forEach((node: RootContent) => {
     /* istanbul ignore else -- fromHtml only produces text/element nodes */
     if (node.type === "text") {
-      const textValue = node.value
-      let textToProcess = textValue
-
-      // eslint-disable-next-line regexp/no-super-linear-backtracking -- anchored ^...$; \d+ only backtracks once before \S succeeds
-      const leadingNumberRegex = /^(?<numberPart>\d+:? *)(?<restText>\S.*)$/
-      const match = textValue.match(leadingNumberRegex)
-      if (match?.groups) {
-        const numberPart = match.groups.numberPart
-        const restText = match.groups.restText
-
-        const numberSpan = {
-          type: "element",
-          tagName: "span",
-          properties: { className: ["number-prefix"] },
-          children: [{ type: "text", value: numberPart }],
-        } as Element
-        parent.children.push(numberSpan)
-
-        textToProcess = restText
-      }
-
-      processSmallCaps(textToProcess, parent)
+      processText(node.value, parent)
     } else if (node.type === "element") {
       const newElement = {
         type: "element",
@@ -257,22 +237,8 @@ export function processHtmlAst(htmlAst: Root | Element, parent: Parent): void {
   })
 }
 
-/**
- * Renders an abbreviation element (<abbr>) in the TOC with the appropriate class names and text content.
- */
-const handleAbbr = (elt: Element): JSX.Element => {
-  const firstChild = elt.children[0]
-  const abbrText = firstChild?.type === "text" ? firstChild.value : ""
-  const className = Array.isArray(elt.properties?.className)
-    ? (elt.properties.className as string[]).join(" ")
-    : ""
-  return <abbr className={className}>{abbrText}</abbr>
-}
-
-/**
- * Renders a span element in the TOC with the appropriate class names and text content.
- */
-const handleSpan = (elt: Element): JSX.Element => {
+/** Renders a KaTeX, number-prefix, arrow, or inline-code element; anything else becomes a plain span. */
+const handleElement = (elt: Element): JSX.Element => {
   const classNames = (elt.properties?.className as string[]) || []
 
   if (classNames.includes("katex-toc")) {
@@ -299,12 +265,13 @@ const handleSpan = (elt: Element): JSX.Element => {
   return <span>{elt.children.map(elementToJsx)}</span>
 }
 
+/** Renders a processed TOC node as JSX; text stays a string. */
 export function elementToJsx(elt: RootContent): string | JSX.Element | null {
   switch (elt.type) {
     case "text":
       return elt.value
     case "element":
-      return elt.tagName === "abbr" ? handleAbbr(elt) : handleSpan(elt)
+      return elt.tagName === "abbr" ? abbrToJsx(elt) : handleElement(elt)
     default:
       return null
   }

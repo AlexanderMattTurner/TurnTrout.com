@@ -1,7 +1,3 @@
-// Video speed controller plugin inserts the vsc controller as the first child of the video element's parent.
-// If a video element is not already wrapped in a .video-container, the vsc controller will be the first child of <article>.
-// This plugin wraps all video elements in a .video-container to prevent that.
-
 import type { Element, Parent, Properties, Root, RootContent } from "hast"
 import type { Plugin } from "unified"
 
@@ -12,54 +8,30 @@ import type { QuartzTransformerPlugin } from "../types"
 
 import { addClass, hasClass, removeClass } from "./utils"
 
-/**
- * Wraps an element node with a wrapper element of the specified tag name and class name, unless skipped.
- *
- * @param node The element to wrap.
- * @param ancestors The list of ancestor Parent nodes, where the last element is the direct parent.
- * @param skipPredicate A predicate function to determine if wrapping should be skipped.
- * @param wrapperTagName The tag name of the wrapper element (e.g., "span", "figure").
- * @param wrapperClassName The class name to apply to the wrapper element (empty string for no class).
- * @param wrapperProperties Additional properties to set on the wrapper element.
- */
-function wrapElement(
-  node: Element,
-  ancestors: Parent[],
-  skipPredicate: (node: Element, ancestors: Parent[], wrapperClassName: string) => boolean,
-  wrapperTagName: string,
-  wrapperClassName: string,
-  wrapperProperties: Properties = {},
-): void {
-  /* istanbul ignore next */
-  if (ancestors.length === 0) {
-    throw new Error("Element is expected to have an existing parent element in the AST.")
-  }
-
-  if (skipPredicate(node, ancestors, wrapperClassName)) {
-    return
-  }
-
-  const index = ancestors[ancestors.length - 1].children.indexOf(node)
-  const existsInParentChildren = index !== -1
-  /* istanbul ignore else */
-  if (existsInParentChildren) {
-    const props: Properties = { ...wrapperProperties }
-    if (wrapperClassName) {
-      props.className = [wrapperClassName]
-    }
-    const wrapper: Element = h(wrapperTagName, props, [node])
-
-    ancestors[ancestors.length - 1].children.splice(index, 1, wrapper)
-  } else {
-    /* istanbul ignore next */
-    throw new Error("Element is not actually a child of its claimed parent.")
-  }
+function isElement(node: Parent | undefined): node is Element {
+  return node?.type === "element"
 }
 
-/**
- * Extracts the source URL from a media element (video/audio).
- * Checks the element's `src` attribute first, then falls back to the first `<source>` child's `src`.
- */
+function isWhitespaceText(node: RootContent): boolean {
+  return node.type === "text" && (!node.value || node.value.trim() === "")
+}
+
+/** Replaces `node` in `parent` with a `tagName` element wrapping it. */
+function wrapElement(
+  node: Element,
+  parent: Parent,
+  tagName: string,
+  properties: Properties = {},
+): void {
+  const index = parent.children.indexOf(node)
+  /* istanbul ignore if */
+  if (index === -1) {
+    throw new Error("Element is not actually a child of its claimed parent.")
+  }
+  parent.children.splice(index, 1, h(tagName, properties, [node]))
+}
+
+/** The `src` of a media element, else that of its first `<source>` child, else "". */
 function getMediaSrc(node: Element): string {
   const src = node.properties?.src
   if (typeof src === "string") return src
@@ -71,90 +43,38 @@ function getMediaSrc(node: Element): string {
   return typeof childSrc === "string" ? childSrc : ""
 }
 
-function isElement(node: Parent): node is Element {
-  return node.type === "element"
-}
+const MEDIA_CONTAINER_CLASSES: ReadonlyMap<string, string> = new Map([
+  ["video", "video-container"],
+  ["audio", "audio-container"],
+])
 
 /**
- * Determines if a video node should be skipped based on its tag name and parent class.
- *
- * @param videoNode The video element to check.
- * @param ancestors The list of ancestor Parent nodes, where the last element is the direct parent.
- * @param wrapperClassName The class name of the wrapper span to check for.
+ * Wraps a `<video>` or `<audio>` not already in its container span in one, with
+ * `data-src` for the print stylesheet. The video speed controller inserts itself
+ * as the first child of a video's parent, so the container keeps it off
+ * `<article>`.
  */
-function skipNodeForVideo(
-  videoNode: Element,
-  ancestors: Parent[],
-  wrapperClassName: string,
-): boolean {
-  const notVideo = videoNode.tagName !== "video"
-  const directParent = ancestors[ancestors.length - 1]
-  const inVideoContainer = isElement(directParent) && hasClass(directParent, wrapperClassName)
-  return notVideo || inVideoContainer
+function wrapMedia(node: Element, ancestors: Parent[]): void {
+  const containerClass = MEDIA_CONTAINER_CLASSES.get(node.tagName)
+  if (containerClass === undefined) return
+  const parent = ancestors[ancestors.length - 1]
+  if (isElement(parent) && hasClass(parent, containerClass)) return
+
+  const src = getMediaSrc(node)
+  const properties: Properties = src ? { "data-src": src } : {}
+  properties.className = [containerClass]
+  wrapElement(node, parent, "span", properties)
 }
 
-/**
- * Wraps a video node in a <span class="video-container"> if it is not already in one.
- * Sets `data-src` on the wrapper so the print stylesheet can display the URL.
- */
-function wrapVideo(videoNode: Element, ancestors: Parent[]): void {
-  if (videoNode.tagName !== "video") return
-  const dataSrc = getMediaSrc(videoNode)
-  const props = dataSrc ? { "data-src": dataSrc } : {}
-  wrapElement(videoNode, ancestors, skipNodeForVideo, "span", "video-container", props)
-}
-
-/**
- * Determines if an audio node should be skipped based on its tag name and parent class.
- */
-function skipNodeForAudio(
-  audioNode: Element,
-  ancestors: Parent[],
-  wrapperClassName: string,
-): boolean {
-  const notAudio = audioNode.tagName !== "audio"
-  const directParent = ancestors[ancestors.length - 1]
-  const inAudioContainer = isElement(directParent) && hasClass(directParent, wrapperClassName)
-  return notAudio || inAudioContainer
-}
-
-/**
- * Wraps an audio node in a <span class="audio-container"> if it is not already in one.
- * Sets `data-src` on the wrapper so the print stylesheet can display the URL.
- */
-function wrapAudio(audioNode: Element, ancestors: Parent[]): void {
-  if (audioNode.tagName !== "audio") return
-  const dataSrc = getMediaSrc(audioNode)
-  const props = dataSrc ? { "data-src": dataSrc } : {}
-  wrapElement(audioNode, ancestors, skipNodeForAudio, "span", "audio-container", props)
-}
-
-/**
- * Determines if an element with float-right should be skipped for wrapping.
- * Skips if parent is already a figure.
- *
- * @param element The element to check.
- * @param ancestors The list of ancestor Parent nodes.
- */
-function skipNodeForFloatRight(element: Element, ancestors: Parent[]): boolean {
-  const directParent = ancestors[ancestors.length - 1]
-  return isElement(directParent) && directParent.tagName === "figure"
-}
-
-function hasAncestorFigure(ancestors: Parent[]): boolean {
-  return ancestors.some((ancestor) => isElement(ancestor) && ancestor.tagName === "figure")
-}
-
-/**
- * Checks if an element should not be wrapped in a figure tag.
- * These are semantic containers that should remain unwrapped.
- */
+/** True for semantic containers that are never wrapped in a figure. */
 function shouldNotWrapInFigure(element: Element, ancestors: Parent[]): boolean {
-  if (hasAncestorFigure(ancestors) || element.tagName === "figure") {
+  if (
+    element.tagName === "figure" ||
+    ancestors.some((a) => isElement(a) && a.tagName === "figure")
+  ) {
     return true
   }
-  const ignoreClasses = ["admonition-content", "admonition"]
-  return ignoreClasses.some((className) => hasClass(element, className))
+  return hasClass(element, "admonition-content") || hasClass(element, "admonition")
 }
 
 /**
@@ -193,60 +113,37 @@ function promoteFloatRightToFigure(element: Element): void {
 }
 
 /**
- * Wraps elements with float-right class in a <figure>.
- * If an element contains a direct child with float-right, wraps the parent instead,
- * unless the parent is a semantic container that should not be wrapped (like paragraphs).
- * For paragraphs containing ONLY a float-right element, converts the paragraph to a figure.
+ * Gives every float-right element a `<figure>`. A paragraph holding only a
+ * float-right element becomes the figure; any other non-paragraph parent of a
+ * float-right child is wrapped whole; a float-right element directly under the
+ * root or a paragraph is wrapped itself.
  */
 function wrapFloatRight(element: Element, ancestors: Parent[]): void {
-  if (shouldNotWrapInFigure(element, ancestors)) {
-    return
-  }
+  if (shouldNotWrapInFigure(element, ancestors)) return
 
+  const parent = ancestors[ancestors.length - 1]
+  const isParagraph = element.tagName === "p"
   const hasFloatRightChild = element.children.some(
     (child) => child.type === "element" && hasClass(child, "float-right"),
   )
-
-  // For paragraphs containing ONLY a float-right child (no other content), convert the paragraph to a figure
-  if (hasFloatRightChild && element.tagName === "p") {
-    // Check if the paragraph contains only the float-right element (ignoring whitespace)
-    const nonWhitespaceChildren = element.children.filter(
-      (child) => !(child.type === "text" && (!child.value || child.value.trim() === "")),
-    )
-
-    // If there's only one non-whitespace child and it has float-right, convert paragraph to figure
-    if (
-      nonWhitespaceChildren.length === 1 &&
-      nonWhitespaceChildren[0].type === "element" &&
-      hasClass(nonWhitespaceChildren[0], "float-right")
-    ) {
+  if (hasFloatRightChild) {
+    if (!isParagraph) {
+      wrapElement(element, parent, "figure")
+      return
+    }
+    const content = element.children.filter((child) => !isWhitespaceText(child))
+    if (content.length === 1) {
       element.tagName = "figure"
       return
     }
-
-    // Otherwise, wrap the float-right child in a figure (keeping the paragraph)
-    // This will be handled by the wrapping logic below
+    // A paragraph with other content stays; the float-right child is wrapped
+    // directly when the walk reaches it.
   }
 
-  // Wrap parents that contain float-right children (e.g., span.video-container > video.float-right)
-  // But skip if the parent is a paragraph - in that case, the float-right child will be wrapped directly
-  if (hasFloatRightChild && element.tagName !== "p") {
-    wrapElement(element, ancestors, () => false, "figure", "")
-    return
-  }
-
-  // Wrap standalone float-right elements if:
-  // 1. Their parent is root-level, OR
-  // 2. Their parent is a paragraph (semantic container that shouldn't be wrapped)
-  if (hasClass(element, "float-right")) {
-    const directParent = ancestors[ancestors.length - 1]
-    const parentIsRootLevel = directParent?.type === "root"
-    const parentIsParagraph =
-      directParent && "tagName" in directParent && directParent.tagName === "p"
-
-    if (parentIsRootLevel || parentIsParagraph) {
-      wrapElement(element, ancestors, skipNodeForFloatRight, "figure", "")
-    }
+  const parentIsRootOrParagraph =
+    parent.type === "root" || (isElement(parent) && parent.tagName === "p")
+  if (hasClass(element, "float-right") && parentIsRootOrParagraph) {
+    wrapElement(element, parent, "figure")
   }
 }
 
@@ -260,10 +157,6 @@ function normalizeSubfigure(element: Element): void {
   if (element.tagName !== "div" && element.tagName !== "span") return
   if (!hasClass(element, "subfigure")) return
   element.tagName = "figure"
-}
-
-function isWhitespaceText(node: RootContent): boolean {
-  return node.type === "text" && (!node.value || node.value.trim() === "")
 }
 
 const MEDIA_TAG_NAMES: ReadonlySet<string> = new Set([
@@ -348,9 +241,7 @@ const rehypeWrapNakedElements: Plugin<[], Root> = () => {
   return (tree: Root) => {
     // Retag `.subfigure` containers to <figure> before figure-wrapping runs.
     visitParents(tree, "element", normalizeSubfigure)
-    // Wrap naked videos and audio in containers with data-src for print
-    visitParents(tree, "element", wrapVideo)
-    visitParents(tree, "element", wrapAudio)
+    visitParents(tree, "element", wrapMedia)
     // Promote float-right from a captioned figure's child up to the figure, so
     // the caption floats with the image rather than stranding in normal flow.
     visitParents(tree, "element", promoteFloatRightToFigure)
@@ -361,7 +252,7 @@ const rehypeWrapNakedElements: Plugin<[], Root> = () => {
   }
 }
 
-/** Quartz transformer wrapping bare media/float-right elements in container `<figure>`/`<div>`s. */
+/** Quartz transformer wrapping bare media in container spans and float-right elements in `<figure>`s. */
 export const WrapNakedElements: QuartzTransformerPlugin = () => {
   return {
     name: "WrapNakedElements",

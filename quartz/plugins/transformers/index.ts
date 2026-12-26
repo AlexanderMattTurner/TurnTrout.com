@@ -1,5 +1,6 @@
 export { AfterArticle } from "./afterArticle"
 export { ArchiveLinks } from "./archiveLinks"
+export { LoweredArrows } from "./arrows"
 export { addAssetDimensionsFromSrc } from "./assetDimensions"
 export { AutoCode } from "./autoCode"
 export { Bibtex } from "./bibtex"
@@ -11,7 +12,6 @@ export { AddFavicons } from "./favicons"
 export { FixFootnotes } from "./fixFootnotes"
 export {
   HTMLFormattingImprovement,
-  LoweredArrows,
   NonBreakingHyphens,
   SetDropcapLetter,
   StripInlineBoundaryWhitespace,
@@ -32,15 +32,7 @@ export { LinkContexts } from "./linkContexts"
 export { CrawlLinks } from "./links"
 export { ObsidianFlavoredMarkdown } from "./ofm"
 export { OxHugoFlavouredMarkdown } from "./oxhugofm"
-export {
-  asQuoteAdmonition,
-  githubReadmeSource,
-  PopulateExternalMarkdown,
-  rewriteRelativeLinksToGitHub,
-  stripBadges,
-  stripLeadingH1,
-  stripRelativeLinks,
-} from "./populateExternalMarkdown"
+export { PopulateExternalMarkdown } from "./populateExternalMarkdown"
 export { PrefixExternalReadmeIds } from "./prefixExternalReadmeIds"
 export { RelatedPosts } from "./relatedPosts"
 export { rehypeCustomSpoiler } from "./spoiler"

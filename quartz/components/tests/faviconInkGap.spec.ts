@@ -9,7 +9,7 @@ import {
   charsToSpaceMostItalic,
   EMPTY_GLYPH_CONTEXT,
   nudgeClassFor,
-} from "../../plugins/transformers/favicons"
+} from "../../plugins/transformers/faviconGlyphNudges"
 import { fauxBoldOffset } from "../../styles/variables"
 import { type ContextWrapper, FAUX_BOLD_WRAPPERS } from "./fauxBoldContexts"
 import { expect, test } from "./fixtures"
@@ -235,10 +235,9 @@ async function measureProbes(page: Page, probes: readonly Probe[]): Promise<Meas
     const ctx2d = canvas.getContext("2d")
     if (!ctx2d) throw new Error("no canvas context")
 
-    // Selects the face and, for a small-caps context, the real `smcp` form.
-    // Substituting the capital instead (as an earlier revision did) measures a
-    // glyph the page never renders: the small-cap forms carry their own
-    // advance widths and bearings.
+    // Selects the face and, for a small-caps context, the real `smcp` form: the
+    // small-cap forms carry their own advance widths and bearings, so the
+    // capitals would measure a glyph the page never renders.
     const applyFont = (style: CSSStyleDeclaration, family?: string): void => {
       ctx2d.font = `${style.fontStyle} ${CANVAS_FONT_PX}px ${family ?? style.fontFamily}`
       ctx2d.fontVariantCaps = style.fontVariantCaps === "small-caps" ? "small-caps" : "normal"
@@ -299,16 +298,7 @@ async function measureProbes(page: Page, probes: readonly Probe[]): Promise<Meas
     }
 
     await document.fonts.ready
-    const results: {
-      key: string
-      marginPx: number
-      fontSizePx: number
-      gapPx: number | null
-      fromFallbackFace: boolean
-      fromUnsupportedSmallCaps: boolean
-      bandTopEm: number
-      bandBottomEm: number
-    }[] = []
+    const results: Measurement[] = []
     for (const probe of probeList) {
       host.innerHTML =
         `<p>${probe.wrapperHtml[0]}<span class="ink-probe">${probe.char}</span>` +
@@ -398,11 +388,10 @@ const TARGET_GAP_EM = 0.095
 const OVERLAP_FLOOR_EM = 0
 
 // A ratchet on how far each face's gaps spread, in em. The model claims one
-// constant gap, so the ideal is 0; these are today's measured spreads rounded
-// up by ~0.005em of rasterizer slack. Two-directional by construction: making
-// any glyph tighter *or* looser than its face's others widens the spread and
-// fails. Phases 2–3 shrink these toward a single global window; they must only
-// ever be lowered.
+// constant gap, so the ideal is 0; these are the measured spreads rounded up by
+// ~0.005em of rasterizer slack. Two-directional by construction: making any
+// glyph tighter *or* looser than its face's others widens the spread and fails.
+// They must only ever be lowered.
 const MAX_SPREAD_EM: Readonly<Record<FaceName, number>> = {
   serif: 0.21,
   italic: 0.18,
@@ -592,11 +581,9 @@ test.describe("favicon ink gap", () => {
 
   // Two-directional sweep: measure every plausible link-ending glyph in every
   // shipped face and hold the *rendered gap* to the single constant the model
-  // claims. The membership sets this replaced could only be too small — it
-  // demanded a nudge where ink qualified for one and said nothing about a
-  // glyph nudged too far, which is how serif "R" reached 0.263em (2.8x the
-  // target) without ever failing. Face-wide spread catches both directions and
-  // needs no per-face threshold table to stay in sync with the sets.
+  // claims. Face-wide spread catches a glyph nudged too little and one nudged
+  // too far, and needs no per-face threshold table to stay in sync with the
+  // membership sets.
   test("rendered gaps hold one constant across every face and glyph", async ({ page }) => {
     await gotoPage(page, "http://localhost:8080/test-page")
 
@@ -666,9 +653,6 @@ test.describe("favicon ink gap", () => {
   // every size because the icon covers the same slice of the glyph everywhere.
   // A heading, a subtitle and a table cell render the same face at different
   // sizes, so their gaps must agree to the em — not approximately, exactly.
-  // This is the assertion a rem-denominated model cannot pass, and the reason
-  // the `.subtitle` size override and the heading `vertical-align` override
-  // could be deleted rather than merely retuned.
   test("the gap is the same fraction of the text at every size", async ({ page }) => {
     await gotoPage(page, "http://localhost:8080/test-page")
 
