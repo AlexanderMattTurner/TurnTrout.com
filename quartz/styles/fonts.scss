@@ -371,31 +371,26 @@ article[data-use-dropcap="true"] > p:first-of-type .small-caps {
   }
 }
 
+// Per-glyph kerns. Each is a trailing margin in em: it scales with the glyphs
+// whose overlap it corrects, and is inert at a line end, so the next element
+// stays flush when it wraps to a line start.
+
 // A small-caps "j" hooks left under a preceding open bracket ("(JSON)"). The
 // font's kern pairs can't reach across the abbr's element boundary, so the
-// small-caps transformer wraps that bracket in this span to carry a trailing
-// margin toward the run. Set in em, like the other per-glyph kerns below, so
-// it tracks the font size: the overlap it corrects is a property of the two
-// glyphs, so it scales with them rather than with the page's rhythm. The
-// margin collapses at a line end so a bracket that wraps to a line start
-// stays flush.
+// small-caps transformer wraps that bracket in this span.
 .smallcaps-gap-before {
   margin-right: 0.125em;
 }
 
 // A separator slash ("cat / dog") leans forward, crowding the glyph after it,
 // so an equal space reads as tight on the right. This margin opens the right
-// side to match the optical left gap. Set in em so it tracks the font size
-// (headings and subtitles run larger). The margin is inert at a line end, so a
-// slash that wraps to a line start stays flush.
+// side to match the optical left gap.
 .slash-gap-after {
   margin-right: 0.125em;
 }
 
-// Inline code's monospace glyph crowds the word before it. The width matches
-// the hair space this gap replaced (20/2048 em in EB Garamond). Like
-// `.slash-gap-after`, the margin is inert at a line end, so code that wraps to a
-// line start stays flush.
+// Inline code's monospace glyph crowds the word before it. The width is an
+// EB Garamond hair space (20/2048 em).
 .code-gap-after {
   margin-right: 0.0098em;
 }
@@ -403,9 +398,7 @@ article[data-use-dropcap="true"] > p:first-of-type .small-caps {
 // EB Garamond's "f" and "Q" reach past their advance width, so a mark whose ink
 // starts high and tight against its left edge lands inside the overhang and the
 // pair reads as glued. Restore the shortfall against an ordinary right side
-// bearing: 307/2048 em after "f", 244/2048 after "Q". Like `.slash-gap-after`,
-// the margin is inert at a line end, so a mark that wraps to a line start stays
-// flush.
+// bearing: 307/2048 em after "f", 244/2048 after "Q".
 .overhang-kern-f {
   margin-right: 0.15em;
 }

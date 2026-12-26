@@ -30,8 +30,8 @@ type TestFixtures = {
 // test time so popover screenshots aren't churned by edits to whatever
 // page the link normally targets. The fixture lives outside the live
 // site (see RemoveFixtures filter), so no user-facing link references it.
-// Use the `./`-prefixed form Quartz emits for internal links so existing
-// `linkHref.replace("./", "")` paths in this file behave as before.
+// Use the `./`-prefixed form Quartz emits for internal links, which the
+// `linkHref.replace("./", "")` paths in this file rely on.
 export const DUMMY_LINK_FIXTURE_HREF = "./popover-fixture#anchor-target"
 
 /** Point the loaded test page's dummy link at the popover fixture. */

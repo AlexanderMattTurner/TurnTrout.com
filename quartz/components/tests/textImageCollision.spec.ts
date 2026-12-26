@@ -13,8 +13,8 @@ import { gotoPage, WAIT_POLL_INTERVAL_MS } from "./visual_utils"
 // Invariant: no content image may render on top of body text. A floated or
 // absolutely-positioned image whose surrounding text doesn't know to wrap
 // around it (e.g. because the two live in independent layout containers)
-// leaves glyphs painted underneath the image instead of beside it — the
-// bug looks fine in isolation but silently swallows a few words or a whole
+// leaves glyphs painted underneath the image instead of beside it, which
+// looks fine in isolation but silently swallows a few words or a whole
 // heading. Since a well-behaved float reflows sibling text around itself,
 // genuine collisions are always a layout bug, not a false positive from
 // normal CSS floats.

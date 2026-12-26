@@ -33,53 +33,30 @@ const excerptsCiting = (file: QuartzPluginData, target: SimpleSlug) =>
   (file.linkContexts ?? []).filter((lc) => lc.target === target && lc.excerptHtml)
 
 /**
- * @param backlinkFiles - The list of files that link to the current file
- * @param currentSlug - The slug of the current file
- * @returns A list of links to the current file
+ * One backlink: the citing page's title, which opens it from the top, then an
+ * excerpt per citation that deep-links to its citing location.
  */
-const BacklinksList = ({
-  backlinkFiles,
-  currentSlug,
-}: {
-  backlinkFiles: QuartzPluginData[]
-  currentSlug: FullSlug
-}): JSX.Element => {
-  const currentTarget = simplifySlug(currentSlug)
+function renderBacklinkItem(file: QuartzPluginData, currentSlug: FullSlug): JSX.Element | null {
+  const title = file.frontmatter?.title
+  if (!title || !file.slug) return null
+
+  const baseHref = resolveRelative(currentSlug, file.slug)
+  const contexts = excerptsCiting(file, simplifySlug(currentSlug))
   return (
-    <ul>
-      {backlinkFiles.map((f) => {
-        if (!("frontmatter" in f) || !("slug" in f) || !f.frontmatter?.title) {
-          return null
-        }
-        const titleJsx = renderTitleJsx(formatTitle(f.frontmatter.title))
-        const contexts = excerptsCiting(f, currentTarget)
-        const baseHref = resolveRelative(currentSlug, f.slug as FullSlug)
-        // The title reads the original post from the top; each excerpt below
-        // deep-links to its own citing location.
-        return (
-          <li key={f.slug}>
-            <a
-              href={baseHref}
-              className="internal can-trigger-popover"
-              title="Read the original post"
-            >
-              {titleJsx}
-            </a>
-            {contexts.map((ctx) =>
-              renderExcerpt(ctx.excerptHtml, `${baseHref}#${ctx.anchor}`, ctx.anchor),
-            )}
-          </li>
-        )
-      })}
-    </ul>
+    <li key={file.slug}>
+      <a href={baseHref} className="internal can-trigger-popover" title="Read the original post">
+        {renderTitleJsx(formatTitle(title))}
+      </a>
+      {contexts.map((ctx) =>
+        renderExcerpt(ctx.excerptHtml, `${baseHref}#${ctx.anchor}`, ctx.anchor),
+      )}
+    </li>
   )
 }
 
 /**
- * @param allFiles - The list of all files in the site
- * @param currentFile - The file that we are getting backlinks for
- * @returns A list of quartz plugin data for the files that link to the current file,
- *   excluding files whose frontmatter sets `hide_from_backlinks`
+ * The pages that link to `currentFile` (ignoring anchors), excluding itself and
+ * pages whose frontmatter sets `hide_from_backlinks`.
  */
 export const getBacklinkFileData = (
   allFiles: QuartzPluginData[],
@@ -88,14 +65,8 @@ export const getBacklinkFileData = (
   const slug = simplifySlug(currentFile.slug as FullSlug)
   return allFiles.filter((otherFile) => {
     if (otherFile.frontmatter?.hide_from_backlinks) return false
-    const otherFileSlug = simplifySlug(otherFile.slug as FullSlug)
-    return (
-      otherFile.links?.some((link: SimpleSlug) => {
-        // Remove anchor from link before comparison
-        const linkWithoutAnchor = link.toString().split("#")[0]
-        return linkWithoutAnchor === slug && otherFileSlug !== slug
-      }) ?? false
-    )
+    const linksHere = (otherFile.links ?? []).some((link) => link.split("#")[0] === slug)
+    return linksHere && simplifySlug(otherFile.slug as FullSlug) !== slug
   })
 }
 
@@ -119,7 +90,7 @@ export const Backlinks: QuartzComponent = ({ fileData, allFiles }: QuartzCompone
         <div className="fold-admonition-icon" />
       </div>
       <div className="admonition-content">
-        <BacklinksList backlinkFiles={backlinkFiles} currentSlug={fileData.slug as FullSlug} />
+        <ul>{backlinkFiles.map((f) => renderBacklinkItem(f, fileData.slug as FullSlug))}</ul>
       </div>
     </blockquote>
   )

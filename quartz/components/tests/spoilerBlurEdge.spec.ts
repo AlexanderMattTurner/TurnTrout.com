@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 
-import sharp from "sharp"
+import sharp, { type OutputInfo } from "sharp"
 
 import { expect, test } from "./fixtures"
 import { gotoPage, isDesktopViewport, requireBoundingBox, search, setTheme } from "./visual_utils"
@@ -39,13 +39,13 @@ const EDGE_REACH_TOLERANCE = 2
 
 // A mask clips its element's paint to the border box on every side, not only
 // the two the gradient fades, so the block axis is at risk from the very
-// declaration that fixes the inline one — the same defect, one axis over.
-// (Below the last line nothing is at risk: descender space and half-leading put
-// the box further from the text than the halo carries.)
+// declaration that fixes the inline one. (Below the last line nothing is at
+// risk: descender space and half-leading put the box further from the text than
+// the halo carries.)
 //
-// The invariant is stated about the text rather than the box: the blur has to
-// carry a few pixels above the first line before the page goes bare. Anchoring
-// on the box would only re-describe wherever the box happens to sit.
+// The invariant is stated about the text rather than the box, whose position
+// carries no meaning of its own: the blur has to carry a few pixels above the
+// first line before the page goes bare.
 
 // Fraction of the line's width trimmed from each side before sampling. The
 // inline gradient fades those columns toward transparent, so they carry no halo.
@@ -75,6 +75,11 @@ interface EdgeDeltas {
   readonly interior: number
 }
 
+/** Luminance (0–255) of the RGBA pixel starting at byte `i`. */
+function pixelLuminance(raw: Buffer, i: number): number {
+  return 0.299 * raw[i] + 0.587 * raw[i + 1] + 0.114 * raw[i + 2]
+}
+
 /**
  * Mean luminance of one vertical pixel column of a decoded screenshot.
  * @param raw - RGBA pixels of the captured band.
@@ -85,10 +90,18 @@ interface EdgeDeltas {
 function columnLuminance(raw: Buffer, width: number, height: number, x: number): number {
   let sum = 0
   for (let y = 0; y < height; y++) {
-    const i = (y * width + x) * 4
-    sum += 0.299 * raw[i] + 0.587 * raw[i + 1] + 0.114 * raw[i + 2]
+    sum += pixelLuminance(raw, (y * width + x) * 4)
   }
   return sum / height
+}
+
+/** Captures a clip of the page as raw RGBA pixels. */
+async function captureRaw(
+  page: Page,
+  clip: { x: number; y: number; width: number; height: number },
+): Promise<{ data: Buffer; info: OutputInfo }> {
+  const buffer = await page.screenshot({ clip })
+  return await sharp(buffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
 }
 
 /**
@@ -184,13 +197,12 @@ async function measureEdge(
     )
   }
 
-  const buffer = await page.screenshot({
-    clip: { x: clipLeft, y: band.y, width: clipRight - clipLeft, height: band.height },
+  const { data, info } = await captureRaw(page, {
+    x: clipLeft,
+    y: band.y,
+    width: clipRight - clipLeft,
+    height: band.height,
   })
-  const { data, info } = await sharp(buffer)
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true })
 
   // The clip was in CSS pixels; the capture is in device pixels. Sample points
   // sit half a pixel inside the band, so clamping only ever absorbs rounding.
@@ -240,27 +252,18 @@ async function haloReachAboveFirstLine(page: Page, spoiler: Locator): Promise<re
 
   const box = await requireBoundingBox(spoiler.locator(".spoiler-content"))
   const inset = box.width * HALO_SAMPLE_INSET
-  const buffer = await page.screenshot({
-    clip: {
-      x: box.x + inset,
-      y: line.y - bandHeight,
-      width: box.width - 2 * inset,
-      height: bandHeight,
-    },
+  const { data, info } = await captureRaw(page, {
+    x: box.x + inset,
+    y: line.y - bandHeight,
+    width: box.width - 2 * inset,
+    height: bandHeight,
   })
-  const { data, info } = await sharp(buffer)
-    .ensureAlpha()
-    .raw()
-    .toBuffer({ resolveWithObject: true })
 
   const scale = info.height / bandHeight
   // Pixel row holding the point `depth` CSS px above the first line.
   const rowAt = (depth: number): number =>
     Math.min(info.height - 1, Math.max(0, Math.round((bandHeight - depth - 0.5) * scale)))
-  const luminance = (x: number, y: number): number => {
-    const i = (y * info.width + x) * 4
-    return 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]
-  }
+  const luminance = (x: number, y: number): number => pixelLuminance(data, (y * info.width + x) * 4)
 
   const referenceRow = rowAt(HALO_REFERENCE_OFFSET)
   const inkAt = (depth: number): number => {
@@ -399,6 +402,10 @@ test("Popover spoilers dissolve at the column edge", async ({ page }) => {
 
   const popover = page.locator(".popover")
   await expect(popover).toHaveClass(/popover-visible/, { timeout: 10_000 })
+  // Page text shows through the popover until its fade-in ends.
+  await popover.evaluate((el) =>
+    Promise.all(el.getAnimations().map((animation) => animation.finished)),
+  )
 
   const spoiler = popover.locator(".spoiler-container").first()
   await spoiler.scrollIntoViewIfNeeded()

@@ -3,9 +3,6 @@ import { type Locator, type Page } from "@playwright/test"
 import { tabletBreakpoint } from "../../styles/variables"
 import { simpleConstants } from "../constants"
 import { expect, test } from "./fixtures"
-
-const { debounceSearchDelay, mouseFocusDelay, searchPlaceholderDesktop, searchPlaceholderMobile } =
-  simpleConstants
 import {
   getAllWithWait,
   gotoPage,
@@ -18,6 +15,9 @@ import {
   triggerAndWaitForSPANav,
   WAIT_POLL_INTERVAL_MS,
 } from "./visual_utils"
+
+const { debounceSearchDelay, mouseFocusDelay, searchPlaceholderDesktop, searchPlaceholderMobile } =
+  simpleConstants
 
 test.beforeEach(async ({ page }, testInfo) => {
   // Safari/WebKit is consistently slow for search operations in CI.
@@ -328,12 +328,11 @@ test("search matches keep one highlight color across every element type", async 
   // phrase deterministically returns it. The word "quotation" appears in a
   // heading, body text, and an admonition title. Using a private fixture keeps
   // this test independent: editing it can never churn another test's visual
-  // baseline. The highlight color must win everywhere — a high-specificity
-  // `color: ... !important` rule on descendants (admonition titles force
-  // `color: inherit !important` on every child) would otherwise clobber the
-  // match inside the title, leaving its color diverging from the others.
-  // Asserting all matches share one color catches that regression for any
-  // clobbering selector, not just admonitions.
+  // baseline. The highlight color must win everywhere, including over a
+  // high-specificity `color: ... !important` rule on descendants (admonition
+  // titles force `color: inherit !important` on every child). Asserting all
+  // matches share one color catches any clobbering selector, not just
+  // admonitions.
   await search(page, "Highlighted quotation fixture")
 
   const preview = await waitForArticlePreview(page)
@@ -342,8 +341,8 @@ test("search matches keep one highlight color across every element type", async 
   // make the color assertion run against the wrong page.
   await expect(preview).toContainText("Quotation heading")
 
-  // The admonition-title match is the case that regressed; make sure it renders
-  // so the shared-color assertion below actually exercises it.
+  // Make sure the admonition-title match renders, so the shared-color
+  // assertion below exercises it.
   const admonitionMatch = preview.locator(".admonition-title .search-match")
   await expect(admonitionMatch.first()).toBeAttached({ timeout: 10_000 })
 
@@ -587,7 +586,6 @@ test("Enter key navigates to first result", async ({ page }) => {
   await expect(page).not.toHaveURL(initialUrl)
 })
 
-// Enter and click used to have different navigation methods
 test("Enter key navigation scrolls to first match", async ({ page }) => {
   // Use a term that appears far down the test page so scrolling is required
   await search(page, "Footnote spam")
@@ -960,10 +958,9 @@ test("should not select a search result on initial render, even if the mouse is 
   await page.mouse.move(x + width / 2, y + height / 2)
 
   // Park the mouse on the search bar BEFORE the new search renders, so that
-  // when mouseEventsLocked expires the cursor isn't over a result card.
-  // Previously the mouse.move happened AFTER results rendered, racing with
-  // the 100ms lock — on Firefox the move could traverse cards and fire
-  // mouseenter after the lock expired, stealing focus from the first result.
+  // when mouseEventsLocked (100ms) expires the cursor isn't over a result card.
+  // On Firefox a move across the cards fires mouseenter once the lock expires,
+  // which steals focus from the first result.
   const searchBar = page.locator("#search-bar")
   const searchBarBox = await searchBar.boundingBox()
   expect(searchBarBox).not.toBeNull()

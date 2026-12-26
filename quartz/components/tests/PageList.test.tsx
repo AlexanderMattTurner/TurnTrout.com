@@ -16,6 +16,7 @@ import { type QuartzConfig } from "../../util/ctx"
 import { type BuildCtx } from "../../util/ctx"
 import { type FullSlug, resolveRelative } from "../../util/path"
 import { normalizeNbsp } from "../constants"
+import { toISODate } from "../Date"
 import {
   byDateAndAlphabetical,
   createPageItemElement,
@@ -23,7 +24,6 @@ import {
   createPageTitleElement,
   createTagsElement,
   PageList,
-  toISODate,
 } from "../PageList"
 
 const createFileData = (overrides: Partial<QuartzPluginData> = {}): QuartzPluginData =>

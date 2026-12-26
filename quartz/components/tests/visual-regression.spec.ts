@@ -1108,11 +1108,10 @@ test.describe("Right sidebar", () => {
     // a few pixels apart between runs. 40 synthetic entries overflow well past
     // this offset, so both fades stay active — asserted below.
     //
-    // `behavior: "instant"` overrides the sidebar's `scroll-behavior: smooth`,
-    // which would otherwise animate this scroll: the capture's own
-    // reduced-motion emulation flips that property to `auto` mid-flight, and
-    // Blink abandons the animation wherever it has reached, freezing the
-    // sidebar a couple of pixels short of the target.
+    // `behavior: "instant"` overrides the sidebar's `scroll-behavior: smooth`.
+    // The capture's own reduced-motion emulation flips that property to `auto`,
+    // and Blink abandons an in-flight smooth scroll wherever it has reached,
+    // freezing the sidebar a couple of pixels short of the target.
     const scrollOffsetPx = 200
     await rightSidebar.evaluate((el, offset) => {
       el.scrollTo({ top: offset, behavior: "instant" })
@@ -1396,53 +1395,28 @@ test.describe("Image comparison slider without its script", () => {
 })
 
 test.describe("Video Speed Controller visibility", () => {
-  test("hides VSC controller for no-vsc videos after img", async ({ page }) => {
-    await page.evaluate(() => {
-      document.body.innerHTML = `
-        <div class="vsc-controller">Test</div>
-        <img />
-        <video class="no-vsc"></video>
-      `
+  async function renderVscFixture(page: Page, mediaHtml: string): Promise<void> {
+    await page.evaluate((html) => {
+      document.body.innerHTML = `<div class="vsc-controller">Test</div>${html}`
+    }, mediaHtml)
+  }
+
+  const hiddenCases = [
+    { name: "no-vsc videos after img", html: '<img /><video class="no-vsc"></video>' },
+    { name: "no-vsc videos", html: '<video class="no-vsc"></video>' },
+    { name: "autoplay videos", html: "<video autoplay></video>" },
+  ]
+
+  for (const { name, html } of hiddenCases) {
+    test(`hides VSC controller for ${name}`, async ({ page }) => {
+      await renderVscFixture(page, html)
+      await expect(page.locator(".vsc-controller")).toBeHidden()
     })
-
-    const vscController = page.locator(".vsc-controller")
-    await expect(vscController).toBeHidden()
-  })
-
-  test("hides VSC controller for no-vsc videos", async ({ page }) => {
-    await page.evaluate(() => {
-      document.body.innerHTML = `
-        <div class="vsc-controller">Test</div>
-        <video class="no-vsc"></video>
-      `
-    })
-
-    const vscController = page.locator(".vsc-controller")
-    await expect(vscController).toBeHidden()
-  })
-
-  test("hides VSC controller for autoplay videos", async ({ page }) => {
-    await page.evaluate(() => {
-      document.body.innerHTML = `
-        <div class="vsc-controller">Test</div>
-        <video autoplay></video>
-      `
-    })
-
-    const vscController = page.locator(".vsc-controller")
-    await expect(vscController).toBeHidden()
-  })
+  }
 
   test("shows VSC controller for regular videos", async ({ page }) => {
-    await page.evaluate(() => {
-      document.body.innerHTML = `
-        <div class="vsc-controller">Test</div>
-        <video></video>
-      `
-    })
-
-    const vscController = page.locator(".vsc-controller")
-    await expect(vscController).toBeVisible()
+    await renderVscFixture(page, "<video></video>")
+    await expect(page.locator(".vsc-controller")).toBeVisible()
   })
 
   async function getVideoPlaybackRate(page: Page, videoId: string): Promise<number> {

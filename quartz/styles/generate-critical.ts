@@ -5,10 +5,8 @@ import { fileURLToPath } from "url"
 
 import { darkPalette, lightPalette } from "./variables"
 
-const prettierConfigPath = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../config/prettier/.prettierrc",
-)
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const prettierConfigPath = path.resolve(__dirname, "../../config/prettier/.prettierrc")
 
 /** Run the project's prettier on an SCSS string so emitted output matches the
  *  format that `pnpm check` enforces (otherwise CI flags every regen). */
@@ -17,20 +15,14 @@ async function formatScss(content: string): Promise<string> {
   return prettier.format(content, { ...config, parser: "scss" })
 }
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-
 /**
- * Generates the critical.scss file content from template
- * This CSS is manually appended to auto-generated critical CSS and inlined in HTML.
- * The inlined output is parsed as plain CSS downstream (e.g. by subfont's
- * PostCSS tracer), so the template must not contain SCSS-only syntax like
- * "//" comments.
- * SCSS variables (like $midground-faint-light) are replaced at build time with actual values
- * @returns The complete critical SCSS content as a string
+ * Hand-written critical styles, inlined after the generated critical CSS once
+ * the build replaces SCSS variables (like $midground-faint-light) with their
+ * values. The inlined output is parsed as plain CSS downstream (e.g. by
+ * subfont's PostCSS tracer), so it must not contain SCSS-only syntax such as
+ * `//` comments.
  */
-const generateCriticalScssContent = (): string => {
-  return `:root {
+const CRITICAL_SCSS_TEMPLATE = `:root {
   font-family: var(--font-main);
 }
 
@@ -204,25 +196,13 @@ em {
   }
 }
 `
-}
 
-/**
- * Generates and writes the critical SCSS file to disk
- * @throws Error if file writing fails
- */
+/** Writes the formatted critical styles to `critical.scss` next to this file. */
 export async function generateCritical(): Promise<void> {
-  try {
-    const outputPath = path.join(__dirname, "critical.scss")
-    const scss = await formatScss(generateCriticalScssContent())
-    fs.writeFileSync(outputPath, scss)
-  } catch (error) {
-    // Avoid logging the error itself (it may contain file path info)
-    console.error("Error generating critical SCSS")
-    throw error
-  }
+  const scss = await formatScss(CRITICAL_SCSS_TEMPLATE)
+  fs.writeFileSync(path.join(__dirname, "critical.scss"), scss)
 }
 
-// Run generation if this is the main module
 /* istanbul ignore next */
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   ;(async () => {

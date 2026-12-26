@@ -387,9 +387,8 @@ export async function takeRegressionScreenshot(
   options?: RegressionScreenshotOptions,
 ): Promise<Buffer> {
   // Destructure every custom key out explicitly: only Playwright-native
-  // screenshot options (currently just `clip`) may reach `.screenshot()`.
-  // Spreading the raw options object would leak our custom keys into
-  // Playwright, where they're silently ignored.
+  // screenshot options (currently just `clip`) may reach `.screenshot()`,
+  // which silently ignores keys it doesn't know.
   const {
     elementToScreenshot,
     elementAboutWhichToIsolateDOM,
@@ -409,7 +408,7 @@ export async function takeRegressionScreenshot(
   try {
     await forceHighQualityImageInterpolation(page)
     if (!skipMediaPause) {
-      if (page.context().browser()?.browserType().name() === "webkit") {
+      if (isSafariBrowser(page)) {
         await addStillPosters(elementToScreenshot ?? page)
       }
       await showVideoPosters(elementToScreenshot ?? page)
@@ -518,16 +517,13 @@ export async function requireBoundingBox(
  *
  *  Waits for search event handlers to be fully registered (signalled by
  *  `onNav` in search.ts setting `window.__searchHandlersReady`) before
- *  clicking, avoiding the race where the click handler isn't attached yet
- *  after SPA navigation.
+ *  clicking: after SPA navigation (e.g. goBack), onNav() re-registers them
+ *  asynchronously.
  *
  *  The click itself can still race with DOM updates (e.g. the SPA morphing
- *  the page after goBack), so if the first click doesn't activate search
- *  within 3 s we retry once. This is bounded to exactly 2 attempts — not a
- *  polling loop. */
+ *  the page after goBack), so if the first click doesn't activate search we
+ *  retry once. This is bounded to exactly 2 attempts — not a polling loop. */
 export async function openSearch(page: Page) {
-  // After SPA navigation (e.g. goBack), onNav() re-registers all search
-  // event handlers asynchronously. Wait for the flag it sets at completion.
   await page.waitForFunction(() => window.__searchHandlersReady === true, null, {
     timeout: 15_000,
     polling: WAIT_POLL_INTERVAL_MS,
@@ -536,9 +532,6 @@ export async function openSearch(page: Page) {
   const searchContainer = page.locator("#search-container")
   const searchBar = page.locator("#search-bar")
 
-  // Click the search icon if search isn't already open. If the first click
-  // doesn't activate search (e.g. DOM morphed between click and class check),
-  // retry once — bounded to exactly 2 attempts.
   if (!(await searchBar.isVisible())) {
     await page.locator("#search-icon").click()
   }
@@ -1021,11 +1014,11 @@ export async function gotoPage(
   loadState: Parameters<Page["waitForLoadState"]>[0] = "domcontentloaded",
 ): Promise<void> {
   // Pass the caller's loadState directly as waitUntil so Playwright manages
-  // the full navigation lifecycle in one call.  The previous approach used
-  // waitUntil:"commit" (resolves when the server starts sending bytes) then a
-  // separate waitForLoadState(), but WebKit/Safari can destroy the execution
-  // context between those two steps, causing "Execution context was destroyed"
-  // errors on page.evaluate / page.waitForFunction calls.
+  // the full navigation lifecycle in one call. WebKit/Safari can destroy the
+  // execution context between a goto that resolves at "commit" and a separate
+  // waitForLoadState(), causing "Execution context was destroyed" errors on
+  // page.evaluate / page.waitForFunction calls.
+  //
   // Collect failed sub-resource fetches during this navigation and append
   // them to .logs/gotoPage-failed-requests.log so the CI logs artifact
   // names the failing URL without flooding stdout.
@@ -1090,7 +1083,6 @@ export async function reloadPage(
   loadState: Parameters<Page["waitForLoadState"]>[0] = "domcontentloaded",
 ): Promise<void> {
   const url = new URL(page.url())
-  // Serve a minimal same-origin page: preserves sessionStorage, no SPA interference
   const bounceUrl = `${url.origin}/__reload_bounce__`
   await page.route(bounceUrl, (route) =>
     route.fulfill({ body: "<html></html>", contentType: "text/html" }),
@@ -1106,12 +1098,10 @@ export function isDesktopViewport(page: Page): boolean {
   return viewportSize ? viewportSize.width >= minDesktopWidth : false
 }
 
-// Detect if the current test is running in Firefox
 export function isFirefox(testInfo: TestInfo): boolean {
   return testInfo.project.name.toLowerCase().includes("firefox")
 }
 
-// Detect if the current test is running in Safari/WebKit
 export function isSafariBrowser(page: Page): boolean {
   return page.context().browser()?.browserType().name() === "webkit"
 }
