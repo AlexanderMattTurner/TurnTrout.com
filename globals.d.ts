@@ -20,6 +20,7 @@ declare global {
     __routerInitialized?: boolean
     /** Set by toc.inline.ts once the TOC click handlers are attached for the current page. */
     __tocHandlersReady?: boolean
+    __seasonalTheme?: string // Overrides the season, for tests
     spaNavigate: (url: URL, opts?: SpaNavigateOptions) => Promise<void>
     addCleanup(fn: (...args: never[]) => void)
     tocObserver?: IntersectionObserver
