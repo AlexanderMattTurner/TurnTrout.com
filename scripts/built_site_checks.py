@@ -949,10 +949,16 @@ def _class_tokens(tag: Tag) -> list[str]:
     return list(raw) if isinstance(raw, list) else []
 
 
+def _is_pond_video(video: Tag) -> bool:
+    """True for the navbar's pond and for the design page's previews of it."""
+    classes = video.get("class") or []
+    return video.get("id") == "pond-video" or "pond-preview" in classes
+
+
 def _canonical_inline_video_source(video: Tag) -> str | None:
     """
     Canonical source URL of an inline looping muted ``<video>`` (GIF
-    replacement); ``None`` for ``#pond-video`` or non-inline videos.
+    replacement); ``None`` for the pond or non-inline videos.
 
     ``.invert-in-dark-mode`` is set on the ``<video>`` element, not per
     ``<source>``. Multi-format videos (e.g. ``.mp4`` + ``.webm`` fallback)
@@ -960,7 +966,7 @@ def _canonical_inline_video_source(video: Tag) -> str | None:
     validate just the *first* eligible source (the canonical format browsers
     prefer) and skip alternate-format siblings.
     """
-    if video.get("id") == "pond-video":
+    if _is_pond_video(video):
         return None
     if not _is_gif_replacement(video):
         return None
@@ -3061,7 +3067,7 @@ def _check_single_video(
 
 def _should_skip_video(video: Tag) -> bool:
     """Check if a <video> tag should be skipped."""
-    return not isinstance(video, Tag) or video.get("id") == "pond-video"
+    return not isinstance(video, Tag) or _is_pond_video(video)
 
 
 def _is_pa11y_hidden(video: Tag) -> bool:
@@ -3140,7 +3146,7 @@ def check_video_caption_tracks(soup: BeautifulSoup) -> list[str]:
     """
     Every audio-bearing ``<video>`` must carry a real captions track.
 
-    Skips ``#pond-video`` and inline looping muted GIF replacements, which have
+    Skips the pond and inline looping muted GIF replacements, which have
     no audio, and any ``<video>`` bearing the ``ignore-pa11y`` a11y-waiver class.
     """
     issues: list[str] = []

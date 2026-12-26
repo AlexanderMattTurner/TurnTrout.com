@@ -170,8 +170,8 @@ export default (() => {
             // skipcq: JS-0440 - Safe: static CSS string, not user input
             dangerouslySetInnerHTML={{
               __html: `${ELVISH_NOSCRIPT_CSS}
-img-comparison-slider { visibility: visible; }
-img-comparison-slider [slot="second"] { display: block; }`,
+img-comparison-slider:not(.rendered) { display: block; }
+img-comparison-slider:not(.rendered) > [slot="first"] { clip-path: none; }`,
             }}
           />
         </noscript>

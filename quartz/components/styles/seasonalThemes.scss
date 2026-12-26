@@ -1,0 +1,55 @@
+@use "../../styles/variables.scss" as *;
+
+// Two layers of snow, on the page and on previews. Each repeats one picture of a few
+// flakes. The tile size sets how big they look and how far they fall before looping.
+[data-seasonal-theme="christmas"] {
+  &::before,
+  &::after {
+    --tile: #{$page-width};
+
+    content: "";
+    position: fixed;
+    z-index: $z-accent;
+    inset: calc(-1 * var(--tile)) 0 0;
+    background: url("/static/themes/christmas/snow.svg") 0 0 / auto var(--tile);
+    pointer-events: none;
+    animation: snowfall 120s steps(3600) infinite;
+  }
+
+  &::after {
+    --tile: #{$min-desktop-width};
+  }
+
+  // On the page itself, snow falls only beside the center column, which the sidebars offset
+  &:root::before,
+  &:root::after {
+    $edge: calc(($page-width + $right-sidebar-width - $left-sidebar-width) / 2);
+
+    mask: linear-gradient(90deg, #000 calc(50% - $edge), #0000 0 calc(50% + $edge), #000 0);
+
+    @media print, (prefers-reduced-motion: reduce), (max-width: $tablet-breakpoint) {
+      content: none;
+    }
+  }
+}
+
+.theme-preview {
+  contain: paint;
+  padding: $base-margin;
+  border: 2px var(--midground) solid;
+  border-radius: 5px;
+  text-align: center;
+
+  & .pond-preview {
+    display: block;
+    width: $left-sidebar-width;
+    margin: 0 auto;
+    mix-blend-mode: normal !important;
+  }
+}
+
+@keyframes snowfall {
+  to {
+    transform: translateY(var(--tile));
+  }
+}
