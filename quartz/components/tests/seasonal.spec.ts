@@ -109,35 +109,37 @@ test.describe("at Christmas", () => {
     expect(snowyMargin.equals(await page.screenshot({ clip: margin }))).toBe(false)
   })
 
-  test("snow stays behind the sidebars", async ({ page }) => {
+  test("snow shows around the pond but not over the metadata", async ({ page }) => {
     test.skip(!isDesktopViewport(page), "Desktop-only test")
 
-    // Solid snow, holding still, would show wherever it isn't covered
+    // A small square a quarter of the way down the element, `inset` from its left
+    const getSquare = (selector: string, inset: number) =>
+      page.locator(selector).evaluate((element, left) => {
+        const { x, y, height } = element.getBoundingClientRect()
+        return { x: x + left, y: y + height / 4, width: 10, height: 10 }
+      }, inset)
+    const metadata = await getSquare("#post-statistics", 10)
+    const besidePond = await getSquare("#header-video-container", 0)
+
+    // Solid snow, holding still, shows wherever it isn't covered
     await page.addStyleTag({
       content: `#pond-video { visibility: hidden }
         html::before, html::after { animation: none !important }
         html.snowed-in::before { background: red !important }`,
     })
-    for (const id of ["left-sidebar", "right-sidebar"]) {
-      const { x, y, width, height } = (await page.locator(`#${id}`).boundingBox()) ?? {
-        x: 0,
-        y: 0,
-        width: 0,
-        height: 0,
-      }
-      const inside = { x, y, width, height: Math.min(height, 400) }
-      const above = { x, y: 0, width, height: 10 }
-      const setSnowedIn = (on: boolean) =>
-        page.evaluate((value) => document.documentElement.classList.toggle("snowed-in", value), on)
+    const clearMetadata = await page.screenshot({ clip: metadata })
+    const clearPond = await page.screenshot({ clip: besidePond })
 
-      await setSnowedIn(false)
-      const [sidebar, margin] = [
-        await page.screenshot({ clip: inside }),
-        await page.screenshot({ clip: above }),
-      ]
-      await setSnowedIn(true)
-      expect(sidebar.equals(await page.screenshot({ clip: inside }))).toBe(true)
-      expect(margin.equals(await page.screenshot({ clip: above }))).toBe(false)
+    await page.evaluate(() => document.documentElement.classList.add("snowed-in"))
+    expect(clearMetadata.equals(await page.screenshot({ clip: metadata }))).toBe(true)
+    expect(clearPond.equals(await page.screenshot({ clip: besidePond }))).toBe(false)
+  })
+
+  test("snow fades out around the sidebars' text", async ({ page }) => {
+    test.skip(!isDesktopViewport(page), "Desktop-only test")
+
+    for (const selector of ["#navbar-left h2", "#navbar-right", "#toc-title", "#toc-content"]) {
+      await expect(page.locator(selector)).toHaveCSS("filter", /drop-shadow/)
     }
   })
 
