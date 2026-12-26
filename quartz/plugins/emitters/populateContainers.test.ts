@@ -571,7 +571,7 @@ describe("PopulateContainers", () => {
         const html = toHtml(figures)
         for (const mode of ["light", "dark"]) {
           expect(html).toContain(
-            `<div class="theme-preview ${mode}-mode" data-theme-preview="christmas">`,
+            `<div class="theme-preview ${mode}-mode" data-seasonal-theme="christmas">`,
           )
         }
         expect(html).toContain('poster="/static/themes/christmas/pond_frame.avif"')

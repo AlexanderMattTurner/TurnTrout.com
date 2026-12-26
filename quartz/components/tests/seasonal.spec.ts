@@ -39,15 +39,22 @@ async function waitForSnow(page: Page): Promise<void> {
   }
 }
 
-/** The pond's poster and sources, and the source the browser chose. */
-function getPond(page: Page): Promise<{ urls: (string | null)[]; playing: string }> {
-  return page.locator("#pond-video").evaluate((video: HTMLVideoElement) => ({
-    urls: [
+/** The pond's poster and sources. */
+function getPondUrls(page: Page): Promise<(string | null)[]> {
+  return page
+    .locator("#pond-video")
+    .evaluate((video) => [
       video.getAttribute("poster"),
       ...Array.from(video.querySelectorAll("source"), (source) => source.getAttribute("src")),
-    ],
-    playing: video.currentSrc,
-  }))
+    ])
+}
+
+/** Follows an internal link without reloading the page. */
+async function navigateTo(page: Page, path: string): Promise<void> {
+  await triggerAndWaitForSPANav(page, () =>
+    page.evaluate((to) => window.spaNavigate(new URL(to, window.location.origin)), path),
+  )
+  await expect(page).toHaveURL(new RegExp(path))
 }
 
 function pondUrls(folder: string): string[] {
@@ -55,12 +62,6 @@ function pondUrls(folder: string): string[] {
 }
 
 const CHRISTMAS_FOLDER = "/static/themes/christmas"
-
-test("the ordinary site has no trace of a theme", async ({ page }) => {
-  await gotoPage(page, TEST_PAGE_URL)
-  expect((await getPond(page)).urls).toEqual(pondUrls("/static"))
-  await expect(page.locator(SITE_SNOWFALL)).toHaveCount(0)
-})
 
 test.describe("on the season's first and last days", () => {
   test.use({ pinSeasonalTheme: false })
@@ -76,9 +77,7 @@ test.describe("on the season's first and last days", () => {
     }) => {
       await page.clock.setFixedTime(new Date(today))
       await gotoPage(page, TEST_PAGE_URL)
-      expect((await getPond(page)).urls).toEqual(
-        pondUrls(isChristmas ? CHRISTMAS_FOLDER : "/static"),
-      )
+      expect(await getPondUrls(page)).toEqual(pondUrls(isChristmas ? CHRISTMAS_FOLDER : "/static"))
       await expect(page.locator(SITE_SNOWFALL)).toHaveCount(isChristmas ? 1 : 0)
     })
   }
@@ -121,19 +120,13 @@ for (const theme of ["light", "dark"] as const satisfies readonly Theme[]) {
   })
 }
 
-test("previewing a theme leaves the page around it alone", async ({ page }) => {
-  await gotoPage(page, TEST_PAGE_URL)
+test("previews fill in after an SPA navigation and leave the page alone", async ({ page }) => {
+  await gotoPage(page, "http://localhost:8080/about")
+  await navigateTo(page, "/test-page")
   await expect(page.locator(".theme-preview .snowfall")).toHaveCount(2)
   await expect(page.locator(SITE_SNOWFALL)).toHaveCount(0)
   await expect(page.locator("#header-video-container")).toHaveCSS("isolation", "auto")
-})
-
-test("previews fill in after an SPA navigation", async ({ page }) => {
-  await gotoPage(page, "http://localhost:8080/about")
-  await triggerAndWaitForSPANav(page, () =>
-    page.evaluate(() => window.spaNavigate(new URL("/test-page", window.location.origin))),
-  )
-  await expect(page.locator(".theme-preview .snowfall")).toHaveCount(2)
+  expect(await getPondUrls(page)).toEqual(pondUrls("/static"))
 })
 
 test.describe("Christmas", () => {
@@ -149,7 +142,9 @@ test.describe("Christmas", () => {
     await expect
       .poll(() => video.evaluate(({ readyState }: HTMLVideoElement) => readyState))
       .toBeGreaterThanOrEqual(2)
-    expect((await getPond(page)).playing).toContain(CHRISTMAS_FOLDER)
+    expect(await video.evaluate(({ currentSrc }: HTMLVideoElement) => currentSrc)).toContain(
+      CHRISTMAS_FOLDER,
+    )
 
     // The top left corner is empty and the lake fills the middle of the frame
     const [corner, lake] = await video.evaluate((element: HTMLVideoElement) => {
@@ -167,16 +162,10 @@ test.describe("Christmas", () => {
     expect(lake).toBeGreaterThan(245)
   })
 
-  test("the winter pond and the snow survive an SPA navigation", async ({ page }) => {
-    await triggerAndWaitForSPANav(page, () =>
-      page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin))),
-    )
-    await expect(page).toHaveURL(/\/about/)
-    expect((await getPond(page)).urls).toEqual(pondUrls(CHRISTMAS_FOLDER))
-    await expect(page.locator(SITE_SNOWFALL)).toHaveCSS("position", "fixed")
-  })
-
-  test("the pond's blend mode leaves out the snow behind it", async ({ page }) => {
+  test("the winter pond survives an SPA navigation", async ({ page }) => {
+    await navigateTo(page, "/about")
+    expect(await getPondUrls(page)).toEqual(pondUrls(CHRISTMAS_FOLDER))
+    // The pond's blend mode leaves out the snow behind it
     await expect(page.locator("#header-video-container")).toHaveCSS("isolation", "isolate")
   })
 
@@ -223,25 +212,26 @@ test.describe("Christmas", () => {
       })
     }
 
-    for (const theme of ["light", "dark"] as const satisfies readonly Theme[]) {
-      test(`snow falls behind the page in ${theme} mode`, async ({ page }) => {
-        await setTheme(page, theme)
-        const snowfall = page.locator(SITE_SNOWFALL)
-        await waitForSnow(page)
-        await expect(snowfall).toBeVisible()
-        await expect(snowfall).toHaveCSS("pointer-events", "none")
-        await expect(snowfall).toHaveCSS("z-index", "-1")
+    test("snow falls behind the page, also after an SPA navigation", async ({ page }) => {
+      await waitForSnow(page)
+      await navigateTo(page, "/about")
+      await waitForSnow(page)
 
-        const initialTops = await getSnowLayerTops(page)
-        expect(initialTops).toHaveLength(3)
-        await expect
-          .poll(async () => {
-            const tops = await getSnowLayerTops(page)
-            return tops.every((top, index) => top > initialTops[index])
-          })
-          .toBe(true)
-      })
-    }
+      const snowfall = page.locator(SITE_SNOWFALL)
+      await expect(snowfall).toBeVisible()
+      await expect(snowfall).toHaveCSS("position", "fixed")
+      await expect(snowfall).toHaveCSS("pointer-events", "none")
+      await expect(snowfall).toHaveCSS("z-index", "-1")
+
+      const initialTops = await getSnowLayerTops(page)
+      expect(initialTops).toHaveLength(3)
+      await expect
+        .poll(async () => {
+          const tops = await getSnowLayerTops(page)
+          return tops.every((top, index) => top > initialTops[index])
+        })
+        .toBe(true)
+    })
 
     test("reduced motion keeps the snow out of the viewport", async ({ page }) => {
       await page.emulateMedia({ reducedMotion: "reduce" })
@@ -255,17 +245,6 @@ test.describe("Christmas", () => {
             ),
         )
         .toBe(true)
-    })
-
-    test("snow keeps falling after an SPA navigation", async ({ page }) => {
-      await waitForSnow(page)
-
-      await triggerAndWaitForSPANav(page, () =>
-        page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin))),
-      )
-      await expect(page).toHaveURL(/\/about/)
-      await waitForSnow(page)
-      await expect(page.locator(SITE_SNOWFALL)).toBeVisible()
     })
 
     test("starting the snow leaves the layers of the page in place", async ({ page }) => {

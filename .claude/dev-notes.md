@@ -172,7 +172,7 @@ PUPPETEER_EXECUTABLE_PATH=$(find ~/.cache/ms-playwright -name "chrome" -path "*/
 
 ## Seasonal themes
 
-`quartz/components/seasonal/themes.ts` lists the themes that show around a holiday. Each has a pond replacement, a script, and a date range (`dates.ts` has Easter, Thanksgiving, and Christmas, plus `weekEitherSideOf`). The browser picks the theme from the visitor's local date, so no deploy is needed.
+`quartz/components/seasonal/themes.ts` lists the themes that show around a holiday. Each has a pond replacement, a script, and a date range (any function from a year to its first and last day; `weekEitherSideOf` in `dates.ts` builds one from a holiday). The browser picks the theme from the visitor's local date, so no deploy is needed.
 
 - **Preview**: add `?theme=christmas` to any URL, or `?theme=none` to turn themes off. The design page shows every theme in light and dark mode.
 - **Add a theme**: put `pond.mov`, `pond.webm`, and `pond_frame.avif` (frame 0) in `quartz/static/themes/<id>/`; write `quartz/components/seasonal/<id>/<id>.inline.ts`, which passes `runTheme` a function that decorates a container; then add the theme to `themes.ts` and its script to `seasonalScripts` in `componentResources.ts`. Scope CSS for the page itself by `:root[data-seasonal-theme="<id>"]`, so that a preview doesn't change the page around it.

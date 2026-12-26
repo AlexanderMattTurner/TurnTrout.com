@@ -43,6 +43,7 @@ beforeEach(() => {
 
 afterEach(() => {
   delete document.documentElement.dataset.seasonalTheme
+  delete document.documentElement.dataset.decorated
   delete window.__seasonalTheme
 })
 
@@ -105,9 +106,9 @@ describe("loadThemeScripts", () => {
 
   it.each([
     { active: "christmas", body: "", expected: 1 },
-    { active: "", body: '<div data-theme-preview="christmas"></div>'.repeat(2), expected: 1 },
-    { active: "christmas", body: '<div data-theme-preview="christmas"></div>', expected: 1 },
-    { active: "", body: '<div data-theme-preview="unknown"></div>', expected: 0 },
+    { active: "", body: '<div data-seasonal-theme="christmas"></div>'.repeat(2), expected: 1 },
+    { active: "christmas", body: '<div data-seasonal-theme="christmas"></div>', expected: 1 },
+    { active: "", body: '<div data-seasonal-theme="unknown"></div>', expected: 0 },
     { active: "", body: "", expected: 0 },
   ])("with '$active' active and '$body' adds $expected", ({ active, body, expected }) => {
     document.documentElement.dataset.seasonalTheme = active
@@ -127,7 +128,7 @@ describe("runTheme", () => {
     )
   })
 
-  const PANES = '<div data-theme-preview="christmas"></div><div data-theme-preview="other"></div>'
+  const PANES = '<div data-seasonal-theme="christmas"></div><div data-seasonal-theme="other"></div>'
 
   it.each([
     { active: "christmas", expected: ["HTML", "DIV"] },

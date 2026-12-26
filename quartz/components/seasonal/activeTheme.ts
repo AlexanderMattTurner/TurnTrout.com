@@ -27,10 +27,14 @@ export function chooseTheme(now: Date): void {
   }
 }
 
+/** The theme named by a container: <html> or a preview pane. */
+function getTheme({ dataset: { seasonalTheme: id } }: HTMLElement): SeasonalTheme | null {
+  return id && isThemeId(id) ? seasonalThemes[id] : null
+}
+
 /** The theme settled by `chooseTheme`, if any. */
 export function getActiveTheme(): SeasonalTheme | null {
-  const id = document.documentElement.dataset.seasonalTheme
-  return id && isThemeId(id) ? seasonalThemes[id] : null
+  return getTheme(document.documentElement)
 }
 
 /** Points the pond's video and poster in `root` at the theme's own files. */
@@ -63,47 +67,33 @@ export function swapPondWhileParsing(theme: SeasonalTheme): void {
   )
 }
 
-/** Loads the theme's script unless the page already has it. */
-function loadThemeScript(theme: SeasonalTheme): void {
-  if (document.querySelector(`script[src="${theme.script}"]`)) return
-
-  const script = document.createElement("script")
-  script.src = theme.script
-  script.dataset.spaPreserve = ""
-  document.head.appendChild(script)
-}
-
 /** Loads the scripts of the active theme and of the themes which the page previews. */
 export function loadThemeScripts(): void {
-  const activeTheme = getActiveTheme()
-  if (activeTheme) {
-    loadThemeScript(activeTheme)
-  }
-  for (const pane of document.querySelectorAll<HTMLElement>("[data-theme-preview]")) {
-    const id = pane.dataset.themePreview
-    if (id && isThemeId(id)) {
-      loadThemeScript(seasonalThemes[id])
-    }
+  for (const container of document.querySelectorAll<HTMLElement>("[data-seasonal-theme]")) {
+    const theme = getTheme(container)
+    if (!theme || document.querySelector(`script[src="${theme.script}"]`)) continue
+
+    const script = document.createElement("script")
+    script.src = theme.script
+    script.dataset.spaPreserve = ""
+    document.head.appendChild(script)
   }
 }
 
 /**
- * Decorates the site if the theme is active, and the theme's preview panes on
- * every page.
+ * Decorates <html> if the theme is active, and the theme's preview panes on every
+ * page.
  *
- * @param decorate - Adds the theme's elements to <html> or to a preview pane.
+ * @param decorate - Adds the theme's elements to one of these containers.
  */
 export function runTheme(id: SeasonalThemeId, decorate: (container: HTMLElement) => void): void {
-  if (getActiveTheme() === seasonalThemes[id]) {
-    decorate(document.documentElement)
-  }
-  const decoratePanes = (): void => {
-    const panes = `[data-theme-preview="${id}"]:not([data-decorated])`
-    for (const pane of document.querySelectorAll<HTMLElement>(panes)) {
-      pane.dataset.decorated = ""
-      decorate(pane)
+  const decorateAll = (): void => {
+    const containers = `[data-seasonal-theme="${id}"]:not([data-decorated])`
+    for (const container of document.querySelectorAll<HTMLElement>(containers)) {
+      container.dataset.decorated = ""
+      decorate(container)
     }
   }
-  decoratePanes()
-  document.addEventListener("nav", decoratePanes)
+  decorateAll()
+  document.addEventListener("nav", decorateAll)
 }

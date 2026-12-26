@@ -325,13 +325,13 @@ export const generateBacklinksDemo = (content: ProcessedContent[]): ContentGener
 
 /**
  * Generates a light and a dark preview pane for each seasonal theme. The theme's
- * script finds the panes by `data-theme-preview` and decorates them.
+ * script finds the panes by `data-seasonal-theme` and decorates them.
  */
 export const generateThemePreviews = (): ContentGenerator => {
   return (): Element[] =>
     Object.entries(seasonalThemes).map(([id, { pond }]) => {
       const panes = ["Light", "Dark"].map((mode) =>
-        h("div", { class: `theme-preview ${mode.toLowerCase()}-mode`, dataThemePreview: id }, [
+        h("div", { class: `theme-preview ${mode.toLowerCase()}-mode`, dataSeasonalTheme: id }, [
           h("div", `${mode} mode`),
           h(
             "video",

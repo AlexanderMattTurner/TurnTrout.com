@@ -4,42 +4,22 @@ export interface DateRange {
   readonly end: Date
 }
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
 function calendarDay(year: number, month: number, day: number): Date {
   return new Date(Date.UTC(year, month - 1, day))
-}
-
-function addDays(date: Date, days: number): Date {
-  return calendarDay(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate() + days)
 }
 
 export function christmas(year: number): Date {
   return calendarDay(year, 12, 25)
 }
 
-/** The fourth Thursday of November. */
-export function thanksgiving(year: number): Date {
-  const thursday = 4
-  const firstWeekday = calendarDay(year, 11, 1).getUTCDay()
-  return calendarDay(year, 11, 22 + ((thursday - firstWeekday + 7) % 7))
-}
-
-/** Western Easter Sunday, by the anonymous Gregorian algorithm. */
-export function easter(year: number): Date {
-  const goldenNumber = year % 19
-  const century = Math.floor(year / 100)
-  const yearOfCentury = year % 100
-  const lunarCorrection = Math.floor((century - Math.floor((century + 8) / 25) + 1) / 3)
-  const epact = (19 * goldenNumber + century - Math.floor(century / 4) - lunarCorrection + 15) % 30
-  const weekday =
-    (32 + 2 * (century % 4) + 2 * Math.floor(yearOfCentury / 4) - epact - (yearOfCentury % 4)) % 7
-  const lateMoonCorrection = Math.floor((goldenNumber + 11 * epact + 22 * weekday) / 451)
-  const daysFromMarchStart = epact + weekday - 7 * lateMoonCorrection + 114
-  return calendarDay(year, Math.floor(daysFromMarchStart / 31), (daysFromMarchStart % 31) + 1)
-}
-
 /** The holiday, the week before it, and the week after it. */
 export function weekEitherSideOf(holiday: (year: number) => Date): (year: number) => DateRange {
-  return (year) => ({ start: addDays(holiday(year), -7), end: addDays(holiday(year), 7) })
+  return (year) => {
+    const day = holiday(year).getTime()
+    return { start: new Date(day - WEEK_MS), end: new Date(day + WEEK_MS) }
+  }
 }
 
 /** Whether the visitor's local calendar day is inside the range of any nearby year. */

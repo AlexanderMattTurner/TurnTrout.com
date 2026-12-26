@@ -1,30 +1,8 @@
 import { describe, expect, it } from "@jest/globals"
 
-import { christmas, easter, isInSeason, thanksgiving, weekEitherSideOf } from "./dates"
+import { christmas, isInSeason, weekEitherSideOf } from "./dates"
 
 const formatDay = (date: Date): string => date.toISOString().slice(0, 10)
-
-describe("holidays", () => {
-  it.each([
-    "1954-04-18",
-    "1981-04-19",
-    "2008-03-23",
-    "2024-03-31",
-    "2025-04-20",
-    "2026-04-05",
-    "2027-03-28",
-    "2038-04-25",
-  ])("Easter is on %s", (expected) => {
-    expect(formatDay(easter(Number(expected.slice(0, 4))))).toBe(expected)
-  })
-
-  it.each(["2024-11-28", "2025-11-27", "2026-11-26", "2029-11-22"])(
-    "Thanksgiving is on %s",
-    (expected) => {
-      expect(formatDay(thanksgiving(Number(expected.slice(0, 4))))).toBe(expected)
-    },
-  )
-})
 
 describe("weekEitherSideOf", () => {
   it("spans the week on both sides, across the new year", () => {
