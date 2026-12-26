@@ -24,29 +24,29 @@ date_published: 2026-10-21
 
 I've spoken publicly since [leaving Google DeepMind](/why-i-left-google-deepmind). Every entry links to the original.
 
-| Date | Outlet | Appearance |
-| ---: | :--- | :--- |
-| December 21st, 2026 | CBC News | Television interview with Angie Seth<br/>[Watch on CBC](https://www.cbc.ca/player/play/video/9.7470731) (7:33) |
-| December 21st, 2026 | CNN, _News Central_ | Live television interview on rogue AI agents<br/>[Watch below](#cnn-interview) (4:50) |
-| December 11th, 2026 | Zeteo | Video interview with Mehdi Hasan<br/>[Watch on Zeteo](https://zeteo.com/p/google-whistleblower-1-in-3-chance) (full interview for paid subscribers) |
-| November 8th, 2026 | Nine Network, _60 Minutes_ Australia | Television segment by Adam Hegarty on whether AI can still be slowed down<br/>[Watch on YouTube](https://www.youtube.com/watch?v=XMxcSf9XkbQ) |
-| November 8th, 2026 | ProSieben, _Galileo_ | German-language television segment<br/>[Watch on YouTube](https://www.youtube.com/watch?v=0DhkXesMksQ) |
-| October 23rd, 2026 | NDTV World Summit | Talk and Q&A, "Sounding the Alarm: Will AI Wipe Out Humanity?"<br/>[Watch the full session](https://www.youtube.com/watch?v=5fNXQxiXx_U) (31:55), [just the talk](https://www.youtube.com/watch?v=UM70QDXG7bg) (17:58), or [read my annotated transcript](/ndtv-world-summit-talk) |
-| October 5th, 2026 | New York City Council | Testimony under subpoena to the Committee of the Whole<br/>[Watch my opening statement](#council-testimony) (8:03) or [the full hearing](https://councilnyc.viebit.com/vod/?s=true&v=NYCC-PV-CH-CHA_261005-110828.mp4) (10:08:13) |
-| October 5th, 2026 | _New York_ magazine | Cover-story group Q&A with former frontier-lab staff, run with _Asterisk_ magazine<br/>[Read on PressReader](https://www.pressreader.com/usa/new-york-magazine/20261005/281535117930963) |
-| September–October 2026 | CodeMiko | Live-stream interview<br/>[Watch on YouTube](https://www.youtube.com/watch?v=qYSjy6AMEWI) (59:04) |
-| Late September 2026 | Palisade Research, _From Inside AI_ | Video interview in a [series with current and former lab employees](https://frominside.ai)<br/>[Watch on YouTube](https://www.youtube.com/watch?v=pokJbP5_55U) (18:09) |
-| September 27th, 2026 | CBS, _Sunday Morning_ | Television segment by David Pogue, with Daniel Kokotajlo and Geoffrey Hinton<br/>[Watch on CBS News](https://www.cbsnews.com/video/will-artificial-intelligence-really-kill-us-all/) (8:33) |
-| September 15th, 2026 | TechNews (Taiwan) | Chinese-language article on my Bloomberg interview<br/>[Read on TechNews](https://technews.tw/2026/09/15/ex-google-deepmind-insider-why-we-must-slow-down-ai-now) |
-| September 14th, 2026 | Bloomberg, _Open Interest_ | Television interview with Dani Burger and Isabelle Lee<br/>[Watch on Bloomberg](https://www.bloomberg.com/news/videos/2026-09-14/ex-google-deepmind-insider-why-we-must-slow-down-ai-now-video) (4:12) |
-| Mid-September 2026 | Channel 4 News | Interview<br/>[Watch on Channel 4](https://www.channel4.com/news/i-dont-trust-big-tech-companies-to-have-societys-best-interests-at-heart-ai-whistleblower) |
-| September 13th, 2026 | Fox News, _The Sunday Briefing_ | Television interview<br/>[Watch the main segment](https://www.fox.com/watch/clip/fmc-cfqp9bl7jwr2kxsg/whistleblower-warns-there-is-a-one-in-three-chance-ai-kills-humanity) (2:31), plus clips on [AI and weapons infrastructure](https://www.foxnews.com/video/6405010488112) and [threats from advanced AI](https://www.foxnews.com/video/6405010227112) |
-| September 11th, 2026 | CNBC, _Power Lunch_ | Television interview<br/>[Watch on CNBC](https://www.cnbc.com/video/2026/09/11/former-google-deepmind-research-scientist-alex-turner-concerned-with-extinction-risk-on-ai.html) (2:38) |
-| September 11th, 2026 | CBS News | Television segment by Jo Ling Kent, with Jacob Coxon<br/>[Watch on KYMA](https://kyma.com/dsw-living/technology/2026/09/11/two-former-ai-researchers-on-potential-threat-from-ai/), a CBS affiliate |
-| August 2026 | _The Cognitive Revolution_, _AI in the AM_ | Live show during the August 17–20 relaunch week<br/>[Listen to the highlights episode](https://www.cognitiverevolution.ai/ai-in-the-am-weekly-highlights-relaunch-week-aug-17-20-2026/) |
-| August 5th, 2026 | _Doom Debates_ | Podcast with Liron Shapira, recorded July 21st<br/>[Watch on YouTube](https://www.youtube.com/watch?v=pGlJQHVeKIA) (1:07:14), [listen on Substack](https://lironshapira.substack.com/p/top-researcher-quits-google-deepmind), or [read the transcript](https://www.lesswrong.com/posts/vHGSPhGryqNmXrJpg/alex-turner-on-leaving-google-deepmind-and-disagreements) |
-| July 17th, 2026 | _Free Press Journal_ | Article on my resignation<br/>[Read on _Free Press Journal_](https://www.freepressjournal.in/tech/i-couldnt-stay-in-good-conscience-researcher-alex-turner-explains-why-he-quit-google-deepmind) |
-| July 15th, 2026 | _Business Insider_ | Interview with Hugh Langley on my resignation<br/>[Read via Langley's announcement](https://x.com/HughLangley/status/2077449221850939635) |
+| Outlet | Appearance |
+| ---: | :--- |
+| CBC News<br/><span class="subtitle">December 21st, 2026</span> | [Television interview with Angie Seth](https://www.cbc.ca/player/play/video/9.7470731) |
+| CNN, _News Central_<br/><span class="subtitle">December 21st, 2026</span> | [Live television interview on rogue AI agents](#cnn-interview) |
+| Zeteo<br/><span class="subtitle">December 11th, 2026</span> | [Video interview with Mehdi Hasan](https://zeteo.com/p/google-whistleblower-1-in-3-chance) (paywalled) |
+| Nine Network, _60 Minutes_ Australia<br/><span class="subtitle">November 8th, 2026</span> | [Television segment by Adam Hegarty on whether AI can still be slowed down](https://www.youtube.com/watch?v=XMxcSf9XkbQ) |
+| ProSieben, _Galileo_<br/><span class="subtitle">November 8th, 2026</span> | [German-language television segment](https://www.youtube.com/watch?v=0DhkXesMksQ) |
+| NDTV World Summit<br/><span class="subtitle">October 23rd, 2026</span> | [Talk and Q&A, "Sounding the Alarm: Will AI Wipe Out Humanity?"](https://www.youtube.com/watch?v=5fNXQxiXx_U), also available as [just the talk](https://www.youtube.com/watch?v=UM70QDXG7bg) or [my annotated transcript](/ndtv-world-summit-talk) |
+| New York City Council<br/><span class="subtitle">October 5th, 2026</span> | [Testimony under subpoena to the Committee of the Whole](#council-testimony), from [the full hearing](https://councilnyc.viebit.com/vod/?s=true&v=NYCC-PV-CH-CHA_261005-110828.mp4) |
+| _New York_ magazine<br/><span class="subtitle">October 5th, 2026</span> | [Cover-story group Q&A with former frontier-lab staff](https://www.pressreader.com/usa/new-york-magazine/20261005/281535117930963), run with _Asterisk_ magazine |
+| CodeMiko<br/><span class="subtitle">September–October 2026</span> | [Live-stream interview](https://www.youtube.com/watch?v=qYSjy6AMEWI) |
+| Palisade Research, _From Inside AI_<br/><span class="subtitle">Late September 2026</span> | [Video interview](https://www.youtube.com/watch?v=pokJbP5_55U) in a [series with current and former lab employees](https://frominside.ai) |
+| CBS, _Sunday Morning_<br/><span class="subtitle">September 27th, 2026</span> | [Television segment by David Pogue, with Daniel Kokotajlo and Geoffrey Hinton](https://www.cbsnews.com/video/will-artificial-intelligence-really-kill-us-all/) |
+| TechNews (Taiwan)<br/><span class="subtitle">September 15th, 2026</span> | [Chinese-language article on my Bloomberg interview](https://technews.tw/2026/09/15/ex-google-deepmind-insider-why-we-must-slow-down-ai-now) |
+| Bloomberg, _Open Interest_<br/><span class="subtitle">September 14th, 2026</span> | [Television interview with Dani Burger and Isabelle Lee](https://www.bloomberg.com/news/videos/2026-09-14/ex-google-deepmind-insider-why-we-must-slow-down-ai-now-video) |
+| Channel 4 News<br/><span class="subtitle">Mid-September 2026</span> | [Interview](https://www.channel4.com/news/i-dont-trust-big-tech-companies-to-have-societys-best-interests-at-heart-ai-whistleblower) |
+| Fox News, _The Sunday Briefing_<br/><span class="subtitle">September 13th, 2026</span> | [Television interview](https://www.fox.com/watch/clip/fmc-cfqp9bl7jwr2kxsg/whistleblower-warns-there-is-a-one-in-three-chance-ai-kills-humanity), plus clips on [AI and weapons infrastructure](https://www.foxnews.com/video/6405010488112) and [threats from advanced AI](https://www.foxnews.com/video/6405010227112) |
+| CNBC, _Power Lunch_<br/><span class="subtitle">September 11th, 2026</span> | [Television interview](https://www.cnbc.com/video/2026/09/11/former-google-deepmind-research-scientist-alex-turner-concerned-with-extinction-risk-on-ai.html) |
+| CBS News<br/><span class="subtitle">September 11th, 2026</span> | [Television segment by Jo Ling Kent, with Jacob Coxon](https://kyma.com/dsw-living/technology/2026/09/11/two-former-ai-researchers-on-potential-threat-from-ai/) |
+| _The Cognitive Revolution_, _AI in the AM_<br/><span class="subtitle">August 2026</span> | [Live show](https://www.cognitiverevolution.ai/ai-in-the-am-weekly-highlights-relaunch-week-aug-17-20-2026/) (highlights episode) |
+| _Doom Debates_<br/><span class="subtitle">August 5th, 2026</span> | [Podcast with Liron Shapira](https://www.youtube.com/watch?v=pGlJQHVeKIA), also on [Substack](https://lironshapira.substack.com/p/top-researcher-quits-google-deepmind) or as a [transcript](https://www.lesswrong.com/posts/vHGSPhGryqNmXrJpg/alex-turner-on-leaving-google-deepmind-and-disagreements) |
+| _Free Press Journal_<br/><span class="subtitle">July 17th, 2026</span> | [Article on my resignation](https://www.freepressjournal.in/tech/i-couldnt-stay-in-good-conscience-researcher-alex-turner-explains-why-he-quit-google-deepmind) |
+| _Business Insider_<br/><span class="subtitle">July 15th, 2026</span> | [Interview with Hugh Langley on my resignation](https://x.com/HughLangley/status/2077449221850939635) (via Langley's announcement) |
 
 # CNN interview
 
