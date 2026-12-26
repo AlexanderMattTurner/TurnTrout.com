@@ -30,9 +30,10 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 sys.path.append(str(Path(__file__).parent.parent))
 
@@ -43,8 +44,13 @@ from scripts.blob_report import iter_events  # noqa: E402
 _ACTUAL_SUFFIX = "-actual.png"
 
 
+_FailureKind = Literal["snapshot", "real", "flaky"]
+
+
 @dataclass
 class _TestState:
+    """Everything the blob report says about one test across its retries."""
+
     expected_status: str = "passed"
     observed_statuses: list[str] = field(default_factory=list)
     has_snapshot_attachment: bool = False
@@ -74,6 +80,7 @@ class Classification:
 
 
 def _record_test_end(tests: dict[str, _TestState], params: dict) -> None:
+    """Record one attempt's outcome from an ``onTestEnd`` event."""
     test = params.get("test") or {}
     result = params.get("result") or {}
     test_id = test.get("testId")
@@ -89,6 +96,7 @@ def _record_test_end(tests: dict[str, _TestState], params: dict) -> None:
 
 
 def _record_attachments(tests: dict[str, _TestState], params: dict) -> None:
+    """Note a screenshot-diff attachment from an ``onAttach`` event."""
     test_id = params.get("testId")
     if not test_id:
         return
@@ -99,8 +107,8 @@ def _record_attachments(tests: dict[str, _TestState], params: dict) -> None:
             return
 
 
-def _classify_blob(blob_zip: Path) -> Classification:
-    """Count the snapshot, real, and flaky failures in one blob ZIP."""
+def _collect_test_states(blob_zip: Path) -> dict[str, _TestState]:
+    """Replay one blob ZIP's events into per-test state."""
     tests: dict[str, _TestState] = defaultdict(_TestState)
     for event in iter_events(blob_zip):
         method = event.get("method")
@@ -109,58 +117,48 @@ def _classify_blob(blob_zip: Path) -> Classification:
             _record_test_end(tests, params)
         elif method == "onAttach":
             _record_attachments(tests, params)
+    return tests
 
-    snapshot_failures = 0
-    real_failures = 0
-    flaky_failures = 0
-    for state in tests.values():
-        if not state.observed_statuses:
-            continue
-        unexpected_statuses = [
-            status
-            for status in state.observed_statuses
-            if status != state.expected_status
-        ]
-        if state.expected_status in state.observed_statuses:
-            if not unexpected_statuses:
-                continue
-            # The test reached its expected status only after a retry. When
-            # every failed attempt was a snapshot comparison, the retry is
-            # snapshot churn bound for the diff gallery; otherwise the
-            # nondeterminism is a defect that blocks the shard like a real
-            # failure.
-            if state.has_snapshot_attachment and all(
-                status == "failed" for status in unexpected_statuses
-            ):
-                snapshot_failures += 1
-            else:
-                flaky_failures += 1
-            continue
-        if state.has_snapshot_attachment:
-            snapshot_failures += 1
-        else:
-            real_failures += 1
-    return Classification(snapshot_failures, real_failures, flaky_failures)
+
+def _failure_kind(state: _TestState) -> _FailureKind | None:
+    """Classify one test's attempts, or None if it passed cleanly or never
+    ran."""
+    unexpected_statuses = [
+        status
+        for status in state.observed_statuses
+        if status != state.expected_status
+    ]
+    if not unexpected_statuses:
+        return None
+    if state.expected_status not in state.observed_statuses:
+        return "snapshot" if state.has_snapshot_attachment else "real"
+    # The test reached its expected status only after a retry. When every
+    # failed attempt was a snapshot comparison, the retry is snapshot churn
+    # bound for the diff gallery; otherwise the nondeterminism is a defect
+    # that blocks the shard like a real failure.
+    if state.has_snapshot_attachment and all(
+        status == "failed" for status in unexpected_statuses
+    ):
+        return "snapshot"
+    return "flaky"
 
 
 def classify_directory(blob_reports_dir: Path) -> Classification:
     """Classify every ``*.zip`` blob report under ``blob_reports_dir``."""
-    snapshot_total = 0
-    real_total = 0
-    flaky_total = 0
-    for blob_zip in sorted(blob_reports_dir.rglob("*.zip")):
-        counts = _classify_blob(blob_zip)
-        snapshot_total += counts.snapshot_failures
-        real_total += counts.real_failures
-        flaky_total += counts.flaky_failures
+    counts: Counter[_FailureKind | None] = Counter(
+        _failure_kind(state)
+        for blob_zip in sorted(blob_reports_dir.rglob("*.zip"))
+        for state in _collect_test_states(blob_zip).values()
+    )
     return Classification(
-        snapshot_failures=snapshot_total,
-        real_failures=real_total,
-        flaky_failures=flaky_total,
+        snapshot_failures=counts["snapshot"],
+        real_failures=counts["real"],
+        flaky_failures=counts["flaky"],
     )
 
 
 def _write_flags(result: Classification, output_path: Path | None) -> None:
+    """Write ``key=value`` flags to ``output_path``, or stdout if None."""
     lines = [
         f"has_any_failures={'true' if result.has_any_failures else 'false'}",
         f"has_real_failures={'true' if result.has_real_failures else 'false'}",
@@ -176,12 +174,8 @@ def _write_flags(result: Classification, output_path: Path | None) -> None:
         output_path.write_text(text, encoding="utf-8")
 
 
-def main(argv: list[str] | None = None) -> int:
-    """
-    CLI entry point.
-
-    Returns ``1`` iff real (non-snapshot) failures exist.
-    """
+def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+    """Parse the command-line arguments."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "blob_reports_dir",
@@ -211,22 +205,41 @@ def main(argv: list[str] | None = None) -> int:
         "a 'failure' outcome with no recorded failures is surfaced as a "
         "real failure (crash before the report was written).",
     )
-    args = parser.parse_args(argv)
+    return parser.parse_args(argv)
 
-    if args.blob_reports_dir.is_dir():
-        result = classify_directory(args.blob_reports_dir)
-    elif args.playwright_outcome is not None:
+
+def _classify(
+    blob_reports_dir: Path, playwright_outcome: str | None
+) -> Classification:
+    """
+    Classify the blob reports, accounting for the Playwright step's outcome.
+
+    A failed step that recorded no failures crashed before writing its report,
+    so it counts as one real failure.
+    """
+    if blob_reports_dir.is_dir():
+        result = classify_directory(blob_reports_dir)
+    elif playwright_outcome is not None:
         result = Classification(snapshot_failures=0, real_failures=0)
     else:
-        raise NotADirectoryError(args.blob_reports_dir)
+        raise NotADirectoryError(blob_reports_dir)
 
-    if args.playwright_outcome == "failure" and not result.has_any_failures:
-        result = Classification(snapshot_failures=0, real_failures=1)
+    if playwright_outcome == "failure" and not result.has_any_failures:
+        return Classification(snapshot_failures=0, real_failures=1)
+    return result
 
+
+def main(argv: list[str] | None = None) -> int:
+    """
+    CLI entry point.
+
+    Returns ``1`` iff ``--fail-on-real`` is set and real (non-snapshot)
+    failures exist.
+    """
+    args = _parse_args(argv)
+    result = _classify(args.blob_reports_dir, args.playwright_outcome)
     _write_flags(result, args.output)
-    if args.fail_on_real and result.has_real_failures:
-        return 1
-    return 0
+    return 1 if args.fail_on_real and result.has_real_failures else 0
 
 
 if __name__ == "__main__":

@@ -1,4 +1,3 @@
-# pylint: disable=missing-function-docstring
 """
 Generate HSL-lightness-inverted variants of assets labeled for dark-mode
 inversion.
@@ -63,19 +62,22 @@ logger = logging.getLogger(__name__)
 
 
 def inverted_path(path: Path) -> Path:
+    """The ``-inverted`` sibling of ``path``."""
     return path.with_name(f"{path.stem}{INVERTED_SUFFIX}{path.suffix}")
 
 
 def is_inverted_path(path: Path) -> bool:
+    """Whether ``path`` is itself an ``-inverted`` variant."""
     return path.stem.endswith(INVERTED_SUFFIX)
 
 
 def invert_image_file(src: Path, dst: Path) -> None:
     """
-    Palette / grayscale modes are promoted to RGBA so the arithmetic is uniform.
+    Write the HSL-lightness inversion of raster image ``src`` to ``dst``.
 
-    The output is then demoted back to RGB if the source was opaque so formats
-    without an alpha channel (JPEG) can save.
+    Every mode is promoted to RGBA so the arithmetic is uniform, then demoted
+    back to RGB if the source was opaque so formats without an alpha channel
+    (JPEG) can save.
     """
     with Image.open(src) as im:
         # A palette ("P") or RGB image can still carry transparency via a
@@ -149,7 +151,18 @@ _SKIP_TOKENS: Final[frozenset[str]] = frozenset(
 )
 
 
+def _parse_hex(digits: str) -> _Rgb:
+    """Parse 3- or 6-digit hex color digits (without the ``#``)."""
+    if len(digits) == 3:
+        digits = "".join(digit * 2 for digit in digits)
+    return _Rgb(
+        int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16)
+    )
+
+
 def _parse_color(token: str) -> _Rgb | None:
+    """Parse a named, hex, or ``rgb()``/``rgba()`` color; None for anything else
+    (keywords, ``url(...)`` paint servers, unknown syntax)."""
     token = token.strip()
     low = token.lower()
     if low in _SKIP_TOKENS or low.startswith("url("):
@@ -158,16 +171,7 @@ def _parse_color(token: str) -> _Rgb | None:
         return _CSS_NAMED_COLORS[low]
     m = _HEX_RE.match(token)
     if m:
-        digits = m.group("digits")
-        if len(digits) == 3:
-            return _Rgb(
-                int(digits[0] * 2, 16),
-                int(digits[1] * 2, 16),
-                int(digits[2] * 2, 16),
-            )
-        return _Rgb(
-            int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16)
-        )
+        return _parse_hex(m.group("digits"))
     m = _RGB_RGBA_RE.match(token)
     if m:
         return _Rgb(int(m.group("r")), int(m.group("g")), int(m.group("b")))
@@ -175,6 +179,8 @@ def _parse_color(token: str) -> _Rgb | None:
 
 
 def invert_color_token(token: str) -> str | None:
+    """Invert a color's HSL lightness, as hex; None if ``token`` is not a
+    parseable color."""
     rgb = _parse_color(token)
     if rgb is None:
         return None
@@ -193,6 +199,9 @@ _CSS_COLOR_PROP_RE = re.compile(
 
 
 def invert_css_colors(css: str) -> str:
+    """Invert every color-property value in a CSS declaration list or
+    stylesheet."""
+
     def _replace(m: re.Match[str]) -> str:
         inverted = invert_color_token(m.group("value").strip())
         if inverted is None:
@@ -202,29 +211,35 @@ def invert_css_colors(css: str) -> str:
     return _CSS_COLOR_PROP_RE.sub(_replace, css)
 
 
+def _invert_element_colors(el: ET.Element) -> None:
+    """Invert the colors in one SVG element's attributes, inline style, and (for
+    <style>) stylesheet text."""
+    for attr in _SVG_COLOR_ATTRS:
+        val = el.get(attr)
+        inverted = invert_color_token(val.strip()) if val is not None else None
+        if inverted is not None:
+            el.set(attr, inverted)
+    style = el.get("style")
+    if style:
+        el.set("style", invert_css_colors(style))
+    if el.text and (el.tag.endswith("}style") or el.tag == "style"):
+        el.text = invert_css_colors(el.text)
+
+
 def invert_svg_file(src: Path, dst: Path) -> None:
+    """Write ``src`` to ``dst`` with every SVG color lightness-inverted."""
     ET.register_namespace("", "http://www.w3.org/2000/svg")
     ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
     tree = parse_svg(src)
     for el in tree.iter():
-        for attr in _SVG_COLOR_ATTRS:
-            val = el.get(attr)
-            if val is None:
-                continue
-            inverted = invert_color_token(val.strip())
-            if inverted is not None:
-                el.set(attr, inverted)
-        style = el.get("style")
-        if style:
-            el.set("style", invert_css_colors(style))
-        if el.text and (el.tag.endswith("}style") or el.tag == "style"):
-            el.text = invert_css_colors(el.text)
+        _invert_element_colors(el)
     tree.write(dst, xml_declaration=True, encoding="unicode")
 
 
 def _url_to_local_path(url: str, asset_dir: Path, base_url: str) -> Path | None:
     """
-    ``None`` for URLs not hosted on ``base_url``.
+    Map a CDN URL to its file under ``asset_dir``; None for URLs not hosted on
+    ``base_url``.
 
     URL-encoded segments (e.g. ``%20``) are decoded so the resulting path
     matches the on-disk filename.
@@ -240,20 +255,22 @@ def iter_invert_targets(
     asset_dir: Path,
     base_url: str,
 ) -> Iterator[Path]:
+    """Yield the local source of each asset labeled ``invert: true``."""
     for url, meta in labels.items():
         if not meta.get("invert"):
             continue
         local = _url_to_local_path(url, asset_dir, base_url)
-        if local is None or not local.is_file():
-            continue
-        if local.suffix.lower() not in INVERTIBLE_EXTENSIONS:
-            continue
-        if is_inverted_path(local):
-            continue
-        yield local
+        if (
+            local is not None
+            and local.is_file()
+            and local.suffix.lower() in INVERTIBLE_EXTENSIONS
+            and not is_inverted_path(local)
+        ):
+            yield local
 
 
 def _needs_regeneration(src: Path, dst: Path, force: bool) -> bool:
+    """Whether ``dst`` is missing, older than ``src``, or ``force`` is set."""
     if force or not dst.is_file():
         return True
     return dst.stat().st_mtime < src.stat().st_mtime
@@ -266,6 +283,8 @@ def generate_all(
     force: bool = False,
 ) -> tuple[int, int]:
     """
+    Write the inverted variant of every labeled asset that lacks a fresh one.
+
     A failure to read or write any single image is logged and counted as skipped
     — one corrupt asset must not stop the rest of the build.
 
@@ -292,6 +311,7 @@ def generate_all(
 
 
 def _build_arg_parser() -> argparse.ArgumentParser:
+    """Build the command-line parser."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--labels-file",
@@ -322,6 +342,7 @@ def _build_arg_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> None:
+    """Generate inverted variants for the assets named in the labels file."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     args = _build_arg_parser().parse_args(argv)
     if not args.asset_directory.is_dir():

@@ -113,6 +113,41 @@ def get_gemini_description(content: str) -> str:
     return response
 
 
+def _ask_for_accepted_description(content: str) -> str:
+    """Generate descriptions until the user accepts one; rejection reasons are
+    fed back into the next prompt."""
+    prompt_additions = ""
+    while True:
+        generated_description = get_gemini_description(
+            content + prompt_additions
+        )
+        print(
+            f"Generated description: {generated_description}\nLength: {len(generated_description)}"
+        )
+
+        user_input = input(
+            "Accept this description? (yes/reason for rejection): "
+        ).strip()
+        if user_input.lower() == "yes":
+            return generated_description
+        rejection_reason = user_input
+        prompt_additions += f"\nRejected description: {generated_description}\nReason for rejection: {rejection_reason}"
+        print("Generating a new description...")
+
+
+def _with_front_matter(content: str, data) -> str:
+    """Replace the YAML front matter of ``content`` with a dump of ``data``."""
+    yaml_stream = StringIO()
+    yaml_parser.dump(data, yaml_stream)
+    updated_yaml = yaml_stream.getvalue()
+    return re.sub(
+        r"^---\n.*?\n---",
+        lambda _match: f"---\n{updated_yaml}---",
+        content,
+        flags=re.DOTALL,
+    )
+
+
 def process_file(file_path: Path) -> None:
     """Process a single file, extract YAML front matter, generate a description
     if needed, and update the file."""
@@ -126,53 +161,21 @@ def process_file(file_path: Path) -> None:
     with open(file_path, encoding="utf-8") as file:
         content = file.read()
 
-    # Extract YAML front matter
     yaml_match = re.match(r"^---\n(?P<yaml>.*?)\n---", content, re.DOTALL)
-    if yaml_match:
-        yaml_content = yaml_match.group("yaml")
-        data = yaml_parser.load(yaml_content)
+    if not yaml_match:
+        return
+    data = yaml_parser.load(yaml_match.group("yaml"))
+    if "description" in data and data["description"]:
+        return
 
-        if "description" not in data or not data["description"]:
-            print(f"No description found in {file_path}. Generating one...")
+    print(f"No description found in {file_path}. Generating one...")
+    data["description"] = _ask_for_accepted_description(content)
 
-            prompt_additions = ""
-            while True:
-                generated_description = get_gemini_description(
-                    content + prompt_additions
-                )
-                print(
-                    f"Generated description: {generated_description}\nLength: {len(generated_description)}"
-                )
+    with open(file_path, "w", encoding="utf-8") as file:
+        file.write(_with_front_matter(content, data))
 
-                user_input = input(
-                    "Accept this description? (yes/reason for rejection): "
-                ).strip()
-                if user_input.lower() == "yes":
-                    data["description"] = generated_description
-                    prompt_additions += (
-                        f"\nAccepted description: {generated_description}"
-                    )
-                    break
-                rejection_reason = user_input
-                prompt_additions += f"\nRejected description: {generated_description}\nReason for rejection: {rejection_reason}"
-                print("Generating a new description...")
-
-            # Update the file with the new YAML front matter
-            yaml_stream = StringIO()
-            yaml_parser.dump(data, yaml_stream)
-            updated_yaml = yaml_stream.getvalue()
-            updated_content = re.sub(
-                r"^---\n.*?\n---",
-                lambda _match: f"---\n{updated_yaml}---",
-                content,
-                flags=re.DOTALL,
-            )
-
-            with open(file_path, "w", encoding="utf-8") as file:
-                file.write(updated_content)
-
-            print(f"Updated {file_path} with new description.")
-            print("\n")
+    print(f"Updated {file_path} with new description.")
+    print("\n")
 
 
 def main() -> None:
