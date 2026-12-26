@@ -14,7 +14,7 @@ import styles from "../../styles/custom.scss"
 import { type BuildCtx } from "../../util/ctx"
 import { type FilePath, type FullSlug } from "../../util/path"
 import { type QuartzEmitterPlugin } from "../types"
-import { write } from "./helpers"
+import { write } from "./write"
 
 type ComponentResources = {
   css: string[]
@@ -22,48 +22,27 @@ type ComponentResources = {
   afterDOMLoaded: string[]
 }
 
-/**
- * Retrieves all Quartz components and extracts their CSS, `beforeDOMLoaded`, and `afterDOMLoaded` resources.
- *
- * @param ctx The build context.
- * @returns An object containing arrays of CSS, `beforeDOMLoaded`, and `afterDOMLoaded` scripts.
- */
+/** Collects the deduplicated CSS and scripts of every component any emitter renders. */
 function getComponentResources(ctx: BuildCtx): ComponentResources {
-  const allComponents: Set<QuartzComponent> = new Set()
-  for (const emitter of ctx.cfg.plugins.emitters) {
-    const components = emitter.getQuartzComponents(ctx)
-    for (const component of components) {
-      allComponents.add(component)
-    }
-  }
+  const components = new Set<QuartzComponent>(
+    ctx.cfg.plugins.emitters.flatMap((emitter) => emitter.getQuartzComponents(ctx)),
+  )
+  const css = new Set<string>()
+  const beforeDOMLoaded = new Set<string>()
+  const afterDOMLoaded = new Set<string>()
 
-  const componentResources = {
-    css: new Set<string>(),
-    beforeDOMLoaded: new Set<string>(),
-    afterDOMLoaded: new Set<string>(),
-  }
-
-  for (const component of allComponents) {
-    const { css, beforeDOMLoaded, afterDOMLoaded } = component
-    if (css) {
-      componentResources.css.add(css)
-    }
-    if (beforeDOMLoaded) {
-      componentResources.beforeDOMLoaded.add(beforeDOMLoaded)
-    }
-    if (afterDOMLoaded) {
-      // Components can declare multiple scripts as an array; each gets its own IIFE in joinScripts
-      const scripts = Array.isArray(afterDOMLoaded) ? afterDOMLoaded : [afterDOMLoaded]
-      for (const script of scripts) {
-        componentResources.afterDOMLoaded.add(script)
-      }
-    }
+  for (const component of components) {
+    if (component.css) css.add(component.css)
+    if (component.beforeDOMLoaded) beforeDOMLoaded.add(component.beforeDOMLoaded)
+    // A component may declare several scripts; each gets its own IIFE in joinScripts.
+    const scripts = component.afterDOMLoaded ? [component.afterDOMLoaded].flat() : []
+    for (const script of scripts) afterDOMLoaded.add(script)
   }
 
   return {
-    css: [...componentResources.css],
-    beforeDOMLoaded: [...componentResources.beforeDOMLoaded],
-    afterDOMLoaded: [...componentResources.afterDOMLoaded],
+    css: [...css],
+    beforeDOMLoaded: [...beforeDOMLoaded],
+    afterDOMLoaded: [...afterDOMLoaded],
   }
 }
 
@@ -72,17 +51,15 @@ interface JoinedScript {
   sourceMap?: string
 }
 
-async function joinScripts(
-  scripts: string[],
-  excludeKatex = false,
-  sourcemapSlug?: string,
-): Promise<JoinedScript> {
-  // wrap with iife to prevent scope collision
+/**
+ * Wraps each script in an IIFE (so their scopes don't collide), concatenates,
+ * and minifies them. With `sourcemapSlug`, also returns an external source map.
+ */
+async function joinScripts(scripts: string[], sourcemapSlug?: string): Promise<JoinedScript> {
   const script = scripts.map((script) => `(function () {${script}})();`).join("\n")
 
   const res = await transpile(script, {
     minify: true,
-    define: excludeKatex ? { katex: "{}" } : undefined,
     sourcemap: sourcemapSlug ? "external" : false,
     sourcefile: sourcemapSlug ? `${sourcemapSlug}.js` : undefined,
   })
@@ -95,12 +72,29 @@ async function joinScripts(
   return { code, sourceMap: res.map }
 }
 
-/**
- * Adds global page resources such as popovers, analytics scripts (Google Analytics or Umami), and SPA navigation scripts.
- *
- * @param ctx The build context.
- * @param componentResources The object containing component-specific resources to which global resources will be added.
- */
+/** Encodes a browser version the way lightningcss expects. */
+const browserVersion = (major: number, minor = 0): number => (major << 16) | (minor << 8)
+
+const CSS_TARGETS = {
+  safari: browserVersion(15, 6),
+  ios_saf: browserVersion(15, 6),
+  edge: browserVersion(115),
+  firefox: browserVersion(102),
+  chrome: browserVersion(109),
+}
+
+/** Minifies the site stylesheet for the supported browsers. */
+function minifyCss(stylesheet: string): string {
+  return transform({
+    filename: "index.css",
+    code: Buffer.from(stylesheet),
+    minify: true,
+    targets: CSS_TARGETS,
+    include: Features.MediaQueries,
+  }).code.toString()
+}
+
+/** Appends the site-wide popover, analytics, and SPA router resources. */
 function addGlobalPageResources(ctx: BuildCtx, componentResources: ComponentResources): void {
   const config = ctx.cfg.configuration
 
@@ -123,8 +117,10 @@ function addGlobalPageResources(ctx: BuildCtx, componentResources: ComponentReso
   componentResources.afterDOMLoaded.push(spaRouterScript)
 }
 
-// This emitter should not update the `resources` parameter. If it does, partial
-// rebuilds may not work as expected.
+/**
+ * Emits the bundled `index.css`, `prescript.js`, and `postscript.js` (with its
+ * source map). Must not mutate the `resources` parameter, or partial rebuilds break.
+ */
 export const ComponentResources: QuartzEmitterPlugin = () => {
   return {
     name: "ComponentResources",
@@ -135,54 +131,22 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
       return new DepGraph<FilePath>()
     },
     async emit(ctx): Promise<FilePath[]> {
-      const promises: Promise<FilePath>[] = []
-      // component specific scripts and styles
       const componentResources = getComponentResources(ctx)
-
-      // important that this goes *after* component scripts
-      // as the "nav" event gets triggered here and we should make sure
-      // that everyone else had the chance to register a listener for it
+      // Global scripts go *after* component scripts: the SPA router fires the
+      // "nav" event, so every component must have registered its listener first.
       addGlobalPageResources(ctx, componentResources)
 
       const stylesheet = `${componentResources.css.join("\n\n")}\n\n${styles}`
       const [prescript, postscript] = await Promise.all([
         joinScripts(componentResources.beforeDOMLoaded),
-        joinScripts(componentResources.afterDOMLoaded, false, "postscript"),
+        joinScripts(componentResources.afterDOMLoaded, "postscript"),
       ])
 
-      promises.push(
-        write({
-          ctx,
-          slug: "index" as FullSlug,
-          ext: ".css",
-          content: transform({
-            filename: "index.css",
-            code: Buffer.from(stylesheet),
-            minify: true,
-            targets: {
-              safari: (15 << 16) | (6 << 8), // 15.6
-              ios_saf: (15 << 16) | (6 << 8), // 15.6
-              edge: 115 << 16,
-              firefox: 102 << 16,
-              chrome: 109 << 16,
-            },
-            include: Features.MediaQueries,
-          }).code.toString(),
-        }),
-        write({
-          ctx,
-          slug: "prescript" as FullSlug,
-          ext: ".js",
-          content: prescript.code,
-        }),
-        write({
-          ctx,
-          slug: "postscript" as FullSlug,
-          ext: ".js",
-          content: postscript.code,
-        }),
-      )
-
+      const promises = [
+        write({ ctx, slug: "index" as FullSlug, ext: ".css", content: minifyCss(stylesheet) }),
+        write({ ctx, slug: "prescript" as FullSlug, ext: ".js", content: prescript.code }),
+        write({ ctx, slug: "postscript" as FullSlug, ext: ".js", content: postscript.code }),
+      ]
       if (postscript.sourceMap) {
         promises.push(
           write({

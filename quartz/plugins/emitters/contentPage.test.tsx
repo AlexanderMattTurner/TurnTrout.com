@@ -39,7 +39,7 @@ const createMockContent = (vfile: VFile): ProcessedContent => {
 
 const mockStaticResources: StaticResources = { css: [], js: [] }
 
-jest.unstable_mockModule("./helpers", () => ({
+jest.unstable_mockModule("./write", () => ({
   write: jest.fn(async (opts: { slug: FullSlug; ext: string; content: string }) => {
     return await Promise.resolve(`public/${opts.slug}${opts.ext}` as FilePath)
   }),
@@ -64,13 +64,13 @@ jest.unstable_mockModule("../../components", () => ({
 }))
 
 describe("ContentPage", () => {
-  let write: jest.MockedFunction<typeof import("./helpers").write>
+  let write: jest.MockedFunction<typeof import("./write").write>
   let ContentPage: typeof import("./contentPage").ContentPage
   let mockCtx: BuildCtx
 
   beforeAll(async () => {
-    const helpersModule = await import("./helpers")
-    write = helpersModule.write as jest.MockedFunction<typeof import("./helpers").write>
+    const helpersModule = await import("./write")
+    write = helpersModule.write as jest.MockedFunction<typeof import("./write").write>
 
     const contentPageModule = await import("./contentPage")
     ContentPage = contentPageModule.ContentPage

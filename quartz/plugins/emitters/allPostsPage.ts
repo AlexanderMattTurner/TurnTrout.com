@@ -1,5 +1,5 @@
 import AllPosts, { allDescription, allSlug, allTitle } from "../../components/pages/AllPosts"
-import { createListPageEmitter } from "./helpers"
+import { createListPageEmitter } from "./listPage"
 
 export const AllPostsPage = createListPageEmitter({
   name: "AllPostsPage",

@@ -7,6 +7,7 @@ import { uiStrings } from "../../components/constants"
 import { getDate } from "../../components/Date"
 import DepGraph from "../../depgraph"
 import { type GlobalConfiguration } from "../../util/config"
+import { type BuildCtx } from "../../util/ctx"
 import { escapeHTML } from "../../util/escape"
 import {
   type FilePath,
@@ -17,8 +18,8 @@ import {
 } from "../../util/path"
 import { applyTextTransforms } from "../transformers/formatting_improvement_html"
 import { type QuartzEmitterPlugin } from "../types"
-import { type ContentDetails } from "../vfile"
-import { write } from "./helpers"
+import { type ContentDetails, type ProcessedContent } from "../vfile"
+import { write } from "./write"
 
 /** Build-time content entry with required date (always set by emit via getDate). */
 type BuildContentDetails = ContentDetails & {
@@ -43,9 +44,8 @@ const defaultOptions: ContentIndexOptions = {
   rssFullHtml: false,
   includeEmptyFiles: false,
 }
-/**
- * Generates a sitemap URL entry for a given content slug.
- */
+
+/** The sitemap `<url>` entry for one page. */
 const createSiteMapURLEntry = (
   base: string,
   slug: SimpleSlug,
@@ -55,13 +55,7 @@ const createSiteMapURLEntry = (
     <lastmod>${content.date.toISOString()}</lastmod>
   </url>`
 
-/**
- * Generates a sitemap from the given content index.
- *
- * @param cfg The global configuration.
- * @param idx The content index to generate the sitemap from.
- * @returns An XML string representing the sitemap.
- */
+/** The sitemap XML listing every indexed page. */
 function generateSiteMap(cfg: GlobalConfiguration, idx: BuildContentIndex): string {
   const base = cfg.baseUrl ?? ""
   const urls = Array.from(idx)
@@ -70,41 +64,36 @@ function generateSiteMap(cfg: GlobalConfiguration, idx: BuildContentIndex): stri
   return `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${urls}</urlset>`
 }
 
-/**
- * Transforms a description string by applying text transforms and then escaping for XML.
- * Text transforms are applied first (smart quotes, etc.), then the result is escaped
- * to be safe for XML/RSS output.
- */
-const textTransformDescription = (description: string): string => {
-  const transformed = applyTextTransforms(description)
-  return escapeHTML(transformed)
-}
+/** Applies typographic text transforms (smart quotes, etc.), then escapes for XML. */
+const escapeDescription = (description: string): string =>
+  escapeHTML(applyTextTransforms(description))
 
-/**
- * Generates an RSS feed URL entry for a given content slug.
- */
+/** The RSS `<item>` for one page; the description is its full HTML when `rssFullHtml` is set. */
 const createRSSURLEntry = (
   base: string,
   slug: SimpleSlug,
   content: BuildContentDetails,
-): string => `<item>
+): string => {
+  const url = `https://${joinSegments(base, encodeURI(slug))}`
+  return `<item>
     <title>${escapeHTML(content.title)}</title>
-    <link>https://${joinSegments(base, encodeURI(slug))}</link>
-    <description>${content.richContent ?? textTransformDescription(content.description ?? "")}</description>
-    <guid isPermaLink="true">https://${joinSegments(base, encodeURI(slug))}</guid>
+    <link>${url}</link>
+    <description>${content.richContent ?? escapeDescription(content.description ?? "")}</description>
+    <guid isPermaLink="true">${url}</guid>
     <pubDate>${content.date.toUTCString()}</pubDate>
   </item>`
+}
 
-/**
- * Generates an RSS feed from the given content index.
- * @returns An XML string representing the RSS feed.
- */
+/** The RSS feed of the newest `maxItemsInFeed` pages (all pages if unset). */
 function generateRSSFeed(
   cfg: GlobalConfiguration,
   idx: BuildContentIndex,
   maxItemsInFeed?: number,
 ): string {
   const base = cfg.baseUrl ?? ""
+  const title = escapeHTML(cfg.pageTitle)
+  const { lastFewNotes, recentNotes } = uiStrings.pages.rss
+  const feedSummary = maxItemsInFeed ? lastFewNotes(maxItemsInFeed) : recentNotes
 
   const items = Array.from(idx)
     .sort(([, f1], [, f2]) => f2.date.getTime() - f1.date.getTime())
@@ -115,124 +104,100 @@ function generateRSSFeed(
   return `<?xml version="1.0" encoding="UTF-8" ?>
 <rss version="2.0">
     <channel>
-      <title>${escapeHTML(cfg.pageTitle)}</title>
+      <title>${title}</title>
       <link>https://${base}</link>
-      <description>${maxItemsInFeed ? uiStrings.pages.rss.lastFewNotes(maxItemsInFeed) : uiStrings.pages.rss.recentNotes} on ${escapeHTML(
-        cfg.pageTitle,
-      )}</description>
+      <description>${feedSummary} on ${title}</description>
       ${items}
     </channel>
   </rss>`
 }
 
+/** Collects index entries for every indexable page, keyed by slug. */
+function buildContentIndex(
+  cfg: GlobalConfiguration,
+  content: readonly ProcessedContent[],
+  opts: ContentIndexOptions,
+): BuildContentIndex {
+  const index: BuildContentIndex = new Map()
+  for (const [tree, file] of content) {
+    // `avoidIndexing` pages are kept out of search, sitemap, and RSS (they
+    // already carry a robots `noindex`). Visual-regression section fixtures
+    // use this so they don't pollute search results during test builds.
+    if (file.data.frontmatter?.avoidIndexing) continue
+    if (!opts.includeEmptyFiles && !file.data.text) continue
+
+    index.set(file.data.slug as FullSlug, {
+      title: formatTitle(file.data.frontmatter?.title ?? ""),
+      links: file.data.links ?? [],
+      tags: file.data.frontmatter?.tags ?? [],
+      content: (file.data.text as string) ?? "",
+      richContent: opts.rssFullHtml
+        ? escapeHTML(toHtml(tree as Root, { allowDangerousHtml: true }))
+        : undefined,
+      date: getDate(cfg, file.data) ?? new Date(),
+      description: (file.data.description as string) ?? undefined,
+      authors: file.data.frontmatter?.authors ?? [],
+    })
+  }
+  return index
+}
+
+/** Writes `content` to `<output>/<slug>.xml`. */
+const writeXml = (ctx: BuildCtx, slug: string, content: string): Promise<FilePath> =>
+  write({ ctx, content, slug: slug as FullSlug, ext: ".xml" })
+
 /**
- * This plugin creates a content index for the entire site.
- *
- * This index is a JSON file that maps each content slug to its details,
- * including title, links, tags, and content. It can be used for search functionality
- * or for other plugins that need to access information about all pages.
- *
- * This plugin also optionally generates a sitemap and an RSS feed.
- *
- * @param opts Options for configuring the plugin.
+ * Emits `static/contentIndex.json` (title, links, tags, and text of every page,
+ * for search and popovers), plus an optional sitemap and RSS feed.
  */
-export const ContentIndex: QuartzEmitterPlugin<Partial<ContentIndexOptions>> = (opts) => {
-  opts = { ...defaultOptions, ...opts }
+export const ContentIndex: QuartzEmitterPlugin<Partial<ContentIndexOptions>> = (userOpts) => {
+  const opts: ContentIndexOptions = { ...defaultOptions, ...userOpts }
   return {
     name: "ContentIndex",
     getDependencyGraph(ctx, content) {
+      const outputs = ["static/contentIndex.json"]
+      if (opts.enableSiteMap) outputs.push("sitemap.xml")
+      if (opts.enableRSS) outputs.push("rss.xml")
+
+      // Each output lists all pages, so it depends on every input file.
       const graph = new DepGraph<FilePath>()
-
       for (const [, file] of content) {
-        const sourcePath = file.data.filePath as FilePath
-
-        graph.addEdge(
-          sourcePath,
-          joinSegments(ctx.argv.output, "static/contentIndex.json") as FilePath,
-        )
-        if (opts?.enableSiteMap) {
-          graph.addEdge(sourcePath, joinSegments(ctx.argv.output, "sitemap.xml") as FilePath)
-        }
-        if (opts?.enableRSS) {
-          graph.addEdge(sourcePath, joinSegments(ctx.argv.output, "rss.xml") as FilePath)
+        for (const output of outputs) {
+          graph.addEdge(
+            file.data.filePath as FilePath,
+            joinSegments(ctx.argv.output, output) as FilePath,
+          )
         }
       }
-
       return graph
     },
     async emit(ctx, content) {
       const cfg = ctx.cfg.configuration
+      const index = buildContentIndex(cfg, content, opts)
       const emitted: FilePath[] = []
-      const linkIndex: BuildContentIndex = new Map()
 
-      for (const [tree, file] of content) {
-        const slug = file.data.slug as FullSlug
-        const date = getDate(ctx.cfg.configuration, file.data) ?? new Date()
-
-        // `avoidIndexing` pages are kept out of search, sitemap, and RSS (they
-        // already carry a robots `noindex`). Visual-regression section fixtures
-        // use this so they don't pollute search results during test builds.
-        if (file.data.frontmatter?.avoidIndexing) {
-          continue
-        }
-
-        if (opts?.includeEmptyFiles || (file.data.text && file.data.text !== "")) {
-          linkIndex.set(slug, {
-            title: formatTitle(file.data.frontmatter?.title ?? ""),
-            links: file.data.links ?? [],
-            tags: file.data.frontmatter?.tags ?? [],
-            content: (file.data.text as string) ?? "",
-            richContent: opts?.rssFullHtml
-              ? escapeHTML(toHtml(tree as Root, { allowDangerousHtml: true }))
-              : undefined,
-            date,
-            description: (file.data.description as string) ?? undefined,
-            authors: file.data.frontmatter?.authors ?? [],
-          })
-        }
+      if (opts.enableSiteMap) {
+        emitted.push(await writeXml(ctx, "sitemap", generateSiteMap(cfg, index)))
+      }
+      if (opts.enableRSS) {
+        emitted.push(await writeXml(ctx, "rss", generateRSSFeed(cfg, index, opts.rssLimit)))
       }
 
-      if (opts?.enableSiteMap) {
-        emitted.push(
-          await write({
-            ctx,
-            content: generateSiteMap(cfg, linkIndex),
-            slug: "sitemap" as FullSlug,
-            ext: ".xml",
-          }),
-        )
-      }
-
-      // Only generate RSS feed if we're on main branch
-      if (opts?.enableRSS) {
-        emitted.push(
-          await write({
-            ctx,
-            content: generateRSSFeed(cfg, linkIndex, opts.rssLimit),
-            slug: "rss" as FullSlug,
-            ext: ".xml",
-          }),
-        )
-      }
-
-      const fp = joinSegments("static", "contentIndex") as FullSlug
       // Strip date and description — only needed for RSS/sitemap, not the client-side JSON
-      const simplifiedIndex = Object.fromEntries(
-        Array.from(linkIndex).map(([slug, entry]): [string, ContentDetails] => {
+      const clientIndex = Object.fromEntries(
+        Array.from(index, ([slug, entry]): [string, ContentDetails] => {
           const { title, links, tags, content: text, richContent, authors } = entry
           return [slug, { title, links, tags, content: text, richContent, authors }]
         }),
       )
-
       emitted.push(
         await write({
           ctx,
-          content: JSON.stringify(simplifiedIndex),
-          slug: fp,
+          content: JSON.stringify(clientIndex),
+          slug: "static/contentIndex" as FullSlug,
           ext: ".json",
         }),
       )
-
       return emitted
     },
     getQuartzComponents: () => [],

@@ -9,50 +9,41 @@ import {
   sharedPageComponents,
 } from "../../../config/quartz/quartz.layout"
 import { Content } from "../../components"
-import PageShellConstructor from "../../components/PageShell"
-import { pageResources, renderPage } from "../../components/renderPage"
-import { type FullPageLayout, type QuartzComponentProps } from "../../components/types"
+import { type FullPageLayout } from "../../components/types"
 import DepGraph from "../../depgraph"
 import { type Argv } from "../../util/ctx"
-import {
-  type FilePath,
-  type FullSlug,
-  isRelativeURL,
-  joinSegments,
-  pathToRoot,
-} from "../../util/path"
+import { type FilePath, type FullSlug, isRelativeURL, joinSegments } from "../../util/path"
 import { type QuartzEmitterPlugin } from "../types"
-import { write } from "./helpers"
+import { type ProcessedContent } from "../vfile"
+import { layoutComponents, writePage } from "./writePage"
 
-// Walks the rendered tree to collect referenced local assets (images, scripts,
-// stylesheets, transclusions) so the dep graph can re-emit on changes.
+/**
+ * Collects the local files (images, scripts, stylesheets, transclusions) a
+ * rendered page references, so the dependency graph can re-emit it when they change.
+ */
 const parseDependencies = (argv: Argv, hast: Root, file: VFile): string[] => {
   const dependencies: FilePath[] = []
 
   visit(hast, "element", (elem): void => {
     let ref: string | null = null
-
     if (
       ["audio", "iframe", "img", "script", "source", "video"].includes(elem.tagName) &&
       elem?.properties?.src
     ) {
       ref = elem.properties.src.toString()
     } else if (["a", "link"].includes(elem.tagName) && elem?.properties?.href) {
-      // transclusions will create a tags with relative hrefs
+      // Transclusions create `<a>` tags with relative hrefs
       ref = elem.properties.href.toString()
     }
 
-    // if it is a relative url, its a local file and we need to add
-    // it to the dependency graph. otherwise, ignore
-    if (ref === null || !isRelativeURL(ref)) {
-      return
-    }
+    // Only relative URLs point at local files
+    if (ref === null || !isRelativeURL(ref)) return
 
     // istanbul ignore next
     let fp = path
       .join(file.data.filePath ?? "", path.relative(argv.directory, ref))
       .replace(/\\/g, "/")
-    // markdown files have the .md extension stripped in hrefs, add it back here
+    // Hrefs drop the .md extension of Markdown files; add it back
     if (!fp.split("/").pop()?.includes(".")) {
       fp += ".md"
     }
@@ -62,6 +53,7 @@ const parseDependencies = (argv: Argv, hast: Root, file: VFile): string[] => {
   return dependencies
 }
 
+/** The page's permalink if it has a nonempty one, else its slug. */
 function getSlug(file: VFile): FullSlug {
   const permalink = file.data.frontmatter?.permalink
   return (
@@ -69,23 +61,38 @@ function getSlug(file: VFile): FullSlug {
   ) as FullSlug
 }
 
+// istanbul ignore next
+/** Warns when no page is served at the site root; skipped during fast rebuilds. */
+function warnIfNoHomePage(argv: Argv, content: readonly ProcessedContent[]): void {
+  if (argv.fastRebuild) return
+  const hasHomePage = content.some(([, file]) => {
+    const aliases = (file.data.frontmatter?.aliases as FullSlug[]) ?? []
+    return [getSlug(file), ...aliases].includes("index" as FullSlug)
+  })
+  if (hasHomePage) return
+
+  console.log(
+    chalk.yellow(
+      `\nWarning: you seem to be missing an \`index.md\` home page file at the root of your \`${argv.directory}\` folder. This may cause errors when deploying.`,
+    ),
+  )
+}
+
+/** Emits one HTML page per Markdown file, at its permalink if it has one. */
 export const ContentPage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOpts) => {
-  const opts: FullPageLayout = {
+  const layout: FullPageLayout = {
     ...sharedPageComponents,
     ...defaultContentPageLayout,
     pageBody: Content(),
     ...userOpts,
   }
 
-  const { head: Head, beforeBody, pageBody, left, right } = opts
-  const PageShell = PageShellConstructor()
-
   return {
     name: "ContentPage",
 
     // istanbul ignore next
     getQuartzComponents() {
-      return [Head, PageShell, ...beforeBody, pageBody, ...left, ...right]
+      return layoutComponents(layout)
     },
 
     getDependencyGraph(ctx, content) {
@@ -107,50 +114,23 @@ export const ContentPage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOp
     },
 
     async emit(ctx, content, resources): Promise<FilePath[]> {
-      const cfg = ctx.cfg.configuration
       const fps: FilePath[] = []
-      const allFiles = content.map((c) => c[1].data)
+      const allFiles = content.map(([, file]) => file.data)
 
-      let containsIndex = false
       for (const [tree, file] of content) {
-        const slug = getSlug(file)
-        const aliases = (file.data.frontmatter?.aliases as FullSlug[]) ?? []
-        if ([slug, ...aliases].includes("index" as FullSlug)) {
-          containsIndex = true
-        }
-
-        const externalResources = pageResources(pathToRoot(slug), resources)
-        // istanbul ignore next
-        const componentData: QuartzComponentProps = {
+        const fp = await writePage({
           ctx,
-          fileData: file.data ?? {},
-          externalResources,
-          cfg,
-          children: [],
+          layout,
+          resources,
+          slug: getSlug(file),
           tree,
+          fileData: file.data,
           allFiles,
-        }
-
-        const content = renderPage(cfg, slug as FullSlug, componentData, opts, externalResources)
-        const fp = await write({
-          ctx,
-          content,
-          slug,
-          ext: ".html",
         })
-
         fps.push(fp)
       }
 
-      // istanbul ignore next
-      if (!containsIndex && !ctx.argv.fastRebuild) {
-        console.log(
-          chalk.yellow(
-            `\nWarning: you seem to be missing an \`index.md\` home page file at the root of your \`${ctx.argv.directory}\` folder. This may cause errors when deploying.`,
-          ),
-        )
-      }
-
+      warnIfNoHomePage(ctx.argv, content)
       return fps
     },
   }
