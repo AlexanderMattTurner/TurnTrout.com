@@ -371,6 +371,66 @@ async function forceHighQualityImageInterpolation(page: Page): Promise<void> {
   })
 }
 
+/** Freezes the page's media and waits for its images, videos and fonts to paint. */
+async function settlePage(page: Page, options: RegressionScreenshotOptions): Promise<void> {
+  const { elementToScreenshot, clip, skipMediaPause, skipStabilityWait } = options
+
+  await forceHighQualityImageInterpolation(page)
+  if (!skipMediaPause) {
+    if (isSafariBrowser(page)) {
+      await addStillPosters(elementToScreenshot ?? page)
+    }
+    await showVideoPosters(elementToScreenshot ?? page)
+    await pauseMediaElements(page, elementToScreenshot)
+    await waitForVideosPainted(elementToScreenshot ?? page, clip)
+  }
+
+  if (!skipStabilityWait) {
+    await waitForVisualStability(page, elementToScreenshot)
+  }
+}
+
+/** Captures the page, or one element with the rest of the DOM hidden. */
+async function capture(
+  page: Page,
+  screenshotName: string,
+  options: RegressionScreenshotOptions,
+): Promise<Buffer> {
+  const { elementToScreenshot, elementAboutWhichToIsolateDOM, preserveSiblings, clip } = options
+  // `.screenshot()` silently ignores keys it doesn't know, so only
+  // Playwright-native options belong here.
+  const screenshotOptions = {
+    animations: "disabled" as const,
+    // Use CSS pixel scaling to eliminate deviceScaleFactor/DPR-induced subpixel jitter
+    scale: "css" as const,
+    clip,
+  }
+  if (!elementToScreenshot) {
+    return captureStableScreenshot(() => page.screenshot(screenshotOptions), screenshotName)
+  }
+
+  const elementToIsolate = elementAboutWhichToIsolateDOM ?? elementToScreenshot
+  await performDOMIsolation(elementToIsolate, preserveSiblings ?? false)
+  try {
+    return await captureStableScreenshot(
+      () => elementToScreenshot.screenshot(screenshotOptions),
+      screenshotName,
+    )
+  } finally {
+    await restoreDOMFromIsolation(page)
+  }
+}
+
+/** How many pixels of a PNG capture may differ from its baseline. */
+function maxDiffPixelsFor(png: Buffer): number {
+  // PNG IHDR stores width at byte offset 16 and height at 20. Using the
+  // captured buffer's own dimensions matches the area Playwright applies the
+  // ratio to (expected.width * expected.height when dimensions agree).
+  const pngWidth = png.readUInt32BE(16)
+  const pngHeight = png.readUInt32BE(20)
+  return Math.max(MIN_DIFF_PIXELS, Math.ceil(pngWidth * pngHeight * MAX_DIFF_PIXEL_RATIO))
+}
+
 /**
  * Takes a regression screenshot of a page or a specific element with given options.
  *
@@ -384,20 +444,8 @@ export async function takeRegressionScreenshot(
   page: Page,
   testInfo: TestInfo,
   screenshotSuffix: string,
-  options?: RegressionScreenshotOptions,
+  options: RegressionScreenshotOptions = {},
 ): Promise<Buffer> {
-  // Destructure every custom key out explicitly: only Playwright-native
-  // screenshot options (currently just `clip`) may reach `.screenshot()`,
-  // which silently ignores keys it doesn't know.
-  const {
-    elementToScreenshot,
-    elementAboutWhichToIsolateDOM,
-    skipMediaPause,
-    skipStabilityWait,
-    preserveSiblings,
-    ...playwrightScreenshotOptions
-  } = options ?? {}
-
   // Scope reduced-motion to the capture, not the whole test run: it freezes
   // JS-driven motion for the screenshot (defense-in-depth over the site's own
   // reduced-motion kill-switch) without altering the motion/transition-driven
@@ -406,66 +454,17 @@ export async function takeRegressionScreenshot(
   // never fires at duration 0) still runs under normal motion.
   await page.emulateMedia({ reducedMotion: "reduce" })
   try {
-    await forceHighQualityImageInterpolation(page)
-    if (!skipMediaPause) {
-      if (isSafariBrowser(page)) {
-        await addStillPosters(elementToScreenshot ?? page)
-      }
-      await showVideoPosters(elementToScreenshot ?? page)
-      await pauseMediaElements(page, elementToScreenshot)
-      await waitForVideosPainted(elementToScreenshot ?? page, playwrightScreenshotOptions.clip)
-    }
-
-    if (!skipStabilityWait) {
-      await waitForVisualStability(page, elementToScreenshot)
-    }
-
-    const screenshotOptions = {
-      animations: "disabled" as const,
-      // Use CSS pixel scaling to eliminate deviceScaleFactor/DPR-induced subpixel jitter
-      scale: "css" as const,
-      ...playwrightScreenshotOptions,
-    }
-
-    let screenshotBuffer: Buffer
+    await settlePage(page, options)
     const screenshotName = getScreenshotName(testInfo, screenshotSuffix)
-    if (elementToScreenshot) {
-      const elementToIsolate = elementAboutWhichToIsolateDOM ?? elementToScreenshot
-      await performDOMIsolation(elementToIsolate, preserveSiblings ?? false)
-
-      try {
-        screenshotBuffer = await captureStableScreenshot(
-          () => elementToScreenshot.screenshot(screenshotOptions),
-          screenshotName,
-        )
-      } finally {
-        await restoreDOMFromIsolation(page)
-      }
-    } else {
-      screenshotBuffer = await captureStableScreenshot(
-        () => page.screenshot(screenshotOptions),
-        screenshotName,
-      )
-    }
-
-    // PNG IHDR stores width at byte offset 16 and height at 20. Using the
-    // captured buffer's own dimensions matches the area Playwright applies the
-    // ratio to (expected.width * expected.height when dimensions agree).
-    const pngWidth = screenshotBuffer.readUInt32BE(16)
-    const pngHeight = screenshotBuffer.readUInt32BE(20)
-    const maxDiffPixels = Math.max(
-      MIN_DIFF_PIXELS,
-      Math.ceil(pngWidth * pngHeight * MAX_DIFF_PIXEL_RATIO),
-    )
+    const screenshot = await capture(page, screenshotName, options)
 
     // Array form skips Playwright's 60-char hash-truncation of the
     // attachment name, so approve-baselines can map attachments back to
     // baseline filenames for any name length.
     await expect
-      .soft(screenshotBuffer, { message: screenshotName })
-      .toMatchSnapshot([screenshotName], { maxDiffPixels })
-
-    return screenshotBuffer
+      .soft(screenshot, { message: screenshotName })
+      .toMatchSnapshot([screenshotName], { maxDiffPixels: maxDiffPixelsFor(screenshot) })
+    return screenshot
   } finally {
     await restoreVideoSources(page)
     await page.emulateMedia({ reducedMotion: null })
@@ -999,6 +998,30 @@ export async function waitForTransitionEnd(element: Locator): Promise<void> {
   })
 }
 
+type LoadState = Parameters<Page["waitForLoadState"]>[0]
+
+/** Navigates to `url`, retrying once if the browser itself faults. */
+async function navigate(page: Page, url: string, waitUntil: LoadState): Promise<void> {
+  // Pass the load state directly as waitUntil so Playwright manages
+  // the full navigation lifecycle in one call. WebKit/Safari can destroy the
+  // execution context between a goto that resolves at "commit" and a separate
+  // waitForLoadState(), causing "Execution context was destroyed" errors on
+  // page.evaluate / page.waitForFunction calls.
+  try {
+    await page.goto(url, { waitUntil })
+  } catch (error: unknown) {
+    // WebKit's page.goto can crash with "internal error" or stall past the
+    // config's navigationTimeout. Both are one-off browser faults: retry the
+    // navigation once — the second attempt typically succeeds.
+    const isRetryable =
+      error instanceof Error &&
+      (error.message.includes("internal error") || error.message.includes("Timeout"))
+    if (!isRetryable) throw error
+    console.warn(`[gotoPage] navigation to ${url} failed, retrying once: ${error.message}`)
+    await page.goto(url, { waitUntil })
+  }
+}
+
 // skipcq: JS-0098
 export async function gotoPage(
   page: Page,
@@ -1011,14 +1034,8 @@ export async function gotoPage(
   // because callers assert on concrete elements (and run their own media/font
   // stability waits) after navigating. Callers that genuinely need every
   // subresource loaded pass "load" explicitly.
-  loadState: Parameters<Page["waitForLoadState"]>[0] = "domcontentloaded",
+  loadState: LoadState = "domcontentloaded",
 ): Promise<void> {
-  // Pass the caller's loadState directly as waitUntil so Playwright manages
-  // the full navigation lifecycle in one call. WebKit/Safari can destroy the
-  // execution context between a goto that resolves at "commit" and a separate
-  // waitForLoadState(), causing "Execution context was destroyed" errors on
-  // page.evaluate / page.waitForFunction calls.
-  //
   // Collect failed sub-resource fetches during this navigation and append
   // them to .logs/gotoPage-failed-requests.log so the CI logs artifact
   // names the failing URL without flooding stdout.
@@ -1029,20 +1046,7 @@ export async function gotoPage(
   page.on("requestfailed", onRequestFailed)
 
   try {
-    await page.goto(url, { waitUntil: loadState })
-  } catch (error: unknown) {
-    // WebKit's page.goto can crash with "internal error" or stall past the
-    // config's navigationTimeout. Both are one-off browser faults: retry the
-    // navigation once — the second attempt typically succeeds.
-    const isRetryable =
-      error instanceof Error &&
-      (error.message.includes("internal error") || error.message.includes("Timeout"))
-    if (isRetryable) {
-      console.warn(`[gotoPage] navigation to ${url} failed, retrying once: ${error.message}`)
-      await page.goto(url, { waitUntil: loadState })
-    } else {
-      throw error
-    }
+    await navigate(page, url, loadState)
   } finally {
     page.off("requestfailed", onRequestFailed)
   }
@@ -1080,7 +1084,7 @@ export async function reloadPage(
   page: Page,
   // Defaults to "domcontentloaded" for the same reason as gotoPage: the
   // autoplaying looping navbar video keeps WebKit's `load` event from firing.
-  loadState: Parameters<Page["waitForLoadState"]>[0] = "domcontentloaded",
+  loadState: LoadState = "domcontentloaded",
 ): Promise<void> {
   const url = new URL(page.url())
   const bounceUrl = `${url.origin}/__reload_bounce__`

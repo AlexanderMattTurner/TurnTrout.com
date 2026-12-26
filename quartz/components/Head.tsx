@@ -97,6 +97,64 @@ export function renderMetaJsx(cfg: GlobalConfiguration, fileData: QuartzPluginDa
   return headJsx
 }
 
+/** A hint to start downloading a CORS-fetched resource early. */
+function renderPreload(href: string, as: string, type: string): JSX.Element {
+  return (
+    <link
+      key={href}
+      rel="preload"
+      href={href}
+      as={as}
+      type={type}
+      crossorigin="anonymous"
+      data-spa-preserve
+    />
+  )
+}
+
+/** The tags that depend on what this page contains: robots rules, KaTeX styles, and icons. */
+function renderPageSpecificTags(
+  fileData: QuartzPluginData,
+  allFiles: QuartzPluginData[],
+): JSX.Element {
+  return (
+    <>
+      {fileData.frontmatter?.avoidIndexing && (
+        <meta name="robots" content="noindex, noimageindex, nofollow" />
+      )}
+      {(fileData.usesKatex || backlinkExcerptsUseKatex(allFiles, fileData)) && (
+        <link rel="stylesheet" href="/static/styles/katex.min.css" data-spa-preserve />
+      )}
+      {(fileData.usedAdmonitionIcons ?? []).map((icon) =>
+        renderPreload(`${cdnBaseUrl}/static/icons/${icon}.svg`, "image", "image/svg+xml"),
+      )}
+    </>
+  )
+}
+
+/** The site-wide scripts that run after parsing, and the styles that stand in for them. */
+function renderDeferredScripts(): JSX.Element {
+  return (
+    <>
+      {DEFERRED_SCRIPTS.map((name) => (
+        <script key={name} defer src={`/static/scripts/${name}.js`} data-spa-preserve />
+      ))}
+      <noscript>
+        <style
+          // skipcq: JS-0440 - Safe: static CSS string, not user input
+          dangerouslySetInnerHTML={{ __html: NOSCRIPT_CSS }}
+        />
+      </noscript>
+      <script
+        defer
+        src="https://cloud.umami.is/script.js"
+        data-website-id="fa8c3e1c-3a3c-4f6d-a913-6f580765bfae"
+        data-spa-preserve
+      />
+    </>
+  )
+}
+
 export default (() => {
   /** Document `<head>`: meta tags, fonts, analytics, and external JS/CSS resources. */
   const Head: QuartzComponent = ({
@@ -105,8 +163,6 @@ export default (() => {
     allFiles,
     externalResources,
   }: QuartzComponentProps) => {
-    const headJsx = renderMetaJsx(cfg, fileData)
-
     return (
       <head>
         <meta charSet="utf-8" />
@@ -122,50 +178,12 @@ export default (() => {
             <link rel="preload"> for the LCP image on every page. */}
         {BLOCKING_SCRIPTS.map(({ id, src }) => renderBlockingScript(id, src))}
         <link rel="stylesheet" href="/index.css" data-spa-preserve />
-        {headJsx}
-        {fileData.frontmatter?.avoidIndexing && (
-          <meta name="robots" content="noindex, noimageindex, nofollow" />
+        {renderMetaJsx(cfg, fileData)}
+        {renderPageSpecificTags(fileData, allFiles)}
+        {PRELOADED_FONTS.map((font) =>
+          renderPreload(`/static/styles/fonts/${font}.woff2`, "font", "font/woff2"),
         )}
-        {(fileData.usesKatex || backlinkExcerptsUseKatex(allFiles, fileData)) && (
-          <link rel="stylesheet" href="/static/styles/katex.min.css" data-spa-preserve />
-        )}
-        {(fileData.usedAdmonitionIcons ?? []).map((icon) => (
-          <link
-            key={icon}
-            rel="preload"
-            href={`${cdnBaseUrl}/static/icons/${icon}.svg`}
-            as="image"
-            type="image/svg+xml"
-            crossorigin="anonymous"
-            data-spa-preserve
-          />
-        ))}
-        {PRELOADED_FONTS.map((font) => (
-          <link
-            key={font}
-            href={`/static/styles/fonts/${font}.woff2`}
-            as="font"
-            type="font/woff2"
-            crossorigin="anonymous"
-            data-spa-preserve
-            rel="preload"
-          />
-        ))}
-        {DEFERRED_SCRIPTS.map((name) => (
-          <script key={name} defer src={`/static/scripts/${name}.js`} data-spa-preserve />
-        ))}
-        <noscript>
-          <style
-            // skipcq: JS-0440 - Safe: static CSS string, not user input
-            dangerouslySetInnerHTML={{ __html: NOSCRIPT_CSS }}
-          />
-        </noscript>
-        <script
-          defer
-          src="https://cloud.umami.is/script.js"
-          data-website-id="fa8c3e1c-3a3c-4f6d-a913-6f580765bfae"
-          data-spa-preserve
-        />
+        {renderDeferredScripts()}
         {externalResources.js
           .filter((resource) => resource.loadTime === "beforeDOMReady")
           .map((res) => JSResourceToScriptElement(res))}
