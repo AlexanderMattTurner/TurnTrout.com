@@ -336,7 +336,7 @@ def main() -> None:
     elif args.file:
         files_to_upload = [args.file]
     else:
-        error_msg = "Either --upload_from_directory or a file must be specified"
+        error_msg = "Either --upload-from-directory or a file must be specified"
         parser.error(error_msg)
 
     for file_to_upload in files_to_upload:
