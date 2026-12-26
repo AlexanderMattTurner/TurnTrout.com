@@ -499,6 +499,17 @@ export async function getNextElementMatchingSelector(
   return element.page().locator(selector).nth(nextIndex)
 }
 
+/**
+ * Navigates away after a test to flush pending network and script activity,
+ * which can hang WebKit in browserContext.close(). Only WebKit needs the flush,
+ * and Firefox aborts the navigation (NS_BINDING_ABORTED) when it cancels those
+ * same in-flight loads.
+ */
+export async function flushPageActivity(page: Page, browserName: string): Promise<void> {
+  if (browserName !== "webkit") return
+  await page.goto("about:blank")
+}
+
 /** Return a locator's bounding box, throwing if the element isn't laid out.
  *  Keeps the null-check out of test bodies (`playwright/no-conditional-in-test`)
  *  while giving callers a non-nullable box. */
