@@ -323,14 +323,26 @@ export const generateBacklinksDemo = (content: ProcessedContent[]): ContentGener
   }
 }
 
+const pondAttributes = {
+  autoplay: true,
+  loop: true,
+  muted: true,
+  playsInline: true,
+  ariaHidden: "true",
+} as const
+
 /** Shows each seasonal theme's pond in simulated light and dark mode. */
 export const generateThemePreviews = (): Element[] =>
   [...seasonalThemes].flatMap(([id, { pond }]) =>
-    ["light", "dark"].map((mode) => {
-      const alt = `The ${id} pond in ${mode} mode.`
-      const image = h("img", { src: `${pond}/pond_frame.avif`, alt, width: 384, height: 384 })
-      return h(`div.${mode}-mode`, { style: "contain: paint", dataSeasonalTheme: id }, image)
-    }),
+    ["Light", "Dark"].map((mode) =>
+      h(`div.theme-preview.${mode.toLowerCase()}-mode`, { dataSeasonalTheme: id }, [
+        `${mode} mode`,
+        h("video.pond-preview.no-vsc", { ...pondAttributes, poster: `${pond}/pond_frame.avif` }, [
+          h("source", { src: `${pond}/pond.mov`, type: "video/mp4; codecs=hvc1" }),
+          h("source", { src: `${pond}/pond.webm`, type: "video/webm" }),
+        ]),
+      ]),
+    ),
   )
 
 /**

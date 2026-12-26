@@ -157,13 +157,14 @@ section {
   color: var(--foreground) !important;
 }
 
-.light-mode img {
+.light-mode img,
+.light-mode .pond-preview {
   filter: none !important;
 }
 
-.dark-mode img {
+.dark-mode img,
+.dark-mode .pond-preview {
   filter: grayscale(50%) !important;
-  mix-blend-mode: normal !important;
 }
 
 // Images and inline looping muted videos flagged at build time by the

@@ -33,6 +33,21 @@
   }
 }
 
+.theme-preview {
+  contain: paint;
+  padding: $base-margin;
+  border: 2px var(--midground) solid;
+  border-radius: 5px;
+  text-align: center;
+
+  & .pond-preview {
+    display: block;
+    width: $left-sidebar-width;
+    margin: 0 auto;
+    mix-blend-mode: normal !important;
+  }
+}
+
 @keyframes snowfall {
   to {
     transform: translateY(var(--tile));

@@ -903,7 +903,7 @@ Each emoji stays glued to its preceding character and never wraps alone to the s
 
 # Color palette
 
-<div class="populate-theme-previews" style="display: grid; grid-template-columns: 1fr 1fr;"></div>
+<div class="populate-theme-previews" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1.5rem;"></div>
 
 <figure>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1.5rem; margin-bottom: 1rem;">

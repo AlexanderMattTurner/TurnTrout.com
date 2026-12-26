@@ -39,15 +39,14 @@ for (const mode of ["light", "dark"] as const) {
       ["dark", "grayscale(0.5)"],
     ]) {
       const preview = page.locator(`.populate-theme-previews .${pane}-mode`)
-      await expect(preview.locator("img")).toHaveCSS("filter", filter)
+      const pond = preview.locator("video")
+      await expect(pond).toHaveCSS("filter", filter)
+      await expect(pond).toHaveCSS("mix-blend-mode", "normal")
       const animation = await preview.evaluate(
         (element) => getComputedStyle(element, "::before").animationName,
       )
       expect(animation).toBe("snowfall")
     }
-    // An image that multiplies onto a dark pane is invisible
-    const darkPond = page.locator(".populate-theme-previews .dark-mode img")
-    await expect(darkPond).toHaveCSS("mix-blend-mode", "normal")
   })
 }
 
