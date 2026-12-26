@@ -152,6 +152,9 @@ const IMAGE_PAINT_TIMEOUT_MS = 15000
 // own, so it matches IMAGE_PAINT_TIMEOUT_MS's generosity for the same reason.
 const VIDEO_PAINT_TIMEOUT_MS = 15000
 
+// Covers fetching the metadata of a long remote file and then seeking in it.
+const AUDIO_SEEK_TIMEOUT_MS = 15000
+
 // Videos that declare a poster are captured as that poster (see
 // showVideoPosters); only the rest go through the decoded-frame helpers.
 const DECODED_VIDEO_SELECTOR = "video:not([poster])"
@@ -382,6 +385,7 @@ async function settlePage(page: Page, options: RegressionScreenshotOptions): Pro
     }
     await showVideoPosters(elementToScreenshot ?? page)
     await pauseMediaElements(page, elementToScreenshot)
+    await waitForAudioAtEnd(page, { scope: elementToScreenshot, clip })
     await waitForVideosPainted(elementToScreenshot ?? page, clip)
   }
 
@@ -744,6 +748,66 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
   }
 }
 
+/** Whether a clipping ancestor (e.g. the scrolled search preview) hides all of `element`. */
+function isHiddenByClipping(element: Element): boolean {
+  const rect = element.getBoundingClientRect()
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(node)
+    const clip = node.getBoundingClientRect()
+    const clipsX = overflowX !== "visible" && (rect.right <= clip.left || rect.left >= clip.right)
+    const clipsY = overflowY !== "visible" && (rect.bottom <= clip.top || rect.top >= clip.bottom)
+    if (clipsX || clipsY) return true
+  }
+  return false
+}
+
+type VerticalClip = Readonly<{ y: number; height: number }>
+
+/** Whether `media` lies above or below `clip`, or a clipping ancestor hides it entirely. */
+async function isOutsideCapture(media: Locator, clip?: VerticalClip): Promise<boolean> {
+  const box = clip && (await media.boundingBox())
+  if (box && (box.y >= clip.y + clip.height || box.y + box.height <= clip.y)) return true
+  return media.evaluate(isHiddenByClipping)
+}
+
+/**
+ * Blocks until every audio player in the capture shows its playhead at the end.
+ *
+ * `pauseMediaElements` owns the seek, which it runs as soon as the metadata
+ * arrives, but it moves on after a second. A player draws its playhead and
+ * elapsed time, so audio that never gets to its end throws: a player caught at
+ * 00:00 can't become a baseline.
+ */
+export async function waitForAudioAtEnd(
+  page: Page,
+  {
+    scope,
+    clip,
+    timeoutMs = AUDIO_SEEK_TIMEOUT_MS,
+  }: Readonly<{ scope?: Locator; clip?: VerticalClip; timeoutMs?: number }> = {},
+): Promise<void> {
+  for (const audio of await (scope ?? page).locator("audio[controls]").all()) {
+    if (await isOutsideCapture(audio, clip)) continue
+    const isAtEnd = async (): Promise<boolean> => {
+      const fetchFailed = await audio.evaluate((el: HTMLAudioElement) => {
+        // Lazy loading may hold back a player that sits below the viewport
+        el.setAttribute("loading", "eager")
+        const failed = Boolean(el.error) || el.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
+        if (failed) el.load()
+        return failed
+      })
+      // A reload puts the playhead back at the start
+      if (fetchFailed) await pauseMediaElements(page, scope)
+      // The end can't be compared with `duration`, which Chromium only estimates
+      // until the seek and then corrects by seconds.
+      return audio.evaluate((el: HTMLAudioElement) => !el.seeking && el.currentTime > 0)
+    }
+    await expect
+      .poll(isAtEnd, { message: "Audio never reached its end", timeout: timeoutMs })
+      .toBe(true)
+  }
+}
+
 /**
  * Captures every video that declares a poster as that poster.
  *
@@ -842,11 +906,11 @@ export async function addStillPosters(scope: Page | Locator): Promise<void> {
  */
 export async function waitForVideosPainted(
   scope: Page | Locator,
-  clip?: Readonly<{ y: number; height: number }>,
+  clip?: VerticalClip,
 ): Promise<void> {
   for (const video of await scope.locator(DECODED_VIDEO_SELECTOR).all()) {
-    const box = clip && (await video.boundingBox())
-    if (box && (box.y >= clip.y + clip.height || box.y + box.height <= clip.y)) continue
+    // WebKit may never advance the load of a video that stays out of view
+    if (await isOutsideCapture(video, clip)) continue
     const handle = await video.elementHandle()
     if (!handle) throw new Error("Could not get element handle for video")
     await handle.evaluate(
@@ -854,25 +918,6 @@ export async function waitForVideosPainted(
         new Promise<void>((resolve, reject) => {
           const videoEl = el as HTMLVideoElement & {
             requestVideoFrameCallback?: (cb: () => void) => number
-          }
-          // A video that a clipping ancestor (e.g. the scrolled search preview)
-          // hides entirely contributes no pixels to the capture, and WebKit
-          // may never advance its load while it stays out of view.
-          const videoRect = videoEl.getBoundingClientRect()
-          for (let node = videoEl.parentElement; node; node = node.parentElement) {
-            const { overflowX, overflowY } = getComputedStyle(node)
-            if (overflowX === "visible" && overflowY === "visible") continue
-            const clip = node.getBoundingClientRect()
-            const clipsX =
-              overflowX !== "visible" &&
-              (videoRect.right <= clip.left || videoRect.left >= clip.right)
-            const clipsY =
-              overflowY !== "visible" &&
-              (videoRect.bottom <= clip.top || videoRect.top >= clip.bottom)
-            if (clipsX || clipsY) {
-              resolve()
-              return
-            }
           }
           let settled = false
           const timer = setTimeout(() => {
