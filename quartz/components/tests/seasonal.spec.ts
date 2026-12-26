@@ -62,24 +62,27 @@ test("the ordinary site has no trace of a theme", async ({ page }) => {
   await expect(page.locator(SITE_SNOWFALL)).toHaveCount(0)
 })
 
-for (const [today, isChristmas] of [
-  ["2026-12-17T12:00:00", false],
-  ["2026-12-18T12:00:00", true],
-  ["2027-01-01T12:00:00", true],
-  ["2027-01-02T12:00:00", false],
-] as const) {
-  test(`on ${today.slice(0, 10)} the site ${isChristmas ? "shows" : "drops"} its Christmas theme`, async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      delete window.__seasonalTheme
+test.describe("on the season's first and last days", () => {
+  test.use({ pinSeasonalTheme: false })
+
+  for (const [today, isChristmas] of [
+    ["2026-12-17T12:00:00", false],
+    ["2026-12-18T12:00:00", true],
+    ["2027-01-01T12:00:00", true],
+    ["2027-01-02T12:00:00", false],
+  ] as const) {
+    test(`on ${today.slice(0, 10)} the site ${isChristmas ? "shows" : "drops"} its Christmas theme`, async ({
+      page,
+    }) => {
+      await page.clock.setFixedTime(new Date(today))
+      await gotoPage(page, TEST_PAGE_URL)
+      expect((await getPond(page)).urls).toEqual(
+        pondUrls(isChristmas ? CHRISTMAS_FOLDER : "/static"),
+      )
+      await expect(page.locator(SITE_SNOWFALL)).toHaveCount(isChristmas ? 1 : 0)
     })
-    await page.clock.setFixedTime(new Date(today))
-    await gotoPage(page, TEST_PAGE_URL)
-    expect((await getPond(page)).urls).toEqual(pondUrls(isChristmas ? CHRISTMAS_FOLDER : "/static"))
-    await expect(page.locator(SITE_SNOWFALL)).toHaveCount(isChristmas ? 1 : 0)
-  })
-}
+  }
+})
 
 for (const theme of ["light", "dark"] as const satisfies readonly Theme[]) {
   test(`the previews simulate both modes on a ${theme} page`, async ({ page }) => {
