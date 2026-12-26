@@ -1,36 +1,39 @@
-Sitemap: https://turntrout.com/sitemap.xml
-
-# Keep this page out of AI training data. The *-Extended tokens are the
-# training opt-outs for Google and Apple, separate from their search crawlers.
+# Default: everything except one page, which stays out of AI training data.
 User-agent: *
 Disallow: /self-fulfilling-misalignment
 Allow: /
 
-User-agent: Google-Extended
+# AI-training opt-outs for Google and Apple, separate from their search crawlers.
 User-agent: Applebot-Extended
+User-agent: Google-Extended
 Disallow: /self-fulfilling-misalignment
 Allow: /
 
-# Search engines and link-preview bots may fetch every page.
+# Search engines: every page.
 # Bingbot also supplies DuckDuckGo, Yahoo, and Ecosia. Brave's crawler has no
 # user agent of its own and follows the Googlebot rules.
-User-agent: Googlebot
+User-agent: Applebot
+User-agent: Baiduspider
 User-agent: Bingbot
 User-agent: DuckDuckBot
-User-agent: Applebot
-User-agent: Slurp
-User-agent: YandexBot
-User-agent: Baiduspider
-User-agent: Yeti
-User-agent: SeznamBot
+User-agent: Googlebot
+User-agent: Kagibot
 User-agent: MojeekBot
 User-agent: Qwantbot
-User-agent: Kagibot
+User-agent: SeznamBot
+User-agent: Slurp
+User-agent: YandexBot
+User-agent: Yeti
+Allow: /
+
+# Link previews: every page.
+User-agent: Discordbot
 User-agent: facebookexternalhit
-User-agent: Twitterbot
 User-agent: LinkedInBot
 User-agent: Slackbot
-User-agent: Discordbot
 User-agent: TelegramBot
+User-agent: Twitterbot
 User-agent: WhatsApp
 Allow: /
+
+Sitemap: https://turntrout.com/sitemap.xml
