@@ -71,6 +71,9 @@ $pond-art-colors: (
   // The trout shows faintly through the ice as it swims below
   "ice": rgba(#e2eef7, 0.73),
   "ice-dark": rgba(#b8d0e2, 0.73),
+  // The sheet thins unevenly where it gives way to open water
+  "ice-thin": rgba(#ceeaf6, 0.45),
+  "ice-dark-thin": rgba(#a0cde4, 0.5),
   "ice-opaque": #ceeaf6,
   "ice-dark-opaque": #8ec8e2,
   "water": #7adaf3,
