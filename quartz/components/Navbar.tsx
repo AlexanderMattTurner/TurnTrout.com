@@ -171,7 +171,7 @@ function renderPageLink(page: Page, currentSlug: FullSlug) {
 /** The site menu: the configured pages, with "Random post" just before "All posts", then "Subscribe". */
 function renderMenu(pages: readonly Page[], currentSlug: FullSlug) {
   const links = pages.map((page) => renderPageLink(page, currentSlug))
-  const postsIndex = pages.findIndex((p) => p.slug === "/posts")
+  const postsIndex = pages.findIndex((page) => page.slug === "/posts")
   const orderedLinks =
     postsIndex >= 0
       ? [...links.slice(0, postsIndex), randomPostItem, ...links.slice(postsIndex)]

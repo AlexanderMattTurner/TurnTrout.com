@@ -90,7 +90,7 @@ export const Backlinks: QuartzComponent = ({ fileData, allFiles }: QuartzCompone
         <div className="fold-admonition-icon" />
       </div>
       <div className="admonition-content">
-        <ul>{backlinkFiles.map((f) => renderBacklinkItem(f, fileData.slug as FullSlug))}</ul>
+        <ul>{backlinkFiles.map((file) => renderBacklinkItem(file, fileData.slug as FullSlug))}</ul>
       </div>
     </blockquote>
   )
