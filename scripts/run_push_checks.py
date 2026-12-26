@@ -212,11 +212,11 @@ def _stream_output(
             target=stream_reader,
             args=(stream, lines, last_lines, progress, task_id),
         )
-        # Start both threads before joining either to avoid deadlock:
-        # if the subprocess fills the stderr pipe buffer while we're
-        # blocked waiting for stdout to EOF, both sides block forever.
         thread.start()
         threads.append(thread)
+    # Start both threads before joining either to avoid deadlock:
+    # if the subprocess fills the stderr pipe buffer while we're
+    # blocked waiting for stdout to EOF, both sides block forever.
     for thread in threads:
         thread.join()
     return "".join(stdout_lines), "".join(stderr_lines)

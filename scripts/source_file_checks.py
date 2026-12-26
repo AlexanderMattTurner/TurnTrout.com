@@ -746,7 +746,8 @@ def _is_colon_prefixed_list_continuation(line: str) -> bool:
 
 
 def _lines_without_code_and_math(text: str) -> list[str]:
-    """Split ``text`` into lines, blanking its code and math."""
+    """Split ``text`` into lines, replacing inline code and math with a boundary
+    marker and blanking the rest."""
     return remove_math(
         remove_code(text, mark_boundaries=True), mark_boundaries=True
     ).split("\n")
