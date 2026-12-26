@@ -194,19 +194,16 @@ runs:
     # apt still verifies every package against Ubuntu's GPG-signed archive,
     # and exact pins broke constantly as Ubuntu garbage-collected superseded
     # patch versions from the mirror.
-    # GitHub-hosted runners ship with `azure.archive.ubuntu.com` as the
+    # GitHub-hosted runners ship with a regional mirror (Azure or EC2) as the
     # priority-1 mirror in /etc/apt/apt-mirrors.txt. That mirror
     # periodically throttles to ~100 kB/s, which made install steps
-    # consistently exceed any reasonable timeout. Drop the Azure entry so
-    # apt falls through to canonical `archive.ubuntu.com` immediately.
-    - name: Demote Azure apt mirror
+    # consistently exceed any reasonable timeout. Point it at
+    # canonical `archive.ubuntu.com` instead.
+    - name: Demote regional apt mirrors
       if: inputs.install-system-deps == 'true' && runner.os == 'Linux'
       run: |
-        if [ -f /etc/apt/apt-mirrors.txt ]; then
-          sudo sed -i '\|azure\.archive\.ubuntu\.com|d' /etc/apt/apt-mirrors.txt
-        fi
-        sudo sed -i 's|//azure\.archive\.ubuntu\.com/ubuntu|//archive.ubuntu.com/ubuntu|g' \
-          /etc/apt/sources.list /etc/apt/sources.list.d/*.list 2>/dev/null || true
+        sudo sed -i 's|//[a-z0-9.-]*\.archive\.ubuntu\.com/ubuntu|//archive.ubuntu.com/ubuntu|g' \
+          /etc/apt/apt-mirrors.txt /etc/apt/sources.list /etc/apt/sources.list.d/* 2>/dev/null || true
       shell: bash
 
     - name: Install system packages
@@ -216,6 +213,7 @@ runs:
         max-attempts: "3"
         timeout-minutes: "10"
         command: |
+          sudo dpkg --configure -a && \
           sudo apt-get update && \
           sudo apt-get install -y --no-install-recommends \
             libxml2-utils \
@@ -232,5 +230,6 @@ runs:
         max-attempts: "3"
         timeout-minutes: "5"
         command: |
+          sudo dpkg --configure -a && \
           sudo apt-get install -y --no-install-recommends rclone || \
             (curl -sSL https://rclone.org/install.sh | sudo bash)

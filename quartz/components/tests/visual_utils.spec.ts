@@ -6,6 +6,7 @@ import sharp from "sharp"
 import { type Theme } from "../scripts/darkmode"
 import { expect, test } from "./fixtures"
 import {
+  addStillPosters,
   getAllWithWait,
   getNextElementMatchingSelector,
   getScreenshotName,
@@ -17,6 +18,7 @@ import {
   setTheme,
   showVideoPosters,
   takeRegressionScreenshot,
+  waitForAudioAtEnd,
   waitForImagesInElement,
   waitForTransitionEnd,
   waitForVideosPainted,
@@ -776,6 +778,127 @@ test.describe("pauseMediaElements", () => {
   })
 })
 
+test.describe("waitForAudioAtEnd", () => {
+  const maxLength = 2842
+
+  test.beforeEach(async ({ page }) => {
+    await page.setContent('<audio id="slow-audio" controls></audio>')
+    // Metadata arrives only when the test says so, and then each seek takes a while
+    await page.locator("#slow-audio").evaluate((el: HTMLAudioElement, maxLen) => {
+      let currentTime = 0
+      let seeking = false
+      Object.defineProperties(el, {
+        duration: { get: () => (el.dataset.loaded ? maxLen : NaN) },
+        seeking: { get: () => seeking },
+        currentTime: {
+          get: () => currentTime,
+          set: (time: number) => {
+            currentTime = time
+            seeking = true
+            setTimeout(() => {
+              seeking = false
+            }, 300)
+          },
+        },
+      })
+    }, maxLength)
+  })
+
+  test("waits for audio that loads after pauseMediaElements gives up", async ({ page }) => {
+    const audio = page.locator("#slow-audio")
+    await pauseMediaElements(page)
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(0)
+
+    await audio.evaluate((el) => {
+      el.setAttribute("data-loaded", "true")
+      el.dispatchEvent(new Event("loadedmetadata"))
+    })
+    await waitForAudioAtEnd(page)
+    expect(
+      await audio.evaluate(({ currentTime, seeking }: HTMLAudioElement) => ({
+        currentTime,
+        seeking,
+      })),
+    ).toEqual({ currentTime: maxLength, seeking: false })
+  })
+
+  test("throws when the audio never loads", async ({ page }) => {
+    await expect(waitForAudioAtEnd(page, { timeoutMs: 500 })).rejects.toThrow(
+      "Audio never reached its end",
+    )
+  })
+
+  test("accepts a duration that the seek corrects", async ({ page }) => {
+    await page.setContent("<audio controls></audio>")
+    const audio = page.locator("audio")
+    await audio.evaluate((el: HTMLAudioElement) => {
+      let currentTime = 0
+      Object.defineProperties(el, {
+        readyState: { get: () => 1 },
+        duration: { get: () => (currentTime ? 2844.4 : 2842.1) },
+        currentTime: {
+          get: () => currentTime,
+          set: (time: number) => {
+            currentTime = time
+          },
+        },
+      })
+    })
+    await pauseMediaElements(page)
+    await expect(waitForAudioAtEnd(page)).resolves.toBeUndefined()
+  })
+
+  test("skips audio outside the capture rect", async ({ page }) => {
+    const options = { clip: { y: 0, height: 5 }, timeoutMs: 500 }
+    await page.setContent('<audio controls style="margin-top: 200px"></audio>')
+    await expect(waitForAudioAtEnd(page, options)).resolves.toBeUndefined()
+  })
+
+  test("skips audio that is scrolled out of its container", async ({ page }) => {
+    await page.setContent(`
+      <div style="height: 100px; overflow: auto">
+        <div style="height: 1000px"></div>
+        <audio controls></audio>
+      </div>
+    `)
+    await expect(waitForAudioAtEnd(page, { timeoutMs: 500 })).resolves.toBeUndefined()
+  })
+
+  for (const failsAfterMetadata of [false, true]) {
+    const when = failsAfterMetadata ? "after" : "before"
+
+    test(`reloads audio whose download failed ${when} its metadata arrived`, async ({ page }) => {
+      await page.setContent("<audio controls></audio>")
+      const audio = page.locator("audio")
+      await audio.evaluate((el: HTMLAudioElement, hasMetadata) => {
+        let failed = true
+        let currentTime = 0
+        Object.defineProperties(el, {
+          error: { get: () => (failed ? { code: 2 } : null) },
+          networkState: { get: () => HTMLMediaElement.NETWORK_IDLE },
+          readyState: { get: () => Number(hasMetadata) },
+          duration: { get: () => (hasMetadata ? 30 : NaN) },
+          currentTime: {
+            get: () => currentTime,
+            set: (time: number) => {
+              if (!failed) currentTime = time
+            },
+          },
+        })
+        el.load = () => {
+          currentTime = 0
+          failed = false
+          hasMetadata = true
+          el.dispatchEvent(new Event("loadedmetadata"))
+        }
+      }, failsAfterMetadata)
+
+      await waitForAudioAtEnd(page)
+      expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(30)
+    })
+  }
+})
+
 test.describe("video poster capture", () => {
   const sourceUrls = [
     "http://localhost:8080/visual-test-video.mp4",
@@ -818,6 +941,56 @@ test.describe("video poster capture", () => {
   })
 })
 
+test.describe("addStillPosters", () => {
+  const setVideos = async (page: Page, ...names: string[]): Promise<void> => {
+    await page.route("**/*.mp4", (route) => route.fulfill({ status: 204, body: "" }))
+    const video = (name: string) =>
+      `<video class="invert" autoplay muted><source src="http://localhost:8080/${name}.mp4"></video>`
+    await page.setContent(names.map(video).join(""))
+  }
+
+  test("replaces every poster-less video with a still copy", async ({ page }) => {
+    await setVideos(page, "prune_still-easy_trajectories", "alignment-agendas")
+    await addStillPosters(page)
+    await showVideoPosters(page)
+
+    const videos = await page.locator("video").evaluateAll((els) =>
+      (els as HTMLVideoElement[]).map((el) => ({
+        autoplay: el.autoplay,
+        className: el.className,
+        hasStill: el.poster.startsWith("data:image/avif;base64,"),
+        networkState: el.networkState,
+      })),
+    )
+    const still = { autoplay: false, className: "invert", hasStill: true, networkState: 0 }
+    expect(videos).toEqual([still, still])
+  })
+
+  test("sizes each still to its video", async ({ page }) => {
+    await setVideos(page, "prune_still-easy_trajectories", "alignment-agendas")
+    await page.addStyleTag({ content: "video { width: 100% } video + video { width: 200px }" })
+    const widths = await page.locator("video").evaluateAll((els) => els.map((e) => e.clientWidth))
+    await addStillPosters(page)
+
+    const stillWidths = await page.locator("video").evaluateAll((els) =>
+      Promise.all(
+        (els as HTMLVideoElement[]).map(async (el) => {
+          const still = new Image()
+          still.src = el.poster
+          await still.decode()
+          return still.naturalWidth
+        }),
+      ),
+    )
+    expect(stillWidths).toEqual(widths)
+  })
+
+  test("throws for a video that has no still", async ({ page }) => {
+    await setVideos(page, "unknown-video")
+    await expect(addStillPosters(page)).rejects.toThrow("unknown-video.avif")
+  })
+})
+
 test.describe("waitForVideosPainted", () => {
   test("skips a stalled video that a scroll container clips out of view", async ({ page }) => {
     // Never answer the video request: the element stays at HAVE_NOTHING, so
@@ -836,6 +1009,19 @@ test.describe("waitForVideosPainted", () => {
     )
 
     await expect(waitForVideosPainted(page.locator("#scroller"))).resolves.toBeUndefined()
+  })
+
+  test("skips a stalled video outside the capture rect", async ({ page }) => {
+    await page.route("**/visual-test-stalled.mp4", () => undefined)
+    await page.setContent(
+      `
+      <p style="height: 50px; margin: 0">Captured text</p>
+      <video muted style="display: block; margin-top: 2000px" src="http://localhost:8080/visual-test-stalled.mp4"></video>
+    `,
+      { waitUntil: "domcontentloaded" },
+    )
+
+    await expect(waitForVideosPainted(page, { y: 0, height: 50 })).resolves.toBeUndefined()
   })
 })
 

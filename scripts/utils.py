@@ -40,6 +40,11 @@ LEFT_DOUBLE_QUOTE: str = _UNICODE_TYPO["leftDoubleQuote"]
 RIGHT_DOUBLE_QUOTE: str = _UNICODE_TYPO["rightDoubleQuote"]
 ELLIPSIS: str = _UNICODE_TYPO["ellipsis"]
 ZERO_WIDTH_SPACE: str = _UNICODE_TYPO["zeroWidthSpace"]
+ZERO_WIDTH_NBSP: str = _UNICODE_TYPO["zeroWidthNbsp"]
+WORD_JOINER: str = _UNICODE_TYPO["wordJoiner"]
+LEFT_GUILLEMET: str = _UNICODE_TYPO["leftGuillemet"]
+RIGHT_GUILLEMET: str = _UNICODE_TYPO["rightGuillemet"]
+GERMAN_OPEN_QUOTE: str = _UNICODE_TYPO["germanOpenQuote"]
 
 # Asset CDN: full URL and bare hostname. Hostname is derived so the
 # bare-string and URL forms can't drift.
@@ -51,6 +56,10 @@ TWEMOJI_BASE_URL: str = _CONSTANTS["twemojiBaseUrl"]
 # transformer (quartz/plugins/transformers/toc.ts) via config/constants.json.
 TOC_MAX_DEPTH: int = _CONSTANTS["tocMaxDepth"]
 
+# Top-level content directory (Markdown source). Mirrors the TS-side
+# `contentDirName` export.
+CONTENT_DIR_NAME: str = _CONSTANTS["contentDirName"]
+
 # R2/Cloudflare credentials shared by scripts/r2_baselines.py and
 # scripts/r2_upload.py. Populated by ``envchain cloudflare`` in normal
 # use; the GitHub Actions runner injects them as secrets.
@@ -59,27 +68,6 @@ R2_REQUIRED_ENV: tuple[str, ...] = (
     "SECRET_ACCESS_TURNTROUT_MEDIA",
     "S3_ENDPOINT_ID_TURNTROUT_MEDIA",
 )
-
-
-def check_r2_env() -> None:
-    """Raise RuntimeError if any R2 credential env var is missing."""
-    missing = [k for k in R2_REQUIRED_ENV if not os.environ.get(k)]
-    if missing:
-        raise RuntimeError(
-            "Missing R2 credentials in environment: "
-            f"{', '.join(missing)}. "
-            "Run via `envchain cloudflare ...` so rclone can authenticate."
-        )
-
-
-# Top-level content directory (Markdown source). Mirrors the TS-side
-# `contentDirName` export.
-CONTENT_DIR_NAME: str = _CONSTANTS["contentDirName"]
-ZERO_WIDTH_NBSP: str = _UNICODE_TYPO["zeroWidthNbsp"]
-WORD_JOINER: str = _UNICODE_TYPO["wordJoiner"]
-LEFT_GUILLEMET: str = _UNICODE_TYPO["leftGuillemet"]
-RIGHT_GUILLEMET: str = _UNICODE_TYPO["rightGuillemet"]
-GERMAN_OPEN_QUOTE: str = _UNICODE_TYPO["germanOpenQuote"]
 
 # Dark-mode invert pipeline. Shared between scripts/label_invert.py (the
 # interactive labeler) and scripts/built_site_checks.py (the validator).
@@ -120,6 +108,17 @@ INVERT_EXCLUDED_SEGMENTS: frozenset[str] = frozenset(
         "avatars",
     }
 )
+
+
+def check_r2_env() -> None:
+    """Raise RuntimeError if any R2 credential env var is missing."""
+    missing = [k for k in R2_REQUIRED_ENV if not os.environ.get(k)]
+    if missing:
+        raise RuntimeError(
+            "Missing R2 credentials in environment: "
+            f"{', '.join(missing)}. "
+            "Run via `envchain cloudflare ...` so rclone can authenticate."
+        )
 
 
 def http_session(
@@ -307,6 +306,22 @@ def get_git_root(starting_dir: Path | None = None) -> Path:
     return Path(completed_process.stdout.strip())
 
 
+def _drop_git_ignored(files: list[Path], search_dir: Path) -> list[Path]:
+    """Remove the files that the enclosing repository's .gitignore ignores."""
+    root = get_git_root(starting_dir=search_dir)
+    relative_files = [file.relative_to(root) for file in files]
+    if not relative_files:
+        return files
+    # ``repo.ignored`` shells out to ``git check-ignore``; pass all paths in
+    # one call instead of spawning a subprocess per file.
+    ignored = frozenset(git.Repo(root).ignored(*relative_files))
+    return [
+        file
+        for file, rel_file in zip(files, relative_files)
+        if str(rel_file) not in ignored
+    ]
+
+
 def get_files(
     dir_to_search: Path | None = None,
     filetypes_to_match: Collection[str] = (".md",),
@@ -314,80 +329,61 @@ def get_files(
     ignore_dirs: Collection[str] | None = None,
 ) -> tuple[Path, ...]:
     """
-    Returns a tuple of all files in the specified directory of the Git
-    repository.
+    Return every file under *dir_to_search* with one of the given suffixes.
 
     Args:
-        dir_to_search: A directory to search for files.
+        dir_to_search: A directory to search for files; ``None`` finds nothing.
         filetypes_to_match: A collection of file types to search for.
         use_git_ignore: Whether to exclude files based on .gitignore.
         ignore_dirs: Directory names to ignore.
-
-    Returns:
-        tuple[Path, ...]: A tuple of all matching files.
     """
-    files: list[Path] = []
-    if dir_to_search is not None:
-        for filetype in filetypes_to_match:
-            files.extend(dir_to_search.rglob(f"*{filetype}"))
+    if dir_to_search is None:
+        return ()
 
-        # Filter out ignored directories
-        if ignore_dirs:
-            files = [
-                f
-                for f in files
-                if not any(ignore_dir in f.parts for ignore_dir in ignore_dirs)
-            ]
+    files = [
+        file
+        for filetype in filetypes_to_match
+        for file in dir_to_search.rglob(f"*{filetype}")
+    ]
+    if ignore_dirs:
+        files = [
+            f
+            for f in files
+            if not any(ignore_dir in f.parts for ignore_dir in ignore_dirs)
+        ]
 
-        if use_git_ignore:
-            try:
-                root = get_git_root(starting_dir=dir_to_search)
-                repo = git.Repo(root)
-                # Convert file paths to paths relative to the git root
-                relative_files = [file.relative_to(root) for file in files]
-                # ``repo.ignored`` shells out to ``git check-ignore``; pass all
-                # paths in one call instead of spawning a subprocess per file.
-                ignored = (
-                    frozenset(repo.ignored(*relative_files))
-                    if relative_files
-                    else frozenset()
-                )
-                files = [
-                    file
-                    for file, rel_file in zip(files, relative_files)
-                    if str(rel_file) not in ignored
-                ]
-            except (
-                git.GitCommandError,
-                ValueError,
-                RuntimeError,
-                subprocess.CalledProcessError,
-            ) as exc:
-                logging.debug(
-                    "Git filtering failed, continuing without it: %s", exc
-                )
+    if use_git_ignore:
+        try:
+            files = _drop_git_ignored(files, dir_to_search)
+        except (
+            git.GitCommandError,
+            ValueError,
+            RuntimeError,
+            subprocess.CalledProcessError,
+        ) as exc:
+            logging.debug(
+                "Git filtering failed, continuing without it: %s", exc
+            )
     return tuple(files)
 
 
 def path_relative_to_quartz_parent(input_file: Path) -> Path:
     """Get the path relative to the parent 'quartz' directory."""
-    try:
-        # Find the 'quartz' directory in the path
-        quartz_dir = next(
-            parent for parent in input_file.parents if parent.name == "quartz"
+    quartz_dir = next(
+        (parent for parent in input_file.parents if parent.name == "quartz"),
+        None,
+    )
+    if quartz_dir is None:
+        raise ValueError("The path must be within a 'quartz' directory.")
+    if not any(
+        parent.name == "static"
+        for parent in input_file.parents
+        if parent != quartz_dir
+    ):
+        raise ValueError(
+            "The path must be within the 'static' subdirectory of 'quartz'."
         )
-        # Check if the path is within the 'static' subdirectory
-        if not any(
-            parent.name == "static"
-            for parent in input_file.parents
-            if parent != quartz_dir
-        ):
-            raise ValueError(
-                "The path must be within the 'static' subdirectory of 'quartz'."
-            )
-        return input_file.relative_to(quartz_dir.parent)
-    except StopIteration as e:
-        raise ValueError("The path must be within a 'quartz' directory.") from e
+    return input_file.relative_to(quartz_dir.parent)
 
 
 def get_yaml_parser() -> YAML:
@@ -463,7 +459,8 @@ def error_exit(message: str, code: int = 1) -> NoReturn:
 
 
 # Closing frontmatter fence: a line containing only `---` (with optional
-# trailing spaces/tabs). Line-anchored so a `---` inside a value isn't matched.
+# trailing spaces/tabs). Line-anchored so a `---` inside a value or a `---` rule
+# in the body isn't matched.
 _CLOSING_FENCE_RE = re.compile(r"^---[ \t]*$", re.MULTILINE)
 
 
@@ -478,15 +475,11 @@ def split_yaml(file_path: Path, verbose: bool = False) -> tuple[dict, str]:
     Returns:
         Tuple of (metadata dict, content string)
     """
-    yaml = get_yaml_parser()
-
-    with file_path.open("r", encoding="utf-8") as f:
-        content = f.read()
+    content = file_path.read_text(encoding="utf-8")
 
     # Frontmatter is a leading YAML block fenced by `---` lines: an opening
     # `---\n` at the very start of the file and a closing `---` on its own
-    # line. The closing fence must be line-anchored so a `---` inside a YAML
-    # value (or a `---` rule in the body) isn't mistaken for the delimiter.
+    # line.
     fence_match = (
         _CLOSING_FENCE_RE.search(content, 4)
         if content.startswith("---\n")
@@ -501,7 +494,7 @@ def split_yaml(file_path: Path, verbose: bool = False) -> tuple[dict, str]:
     body = content[fence_match.end() :]
 
     try:
-        metadata = yaml.load(front_matter_text)
+        metadata = get_yaml_parser().load(front_matter_text)
         # YAML front matter that's a scalar (string, number, null) parses
         # to a non-dict — coerce so callers can always rely on .get/.items.
         if not isinstance(metadata, dict):
@@ -536,27 +529,15 @@ def is_embeddable_article(frontmatter: Mapping) -> bool:
 
 
 def build_html_to_md_map(md_dir: Path) -> dict[str, Path]:
-    """
-    Build a mapping of permalinks to markdown file paths by extracting and
-    parsing the YAML front matter of each markdown file.
-
-    Args:
-        md_dir: Path to the directory containing markdown files
-
-    Returns:
-        Dictionary mapping permalinks to their corresponding markdown file paths
-    """
+    """Map each permalink (without slashes) in ``md_dir`` and its drafts to its
+    markdown file."""
     html_to_md_path: dict[str, Path] = {}
-
     md_files = list(md_dir.glob("*.md")) + list(md_dir.glob("drafts/*.md"))
-
     for md_file in md_files:
         front_matter, _ = split_yaml(md_file, verbose=False)
         permalink = front_matter.get("permalink")
         if permalink:
-            permalink = permalink.strip("/")
-            html_to_md_path[permalink] = md_file
-
+            html_to_md_path[permalink.strip("/")] = md_file
     return html_to_md_path
 
 
@@ -567,15 +548,12 @@ def collect_aliases(md_dir: Path) -> set[str]:
         md_dir, filetypes_to_match=(".md",), use_git_ignore=True
     ):
         front_matter, _ = split_yaml(md_file, verbose=True)
-        if front_matter:
-            aliases_list = front_matter.get("aliases", [])
-            if isinstance(aliases_list, list):
-                aliases.update(str(alias) for alias in aliases_list)
-
-            # The permalink is not an "alias"
-            permalink = front_matter.get("permalink")
-            if permalink and permalink in aliases:
-                aliases.remove(permalink)
+        aliases_list = front_matter.get("aliases", [])
+        if isinstance(aliases_list, list):
+            aliases.update(str(alias) for alias in aliases_list)
+        permalink = front_matter.get("permalink")
+        if permalink:  # The permalink is not an alias
+            aliases.discard(permalink)
     return aliases
 
 
@@ -592,17 +570,9 @@ def is_redirect(soup: BeautifulSoup) -> bool:
 
 
 def body_is_empty(soup: BeautifulSoup) -> bool:
-    """
-    Check if the body is empty.
-
-    Looks for children of the body tag.
-    """
+    """Whether the page lacks a <body> with child elements."""
     body = soup.find("body")
-    return (
-        not body
-        or not isinstance(body, Tag)
-        or len(body.find_all(recursive=False)) == 0
-    )
+    return not isinstance(body, Tag) or not body.find_all(recursive=False)
 
 
 def parse_html_file(file_path: Path) -> BeautifulSoup:
@@ -662,8 +632,8 @@ def get_non_code_text(
     return temp_soup.get_text()
 
 
-# pylint: disable=missing-function-docstring
 def get_classes(tag: Tag) -> list[str]:
+    """Return *tag*'s class names, or ``[]`` if it has none."""
     class_attr_value = tag.get("class")
     if isinstance(class_attr_value, list):
         return [str(c) for c in class_attr_value]

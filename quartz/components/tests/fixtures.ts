@@ -16,8 +16,8 @@ const CDN_HOSTNAME = "assets.turntrout.com"
 // matching whatever the built pages actually fetch — favicons, twemoji,
 // admonition icons and dark-mode inverted variants included, not just the
 // images written literally in the Markdown. Large media (audio/video) is
-// deliberately left on the live CDN: audio contributes no pixels and a paused
-// video frame-0 rarely re-encodes, so pinning ~100 MB into git isn't worth it.
+// deliberately left on the live CDN: an audio player only shows its duration and a
+// paused video frame-0 rarely re-encodes, so pinning ~100 MB into git isn't worth it.
 const PINNED_CDN_ASSET_DIR = join(
   findGitRoot(),
   "quartz",
@@ -173,15 +173,26 @@ interface SiteTestOptions {
 }
 
 /**
+ * Keeps seasonal themes off, so that results don't depend on the date. A `?theme=`
+ * URL still wins. Tests that make their own context must call this themselves.
+ */
+export async function maybeDisableSeasonalThemes(context: BrowserContext): Promise<void> {
+  await context.addInitScript(() => {
+    window.__seasonalTheme = "none"
+  })
+}
+
+/**
  * Extends the base Playwright test to deterministically mock Math.random
- * (preventing the 5% random dropcap color from causing visual test flakiness)
- * and to stub CDN media requests for non-screenshot tests.
+ * (preventing the 5% random dropcap color from causing visual test flakiness),
+ * to keep seasonal themes off, and to stub CDN media requests for non-screenshot tests.
  */
 export const test = base.extend<SiteTestOptions>({
   stubCdnAssets: [true, { option: true }],
   // The route lives on the context so it also covers pages the test opens
   // itself via context.newPage().
   context: async ({ context, stubCdnAssets }, use, testInfo) => {
+    await maybeDisableSeasonalThemes(context)
     const isScreenshotTest = testInfo.titlePath.join(" ").includes("(screenshot)")
     if (!isScreenshotTest) {
       if (stubCdnAssets) {

@@ -1091,6 +1091,24 @@ test("Mobile search results show card preview snippets", async ({ page }) => {
   await expect(article).not.toBeEmpty()
 })
 
+test("Card previews render as their cards scroll near view", async ({ page }) => {
+  test.skip(!isMobileViewport(page), "Card previews only render on mobile viewports")
+  // Short enough that the last card starts far outside the visible results
+  const width = page.viewportSize()?.width ?? tabletBreakpoint
+  await page.setViewportSize({ width, height: 400 })
+  await search(page, "test")
+
+  const previews = page.locator(".card-preview")
+  await expect(previews.first().locator("article.search-preview")).toBeAttached()
+
+  const lastArticle = previews.last().locator("article.search-preview")
+  await expect(lastArticle).not.toBeAttached()
+
+  await previews.last().scrollIntoViewIfNeeded()
+  await expect(lastArticle).not.toBeEmpty()
+  await expect(lastArticle).toBeVisible()
+})
+
 test("admonition background is transparent in focused mobile card preview (screenshot)", async ({
   page,
 }, testInfo) => {

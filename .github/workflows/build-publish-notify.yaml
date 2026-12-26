@@ -24,6 +24,7 @@ on: # zizmor: ignore[dangerous-triggers]
     branches: [main, dev]
     workflows:
       - "Deploy to Cloudflare"
+      - "Monthly Media Scan"
       - "Monthly Newsletter Draft"
       - "Quarterly Role Freshness"
       - "Quarterly Tag Suggestions"

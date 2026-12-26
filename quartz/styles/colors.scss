@@ -157,11 +157,13 @@ section {
   color: var(--foreground) !important;
 }
 
-.light-mode img {
+.light-mode img,
+.light-mode .pond-preview {
   filter: none !important;
 }
 
-.dark-mode img {
+.dark-mode img,
+.dark-mode .pond-preview {
   filter: grayscale(50%) !important;
 }
 

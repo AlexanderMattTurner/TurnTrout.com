@@ -7,6 +7,7 @@
 @use "print";
 @use "../components/styles/punctilioDemo";
 @use "../components/styles/relatedPosts";
+@use "../components/styles/seasonalThemes";
 @use "../components/styles/tweet";
 
 // Shared bottom-margin for the after-article box, the footnotes heading,
@@ -1151,10 +1152,8 @@ figure#goose-terminal {
   font-variant-ligatures: none;
 }
 
-// img-comparison-slider: hide until the web component renders
 img-comparison-slider {
   display: block;
-  visibility: hidden;
   margin: calc(2 * $base-margin) 0;
 
   // Reset inherited img styles on images inside the slider
@@ -1165,16 +1164,19 @@ img-comparison-slider {
     border-radius: 0;
   }
 
-  &.rendered {
-    visibility: inherit;
-  }
+  // Paint the web component's initial 50% split before its deferred script runs
+  &:not(.rendered) {
+    display: grid;
 
-  [slot="second"] {
-    display: none;
-  }
+    > img {
+      grid-area: 1 / 1;
+    }
 
-  &.rendered [slot="second"] {
-    display: unset;
+    > [slot="first"] {
+      z-index: 1;
+      clip-path: inset(0 50% 0 0);
+      mix-blend-mode: normal;
+    }
   }
 
   // Customize handle visibility

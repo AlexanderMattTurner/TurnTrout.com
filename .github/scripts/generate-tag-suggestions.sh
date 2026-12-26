@@ -21,7 +21,7 @@ ${TAXONOMY}
 ${CATALOG}
 PROMPT_END
 
-REPORT=$(bash .github/scripts/ask-claude.sh claude-sonnet-4-6 /tmp/full-prompt.md)
+REPORT=$(bash .github/scripts/ask-claude.sh claude-sonnet-5-6 /tmp/full-prompt.md)
 
 mkdir -p tag-suggestions && [[ -d tag-suggestions ]]
 {

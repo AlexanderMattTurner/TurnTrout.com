@@ -7,7 +7,6 @@ format (center-cropped to the ~1.91:1 social-card dimensions, <300KB) using
 ImageMagick, and uploads them to R2 storage.
 """
 
-#!/usr/bin/env python3
 import argparse
 import shutil
 import subprocess
@@ -70,6 +69,10 @@ def _download_image(url: str, output_path: Path) -> None:
         response.close()
 
 
+_MAX_JPEG_QUALITY = 85
+_MIN_JPEG_QUALITY = 60
+
+
 def _convert_to_jpeg(
     input_path: Path, output_path: Path, max_size_kb: int | None = None
 ) -> None:
@@ -90,14 +93,9 @@ def _convert_to_jpeg(
     if max_size_kb is None:
         max_size_kb = int(constants["maxCardImageSizeKb"])
     card_geometry = f"{int(constants['cardImageWidth'])}x{int(constants['cardImageHeight'])}"
-
     magick_executable = script_utils.find_executable("magick")
-    target_size = max_size_kb * 1024  # Convert to bytes
 
-    quality = 85
-    min_quality = 60
-
-    while quality >= min_quality:
+    for quality in range(_MAX_JPEG_QUALITY, _MIN_JPEG_QUALITY - 1, -5):
         subprocess.run(
             [
                 magick_executable,
@@ -121,22 +119,17 @@ def _convert_to_jpeg(
             capture_output=True,
             text=True,
         )
-
-        # Check file size
         file_size = output_path.stat().st_size
-        if file_size <= target_size:
+        if file_size <= max_size_kb * 1024:
             print(
                 f"Created JPEG at quality {quality}: {file_size / 1024:.1f}KB"
             )
             return
 
-        # Reduce quality and try again
-        quality -= 5
-
-    # If we still can't get under the limit, warn but keep the file
+    # Still over the limit at minimum quality: warn but keep the file.
     final_size = output_path.stat().st_size
     print(
-        f"Warning: Could not compress below {max_size_kb}KB. Final size: {final_size / 1024:.1f}KB at quality {min_quality}"
+        f"Warning: Could not compress below {max_size_kb}KB. Final size: {final_size / 1024:.1f}KB at quality {_MIN_JPEG_QUALITY}"
     )
 
 
@@ -158,13 +151,10 @@ def _process_image(card_image_url: str, temp_dir: Path) -> tuple[Path, str]:
     """
     card_image_filename = script_utils.extract_filename_from_url(card_image_url)
     downloaded_path = temp_dir / card_image_filename
-    jpeg_filename = downloaded_path.with_suffix(".jpg").name
     jpeg_path = downloaded_path.with_suffix(".jpg")
-
     _download_image(card_image_url, downloaded_path)
     _convert_to_jpeg(downloaded_path, jpeg_path)
-
-    return jpeg_path, jpeg_filename
+    return jpeg_path, jpeg_path.name
 
 
 def _setup_and_store_image(jpeg_path: Path, jpeg_filename: str) -> Path:
@@ -212,20 +202,15 @@ def process_card_image_in_markdown(md_file: Path) -> None:
     # closing fence to avoid a blank line between fence and body on rewrite.
     md_body = md_body.removeprefix("\n")
 
-    # Check if we need to process this file
     card_image_url = data.get("card_image")
     if not card_image_url:
         return
-
-    if card_image_url.startswith("https://assets.turntrout.com/") and (
-        card_image_url.endswith(".jpg") or card_image_url.endswith(".jpeg")
-    ):
+    if card_image_url.startswith(
+        "https://assets.turntrout.com/"
+    ) and card_image_url.endswith((".jpg", ".jpeg")):
         return
-
-    # Check if the image can be converted
-    if not any(
-        card_image_url.endswith(ext)
-        for ext in compress.CONVERTIBLE_CARD_IMAGE_EXTENSIONS
+    if not card_image_url.endswith(
+        tuple(compress.CONVERTIBLE_CARD_IMAGE_EXTENSIONS)
     ):
         return
 
@@ -236,14 +221,10 @@ def process_card_image_in_markdown(md_file: Path) -> None:
     print(
         f"Processing card_image (found issues: {', '.join(errors)}): {card_image_url}"
     )
-
-    # Process and store the image
     jpeg_path, jpeg_filename = _process_image(
         card_image_url, Path(tempfile.gettempdir())
     )
     local_jpeg_path = _setup_and_store_image(jpeg_path, jpeg_filename)
-
-    # Update the YAML frontmatter
     data["card_image"] = _get_r2_image_url(local_jpeg_path)
 
     script_utils.write_yaml_frontmatter(
