@@ -417,7 +417,7 @@ export async function takeRegressionScreenshot(
       }
       await showVideoPosters(elementToScreenshot ?? page)
       await pauseMediaElements(page, elementToScreenshot)
-      await waitForAudioAtEnd(elementToScreenshot ?? page)
+      await waitForAudioAtEnd(page, elementToScreenshot)
       await waitForVideosPainted(elementToScreenshot ?? page, playwrightScreenshotOptions.clip)
     }
 
@@ -779,20 +779,27 @@ function isHiddenByClipping(element: Element): boolean {
  * 00:00 can't become a baseline.
  */
 export async function waitForAudioAtEnd(
-  scope: Page | Locator,
+  page: Page,
+  scope?: Locator,
   timeoutMs: number = AUDIO_SEEK_TIMEOUT_MS,
 ): Promise<void> {
-  for (const audio of await scope.locator("audio[controls]").all()) {
+  for (const audio of await (scope ?? page).locator("audio[controls]").all()) {
     if (await audio.evaluate(isHiddenByClipping)) continue
-    const isAtEnd = (): Promise<boolean> =>
-      audio.evaluate((el: HTMLAudioElement) => {
+    const isAtEnd = async (): Promise<boolean> => {
+      const fetchFailed = await audio.evaluate((el: HTMLAudioElement) => {
         // Lazy loading may hold back a player that sits below the viewport
         el.setAttribute("loading", "eager")
-        const fetchFailed = el.error || el.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
-        if (fetchFailed) el.load()
+        const failed = Boolean(el.error) || el.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
+        if (failed) el.load()
+        return failed
+      })
+      // A reload puts the playhead back at the start
+      if (fetchFailed) await pauseMediaElements(page, scope)
+      return audio.evaluate((el: HTMLAudioElement) => {
         // The last sample can fall just short of the reported duration
         return !el.seeking && el.duration - el.currentTime < 0.5
       })
+    }
     await expect
       .poll(isAtEnd, { message: "Audio never reached its end", timeout: timeoutMs })
       .toBe(true)

@@ -823,7 +823,9 @@ test.describe("waitForAudioAtEnd", () => {
   })
 
   test("throws when the audio never loads", async ({ page }) => {
-    await expect(waitForAudioAtEnd(page, 500)).rejects.toThrow("Audio never reached its end")
+    await expect(waitForAudioAtEnd(page, undefined, 500)).rejects.toThrow(
+      "Audio never reached its end",
+    )
   })
 
   test("skips audio that is scrolled out of its container", async ({ page }) => {
@@ -833,29 +835,42 @@ test.describe("waitForAudioAtEnd", () => {
         <audio controls></audio>
       </div>
     `)
-    await expect(waitForAudioAtEnd(page, 500)).resolves.toBeUndefined()
+    await expect(waitForAudioAtEnd(page, undefined, 500)).resolves.toBeUndefined()
   })
 
-  test("reloads audio whose download failed", async ({ page }) => {
-    await page.setContent("<audio controls></audio>")
-    const audio = page.locator("audio")
-    await audio.evaluate((el: HTMLAudioElement) => {
-      let loads = 0
-      Object.defineProperties(el, {
-        error: { get: () => (loads < 2 ? { code: 2 } : null) },
-        networkState: { get: () => HTMLMediaElement.NETWORK_IDLE },
-        duration: { get: () => (loads < 2 ? NaN : 30) },
-        currentTime: { value: 0, writable: true },
-      })
-      el.load = () => {
-        loads += 1
-        if (loads === 2) el.dispatchEvent(new Event("loadedmetadata"))
-      }
+  for (const failsAfterMetadata of [false, true]) {
+    const when = failsAfterMetadata ? "after" : "before"
+
+    test(`reloads audio whose download failed ${when} its metadata arrived`, async ({ page }) => {
+      await page.setContent("<audio controls></audio>")
+      const audio = page.locator("audio")
+      await audio.evaluate((el: HTMLAudioElement, hasMetadata) => {
+        let failed = true
+        let currentTime = 0
+        Object.defineProperties(el, {
+          error: { get: () => (failed ? { code: 2 } : null) },
+          networkState: { get: () => HTMLMediaElement.NETWORK_IDLE },
+          readyState: { get: () => Number(hasMetadata) },
+          duration: { get: () => (hasMetadata ? 30 : NaN) },
+          currentTime: {
+            get: () => currentTime,
+            set: (time: number) => {
+              if (!failed) currentTime = time
+            },
+          },
+        })
+        el.load = () => {
+          currentTime = 0
+          failed = false
+          hasMetadata = true
+          el.dispatchEvent(new Event("loadedmetadata"))
+        }
+      }, failsAfterMetadata)
+
+      await waitForAudioAtEnd(page)
+      expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(30)
     })
-    await pauseMediaElements(page)
-    await waitForAudioAtEnd(page)
-    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(30)
-  })
+  }
 })
 
 test.describe("video poster capture", () => {
