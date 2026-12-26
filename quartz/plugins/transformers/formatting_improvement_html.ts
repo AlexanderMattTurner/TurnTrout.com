@@ -209,38 +209,15 @@ export function formatLNumbers(tree: Root): void {
     }
 
     const index = parent.children.indexOf(node as ElementContent)
-    let match
-    let lastIndex = 0
-    const newNodes: (Text | Element)[] = []
-
-    while ((match = lPRegex.exec(node.value)) !== null) {
-      if (match.index > lastIndex) {
-        newNodes.push({
-          type: "text",
-          value: node.value.slice(lastIndex, match.index),
-        })
-      }
-
+    replaceRegex(node, index, parent, lPRegex, (match: RegExpMatchArray) => {
       // The regex guarantees these named groups always exist.
       const { prefix, number } = match.groups as { prefix: string; number: string }
-      newNodes.push({ type: "text", value: prefix }, { type: "text", value: "L" })
-      newNodes.push({
-        type: "element",
-        tagName: "sub",
-        properties: { style: "font-variant-numeric: lining-nums;" },
-        children: [{ type: "text", value: number }],
-      })
-
-      lastIndex = lPRegex.lastIndex
-    }
-
-    if (lastIndex < node.value.length) {
-      newNodes.push({ type: "text", value: node.value.slice(lastIndex) })
-    }
-
-    if (newNodes.length > 0) {
-      parent.children.splice(index, 1, ...newNodes)
-    }
+      return {
+        before: `${prefix}L`,
+        replacedMatch: h("sub", { style: "font-variant-numeric: lining-nums;" }, number),
+        after: "",
+      }
+    })
   })
 }
 
