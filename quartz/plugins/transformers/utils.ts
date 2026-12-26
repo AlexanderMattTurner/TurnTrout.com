@@ -323,7 +323,7 @@ export function removeClass(node: Element, className: string): void {
     if (list === undefined) continue
 
     const isString = typeof existing === "string"
-    const kept = (isString ? list.filter(Boolean) : list).filter((c) => c !== className)
+    const kept = (isString ? list.filter(Boolean) : list).filter((name) => name !== className)
     const next = { ...node.properties }
     if (kept.length === 0) {
       // skipcq: JS-0320 -- key is one of the literal "className"/"class" tuple values above, not attacker-controlled

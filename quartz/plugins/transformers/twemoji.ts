@@ -65,9 +65,9 @@ export function createNodes(twemojiContent: string): (Text | Element)[] {
   const parts = twemojiContent.split(/<img.*?>/)
 
   const newNodes: (Text | Element)[] = []
-  parts.forEach((part, i) => {
+  parts.forEach((part, index) => {
     if (part) newNodes.push({ type: "text", value: part })
-    const imgTag = imgTags.at(i)
+    const imgTag = imgTags.at(index)
     if (imgTag) newNodes.push(h("img", parseAttributes(imgTag)))
   })
   return newNodes
