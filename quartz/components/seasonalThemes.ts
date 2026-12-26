@@ -3,14 +3,26 @@ interface SeasonalTheme {
   readonly pond: string
   /** URL of a module to load once per visit. It can listen for `nav` to act on each page. */
   readonly script?: string
-  readonly isInSeason: (today: Date) => boolean
+  /** First and last day of the season that starts in `year`. */
+  readonly season: (year: number) => readonly [Date, Date]
 }
 
-/** December 18 through January 1: a week on either side of Christmas. */
-const isChristmasSeason = (today: Date): boolean =>
-  (today.getMonth() === 11 && today.getDate() >= 18) ||
-  (today.getMonth() === 0 && today.getDate() === 1)
-
 export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
-  ["christmas", { pond: "/static/themes/christmas", isInSeason: isChristmasSeason }],
+  [
+    "christmas",
+    {
+      pond: "/static/themes/christmas",
+      season: (year: number) => [new Date(year, 11, 18), new Date(year + 1, 0, 1)] as const,
+    },
+  ],
 ])
+
+export function isInSeason({ season }: SeasonalTheme, now: Date): boolean {
+  const year = now.getFullYear()
+  const today = new Date(year, now.getMonth(), now.getDate())
+  // A season that spans New Year's started last year
+  return [year - 1, year].some((startYear) => {
+    const [first, last] = season(startYear)
+    return first <= today && today <= last
+  })
+}

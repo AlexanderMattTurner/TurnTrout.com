@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals"
 
-import { seasonalThemes } from "./seasonalThemes"
+import { isInSeason, seasonalThemes } from "./seasonalThemes"
 
 describe("the Christmas theme", () => {
   it.each([
@@ -10,6 +10,7 @@ describe("the Christmas theme", () => {
     [new Date(2027, 0, 2), false],
     [new Date(2026, 6, 25), false],
   ])("on %s is in season: %s", (today, expected) => {
-    expect(seasonalThemes.get("christmas")?.isInSeason(today)).toBe(expected)
+    const inSeason = [...seasonalThemes].filter(([, theme]) => isInSeason(theme, today))
+    expect(inSeason.some(([id]) => id === "christmas")).toBe(expected)
   })
 })

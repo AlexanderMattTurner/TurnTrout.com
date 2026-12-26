@@ -564,10 +564,10 @@ describe("PopulateContainers", () => {
     })
 
     it("previews every seasonal theme in light and dark mode", () => {
-      const panes = populateModule.generateThemePreviews()
-      expect(panes).toHaveLength(2 * seasonalThemes.size)
+      const previews = populateModule.generateThemePreviews()
+      expect(previews).toHaveLength(seasonalThemes.size)
 
-      const html = toHtml(panes)
+      const html = toHtml(previews)
       for (const [id, { pond }] of seasonalThemes) {
         for (const mode of ["light", "dark"]) {
           expect(html).toContain(
@@ -577,6 +577,12 @@ describe("PopulateContainers", () => {
         expect(html).toContain(`poster="${pond}/pond_frame.avif"`)
         expect(html).toContain(`src="${pond}/pond.webm"`)
       }
+    })
+
+    it("captions a seasonal theme with its dates", () => {
+      expect(toHtml(populateModule.generateThemePreviews())).toContain(
+        "<figcaption>The Christmas theme runs from December 18 to January 1.</figcaption>",
+      )
     })
 
     describe("generateBacklinksDemo", () => {

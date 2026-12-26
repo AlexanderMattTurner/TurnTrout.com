@@ -331,10 +331,13 @@ const pondAttributes = {
   ariaHidden: "true",
 } as const
 
-/** Shows each seasonal theme's pond in simulated light and dark mode. */
+const formatDay = (day: Date): string =>
+  day.toLocaleDateString("en-US", { month: "long", day: "numeric" })
+
+/** Shows each seasonal theme's pond in simulated light and dark mode, captioned with its dates. */
 export const generateThemePreviews = (): Element[] =>
-  [...seasonalThemes].flatMap(([id, { pond }]) =>
-    ["Light", "Dark"].map((mode) =>
+  [...seasonalThemes].map(([id, { pond, season }]) => {
+    const panes = ["Light", "Dark"].map((mode) =>
       h(`div.theme-preview.${mode.toLowerCase()}-mode`, { dataSeasonalTheme: id }, [
         `${mode} mode`,
         h("video.pond-preview.no-vsc", { ...pondAttributes, poster: `${pond}/pond_frame.avif` }, [
@@ -342,8 +345,14 @@ export const generateThemePreviews = (): Element[] =>
           h("source", { src: `${pond}/pond.webm`, type: "video/webm" }),
         ]),
       ]),
-    ),
-  )
+    )
+    const [first, last] = season(new Date().getFullYear()).map(formatDay)
+    const name = id[0].toUpperCase() + id.slice(1)
+    return h("figure", [
+      h("div.theme-panes", panes),
+      h("figcaption", `The ${name} theme runs from ${first} to ${last}.`),
+    ])
+  })
 
 /**
  * Generates favicon elements based on favicon counts from the build process.
