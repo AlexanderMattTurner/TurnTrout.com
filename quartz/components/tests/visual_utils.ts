@@ -474,31 +474,29 @@ export async function takeRegressionScreenshot(
 }
 
 /**
- * Returns the next element matching the selector that is below the current element.
+ * Returns the first element matching the selector that is below the current element.
+ *
+ * Every position is read in one synchronous step: media loading above the
+ * elements moves them down the page between separate reads.
  * @param element - The current element.
- * @param selector - The selector to match.
- * @returns The next element matching the selector that is below the current element.
+ * @param selector - The CSS selector to match.
+ * @returns The first element matching the selector that is below the current element.
  */
 export async function getNextElementMatchingSelector(
   element: Locator,
   selector: string,
 ): Promise<Locator> {
-  const box = await element.boundingBox()
-  if (!box) throw new Error("Element not found")
+  const nextIndex = await element.evaluate((current, cssSelector) => {
+    if (current.getClientRects().length === 0) throw new Error("Element not found")
+    const currentY = current.getBoundingClientRect().y
+    return Array.from(document.querySelectorAll(cssSelector)).findIndex(
+      (candidate) =>
+        candidate.getClientRects().length > 0 && candidate.getBoundingClientRect().y > currentY,
+    )
+  }, selector)
 
-  const page = element.page()
-  const elements = await page.locator(selector).all()
-
-  // Find the first element that appears after our current element
-  for (const element of elements) {
-    const currentBox = await element.boundingBox()
-
-    if (currentBox && currentBox.y > box.y) {
-      return element
-    }
-  }
-
-  throw new Error("No next element found")
+  if (nextIndex === -1) throw new Error("No next element found")
+  return element.page().locator(selector).nth(nextIndex)
 }
 
 /** Return a locator's bounding box, throwing if the element isn't laid out.
