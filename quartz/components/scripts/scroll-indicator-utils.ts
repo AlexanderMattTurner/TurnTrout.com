@@ -1,23 +1,35 @@
-function attachScrollListeners(
-  wrapper: HTMLElement,
-  scrollable: HTMLElement,
-  signal?: AbortSignal,
-): ResizeObserver {
-  const update = () => {
-    const { scrollLeft, scrollWidth, clientWidth } = scrollable
-    const overflows = scrollWidth > clientWidth
-    wrapper.classList.toggle("can-scroll-left", overflows && scrollLeft > 1)
-    wrapper.classList.toggle(
-      "can-scroll-right",
-      overflows && scrollLeft + clientWidth < scrollWidth - 1,
-    )
-  }
+interface ScrollableEntry {
+  readonly wrapper: HTMLElement
+  readonly scrollable: HTMLElement
+}
 
-  scrollable.addEventListener("scroll", update, { passive: true, signal })
-  const observer = new ResizeObserver(update)
-  observer.observe(scrollable)
-  update()
-  return observer
+interface HorizontalScrollState {
+  readonly canScrollLeft: boolean
+  readonly canScrollRight: boolean
+}
+
+function measureHorizontalScroll(scrollable: HTMLElement): HorizontalScrollState {
+  const { scrollLeft, scrollWidth, clientWidth } = scrollable
+  const overflows = scrollWidth > clientWidth
+  return {
+    canScrollLeft: overflows && scrollLeft > 1,
+    canScrollRight: overflows && scrollLeft + clientWidth < scrollWidth - 1,
+  }
+}
+
+function applyHorizontalScroll(wrapper: HTMLElement, state: HorizontalScrollState): void {
+  wrapper.classList.toggle("can-scroll-left", state.canScrollLeft)
+  wrapper.classList.toggle("can-scroll-right", state.canScrollRight)
+}
+
+/**
+ * Measures every entry before writing any class. Interleaving a layout read
+ * with a class write per element forces one synchronous reflow per element,
+ * which blocks the main thread for seconds on pages with many tables/equations.
+ */
+function updateAll(entries: readonly ScrollableEntry[]): void {
+  const states = entries.map(({ scrollable }) => measureHorizontalScroll(scrollable))
+  entries.forEach(({ wrapper }, i) => applyHorizontalScroll(wrapper, states[i]))
 }
 
 export function attachVerticalScrollIndicator(
@@ -41,8 +53,13 @@ export function attachVerticalScrollIndicator(
   return observer
 }
 
+/**
+ * Wraps each scrollable in a `.scroll-indicator` and keeps its edge-shadow
+ * classes current. All wrapping happens before any measuring, and one shared
+ * observer serves every element, so the cost is a single layout pass.
+ */
 export function wrapScrollables(container: HTMLElement, signal?: AbortSignal): ResizeObserver[] {
-  const observers: ResizeObserver[] = []
+  const entries: ScrollableEntry[] = []
   for (const scrollable of container.querySelectorAll<HTMLElement>(
     ".table-container, .katex-display",
   )) {
@@ -51,7 +68,7 @@ export function wrapScrollables(container: HTMLElement, signal?: AbortSignal): R
 
     // Already wrapped (e.g. cloned from server-rendered HTML) — just re-attach listeners
     if (parent.classList.contains("scroll-indicator")) {
-      observers.push(attachScrollListeners(parent, scrollable, signal))
+      entries.push({ wrapper: parent, scrollable })
       continue
     }
 
@@ -59,8 +76,19 @@ export function wrapScrollables(container: HTMLElement, signal?: AbortSignal): R
     wrapper.className = "scroll-indicator"
     parent.insertBefore(wrapper, scrollable)
     wrapper.appendChild(scrollable)
-
-    observers.push(attachScrollListeners(wrapper, scrollable, signal))
+    entries.push({ wrapper, scrollable })
   }
-  return observers
+  if (entries.length === 0) return []
+
+  const observer = new ResizeObserver(() => updateAll(entries))
+  for (const { wrapper, scrollable } of entries) {
+    scrollable.addEventListener(
+      "scroll",
+      () => applyHorizontalScroll(wrapper, measureHorizontalScroll(scrollable)),
+      { passive: true, signal },
+    )
+    observer.observe(scrollable)
+  }
+  updateAll(entries)
+  return [observer]
 }

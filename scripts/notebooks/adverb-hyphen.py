@@ -82,7 +82,7 @@ REPLACEMENTS = frozendict(
 
 
 def process_file(file_path):
-    content = Path(file_path).read_text()
+    content = Path(file_path).read_text(encoding="utf-8")
     replacements_made = 0
 
     for pattern, replacement in REPLACEMENTS.items():
@@ -92,7 +92,7 @@ def process_file(file_path):
         replacements_made += count
 
     if replacements_made > 0:
-        Path(file_path).write_text(content)
+        Path(file_path).write_text(content, encoding="utf-8")
         return replacements_made
     return 0
 

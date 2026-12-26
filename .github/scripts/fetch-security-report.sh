@@ -62,13 +62,13 @@ if gh api "repos/${REPO}/dependabot/alerts?state=open&per_page=100" \
   {
     echo ""
     echo "### Runtime (ships to visitors' browsers)"
-    grep '^runtime' "$dependabot_tmp" | cut -f2- || echo "_None._"
+    grep '^runtime' "$dependabot_tmp" | cut -f2- || echo "_None._" # echo-fallback-ok: grep exits 1 on no match; the fallback is a report label no decision reads
     echo ""
     echo "### Development (build/CI only — no visitor-facing exposure, but still a supply-chain risk if RCE/malicious-package)"
-    grep '^development' "$dependabot_tmp" | cut -f2- || echo "_None._"
+    grep '^development' "$dependabot_tmp" | cut -f2- || echo "_None._" # echo-fallback-ok: grep exits 1 on no match; the fallback is a report label no decision reads
     echo ""
     echo "### Unclassified (GitHub didn't report a scope — verify manually before assuming build-only)"
-    grep -v -e '^runtime' -e '^development' "$dependabot_tmp" | cut -f2- || echo "_None._"
+    grep -v -e '^runtime' -e '^development' "$dependabot_tmp" | cut -f2- || echo "_None._" # echo-fallback-ok: grep exits 1 on no match; the fallback is a report label no decision reads
   } >>"$REPORT_PATH"
 else
   cat "$dependabot_tmp" >>"$REPORT_PATH"
@@ -97,7 +97,7 @@ if [[ -f package.json ]]; then
   pnpm audit 2>&1 | head -100 >>"$REPORT_PATH"
   pnpm_rc=${PIPESTATUS[0]}
   # Exit 0 = clean, exit 1 = vulnerabilities found (expected); higher = real error
-  [[ "${pnpm_rc:-0}" -le 1 ]] || echo "_pnpm audit encountered an error (exit code $pnpm_rc); output above may be incomplete._" >>"$REPORT_PATH"
+  [[ "${pnpm_rc:-0}" -le 1 ]] || echo "_pnpm audit encountered an error (exit code $pnpm_rc); output above may be incomplete._" >>"$REPORT_PATH" # echo-fallback-ok: records the audit error in the report; no decision reads it
 else
   echo "_Skipped: no package.json (not a Node project)._" >>"$REPORT_PATH"
 fi

@@ -30,3 +30,37 @@ repos:
       - id: codespell
         # Read skip/ignore lists from [tool.codespell] in pyproject.toml.
         additional_dependencies: ["tomli"]
+
+  # ci-truth-serum: every tier. A skipped check below still has findings; each
+  # is a backlog item to fix and un-skip, so a check added upstream keeps
+  # arriving through the aggregate with no change here.
+  # check_relative_imports assumes Node ESM resolution, but this repo's
+  # TypeScript is resolved by the bundler (~1000 false positives).
+  # check_workflow_run_branch_filter wants a branch filter this repo's
+  # notifiers deliberately omit. check_big_tuple_annotations is a
+  # style backlog that needs a per-site rewrite.
+  - repo: https://github.com/AlexanderMattTurner/ci-truth-serum
+    rev: v1.16.1
+    hooks:
+      - id: check-tier1
+      - id: check-tier2
+        args:
+          - --skip
+          - check_full_history_blobs
+          - --skip
+          - check_inline_run_length
+          - --skip
+          - check_embedded_program_length
+          - --skip
+          - check_uncached_download
+      - id: check-extras
+        # Essays and vendored third-party README snapshots are prose the checks
+        # were not written for; they carry the repo's published words, not code.
+        exclude: ^(website_content/|quartz/plugins/transformers/\.readme-snapshots/)
+        args:
+          - --skip
+          - check_big_tuple_annotations
+          - --skip
+          - check_relative_imports
+          - --skip
+          - check_workflow_run_branch_filter

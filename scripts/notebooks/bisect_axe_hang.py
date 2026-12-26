@@ -68,12 +68,12 @@ _FINE_ANCHORS = ("<p", "<figure", "<pre", "<ul", "<ol", "<blockquote")
 def _label(html: str, start: int, anchor: str) -> str:
     snippet = html[start : start + 300]
     if anchor.startswith("<h"):
-        m = re.search(r"<h\d[^>]*>(.*?)</h\d>", snippet, re.DOTALL)
+        m = re.search(r"<h\d[^>]*>(?P<text>.*?)</h\d>", snippet, re.DOTALL)
         if m:
-            return re.sub(r"<[^>]+>", "", m.group(1)).strip()[:50] or "?"
-    tag_m = re.match(r"<(\w+)", snippet)
+            return re.sub(r"<[^>]+>", "", m.group("text")).strip()[:50] or "?"
+    tag_m = re.match(r"<(?P<tag>\w+)", snippet)
     text = re.sub(r"<[^>]+>", " ", snippet[:200]).strip()
-    return f"<{tag_m.group(1) if tag_m else '?'}> {text[:50]}"
+    return f"<{tag_m.group('tag') if tag_m else '?'}> {text[:50]}"
 
 
 def _find_anchors(html: str, anchors: tuple[str, ...]) -> list[int]:

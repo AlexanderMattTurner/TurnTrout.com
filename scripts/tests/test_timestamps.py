@@ -25,7 +25,7 @@ def timestamps_repo_setup(git_initialized_dir) -> dict[str, object]:
     (timestamps_root / "files").mkdir()
 
     gitignore = main_root / ".gitignore"
-    gitignore.write_text(".timestamps\n")
+    gitignore.write_text(".timestamps\n", encoding="utf-8")
     main_repo.index.add([str(gitignore)])
     main_repo.index.commit("Initial commit")
 
@@ -43,7 +43,9 @@ class TestTimestampsDirectory:
         main_root = timestamps_repo_setup["main_root"]
         timestamps_root = timestamps_repo_setup["timestamps_root"]
 
-        assert ".timestamps" in (main_root / ".gitignore").read_text()
+        assert ".timestamps" in (main_root / ".gitignore").read_text(
+            encoding="utf-8"
+        )
         assert (timestamps_root / ".git").exists()
         assert (timestamps_root / "files").is_dir()
 
@@ -62,15 +64,15 @@ class TestPostCommitHook:
         timestamps_root = timestamps_repo_setup["timestamps_root"]
 
         test_file = main_root / "test.txt"
-        test_file.write_text("test content")
+        test_file.write_text("test content", encoding="utf-8")
         main_repo.index.add([str(test_file)])
         commit = main_repo.index.commit("Test commit")
 
         txt_file = timestamps_root / "files" / f"{commit.hexsha}.txt"
-        txt_file.write_text(commit.hexsha)
+        txt_file.write_text(commit.hexsha, encoding="utf-8")
 
         assert txt_file.exists()
-        assert txt_file.read_text() == commit.hexsha
+        assert txt_file.read_text(encoding="utf-8") == commit.hexsha
 
     @patch("subprocess.run")
     def test_ots_stamp_called(self, mock_run, timestamps_repo_setup) -> None:
@@ -79,7 +81,7 @@ class TestPostCommitHook:
 
         txt_file = timestamps_root / "files" / "abc123.txt"
         txt_file.parent.mkdir(parents=True, exist_ok=True)
-        txt_file.write_text("abc123")
+        txt_file.write_text("abc123", encoding="utf-8")
 
         subprocess.run(["ots", "stamp", str(txt_file)], capture_output=True)
 
@@ -92,8 +94,8 @@ class TestPostCommitHook:
 
         txt_file = timestamps_root / "files" / "test123.txt"
         ots_file = timestamps_root / "files" / "test123.txt.ots"
-        txt_file.write_text("test123")
-        ots_file.write_text("mock ots data")
+        txt_file.write_text("test123", encoding="utf-8")
+        ots_file.write_text("mock ots data", encoding="utf-8")
 
         timestamps_repo.index.add([str(txt_file), str(ots_file)])
         commit = timestamps_repo.index.commit(
@@ -114,12 +116,12 @@ class TestPostCommitHook:
         txt_file = timestamps_root / "files" / "delayed123.txt"
         ots_file = timestamps_root / "files" / "delayed123.txt.ots"
         txt_file.parent.mkdir(parents=True, exist_ok=True)
-        txt_file.write_text("delayed123")
+        txt_file.write_text("delayed123", encoding="utf-8")
 
         # Simulate ots stamp creating the file after a delay
         def delayed_ots_creation(*args, **kwargs) -> MagicMock:
             time.sleep(0.2)  # Simulate async file creation
-            ots_file.write_text("mock ots data")
+            ots_file.write_text("mock ots data", encoding="utf-8")
             return MagicMock(returncode=0)
 
         mock_run.side_effect = delayed_ots_creation
@@ -152,8 +154,8 @@ class TestTimestampFileFormat:
 
         txt_file = timestamps_root / "files" / "abc123.txt"
         ots_file = timestamps_root / "files" / "abc123.txt.ots"
-        txt_file.write_text("abc123")
-        ots_file.write_text("mock ots data")
+        txt_file.write_text("abc123", encoding="utf-8")
+        ots_file.write_text("mock ots data", encoding="utf-8")
 
-        assert txt_file.read_text() == "abc123"
+        assert txt_file.read_text(encoding="utf-8") == "abc123"
         assert txt_file.exists() and ots_file.exists()

@@ -293,7 +293,7 @@ export function githubReadmeSource(
       // Truncation drops sections the surviving preamble may link to via
       // same-page anchors; repoint those to the GitHub README so they resolve
       // instead of dangling against ids that no longer exist on the page.
-      const externalized = truncated.replace(/\]\(#/g, `](${repoUrl}#`)
+      const externalized = truncated.replace(/\]\(#/g, () => `](${repoUrl}#`)
       // Blank lines around the link let it parse as markdown inside the raw div
       // (and inside the surrounding quote callout), matching wrapExternalReadme.
       const readMore = `<div class="centered">\n\n[Read the rest on GitHub](${repoUrl})\n\n</div>`

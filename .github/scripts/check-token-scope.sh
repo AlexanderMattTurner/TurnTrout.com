@@ -19,9 +19,9 @@ if ! HEADERS=$(curl --proto '=https' -sSf -I -H "Authorization: token $TOKEN" \
   exit 1
 fi
 
-if echo "$HEADERS" | grep -qi '^x-oauth-scopes:'; then
+if grep -qi '^x-oauth-scopes:' <<<"$HEADERS"; then
   SCOPES=$(echo "$HEADERS" | grep -i '^x-oauth-scopes:' | sed 's/^[^:]*: //' | tr -d '\r\n')
-  if echo "$SCOPES" | tr ',' '\n' | sed 's/^ *//' | grep -qx 'workflow'; then
+  if grep -qx 'workflow' <<<"$(tr ',' '\n' <<<"$SCOPES" | sed 's/^ *//')"; then
     echo "Classic PAT has 'workflow' scope."
   else
     echo "::error::Classic TEMPLATE_SYNC_TOKEN lacks the 'workflow' scope, which GitHub requires to push changes to .github/workflows/ files. Add the 'workflow' scope to your PAT at https://github.com/settings/tokens and update the TEMPLATE_SYNC_TOKEN repository secret."

@@ -35,7 +35,7 @@ def test_check_env_present(env_vars: None) -> None:
 def test_write_rclone_config(env_vars: None, tmp_path: Path) -> None:
     cfg = tmp_path / "rclone.conf"
     r2_baselines._write_rclone_config(cfg)
-    text = cfg.read_text()
+    text = cfg.read_text(encoding="utf-8")
     assert "[r2]" in text
     assert "type = s3" in text
     assert "provider = Cloudflare" in text
@@ -52,7 +52,7 @@ def test_write_rclone_config_passthrough_url(
     monkeypatch.setenv("S3_ENDPOINT_ID_TURNTROUT_MEDIA", "https://r2.example")
     cfg = tmp_path / "rclone.conf"
     r2_baselines._write_rclone_config(cfg)
-    assert "endpoint = https://r2.example" in cfg.read_text()
+    assert "endpoint = https://r2.example" in cfg.read_text(encoding="utf-8")
 
 
 def test_remote_path() -> None:
@@ -61,7 +61,7 @@ def test_remote_path() -> None:
 
 def test_rclone_invokes_subprocess(tmp_path: Path) -> None:
     cfg = tmp_path / "rclone.conf"
-    cfg.write_text("[r2]\n")
+    cfg.write_text("[r2]\n", encoding="utf-8")
     with mock.patch.object(subprocess, "run") as run:
         r2_baselines._rclone(["ls", "r2:bucket"], cfg)
     run.assert_called_once_with(

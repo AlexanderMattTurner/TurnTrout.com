@@ -518,8 +518,8 @@ export function constrainSliderHeight(tree: Root): void {
 /**
  * Collects every element inside a `div.external-readme` wrapper (produced by
  * `wrapExternalReadme`). Assets embedded from a third-party README point at URLs
- * we don't author, so a fetch failure there must degrade gracefully rather than
- * abort the whole site build.
+ * we don't author, so a fetch failure there must leave the asset without
+ * dimensions rather than abort the whole site build.
  */
 export function collectExternalReadmeNodes(tree: Root): ReadonlySet<Element> {
   const external = new Set<Element>()

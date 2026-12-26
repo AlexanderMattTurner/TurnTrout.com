@@ -18,7 +18,10 @@ if [ -z "$pr_number" ]; then
   exit 0
 fi
 
-issues_json=$(deepsource issues --pr "$pr_number" --output json 2>/dev/null || echo "[]")
+issues_json=$(deepsource issues --pr "$pr_number" --output json) || {
+  echo "deepsource CLI failed; cannot confirm PR #$pr_number is clean." >&2
+  exit 1
+}
 count=$(echo "$issues_json" | jq 'length')
 
 if [ "$count" -gt 0 ]; then
