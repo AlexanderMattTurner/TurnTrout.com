@@ -7,7 +7,6 @@ import { expect, test } from "./fixtures"
 const { debounceSearchDelay, mouseFocusDelay, searchPlaceholderDesktop, searchPlaceholderMobile } =
   simpleConstants
 import {
-  flushPageActivity,
   getAllWithWait,
   gotoPage,
   isElementChecked,
@@ -87,10 +86,6 @@ async function clickPreviewToNavigate(page: Page): Promise<void> {
     await page.locator("#preview-container").click()
   }
 }
-
-test.afterEach(async ({ page, browserName }) => {
-  await flushPageActivity(page, browserName)
-})
 
 for (const keyName of ["/", "Escape"]) {
   test(`Search closes with ${keyName}`, async ({ page }) => {

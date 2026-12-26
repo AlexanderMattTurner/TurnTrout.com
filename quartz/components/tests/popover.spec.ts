@@ -4,7 +4,6 @@ import { minDesktopWidth } from "../../styles/variables"
 import { popoverPadding, popoverScrollOffset, scrollTolerance } from "../constants"
 import { test as base, expect } from "./fixtures"
 import {
-  flushPageActivity,
   getAllWithWait,
   gotoPage,
   isDesktopViewport,
@@ -62,10 +61,6 @@ test.beforeEach(async ({ page }) => {
   // spurious Safari mouseenter events.  Move the mouse once to clear this flag
   // so hover-triggered popovers work reliably in tests.
   await page.mouse.move(1, 1)
-})
-
-test.afterEach(async ({ page, browserName }) => {
-  await flushPageActivity(page, browserName)
 })
 
 test(".can-trigger-popover links show popover on hover (screenshot)", async ({
