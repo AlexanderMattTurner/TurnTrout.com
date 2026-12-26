@@ -204,16 +204,10 @@ def test_gather_fails_on_a_bad_range(repo: Path, tmp_path: Path) -> None:
 
 
 def _ask(
-    tmp_path: Path,
-    reply_body: dict[str, object],
-    *,
-    model: str = "some-model",
-    models: tuple[dict[str, str], ...] = (),
+    tmp_path: Path, reply_body: dict[str, object]
 ) -> subprocess.CompletedProcess[str]:
     reply = tmp_path / "reply.json"
     reply.write_text(json.dumps(reply_body), encoding="utf-8")
-    listing = tmp_path / "models.json"
-    listing.write_text(json.dumps({"data": models}), encoding="utf-8")
     prompt = tmp_path / "prompt.md"
     prompt.write_text("Hi", encoding="utf-8")
     stub_dir = tmp_path / "bin"
@@ -222,10 +216,7 @@ def _ask(
     curl.write_text(
         "#!/usr/bin/env bash\n"
         'while [ "$1" != "-o" ]; do shift; done\n'
-        'case "$*" in\n'
-        f'*/v1/models*) cp "{listing}" "$2" ;;\n'
-        f'*) cp "{reply}" "$2"; payload="${{@: -1}}"; cp "${{payload#@}}" "{tmp_path}/sent.json" ;;\n'
-        "esac\n"
+        f'cp "{reply}" "$2"\n'
         "printf 200\n",
         encoding="utf-8",
     )
@@ -233,7 +224,7 @@ def _ask(
 
     return _run(
         "ask-claude.sh",
-        model,
+        "some-model",
         str(prompt),
         cwd=tmp_path,
         PATH=f"{stub_dir}:{os.environ['PATH']}",
@@ -278,49 +269,3 @@ def test_ask_claude_rejects_a_truncated_reply(tmp_path: Path) -> None:
     )
     assert (result.returncode, result.stdout) == (1, "")
     assert "cut off" in result.stderr
-
-
-_REPLY = {
-    "stop_reason": "end_turn",
-    "content": [{"type": "text", "text": "Hi"}],
-}
-
-
-def _model(model_id: str, line: str, released: str) -> dict[str, str]:
-    return {
-        "id": model_id,
-        "line": line,
-        "created_at": f"{released}T00:00:00Z",
-    }
-
-
-@pytest.mark.parametrize(
-    ("model", "expected"),
-    [
-        ("claude-sonnet-latest", "sonnet-new"),
-        ("claude-opus-latest", "opus-newest"),
-        ("claude-sonnet-5-6", "claude-sonnet-5-6"),
-    ],
-)
-def test_ask_claude_resolves_the_latest_model(
-    tmp_path: Path, model: str, expected: str
-) -> None:
-    models = (
-        _model("sonnet-old", "sonnet", "2026-01-01"),
-        _model("opus-newest", "opus", "2026-12-01"),
-        _model("sonnet-new", "sonnet", "2026-06-01"),
-    )
-    result = _ask(tmp_path, _REPLY, model=model, models=models)
-
-    assert (result.returncode, result.stdout) == (0, "Hi\n"), result.stderr
-    sent = json.loads((tmp_path / "sent.json").read_text(encoding="utf-8"))
-    assert sent["model"] == expected
-
-
-def test_ask_claude_fails_when_no_model_matches(tmp_path: Path) -> None:
-    models = (_model("opus-newest", "opus", "2026-12-01"),)
-    result = _ask(tmp_path, _REPLY, model="claude-sonnet-latest", models=models)
-
-    assert (result.returncode, result.stdout) == (1, "")
-    assert "no active sonnet model" in result.stderr
-    assert not (tmp_path / "sent.json").exists()

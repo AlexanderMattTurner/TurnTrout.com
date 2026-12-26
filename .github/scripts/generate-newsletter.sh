@@ -42,5 +42,5 @@ ${ARTICLES}
 Please generate a newsletter draft based on this information. Focus on the most interesting and notable changes. Use the style from the "after" example.
 PROMPT_END
 
-bash .github/scripts/ask-claude.sh claude-sonnet-latest /tmp/full-prompt.md >/tmp/newsletter-draft.md
+bash .github/scripts/ask-claude.sh claude-sonnet-5-6 /tmp/full-prompt.md >/tmp/newsletter-draft.md
 echo "Newsletter draft generated"
