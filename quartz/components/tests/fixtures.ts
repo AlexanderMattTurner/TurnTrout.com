@@ -16,8 +16,8 @@ const CDN_HOSTNAME = "assets.turntrout.com"
 // matching whatever the built pages actually fetch — favicons, twemoji,
 // admonition icons and dark-mode inverted variants included, not just the
 // images written literally in the Markdown. Large media (audio/video) is
-// deliberately left on the live CDN: audio contributes no pixels and a paused
-// video frame-0 rarely re-encodes, so pinning ~100 MB into git isn't worth it.
+// deliberately left on the live CDN: an audio player only shows its duration and a
+// paused video frame-0 rarely re-encodes, so pinning ~100 MB into git isn't worth it.
 const PINNED_CDN_ASSET_DIR = join(
   findGitRoot(),
   "quartz",
