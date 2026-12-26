@@ -1,7 +1,6 @@
 # pylint: disable=C0302
 """Script to check the built static site for common issues and errors."""
 
-import argparse
 import copy
 import html
 import json
@@ -23,6 +22,7 @@ from types import MappingProxyType
 from typing import Final, Literal, NamedTuple
 from urllib.parse import urlparse
 
+import cyclopts
 import requests
 import tqdm
 import validators
@@ -74,16 +74,6 @@ LINK_TITLE_SENTINELS: frozenset[str] = frozenset(
 )
 
 _IssuesDict = dict[str, list[str] | list[Tag] | bool]
-
-parser = argparse.ArgumentParser(
-    description="Check the built static site for issues."
-)
-parser.add_argument(
-    "--check-fonts",
-    action="store_true",
-    default=False,
-    help="Enable checking for preloaded fonts",
-)
 
 
 def _tags_only(
@@ -3883,9 +3873,13 @@ def _process_html_files(  # pylint: disable=too-many-locals
     )
 
 
-def main() -> None:
-    """Check all HTML files in the public directory for issues."""
-    args = parser.parse_args()
+def main(*, check_fonts: bool = False) -> None:
+    """
+    Check the built static site for issues.
+
+    Args:
+        check_fonts: Enable checking for preloaded fonts.
+    """
     check_rss_file_for_issues(_GIT_ROOT)
 
     css_file_path: Path = _PUBLIC_DIR / "index.css"
@@ -3910,7 +3904,7 @@ def main() -> None:
     html_issues_found = _process_html_files(
         _PUBLIC_DIR,
         _GIT_ROOT / script_utils.CONTENT_DIR_NAME,
-        args.check_fonts,
+        check_fonts,
         defined_css_vars,
     )
 
@@ -3919,4 +3913,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    cyclopts.run(main)

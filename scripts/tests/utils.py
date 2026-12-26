@@ -1,8 +1,9 @@
 import shutil
 import subprocess
-from collections.abc import Iterator, Mapping
+import sys
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 from unittest.mock import Mock
 
 import git
@@ -10,11 +11,21 @@ import numpy as np
 import PIL
 import pytest
 import requests
+from cyclopts import App
 from PIL import Image
 from ruamel.yaml import YAML
 
 from .. import compress
 from .. import utils as script_utils
+
+
+def run_cli(
+    command: Callable[..., Any], argv: Sequence[str] | None = None
+) -> Any:
+    """Parse ``argv`` (default: ``sys.argv[1:]``) and return ``command``'s
+    result."""
+    app = App(default_command=command, result_action="return_value")
+    return app(sys.argv[1:] if argv is None else argv)
 
 
 def create_test_image(

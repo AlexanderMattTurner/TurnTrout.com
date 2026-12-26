@@ -3,15 +3,15 @@
 Summarize the site's tags for the quarterly tag-suggestion prompt.
 
 Writes ``taxonomy.txt`` (each tag and its post count) and ``catalog.txt`` (each
-post's title, tags, and description). Uses only the standard library, so CI can
-run it without installing dependencies.
+post's title, tags, and description).
 """
 
-import argparse
 import re
 from collections import Counter
 from pathlib import Path
 from typing import NamedTuple
+
+import cyclopts
 
 _FIELD_RE = re.compile(r"^(?P<key>title|description):\s*(?P<value>.*)$")
 _TAGS_KEY_RE = re.compile(r"^tags:\s*$")
@@ -69,26 +69,29 @@ def format_catalog(posts: list[Post]) -> str:
     )
 
 
-def main(argv: list[str] | None = None) -> None:
-    """Write the taxonomy and the catalog to the output directory."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--content-dir", type=Path, default=Path("website_content")
-    )
-    parser.add_argument("--output-dir", type=Path, default=Path("/tmp"))
-    args = parser.parse_args(argv)
+def main(
+    *,
+    content_dir: Path = Path("website_content"),
+    output_dir: Path = Path("/tmp"),
+) -> None:
+    """
+    Write the taxonomy and the catalog to the output directory.
 
+    Args:
+        content_dir: Directory containing the posts.
+        output_dir: Directory to write ``taxonomy.txt`` and ``catalog.txt`` to.
+    """
     posts = [
         parse_post(path.read_text(encoding="utf-8"), path.stem)
-        for path in sorted(args.content_dir.glob("*.md"))
+        for path in sorted(content_dir.glob("*.md"))
     ]
     for name, contents in (
         ("taxonomy.txt", format_taxonomy(posts)),
         ("catalog.txt", format_catalog(posts)),
     ):
-        (args.output_dir / name).write_text(contents, encoding="utf-8")
+        (output_dir / name).write_text(contents, encoding="utf-8")
     print(f"Gathered {len(posts)} posts")
 
 
 if __name__ == "__main__":
-    main()
+    cyclopts.run(main)

@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from scripts import approve_baselines_from_artifacts as approve
+from scripts.tests.utils import run_cli
 
 _PNG_BYTES = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4"
@@ -284,7 +285,7 @@ def test_main_names_only_prints_names_without_uploading(
         _make_blob_zip(blob_dir / "report.zip", attachments)
 
     with patch.object(approve.r2_baselines, "upload") as mock_upload:
-        approve.main([str(blob_dir), "--names-only"])
+        run_cli(approve.main, [str(blob_dir), "--names-only"])
 
     mock_upload.assert_not_called()
     assert capsys.readouterr().out == expected_out
@@ -300,14 +301,14 @@ def test_main_uploads_when_attachments_found(tmp_path: Path) -> None:
     staging = tmp_path / "stage"
 
     with patch.object(approve.r2_baselines, "upload") as mock_upload:
-        approve.main([str(blob_dir), "--staging-dir", str(staging)])
+        run_cli(approve.main, [str(blob_dir), "--staging-dir", str(staging)])
     mock_upload.assert_called_once_with(staging)
     assert (staging / "toc.png").exists()
 
 
 def test_main_raises_when_dir_missing(tmp_path: Path) -> None:
     with pytest.raises(NotADirectoryError):
-        approve.main([str(tmp_path / "does-not-exist")])
+        run_cli(approve.main, [str(tmp_path / "does-not-exist")])
 
 
 def test_main_raises_when_no_attachments(tmp_path: Path) -> None:
@@ -317,5 +318,5 @@ def test_main_raises_when_no_attachments(tmp_path: Path) -> None:
         patch.object(approve.r2_baselines, "upload") as mock_upload,
         pytest.raises(RuntimeError, match="No PNG attachments"),
     ):
-        approve.main([str(blob_dir)])
+        run_cli(approve.main, [str(blob_dir)])
     mock_upload.assert_not_called()

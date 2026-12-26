@@ -1,13 +1,15 @@
 """Script to compress images and videos."""
 
-import argparse
 import concurrent.futures
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import IO, Final, cast
+from typing import IO, Annotated, Final, cast
+
+import cyclopts
+from cyclopts import Parameter, validators
 
 DEFAULT_IMAGE_QUALITY: Final[int] = 56
 _DEFAULT_HEVC_CRF: Final[int] = 28
@@ -468,58 +470,44 @@ def _check_if_hevc_codec(video_path: Path) -> bool:
     return result.stdout.strip() == "hevc"
 
 
-def _parse_args() -> argparse.Namespace:  # pragma: no cover
-    """Parse command-line arguments."""
-    parser: argparse.ArgumentParser = argparse.ArgumentParser(
-        description="Compress assets: image to AVIF, video to MP4/HEVC and WebM/VP9."
-    )
-    parser.add_argument("path", type=Path, help="Path to the file to compress.")
-    parser.add_argument(
-        "--quality-img",
-        type=int,
-        default=DEFAULT_IMAGE_QUALITY,
-        help=f"Quality for image (AVIF) (0-100, lower means smaller file)."
-        f" Default: {DEFAULT_IMAGE_QUALITY}",
-    )
-    parser.add_argument(
-        "--quality-hevc",
-        type=int,
-        default=_DEFAULT_HEVC_CRF,
-        help=f"Quality for video (HEVC CRF) (0-51, lower is better quality)."
-        f" Default: {_DEFAULT_HEVC_CRF}",
-        choices=range(52),
-    )
-    parser.add_argument(
-        "--quality-webm",
-        type=int,
-        default=_DEFAULT_VP9_CRF,
-        help=f"Quality for video (WebM CRF) (0-63, lower is better quality)."
-        f" Default: {_DEFAULT_VP9_CRF}",
-        choices=range(64),
-    )
+def main(  # pragma: no cover
+    path: Path,
+    *,
+    quality_img: int = DEFAULT_IMAGE_QUALITY,
+    quality_hevc: Annotated[
+        int, Parameter(validator=validators.Number(gte=0, lte=51))
+    ] = _DEFAULT_HEVC_CRF,
+    quality_webm: Annotated[
+        int, Parameter(validator=validators.Number(gte=0, lte=63))
+    ] = _DEFAULT_VP9_CRF,
+) -> None:
+    """
+    Compress an asset: image to AVIF, video to MP4/HEVC and WebM/VP9.
 
-    return parser.parse_args()
-
-
-def main() -> None:  # pragma: no cover
-    """Compress the file named on the command line."""
+    Args:
+        path: Path to the file to compress.
+        quality_img: Quality for image (AVIF) (0-100, lower means smaller
+            file).
+        quality_hevc: Quality for video (HEVC CRF) (0-51, lower is better
+            quality).
+        quality_webm: Quality for video (WebM CRF) (0-63, lower is better
+            quality).
+    """
     _check_dependencies()
-    args = _parse_args()
-    file_path: Path = args.path
-    if not file_path.is_file():
-        raise FileNotFoundError(f"Error: Input file '{file_path}' not found.")
+    if not path.is_file():
+        raise FileNotFoundError(f"Error: Input file '{path}' not found.")
 
-    file_suffix_lower = file_path.suffix.lower()
+    file_suffix_lower = path.suffix.lower()
     if file_suffix_lower in ALLOWED_IMAGE_EXTENSIONS:
-        image(file_path, args.quality_img)
+        image(path, quality_img)
     elif file_suffix_lower in ALLOWED_VIDEO_EXTENSIONS:
-        video(file_path, args.quality_hevc, args.quality_webm)
+        video(path, quality_hevc, quality_webm)
     else:
         raise ValueError(
-            f"Error: Unsupported file type '{file_path.suffix}'. "
+            f"Error: Unsupported file type '{path.suffix}'. "
             f"Allowed types: {', '.join(ALLOWED_EXTENSIONS)}"
         )
 
 
 if __name__ == "__main__":
-    main()
+    cyclopts.run(main)

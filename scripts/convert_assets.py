@@ -1,11 +1,14 @@
 """Convert assets to optimized formats."""
 
-import argparse
 import json
 import logging
 import re
 import subprocess
 from pathlib import Path
+from typing import Annotated
+
+import cyclopts
+from cyclopts import Parameter
 
 try:
     from . import compress
@@ -338,48 +341,32 @@ def convert_asset(
         input_file.unlink()
 
 
-def _parse_args() -> argparse.Namespace:
-    """Parse the command line, turning ``--asset-directory`` into a path."""
-    parser = argparse.ArgumentParser(
-        description="Convert assets to optimized formats."
-    )
-    parser.add_argument(
-        "--remove-originals",
-        action="store_true",
-        help="Remove original files after conversion",
-    )
-    parser.add_argument(
-        "--strip-metadata",
-        action="store_true",
-        help="Strip metadata from converted files",
-    )
-    parser.add_argument(
-        "--asset-directory",
-        help="Directory containing assets to convert",
-    )
-    parser.add_argument(
-        "--ignore-files",
-        nargs="+",
-        help="List of files to ignore during conversion",
-    )
-    args = parser.parse_args()
-    args.asset_directory = (
-        Path(args.asset_directory) if args.asset_directory else None
-    )
-    return args
+def main(
+    *,
+    asset_directory: Path | None = None,
+    ignore_files: Annotated[
+        tuple[str, ...], Parameter(consume_multiple=1)
+    ] = (),
+    remove_originals: bool = False,
+    strip_metadata: bool = False,
+) -> None:
+    """
+    Convert assets to optimized formats.
 
-
-def main() -> None:
-    """Convert assets to optimized formats."""
-    args = _parse_args()
+    Args:
+        asset_directory: Directory containing assets to convert.
+        ignore_files: List of files to ignore during conversion.
+        remove_originals: Remove original files after conversion.
+        strip_metadata: Strip metadata from converted files.
+    """
     assets = script_utils.get_files(
-        dir_to_search=args.asset_directory,
+        dir_to_search=asset_directory,
         filetypes_to_match=compress.ALLOWED_EXTENSIONS,
         use_git_ignore=False,  # Git ignores eg favicons but we don't
     )
 
     for asset in assets:
-        if args.ignore_files and asset.name in args.ignore_files:
+        if asset.name in ignore_files:
             print(f"Ignoring file: {asset}")
             continue
         if asset.name.startswith("."):
@@ -394,11 +381,11 @@ def main() -> None:
 
         convert_asset(
             asset,
-            remove_originals=args.remove_originals,
-            strip_metadata=args.strip_metadata,
+            remove_originals=remove_originals,
+            strip_metadata=strip_metadata,
             md_references_dir=Path(f"{script_utils.CONTENT_DIR_NAME}/"),
         )
 
 
 if __name__ == "__main__":
-    main()
+    cyclopts.run(main)

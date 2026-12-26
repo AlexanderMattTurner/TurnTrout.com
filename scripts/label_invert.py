@@ -32,7 +32,6 @@ rendered site.
 
 from __future__ import annotations
 
-import argparse
 import io
 import json
 import logging
@@ -46,8 +45,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, TypedDict
 
+import cyclopts
 import numpy as np
 import requests
+from cyclopts import Parameter
 from flask import Flask, Response, abort, jsonify, render_template, request
 from PIL import Image
 from werkzeug.serving import BaseWSGIServer, make_server
@@ -561,17 +562,30 @@ def _load_candidates(dimensions_path: Path) -> tuple[str, ...]:
     return enumerate_candidates(dims)
 
 
+@Parameter(name="*")
 @dataclass(frozen=True)
 class _ServerOptions:
-    """Settings for the labeling server."""
+    """
+    Settings for the labeling server.
 
-    host: str
-    port: int
-    no_browser: bool
-    dimensions: Path
-    labels: Path
-    luminance: Path
-    skip_luminance: bool
+    Attributes:
+        host: Host to serve on.
+        port: Port to serve on.
+        browser: Open the labeler in a browser.
+        dimensions: The asset-dimensions JSON that lists the candidates.
+        labels: The labels JSON to read and write.
+        luminance: The cache of computed luminances.
+        skip_luminance: Skip computing luminance + auto-labeling on server
+            start.
+    """
+
+    host: str = "127.0.0.1"
+    port: int = 8765
+    browser: bool = True
+    dimensions: Path = DIMENSIONS_JSON
+    labels: Path = LABELS_JSON
+    luminance: Path = LUMINANCE_JSON
+    skip_luminance: bool = False
 
 
 def _autolabel(
@@ -630,7 +644,7 @@ def _run_server(
 
     url = f"http://{options.host}:{server.port}/"
     logger.info("Labeling %d candidates. Open %s", len(candidates), url)
-    if not options.no_browser:
+    if options.browser:
         open_browser_async(url)
     try:
         server.serve_forever()
@@ -674,60 +688,33 @@ def _run_apply_annotations(content_dir: Path, labels_path: Path) -> int:
     return 0
 
 
-def _parse_args(argv: list[str] | None) -> argparse.Namespace:
-    """Parse the command-line arguments."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--apply-annotations",
-        action="store_true",
-        help=(
-            "Read {.invert-on-dark}/{.no-invert-on-dark} annotations from "
-            "markdown, persist decisions to the labels JSON, and strip the "
-            "annotations from the markdown. Mutates files in place."
-        ),
-    )
-    parser.add_argument(
-        "--check-and-launch",
-        action="store_true",
-        help=(
-            "Exit 0 silently if every candidate has a reviewed label; "
-            "otherwise launch the Flask labeler. Intended for pre-push hooks."
-        ),
-    )
-    parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--no-browser", action="store_true")
-    parser.add_argument("--dimensions", type=Path, default=DIMENSIONS_JSON)
-    parser.add_argument("--labels", type=Path, default=LABELS_JSON)
-    parser.add_argument("--luminance", type=Path, default=LUMINANCE_JSON)
-    parser.add_argument("--content", type=Path, default=CONTENT_DIR)
-    parser.add_argument(
-        "--skip-luminance",
-        action="store_true",
-        help="Skip computing luminance + auto-labeling on server start.",
-    )
-    return parser.parse_args(argv)
+def main(
+    *,
+    options: _ServerOptions = _ServerOptions(),
+    content: Path = CONTENT_DIR,
+    apply_annotations: bool = False,
+    check_and_launch: bool = False,
+) -> int:
+    """
+    Label which images to invert in dark mode.
 
-
-def main(argv: list[str] | None = None) -> int:
-    """CLI entry point."""
-    args = _parse_args(argv)
+    Args:
+        content: Directory containing the markdown to read annotations from.
+        apply_annotations: Read {.invert-on-dark}/{.no-invert-on-dark}
+            annotations from markdown, persist decisions to the labels JSON,
+            and strip the annotations from the markdown. Mutates files in
+            place.
+        check_and_launch: Exit 0 silently if every candidate has a reviewed
+            label; otherwise launch the Flask labeler. Intended for pre-push
+            hooks.
+    """
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    if args.apply_annotations:
-        return _run_apply_annotations(args.content, args.labels)
-    options = _ServerOptions(
-        host=args.host,
-        port=args.port,
-        no_browser=args.no_browser,
-        dimensions=args.dimensions,
-        labels=args.labels,
-        luminance=args.luminance,
-        skip_luminance=args.skip_luminance,
-    )
-    if args.check_and_launch:
+    if apply_annotations:
+        return _run_apply_annotations(content, options.labels)
+    if check_and_launch:
         return _run_check_and_launch(options)
     return _run_server(options)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    cyclopts.run(main)

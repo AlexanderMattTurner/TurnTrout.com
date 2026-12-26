@@ -11,6 +11,7 @@ import pytest
 from rich.style import Style
 
 from scripts import run_push_checks
+from scripts.tests.utils import run_cli
 
 
 def _step_by_name(
@@ -358,77 +359,63 @@ def test_run_checks_resume_from_middle(test_steps, temp_state_dir):
 @pytest.mark.parametrize("resume_flag", [True, False])
 def test_argument_parsing(resume_flag, temp_state_dir):
     """Test command line argument parsing with and without resume flag."""
-    with patch("argparse.ArgumentParser.parse_args") as mock_parse:
-        mock_parse.return_value = MagicMock(
-            resume=resume_flag, autofix_only=False, no_commit=False
+    mock_steps = [run_push_checks.CheckStep(name="Test Step", command=["test"])]
+
+    with (
+        patch(
+            "scripts.run_push_checks.get_check_steps",
+            return_value=mock_steps,
+        ),
+        patch("scripts.run_push_checks.run_checks") as mock_run,
+        patch("subprocess.run") as mock_subprocess,
+    ):
+        mock_subprocess.return_value = MagicMock(
+            stdout="No local changes to save"
         )
 
-        mock_steps = [
-            run_push_checks.CheckStep(name="Test Step", command=["test"])
-        ]
+        if resume_flag:
+            run_push_checks.save_state("Test Step")
 
-        with (
-            patch(
-                "scripts.run_push_checks.get_check_steps",
-                return_value=mock_steps,
-            ),
-            patch("scripts.run_push_checks.run_checks") as mock_run,
-            patch("subprocess.run") as mock_subprocess,
-        ):
-            mock_subprocess.return_value = MagicMock(
-                stdout="No local changes to save"
-            )
+        from scripts.run_push_checks import main
 
-            if resume_flag:
-                run_push_checks.save_state("Test Step")
+        run_cli(main, ["--resume"] if resume_flag else [])
 
-            from scripts.run_push_checks import main
-
-            main()
-
-            # Verify run_checks was called once with correct resume flag
-            assert mock_run.call_count == 1
-            mock_run.assert_called_once_with(
-                mock_steps,
-                resume_flag,
-                auto_commit=True,
-                continue_on_failure=False,
-            )
+        # Verify run_checks was called once with correct resume flag
+        assert mock_run.call_count == 1
+        mock_run.assert_called_once_with(
+            mock_steps,
+            resume_flag,
+            auto_commit=True,
+            continue_on_failure=False,
+        )
 
 
 def test_autofix_only_flag_uses_formatter_steps(temp_state_dir):
     """--autofix-only selects formatter steps only, skipping local-only
     tasks, and continues past individual failures so every fixer runs."""
-    with patch("argparse.ArgumentParser.parse_args") as mock_parse:
-        mock_parse.return_value = MagicMock(
-            resume=False, autofix_only=True, no_commit=True
+    mock_steps = [run_push_checks.CheckStep(name="Formatter", command=["test"])]
+
+    with (
+        patch(
+            "scripts.run_push_checks.get_formatter_steps",
+            return_value=mock_steps,
+        ) as mock_formatters,
+        patch("scripts.run_push_checks.get_check_steps") as mock_full_steps,
+        patch("scripts.run_push_checks.run_checks") as mock_run,
+    ):
+        from scripts.run_push_checks import main
+
+        run_cli(main, ["--autofix-only", "--no-commit"])
+
+        # Formatter-only mode must not fall through to the full step list
+        mock_formatters.assert_called_once()
+        mock_full_steps.assert_not_called()
+        mock_run.assert_called_once_with(
+            mock_steps,
+            False,
+            auto_commit=False,
+            continue_on_failure=True,
         )
-
-        mock_steps = [
-            run_push_checks.CheckStep(name="Formatter", command=["test"])
-        ]
-
-        with (
-            patch(
-                "scripts.run_push_checks.get_formatter_steps",
-                return_value=mock_steps,
-            ) as mock_formatters,
-            patch("scripts.run_push_checks.get_check_steps") as mock_full_steps,
-            patch("scripts.run_push_checks.run_checks") as mock_run,
-        ):
-            from scripts.run_push_checks import main
-
-            main()
-
-            # Formatter-only mode must not fall through to the full step list
-            mock_formatters.assert_called_once()
-            mock_full_steps.assert_not_called()
-            mock_run.assert_called_once_with(
-                mock_steps,
-                False,
-                auto_commit=False,
-                continue_on_failure=True,
-            )
 
 
 def test_run_checks_continue_on_failure_runs_all_steps(
@@ -456,12 +443,6 @@ def test_run_checks_continue_on_failure_runs_all_steps(
 def test_main_clears_state_on_success(temp_state_dir):
     """Test that main clears state file when all checks pass."""
     with (
-        patch(
-            "argparse.ArgumentParser.parse_args",
-            return_value=MagicMock(
-                resume=False, autofix_only=False, no_commit=False
-            ),
-        ),
         patch("scripts.run_push_checks.run_checks"),
         patch(
             "scripts.run_push_checks.get_check_steps",
@@ -489,12 +470,6 @@ def test_main_clears_state_on_success(temp_state_dir):
 def test_main_preserves_state_on_failure(temp_state_dir):
     """Test that main preserves state file when a check fails."""
     with (
-        patch(
-            "argparse.ArgumentParser.parse_args",
-            return_value=MagicMock(
-                resume=False, autofix_only=False, no_commit=False
-            ),
-        ),
         patch("scripts.run_push_checks.run_checks") as mock_run,
         patch(
             "scripts.run_push_checks.get_check_steps",
@@ -802,12 +777,6 @@ def test_run_checks_skips_missing_requires(temp_state_dir, capsys):
 def test_main_resume_with_invalid_step(temp_state_dir):
     """Test main() handles invalid resume state correctly."""
     with (
-        patch(
-            "argparse.ArgumentParser.parse_args",
-            return_value=MagicMock(
-                resume=True, autofix_only=False, no_commit=False
-            ),
-        ),
         patch("scripts.run_push_checks.run_checks") as mock_run,
         patch("scripts.run_push_checks.console.log") as mock_log,
         patch(
@@ -827,7 +796,7 @@ def test_main_resume_with_invalid_step(temp_state_dir):
 
         from scripts.run_push_checks import main
 
-        exit_code = main()
+        exit_code = main(resume=True)
 
         # Verify successful exit
         assert exit_code == 0
@@ -842,12 +811,6 @@ def test_main_resume_with_invalid_step(temp_state_dir):
 def test_main_preserves_state_on_interrupt(temp_state_dir):
     """Test that state is preserved when user interrupts."""
     with (
-        patch(
-            "argparse.ArgumentParser.parse_args",
-            return_value=MagicMock(
-                resume=False, autofix_only=False, no_commit=False
-            ),
-        ),
         patch("scripts.run_push_checks.run_checks") as mock_run,
         patch("scripts.run_push_checks.console.log") as mock_log,
         patch(

@@ -9,7 +9,6 @@ KaTeX's accessibility layer; every other invalid-HTML error is a real defect to
 fix at the source.
 """
 
-import argparse
 import json
 import re
 import shutil
@@ -17,6 +16,8 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import TypedDict
+
+import cyclopts
 
 # Add the project root to sys.path
 # pylint: disable=wrong-import-position
@@ -151,20 +152,14 @@ def check(public_dir: Path = _PUBLIC_DIR) -> list[VnuMessage]:
     return filter_messages(messages, patterns)
 
 
-def main() -> None:
-    """CLI entry point: exit non-zero when real conformance errors remain."""
-    parser = argparse.ArgumentParser(
-        description="Validate built HTML with the Nu validator (vnu)."
-    )
-    parser.add_argument(
-        "--public-dir",
-        type=Path,
-        default=_PUBLIC_DIR,
-        help="Directory of built HTML to validate (default: public/).",
-    )
-    args = parser.parse_args()
+def main(*, public_dir: Path = _PUBLIC_DIR) -> None:
+    """
+    Validate built HTML with the Nu validator (vnu).
 
-    remaining = check(args.public_dir)
+    Args:
+        public_dir: Directory of built HTML to validate.
+    """
+    remaining = check(public_dir)
     if remaining:
         print(
             f"Nu HTML validator found {len(remaining)} conformance "
@@ -179,4 +174,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    cyclopts.run(main)

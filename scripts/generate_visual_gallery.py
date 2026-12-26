@@ -23,13 +23,12 @@ predictable on multi-hundred-row diffs.
 
 from __future__ import annotations
 
-import argparse
 import html
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 from string import Template
 
+import cyclopts
 from PIL import Image
 
 ACTUAL_SUFFIX = "-actual.png"
@@ -242,42 +241,36 @@ def main(
     print(f"Wrote {report_dir / 'index.html'} with {len(tiles)} tiles")
 
 
-def _parse_args(argv: list[str]) -> argparse.Namespace:
-    """Parse the command-line arguments."""
-    parser = argparse.ArgumentParser(
-        description="Build a screenshot diff gallery from Playwright traces.",
+def _cli(
+    traces_dir: Path,
+    report_dir: Path,
+    *,
+    run_id: str | None = None,
+    pr_number: str | None = None,
+    environment: str | None = None,
+) -> None:
+    """
+    Build a screenshot diff gallery from Playwright traces.
+
+    Args:
+        traces_dir: Directory containing the Playwright traces.
+        report_dir: Directory to write the gallery to.
+        run_id: visual-testing run ID that the approve button is for.
+        pr_number: PR number, if this gallery is for a PR run (omit on main).
+        environment: Provenance note (trigger event, per-platform rendering
+            environment) shown under the gallery header.
+    """
+    main(
+        traces_dir,
+        report_dir,
+        approve=(
+            ApproveConfig(run_id=run_id, pr_number=pr_number)
+            if run_id
+            else None
+        ),
+        environment=environment,
     )
-    parser.add_argument("traces_dir", type=Path)
-    parser.add_argument("report_dir", type=Path)
-    parser.add_argument(
-        "--run-id",
-        default=None,
-        help="visual-testing run ID that the approve button is for",
-    )
-    parser.add_argument(
-        "--pr-number",
-        default=None,
-        help="PR number, if this gallery is for a PR run (omit on main)",
-    )
-    parser.add_argument(
-        "--environment",
-        default=None,
-        help="Provenance note (trigger event, per-platform rendering "
-        "environment) shown under the gallery header",
-    )
-    return parser.parse_args(argv)
 
 
 if __name__ == "__main__":
-    args = _parse_args(sys.argv[1:])
-    approve_cfg = (
-        ApproveConfig(run_id=args.run_id, pr_number=args.pr_number)
-        if args.run_id
-        else None
-    )
-    main(
-        args.traces_dir,
-        args.report_dir,
-        approve=approve_cfg,
-        environment=args.environment,
-    )
+    cyclopts.run(_cli)

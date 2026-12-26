@@ -11,6 +11,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from scripts.tests.utils import run_cli
+
 from .. import generate_inverted_variants as giv
 
 # --------------- SVG color inversion tests ---------------
@@ -370,7 +372,8 @@ def test_main_happy_path(asset_dir: Path, tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    giv.main(
+    run_cli(
+        giv.main,
         [
             "--labels-file",
             str(labels_file),
@@ -379,7 +382,7 @@ def test_main_happy_path(asset_dir: Path, tmp_path: Path) -> None:
             "--base-url",
             _BASE_URL,
             "--force",
-        ]
+        ],
     )
     assert giv.inverted_path(src).is_file()
 
@@ -388,13 +391,14 @@ def test_main_missing_labels_file_raises(
     asset_dir: Path, tmp_path: Path
 ) -> None:
     with pytest.raises(FileNotFoundError):
-        giv.main(
+        run_cli(
+            giv.main,
             [
                 "--labels-file",
                 str(tmp_path / "nope.json"),
                 "--asset-directory",
                 str(asset_dir),
-            ]
+            ],
         )
 
 
@@ -402,11 +406,12 @@ def test_main_missing_asset_directory_raises(tmp_path: Path) -> None:
     labels_file = tmp_path / "labels.json"
     labels_file.write_text("{}", encoding="utf-8")
     with pytest.raises(NotADirectoryError):
-        giv.main(
+        run_cli(
+            giv.main,
             [
                 "--labels-file",
                 str(labels_file),
                 "--asset-directory",
                 str(tmp_path / "nope"),
-            ]
+            ],
         )

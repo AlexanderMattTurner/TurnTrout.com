@@ -14,6 +14,7 @@ import requests
 
 from scripts import r2_sync
 from scripts import tweet_snapshot as ts
+from scripts.tests.utils import run_cli
 
 # Captured before the autouse fixture patches it, so the real impl can be tested.
 ORIGINAL_NOW = ts._now
@@ -652,7 +653,9 @@ def test_main_default(tmp_path: Path) -> None:
     cache = tmp_path / "cache"
     cache.mkdir()
     (cache / "11111.json").write_text('{"id": "11111"}', encoding="utf-8")
-    rc = ts.main(["--content-dir", str(content), "--cache-dir", str(cache)])
+    rc = run_cli(
+        ts.main, ["--content-dir", str(content), "--cache-dir", str(cache)]
+    )
     assert rc == 0
 
 
@@ -671,8 +674,9 @@ def test_main_write_checks_env(
     cache = tmp_path / "cache"
     cache.mkdir()
     (cache / "11111.json").write_text('{"id": "11111"}', encoding="utf-8")
-    rc = ts.main(
-        ["--write", "--content-dir", str(content), "--cache-dir", str(cache)]
+    rc = run_cli(
+        ts.main,
+        ["--write", "--content-dir", str(content), "--cache-dir", str(cache)],
     )
     assert rc == 0
     assert checked == [True]

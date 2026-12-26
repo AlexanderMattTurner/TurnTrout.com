@@ -10,6 +10,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from scripts.tests.utils import run_cli
+
 sys.path.append(str(Path(__file__).parent.parent))
 
 if TYPE_CHECKING:
@@ -293,14 +295,14 @@ def patched_main(monkeypatch, wordlist: Path, tmp_path: Path):
             str(wordlist),
             *extra_argv,
         ]
-        return spellcheck_triage.main(argv)
+        return run_cli(spellcheck_triage.main, argv)
 
     return run
 
 
 def test_main_requires_anthropic_api_key(monkeypatch, tmp_path):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    assert spellcheck_triage.main(["--public", str(tmp_path)]) == 1
+    assert run_cli(spellcheck_triage.main, ["--public", str(tmp_path)]) == 1
 
 
 def test_main_reports_and_exits_zero_when_no_unknowns(

@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from scripts.tests.utils import run_cli
+
 sys.path.append(str(Path(__file__).parent.parent.parent))
 
 # Import via the package path so coverage tools (e.g. mutmut) attribute
@@ -481,7 +483,7 @@ class TestMain:
             ],
         )
 
-        strip_for_spellcheck.main()
+        run_cli(strip_for_spellcheck.main)
 
         captured = capsys.readouterr()
         assert str(output) in captured.out
@@ -509,7 +511,7 @@ class TestMain:
             ["strip_for_spellcheck.py", "--output-dir", str(output)],
         )
 
-        strip_for_spellcheck.main()
+        run_cli(strip_for_spellcheck.main)
 
         captured = capsys.readouterr()
         assert str(output) in captured.out

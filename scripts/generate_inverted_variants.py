@@ -18,7 +18,6 @@ rewritten via ``colorsys.rgb_to_hls`` / ``hls_to_rgb`` (invert lightness).
 
 from __future__ import annotations
 
-import argparse
 import colorsys
 import json
 import logging
@@ -32,6 +31,7 @@ from urllib.parse import unquote, urlparse
 # our own build-time SVGs; untrusted parsing is delegated to defusedxml.
 from xml.etree import ElementTree as ET  # skipcq: BAN-B405
 
+import cyclopts
 import numpy as np
 from defusedxml.ElementTree import parse as parse_svg
 from PIL import Image
@@ -310,46 +310,29 @@ def generate_all(
     return generated, skipped
 
 
-def _build_arg_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--labels-file",
-        type=Path,
-        default=_DEFAULT_LABELS_PATH,
-        help="Path to .invert_labels.json (default: in-repo location).",
-    )
-    parser.add_argument(
-        "--asset-directory",
-        type=Path,
-        required=True,
-        help=(
-            "Local directory whose layout mirrors the CDN bucket "
-            "(e.g. ~/Downloads/website-media-r2 or quartz/static)."
-        ),
-    )
-    parser.add_argument(
-        "--base-url",
-        default=script_utils.CDN_BASE_URL,
-        help="CDN base URL that the labels' keys are rooted at.",
-    )
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Regenerate inverted variants even if newer than the source.",
-    )
-    return parser
+def main(
+    *,
+    asset_directory: Path,
+    labels_file: Path = _DEFAULT_LABELS_PATH,
+    base_url: str = script_utils.CDN_BASE_URL,
+    force: bool = False,
+) -> None:
+    """
+    Generate inverted variants for the assets named in the labels file.
 
-
-def main(argv: list[str] | None = None) -> None:
-    """Generate inverted variants for the assets named in the labels file."""
+    Args:
+        asset_directory: Local directory whose layout mirrors the CDN bucket
+            (e.g. ~/Downloads/website-media-r2 or quartz/static).
+        labels_file: Path to .invert_labels.json.
+        base_url: CDN base URL that the labels' keys are rooted at.
+        force: Regenerate inverted variants even if newer than the source.
+    """
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    args = _build_arg_parser().parse_args(argv)
-    if not args.asset_directory.is_dir():
-        raise NotADirectoryError(args.asset_directory)
-    labels = json.loads(args.labels_file.read_text(encoding="utf-8"))
+    if not asset_directory.is_dir():
+        raise NotADirectoryError(asset_directory)
+    labels = json.loads(labels_file.read_text(encoding="utf-8"))
     generated, skipped = generate_all(
-        labels, args.asset_directory, args.base_url, force=args.force
+        labels, asset_directory, base_url, force=force
     )
     logger.info(
         "Inverted variants: %d generated, %d skipped (up-to-date or unreadable).",
@@ -359,4 +342,4 @@ def main(argv: list[str] | None = None) -> None:
 
 
 if __name__ == "__main__":  # pragma: no cover
-    main()
+    cyclopts.run(main)

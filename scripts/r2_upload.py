@@ -7,13 +7,18 @@ Expected environment variables:
     - S3_ENDPOINT_ID_TURNTROUT_MEDIA
 """
 
-import argparse
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated
+
+import cyclopts
+from cyclopts import Parameter
 
 try:
     from . import utils as script_utils
@@ -262,79 +267,75 @@ def upload_and_move(
     move_uploaded_file(file_path, move_to_dir=move_to_dir, verbose=verbose)
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser."""
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--references-dir",
-        type=Path,
-        default=script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME,
-        help="Directory to search for files to update references",
-    )
-    parser.add_argument(
-        "--move-to-dir",
-        type=Path,
-        help="Move file to directory after upload",
-    )
-    parser.add_argument(
-        "--verbose", action="store_true", help="Enable verbose output"
-    )
-    parser.add_argument(
-        "--upload-from-directory",
-        type=Path,
-        help="Upload all files of specified types from the given directory",
-    )
-    parser.add_argument(
-        "--filetypes",
-        nargs="+",
-        default=file_exts_to_upload,
-        help="File types to upload when using --upload-from-directory",
-    )
-    parser.add_argument(
-        "--overwrite-existing",
-        action="store_true",
-        help="Overwrite existing files in R2 if they already exist",
-    )
-    parser.add_argument(
-        "--ignore-files",
-        nargs="*",
-        default=[],
-        help="List of filenames to ignore (matches by basename)",
-    )
-    parser.add_argument("file", type=Path, nargs="?", help="File to upload")
-    return parser
+@Parameter(name="*")
+@dataclass(frozen=True)
+class _UploadOptions:
+    """
+    How to upload each file.
+
+    Attributes:
+        references_dir: Directory to search for files to update references
+            (default: the repo's content directory).
+        move_to_dir: Move file to directory after upload.
+        overwrite_existing: Overwrite existing files in R2 if they already
+            exist.
+        verbose: Enable verbose output.
+    """
+
+    references_dir: Path | None = None
+    move_to_dir: Path | None = None
+    overwrite_existing: bool = False
+    verbose: bool = False
 
 
-def main() -> None:
-    """Upload files to R2 storage and update references in markdown files."""
-    parser = _build_parser()
-    args = parser.parse_args()
+def main(
+    file: Path | None = None,
+    *,
+    upload_from_directory: Path | None = None,
+    filetypes: Annotated[
+        tuple[str, ...], Parameter(consume_multiple=1)
+    ] = file_exts_to_upload,
+    ignore_files: Annotated[
+        tuple[str, ...], Parameter(consume_multiple=True)
+    ] = (),
+    options: _UploadOptions = _UploadOptions(),
+) -> None:
+    """
+    Upload files to R2 storage and update references in markdown files.
 
+    Args:
+        file: File to upload.
+        upload_from_directory: Upload all files of specified types from the
+            given directory.
+        filetypes: File types to upload when using --upload-from-directory.
+        ignore_files: List of filenames to ignore (matches by basename).
+    """
     files_to_upload: Sequence[Path] = []
-    if args.upload_from_directory:
+    if upload_from_directory:
         all_files = script_utils.get_files(
-            args.upload_from_directory,
-            args.filetypes,
+            upload_from_directory,
+            filetypes,
             use_git_ignore=False,  # several image dirs are git ignored
         )
-        files_to_upload = [
-            f for f in all_files if f.name not in args.ignore_files
-        ]
-    elif args.file:
-        files_to_upload = [args.file]
+        files_to_upload = [f for f in all_files if f.name not in ignore_files]
+    elif file:
+        files_to_upload = [file]
     else:
         error_msg = "Either --upload-from-directory or a file must be specified"
-        parser.error(error_msg)
+        sys.exit(error_msg)
 
+    references_dir = options.references_dir or (
+        script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME
+    )
     for file_to_upload in files_to_upload:
         upload_and_move(
             file_to_upload,
-            verbose=args.verbose,
-            references_dir=args.references_dir,
-            move_to_dir=args.move_to_dir,
-            overwrite_existing=args.overwrite_existing,
+            verbose=options.verbose,
+            references_dir=references_dir,
+            move_to_dir=options.move_to_dir,
+            overwrite_existing=options.overwrite_existing,
         )
 
 
 if __name__ == "__main__":
-    main()
+    cyclopts.run(main)

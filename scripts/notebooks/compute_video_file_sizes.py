@@ -1,9 +1,9 @@
 """Compute the size of WEBM files and their MP4 equivalents."""
 
-import argparse
 import tempfile
 from pathlib import Path
 
+import cyclopts
 import pandas as pd
 import tqdm
 
@@ -15,20 +15,15 @@ def get_file_size(path: Path) -> int | None:
 
 
 # skipcq: PY-R1000 (one-off script)
-def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Analyze video compression ratios"
-    )
-    parser.add_argument(
-        "--video_dir",
-        type=Path,
-        required=True,
-        help="Directory containing video files (WEBM and MP4)",
-    )
-    args = parser.parse_args()
+def main(*, video_dir: Path) -> None:
+    """
+    Analyze video compression ratios.
 
-    if not args.video_dir.is_dir():
-        raise NotADirectoryError(f"'{args.video_dir}' is not a directory")
+    Args:
+        video_dir: Directory containing video files (WEBM and MP4).
+    """
+    if not video_dir.is_dir():
+        raise NotADirectoryError(f"'{video_dir}' is not a directory")
 
     # Initialize dataframe
     data = []
@@ -36,7 +31,7 @@ def main() -> None:
 
     # Find all video files and group by base name
     print("Scanning for video files...")
-    for video_path in tqdm.tqdm(list(args.video_dir.rglob("*.*"))):
+    for video_path in tqdm.tqdm(list(video_dir.rglob("*.*"))):
         if video_path.suffix.lower() in [".webm", ".mp4"]:
             base_name = video_path.stem
             extension = video_path.suffix.lower()[1:]  # Remove dot
@@ -108,4 +103,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    cyclopts.run(main)

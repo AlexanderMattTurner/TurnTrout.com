@@ -7,12 +7,14 @@ format (center-cropped to the ~1.91:1 social-card dimensions, <300KB) using
 ImageMagick, and uploads them to R2 storage.
 """
 
-import argparse
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import Annotated
 
+import cyclopts
+from cyclopts import Parameter
 from frozendict import frozendict
 
 try:
@@ -230,27 +232,20 @@ def process_card_image_in_markdown(md_file: Path) -> None:
     print(f"Updated 'card_image' in {md_file}")
 
 
-def main() -> None:
+def main(
+    *,
+    markdown_directory: Annotated[Path | None, Parameter(alias="-d")] = None,
+) -> None:
     """
-    Main entry point for the script.
+    Convert card images in markdown YAML frontmatter to JPEG (<300KB).
 
-    Processes all markdown files in the specified directory (defaults to
-    git_root/content), converting card images to JPEG format (<300KB).
+    Args:
+        markdown_directory: Directory containing markdown files to process
+            (default: the repo's content directory).
     """
-    git_root = script_utils.get_git_root()
-
-    parser = argparse.ArgumentParser(
-        description="Convert card images in markdown YAML frontmatter."
+    markdown_dir = markdown_directory or (
+        script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME
     )
-    parser.add_argument(
-        "-d",
-        "--markdown-directory",
-        help="Directory containing markdown files to process",
-        default=git_root / script_utils.CONTENT_DIR_NAME,
-    )
-    args = parser.parse_args()
-
-    markdown_dir = Path(args.markdown_directory)
     markdown_files = script_utils.get_files(
         dir_to_search=markdown_dir,
         filetypes_to_match=(".md",),
@@ -262,4 +257,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    cyclopts.run(main)

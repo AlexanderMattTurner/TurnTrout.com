@@ -24,7 +24,6 @@ With ``VOYAGE_API_KEY`` it also needs the R2 credentials in
 
 from __future__ import annotations
 
-import argparse
 import logging
 import os
 import subprocess
@@ -36,8 +35,10 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Final, TypedDict
 
+import cyclopts
 import numpy as np
 import requests
+from cyclopts import Parameter
 
 # Support `uv run python scripts/generate_related_posts.py`: when given a
 # script path, sys.path[0] is `scripts/`, not the project root.
@@ -537,37 +538,27 @@ def generate(
     )
 
 
+@Parameter(name="*")
 @dataclass(frozen=True)
 class _Options:
-    """The command-line options."""
+    """
+    The command-line options.
 
-    budget: int
-    content_dir: Path
-    neighbors: Path
-    dry_run: bool
-    allow_incomplete: bool
+    Attributes:
+        budget: Most articles to embed in one run.
+        content_dir: Directory containing the articles.
+        neighbors: Where to write the neighbor map.
+        dry_run: Report what would be embedded without calling the API or R2.
+        allow_incomplete: Exit 0 even when the budget leaves some content
+            article without a neighbor entry. By default an incomplete run
+            fails.
+    """
 
-
-def _parse_args(argv: list[str] | None) -> _Options:
-    """Parse the command-line arguments."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET)
-    parser.add_argument("--content-dir", type=Path, default=CONTENT_DIR)
-    parser.add_argument("--neighbors", type=Path, default=NEIGHBORS_JSON)
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Report what would be embedded without calling the API or R2.",
-    )
-    parser.add_argument(
-        "--allow-incomplete",
-        action="store_true",
-        help=(
-            "Exit 0 even when the budget leaves some content article without a "
-            "neighbor entry. By default an incomplete run fails."
-        ),
-    )
-    return _Options(**vars(parser.parse_args(argv)))
+    budget: int = DEFAULT_BUDGET
+    content_dir: Path = CONTENT_DIR
+    neighbors: Path = NEIGHBORS_JSON
+    dry_run: bool = False
+    allow_incomplete: bool = False
 
 
 def _run(options: _Options, *, read_only: bool) -> RunResult:
@@ -611,9 +602,8 @@ def _report_uncovered(uncovered: Sequence[str], *, read_only: bool) -> None:
     )
 
 
-def main(argv: list[str] | None = None) -> int:
-    """CLI entry point."""
-    options = _parse_args(argv)
+def main(*, options: _Options = _Options()) -> int:
+    """Embed new or changed articles and write the related-posts map."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     read_only = not options.dry_run and not os.environ.get("VOYAGE_API_KEY")
@@ -641,4 +631,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    cyclopts.run(main)

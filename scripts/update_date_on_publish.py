@@ -1,11 +1,12 @@
 """Update the publish and update dates in markdown files."""
 
-import argparse
 import re
 import subprocess
 import sys
 from datetime import date, datetime
 from pathlib import Path
+
+import cyclopts
 
 # Allow direct invocation as `python scripts/update_date_on_publish.py`.
 sys.path.append(str(Path(__file__).parent.parent))
@@ -225,20 +226,4 @@ def main(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Update publication dates in markdown files"
-    )
-    parser.add_argument(
-        "--commit-range",
-        type=str,
-        help="Git commit range to check (e.g., abc123..def456)",
-    )
-    parser.add_argument(
-        "--content-dir",
-        type=Path,
-        default=Path(script_utils.CONTENT_DIR_NAME),
-        help="Directory containing markdown files",
-    )
-    args = parser.parse_args()
-
-    main(content_dir=args.content_dir, commit_range=args.commit_range)
+    cyclopts.run(main)

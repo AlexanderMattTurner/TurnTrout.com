@@ -27,8 +27,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup site
+        uses: ./.github/actions/setup-site
+        with:
+          install-node-deps: "false"
+
       - name: Gather tag taxonomy and post catalog
-        run: python3 scripts/gather_tag_catalog.py
+        run: uv run python scripts/gather_tag_catalog.py
 
       - name: Generate tag suggestions with Claude
         env:

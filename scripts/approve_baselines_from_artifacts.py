@@ -4,12 +4,13 @@ baselines."""
 
 from __future__ import annotations
 
-import argparse
 import sys
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
+
+import cyclopts
 
 sys.path.append(str(Path(__file__).parent.parent))
 
@@ -97,50 +98,42 @@ def list_baseline_names(blob_reports_dir: Path) -> list[str]:
     )
 
 
-def main(argv: list[str] | None = None) -> None:
-    """CLI entry point."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "blob_reports_dir",
-        type=Path,
-        help="Directory containing downloaded blob-report-* artifacts "
-        "(one .zip per shard).",
-    )
-    parser.add_argument(
-        "--staging-dir",
-        type=Path,
-        default=r2_baselines.LOCAL_DIR,
-        help="Where to assemble the renamed PNGs before upload.",
-    )
-    parser.add_argument(
-        "--names-only",
-        action="store_true",
-        help="Print the canonical baseline names found in the blob reports "
-        "(one per line) instead of staging and uploading them.",
-    )
-    args = parser.parse_args(argv)
+def main(
+    blob_reports_dir: Path,
+    *,
+    staging_dir: Path = r2_baselines.LOCAL_DIR,
+    names_only: bool = False,
+) -> None:
+    """
+    Upload the screenshots in the blob reports as the new baselines.
 
-    if not args.blob_reports_dir.is_dir():
-        raise NotADirectoryError(args.blob_reports_dir)
+    Args:
+        blob_reports_dir: Directory containing downloaded blob-report-*
+            artifacts (one .zip per shard).
+        staging_dir: Where to assemble the renamed PNGs before upload.
+        names_only: Print the canonical baseline names found in the blob
+            reports (one per line) instead of staging and uploading them.
+    """
+    if not blob_reports_dir.is_dir():
+        raise NotADirectoryError(blob_reports_dir)
 
-    if args.names_only:
-        for name in list_baseline_names(args.blob_reports_dir):
+    if names_only:
+        for name in list_baseline_names(blob_reports_dir):
             print(name)
         return
 
-    count = collect_from_blob_reports(args.blob_reports_dir, args.staging_dir)
+    count = collect_from_blob_reports(blob_reports_dir, staging_dir)
     if count == 0:
         raise RuntimeError(
             "No PNG attachments found in any blob report; nothing to upload."
         )
     print(
-        f"Staged {count} baseline(s) from "
-        f"{args.blob_reports_dir} -> {args.staging_dir}"
+        f"Staged {count} baseline(s) from {blob_reports_dir} -> {staging_dir}"
     )
 
-    r2_baselines.upload(args.staging_dir)
+    r2_baselines.upload(staging_dir)
     print(f"Uploaded {count} baseline(s) to R2")
 
 
 if __name__ == "__main__":  # pragma: no cover
-    main()
+    cyclopts.run(main)

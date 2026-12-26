@@ -6,6 +6,7 @@ import pytest
 
 from scripts import gather_tag_catalog
 from scripts.gather_tag_catalog import Post
+from scripts.tests.utils import run_cli
 
 
 @pytest.mark.parametrize(
@@ -40,8 +41,9 @@ def test_main_writes_taxonomy_and_catalog(
     )
     (content / "c.md").write_text("plain", encoding="utf-8")
 
-    gather_tag_catalog.main(
-        ["--content-dir", str(content), "--output-dir", str(tmp_path)]
+    run_cli(
+        gather_tag_catalog.main,
+        ["--content-dir", str(content), "--output-dir", str(tmp_path)],
     )
 
     assert (tmp_path / "taxonomy.txt").read_text(encoding="utf-8") == (

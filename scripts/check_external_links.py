@@ -9,16 +9,16 @@ out. The crawl only fetches hosts we control, so the one failure a re-check
 cannot clear, a 4xx such as a 404, fails immediately.
 """
 
-import argparse
 import csv
 import re
 import subprocess
-import sys
 import tempfile
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import NamedTuple
+
+import cyclopts
 
 SITE_URL = "http://localhost:8080"
 
@@ -147,18 +147,20 @@ def check_external_links(
     return True
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Check external links and return the process exit status."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--max-rechecks", type=int, default=3)
-    parser.add_argument("--initial-delay", type=float, default=10)
-    args = parser.parse_args(argv)
+def main(*, max_rechecks: int = 3, initial_delay: float = 10) -> int:
+    """
+    Check external links and return the process exit status.
+
+    Args:
+        max_rechecks: How many times to recheck the links that failed.
+        initial_delay: Seconds to wait before the first recheck.
+    """
     with tempfile.TemporaryDirectory() as work_dir:
         passed = check_external_links(
-            Path(work_dir), args.max_rechecks, args.initial_delay
+            Path(work_dir), max_rechecks, initial_delay
         )
     return 0 if passed else 1
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    cyclopts.run(main)

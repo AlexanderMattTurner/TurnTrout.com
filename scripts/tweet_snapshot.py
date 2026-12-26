@@ -30,7 +30,6 @@ Required environment variables for R2 access (see ``scripts/r2_sync.py``):
     - S3_ENDPOINT_ID_TURNTROUT_MEDIA
 """
 
-import argparse
 import datetime
 import json
 import math
@@ -39,6 +38,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlparse
 
+import cyclopts
 import requests
 
 try:
@@ -583,42 +583,37 @@ def process_all(
     return resolved
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Snapshot every tweet referenced in the content directory."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--write",
-        action="store_true",
-        help="Upload refreshed snapshots to R2 (main builds only).",
-    )
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Re-fetch and re-upload even tweets that already have a local snapshot.",
-    )
-    parser.add_argument(
-        "--content-dir",
-        type=Path,
-        default=script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME,
-        help="Directory of markdown to scan for tweet blocks.",
-    )
-    parser.add_argument(
-        "--cache-dir",
-        type=Path,
-        default=CACHE_DIR,
-        help="Local snapshot cache the build reads from.",
-    )
-    args = parser.parse_args(argv)
+def main(
+    *,
+    write: bool = False,
+    force: bool = False,
+    content_dir: Path | None = None,
+    cache_dir: Path = CACHE_DIR,
+) -> int:
+    """
+    Snapshot every tweet referenced in the content directory.
 
-    if args.write:
+    Args:
+        write: Upload refreshed snapshots to R2 (main builds only).
+        force: Re-fetch and re-upload even tweets that already have a local
+            snapshot.
+        content_dir: Directory of markdown to scan for tweet blocks (default:
+            the repo's content directory).
+        cache_dir: Local snapshot cache the build reads from.
+    """
+    if write:
         script_utils.check_r2_env()
 
     ids = process_all(
-        args.content_dir, args.cache_dir, write=args.write, force=args.force
+        content_dir
+        or script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME,
+        cache_dir,
+        write=write,
+        force=force,
     )
     print(f"Resolved {len(ids)} tweet snapshot(s).")
     return 0
 
 
 if __name__ == "__main__":  # pragma: no cover
-    sys.exit(main())
+    cyclopts.run(main)

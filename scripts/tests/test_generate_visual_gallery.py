@@ -228,7 +228,9 @@ def test_cli_argument_parsing(
     monkeypatch.setattr(
         sys, "argv", ["generate_visual_gallery.py", str(traces), str(report)]
     )
-    runpy.run_module("scripts.generate_visual_gallery", run_name="__main__")
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_module("scripts.generate_visual_gallery", run_name="__main__")
+    assert exc.value.code == 0
 
     assert (report / "index.html").exists()
 
@@ -262,7 +264,9 @@ def test_cli_with_approve_flags(
             "nightly drift sentinel · linux: pinned container",
         ],
     )
-    runpy.run_module("scripts.generate_visual_gallery", run_name="__main__")
+    with pytest.raises(SystemExit) as exc:
+        runpy.run_module("scripts.generate_visual_gallery", run_name="__main__")
+    assert exc.value.code == 0
 
     page = (report / "index.html").read_text(encoding="utf-8")
     assert f'href="{gvg.REPO_URL}/pull/42#approve-baselines"' in page

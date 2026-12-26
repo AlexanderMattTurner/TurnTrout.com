@@ -13,6 +13,7 @@ import pytest
 
 from scripts import classify_visual_failures as classify
 from scripts import utils as script_utils
+from scripts.tests.utils import run_cli
 
 _REPO_ROOT = script_utils.find_repo_root(Path(__file__))
 _SCRIPT = _REPO_ROOT / "scripts" / "classify_visual_failures.py"
@@ -317,7 +318,9 @@ def test_main_with_blob_dir(
         _write_blob(blob_dir / "report.zip", events)
     output = tmp_path / "status.txt"
 
-    rc = classify.main([str(blob_dir), "--output", str(output), *extra_args])
+    rc = run_cli(
+        classify.main, [str(blob_dir), "--output", str(output), *extra_args]
+    )
 
     assert rc == expected_rc
     flags = _flags_from(output.read_text(encoding="utf-8"))
@@ -336,14 +339,15 @@ def test_main_missing_blob_dir_defers_to_playwright_outcome(
     tmp_path: Path, outcome: str, expected_any: str, expected_real: str
 ) -> None:
     output = tmp_path / "status.txt"
-    rc = classify.main(
+    rc = run_cli(
+        classify.main,
         [
             str(tmp_path / "no-such-dir"),
             "--playwright-outcome",
             outcome,
             "--output",
             str(output),
-        ]
+        ],
     )
     assert rc == 0
     flags = _flags_from(output.read_text(encoding="utf-8"))
@@ -356,7 +360,7 @@ def test_main_writes_to_stdout_without_output_flag(
 ) -> None:
     blob_dir = tmp_path / "blobs"
     blob_dir.mkdir()
-    assert classify.main([str(blob_dir)]) == 0
+    assert run_cli(classify.main, [str(blob_dir)]) == 0
     flags = _flags_from(capsys.readouterr().out)
     assert flags["has_any_failures"] == "false"
     assert flags["has_real_failures"] == "false"
@@ -366,7 +370,7 @@ def test_main_raises_when_blob_dir_missing_and_no_outcome(
     tmp_path: Path,
 ) -> None:
     with pytest.raises(NotADirectoryError):
-        classify.main([str(tmp_path / "nope")])
+        run_cli(classify.main, [str(tmp_path / "nope")])
 
 
 def test_script_runs_as_subprocess_from_repo_root(tmp_path: Path) -> None:

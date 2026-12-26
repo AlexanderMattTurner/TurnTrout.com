@@ -209,7 +209,9 @@ def test_cli_read_provenance_prints_sha(
     with mock.patch.object(
         visual_drift, "read_provenance_sha", return_value="abc123"
     ):
-        visual_drift.main(["read-provenance"])
+        visual_drift.app(
+            result_action="return_value", tokens=["read-provenance"]
+        )
     assert capsys.readouterr().out == "abc123\n"
 
 
@@ -219,20 +221,25 @@ def test_cli_read_provenance_prints_nothing_when_absent(
     with mock.patch.object(
         visual_drift, "read_provenance_sha", return_value=None
     ):
-        visual_drift.main(["read-provenance"])
+        visual_drift.app(
+            result_action="return_value", tokens=["read-provenance"]
+        )
     assert capsys.readouterr().out == ""
 
 
 def test_cli_write_provenance_delegates() -> None:
     with mock.patch.object(visual_drift, "write_provenance_sha") as write:
-        visual_drift.main(["write-provenance", "--sha", "abc123"])
+        visual_drift.app(
+            result_action="return_value",
+            tokens=["write-provenance", "--sha", "abc123"],
+        )
     write.assert_called_once_with("abc123")
 
 
 def test_cli_render_paths_prints_all(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    visual_drift.main(["render-paths"])
+    visual_drift.app(result_action="return_value", tokens=["render-paths"])
     out = capsys.readouterr().out.splitlines()
     assert out == list(visual_drift.RENDERING_RELEVANT_PATHS)
 
@@ -244,8 +251,9 @@ def test_cli_compose_note_with_changed_file(
     changed.write_text(
         "quartz/a.ts\n\nwebsite_content/b.md\n", encoding="utf-8"
     )
-    visual_drift.main(
-        [
+    visual_drift.app(
+        result_action="return_value",
+        tokens=[
             "compose-note",
             "--event-name",
             "schedule",
@@ -255,7 +263,7 @@ def test_cli_compose_note_with_changed_file(
             "deadbeefcafe",
             "--changed-paths-file",
             str(changed),
-        ]
+        ],
     )
     out = capsys.readouterr().out
     # Blank lines are dropped -> two real paths.
@@ -267,8 +275,9 @@ def test_cli_compose_note_changed_unknown_overrides_file(
 ) -> None:
     changed = tmp_path / "changed.txt"
     changed.write_text("quartz/a.ts\n", encoding="utf-8")
-    visual_drift.main(
-        [
+    visual_drift.app(
+        result_action="return_value",
+        tokens=[
             "compose-note",
             "--event-name",
             "schedule",
@@ -279,7 +288,7 @@ def test_cli_compose_note_changed_unknown_overrides_file(
             "--changed-paths-file",
             str(changed),
             "--changed-unknown",
-        ]
+        ],
     )
     assert "couldn't resolve" in capsys.readouterr().out
 
@@ -287,14 +296,15 @@ def test_cli_compose_note_changed_unknown_overrides_file(
 def test_cli_compose_note_no_provenance(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    visual_drift.main(
-        [
+    visual_drift.app(
+        result_action="return_value",
+        tokens=[
             "compose-note",
             "--event-name",
             "schedule",
             "--ref-name",
             "main",
-        ]
+        ],
     )
     assert (
         "no baseline-approval provenance recorded yet"

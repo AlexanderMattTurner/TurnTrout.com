@@ -10,6 +10,7 @@ import pytest
 
 from scripts import r2_baselines
 from scripts import utils as script_utils
+from scripts.tests.utils import run_cli
 
 
 @pytest.fixture
@@ -106,7 +107,7 @@ def test_main_download(env_vars: None, tmp_path: Path) -> None:
         mock.patch("shutil.which", return_value="/usr/bin/rclone"),
         mock.patch.object(r2_baselines, "download") as dl,
     ):
-        rc = r2_baselines.main(["download", "--dir", str(target)])
+        rc = run_cli(r2_baselines.main, ["download", "--dir", str(target)])
     assert rc == 0
     dl.assert_called_once_with(target)
 
@@ -117,7 +118,7 @@ def test_main_upload(env_vars: None, tmp_path: Path) -> None:
         mock.patch("shutil.which", return_value="/usr/bin/rclone"),
         mock.patch.object(r2_baselines, "upload") as up,
     ):
-        rc = r2_baselines.main(["upload", "--dir", str(target)])
+        rc = run_cli(r2_baselines.main, ["upload", "--dir", str(target)])
     assert rc == 0
     up.assert_called_once_with(target)
 
@@ -127,4 +128,4 @@ def test_main_no_rclone(env_vars: None) -> None:
         mock.patch("shutil.which", return_value=None),
         pytest.raises(RuntimeError, match="rclone not found"),
     ):
-        r2_baselines.main(["download"])
+        run_cli(r2_baselines.main, ["download"])

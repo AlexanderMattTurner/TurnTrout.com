@@ -16,6 +16,7 @@ from flask.testing import FlaskClient
 from PIL import Image
 
 from scripts import label_invert
+from scripts.tests.utils import run_cli
 
 
 def _solid_png(rgb: tuple[int, int, int], size: int = 8) -> bytes:
@@ -486,7 +487,8 @@ def test_check_and_launch_server_stops_itself(
         lambda *a, **kw: apps.append(real_create_app(*a, **kw)) or apps[-1],
     )
 
-    rc = label_invert.main(
+    rc = run_cli(
+        label_invert.main,
         [
             "--check-and-launch",
             "--dimensions",
@@ -495,7 +497,7 @@ def test_check_and_launch_server_stops_itself(
             str(labels_path),
             "--no-browser",
             "--skip-luminance",
-        ]
+        ],
     )
     assert rc == 0
 
@@ -552,7 +554,8 @@ def _write_dims(tmp_path: Path, entries: Mapping[str, object]) -> Path:
 
 
 def test_main_exits_when_no_candidates(tmp_path: Path) -> None:
-    rc = label_invert.main(
+    rc = run_cli(
+        label_invert.main,
         [
             "--dimensions",
             str(_write_dims(tmp_path, {})),
@@ -561,7 +564,7 @@ def test_main_exits_when_no_candidates(tmp_path: Path) -> None:
             "--no-browser",
             "--port",
             "0",
-        ]
+        ],
     )
     assert rc == 1
 
@@ -592,7 +595,7 @@ def test_main_serves_app(
     ]
     if no_browser:
         argv.append("--no-browser")
-    assert label_invert.main(argv) == 0
+    assert run_cli(label_invert.main, argv) == 0
     assert servers[0].served is True
     assert servers[0].closed is True
     assert opened == ([] if no_browser else ["http://127.0.0.1:0/"])
@@ -672,7 +675,8 @@ def test_main_check_and_launch(
         label_invert, "ensure_luminances", lambda *_a, **_kw: {}
     )
 
-    rc = label_invert.main(
+    rc = run_cli(
+        label_invert.main,
         [
             "--check-and-launch",
             "--dimensions",
@@ -683,7 +687,7 @@ def test_main_check_and_launch(
             "--port",
             "0",
             "--skip-luminance",
-        ]
+        ],
     )
     assert rc == 0
     assert bool(servers) is expect_server
@@ -704,7 +708,8 @@ def test_check_and_launch_logs_each_unreviewed_url(
     monkeypatch.setattr(label_invert, "open_browser_async", lambda _u: None)
 
     with caplog.at_level(logging.INFO, logger=label_invert.__name__):
-        rc = label_invert.main(
+        rc = run_cli(
+            label_invert.main,
             [
                 "--check-and-launch",
                 "--dimensions",
@@ -713,7 +718,7 @@ def test_check_and_launch_logs_each_unreviewed_url(
                 str(labels_path),
                 "--no-browser",
                 "--skip-luminance",
-            ]
+            ],
         )
     assert rc == 0
     assert f"needs review: {EXPECTED[-1]}" in caplog.text
@@ -728,14 +733,15 @@ def test_main_runs_apply_annotations(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     labels_path = tmp_path / "labels.json"
-    rc = label_invert.main(
+    rc = run_cli(
+        label_invert.main,
         [
             "--apply-annotations",
             "--content",
             str(content),
             "--labels",
             str(labels_path),
-        ]
+        ],
     )
     assert rc == 0
     assert json.loads(labels_path.read_text(encoding="utf-8")) == {
@@ -983,7 +989,8 @@ def test_main_runs_luminance_and_autolabel(
     _patch_make_server(monkeypatch)
     monkeypatch.setattr(label_invert, "open_browser_async", lambda _u: None)
 
-    rc = label_invert.main(
+    rc = run_cli(
+        label_invert.main,
         [
             "--dimensions",
             str(dims),
@@ -994,7 +1001,7 @@ def test_main_runs_luminance_and_autolabel(
             "--no-browser",
             "--port",
             "0",
-        ]
+        ],
     )
     assert rc == 0
     assert json.loads(labels_path.read_text(encoding="utf-8")) == {
@@ -1030,7 +1037,8 @@ def test_main_skip_luminance(
     _patch_make_server(monkeypatch)
     monkeypatch.setattr(label_invert, "open_browser_async", lambda _u: None)
 
-    rc = label_invert.main(
+    rc = run_cli(
+        label_invert.main,
         [
             "--dimensions",
             str(dims),
@@ -1040,7 +1048,7 @@ def test_main_skip_luminance(
             "--skip-luminance",
             "--port",
             "0",
-        ]
+        ],
     )
     assert rc == 0
     assert called == []
