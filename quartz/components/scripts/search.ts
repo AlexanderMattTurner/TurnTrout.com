@@ -40,6 +40,8 @@ interface Item extends DocumentData {
 const NBSP_REGEX = new RegExp(NBSP, "gu")
 const contextWindowWords = 30
 const numSearchResults = 8
+// How far outside the visible results a card's preview starts to render
+const cardPreviewRootMargin = "50% 0px"
 
 const documentType = FlexSearch.Document<DocumentData>
 let index: InstanceType<typeof documentType> | null = null
@@ -597,6 +599,7 @@ function cancelPendingQuery() {
 
 /** Cancels pending queries and forgets the term and hovered card. */
 function resetSearchSession() {
+  disconnectCardPreviews()
   cancelPendingQuery()
   currentSearchTerm = ""
   currentHover = null
@@ -956,15 +959,54 @@ function scrollCardPreviewToMatch(cardPreview: HTMLElement): void {
   }
 }
 
-/** Appends a small highlighted slice of the page at `slug` to a result card. */
+/** Renders each card's preview when the card nears the visible part of the results. */
+let cardPreviewObserver: IntersectionObserver | null = null
+
 /* istanbul ignore next */
-function addCardPreview(card: HTMLElement, slug: FullSlug): void {
+function getCardPreviewObserver(): IntersectionObserver {
+  cardPreviewObserver ??= new IntersectionObserver(
+    (entries, observer) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue
+        observer.unobserve(target)
+        const card = target.closest<HTMLElement>(".result-card")
+        if (card) renderCardPreview(target as HTMLElement, card.id as FullSlug)
+      }
+    },
+    { root: document.getElementById("results-container"), rootMargin: cardPreviewRootMargin },
+  )
+  return cardPreviewObserver
+}
+
+/* istanbul ignore next */
+function disconnectCardPreviews(): void {
+  cardPreviewObserver?.disconnect()
+  cardPreviewObserver = null
+}
+
+/**
+ * Add a card preview to a result card. The preview holds a whole article, so it
+ * stays an empty box of its final size until the card nears view.
+ * @param card - The result card element, whose ID is the slug to preview
+ */
+/* istanbul ignore next */
+function addCardPreview(card: HTMLElement): void {
   if (card.querySelector(".card-preview")) return
 
   const cardPreview = document.createElement("div")
   cardPreview.classList.add("card-preview")
   card.appendChild(cardPreview)
+  getCardPreviewObserver().observe(cardPreview)
+}
 
+/**
+ * Fetch a page and render it into a card's preview box, with search matches
+ * highlighted and the best match scrolled into view.
+ * @param cardPreview - The preview box
+ * @param slug - The slug for the page to preview
+ */
+/* istanbul ignore next */
+function renderCardPreview(cardPreview: HTMLElement, slug: FullSlug): void {
   // skipcq: JS-0098 -- void marks this fire-and-forget promise as intentionally unhandled
   void fetchContent(slug).then(({ content }) => {
     const article = document.createElement("article")
@@ -1005,7 +1047,7 @@ function handleResizeForCardPreviews(): void {
   if (!isMobileNow || !isPreviewEnabled()) return
 
   document.querySelectorAll(".result-card:not(.no-match)").forEach((card) => {
-    addCardPreview(card as HTMLElement, card.id as FullSlug)
+    addCardPreview(card as HTMLElement)
   })
 }
 
@@ -1074,7 +1116,7 @@ const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) =>
   // .card-preview above the tablet breakpoint; handleResizeForCardPreviews adds
   // previews to cards rendered at desktop width once the viewport narrows.
   if (enablePreview && window.innerWidth <= tabletBreakpoint) {
-    addCardPreview(itemTile, slug)
+    addCardPreview(itemTile)
   }
 
   addCardListeners(itemTile)
@@ -1197,6 +1239,7 @@ function displayResults(
 ): void {
   if (!resultsEl) return
 
+  disconnectCardPreviews()
   removeAllChildren(resultsEl)
   const searchBar = document.getElementById("search-bar")
   searchBar?.setAttribute("aria-expanded", finalResults.length > 0 ? "true" : "false")

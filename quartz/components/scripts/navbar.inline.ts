@@ -9,7 +9,6 @@ let pondVideoCleanupController: AbortController | null = null
 
 const VIDEO_TOGGLE_ID = "video-toggle"
 const VIDEO_WATCHDOG_INTERVAL_MS = 500
-const VIDEO_WATCHDOG_MAX_RETRIES = 3
 // How long Firefox gets to finish source selection before a stalled loader is kicked.
 const VIDEO_LOAD_KICK_DELAY_MS = 200
 // A seek is close enough when the playhead lands within this many seconds of
@@ -27,21 +26,18 @@ function getAutoplayEnabled(): boolean {
 /**
  * Plays the video, re-issuing play() until the playhead advances: WebKit's
  * decode pipeline can accept a play() request, report no error, yet stay
- * frozen at 0. Retries stop once the reader turns autoplay off or pauses, so
- * they never fight a deliberate pause.
+ * frozen at 0. A stall can outlast any fixed number of retries on a busy
+ * machine, so they go on until the playhead advances or the reader turns
+ * autoplay off or pauses.
  */
 function playVideoWithWatchdog(videoElement: HTMLVideoElement): void {
-  const attempt = (retriesLeft: number): void => {
-    videoElement.play().catch((error: Error) => {
-      console.debug("[playVideoWithWatchdog] Play failed:", error)
-    })
-    if (retriesLeft <= 0) return
-    setTimeout(() => {
-      if (!getAutoplayEnabled() || videoElement.paused || videoElement.currentTime > 0) return
-      attempt(retriesLeft - 1)
-    }, VIDEO_WATCHDOG_INTERVAL_MS)
-  }
-  attempt(VIDEO_WATCHDOG_MAX_RETRIES)
+  videoElement.play().catch((error: Error) => {
+    console.debug("[playVideoWithWatchdog] Play failed:", error)
+  })
+  setTimeout(() => {
+    if (!getAutoplayEnabled() || videoElement.paused || videoElement.currentTime > 0) return
+    playVideoWithWatchdog(videoElement)
+  }, VIDEO_WATCHDOG_INTERVAL_MS)
 }
 
 /** Syncs the toggle's label and icon with the autoplay preference. */
