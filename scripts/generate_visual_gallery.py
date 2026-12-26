@@ -223,7 +223,10 @@ def _approve_panel(approve: ApproveConfig) -> str:
     """Render the approve button with the one step left to do on GitHub."""
     if approve.pr_number:
         url = f"{REPO_URL}/pull/{html.escape(approve.pr_number)}#approve-baselines"
-        hint = "Tick the box in the PR comment."
+        hint = (
+            f"Tick the box for run {html.escape(approve.run_id)} in the PR "
+            "comment. If it names another run, reload this gallery."
+        )
     else:
         url = APPROVAL_WORKFLOW_URL
         hint = (

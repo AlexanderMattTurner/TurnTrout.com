@@ -28,12 +28,12 @@ on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: "visual-testing run ID to adopt (blank = newest run on the PR head or main)"
+        description: "visual-testing run ID to adopt (blank = newest run on main)"
         required: false
         type: string
         default: ""
       pr_number:
-        description: "PR number to retrigger + comment on (blank = main run)"
+        description: "PR number to retrigger + comment on, with its run_id (blank = main run)"
         required: false
         type: string
         default: ""
@@ -108,21 +108,21 @@ jobs:
             if ([runId, prNumber].some((value) => value && !/^[1-9]\d*$/.test(value))) {
               throw new Error('The run ID and PR number must be numeric or blank.');
             }
+            if (prNumber && !runId) {
+              throw new Error(`Enter the run ID shown in PR #${prNumber}'s gallery.`);
+            }
             if (!runId) {
-              const headSha = prNumber
-                ? (await github.rest.pulls.get({ ...context.repo, pull_number: Number(prNumber) })).data.head.sha
-                : (await github.rest.repos.getBranch({ ...context.repo, branch: 'main' })).data.commit.sha;
+              const { data: main } = await github.rest.repos.getBranch({ ...context.repo, branch: 'main' });
               const { data } = await github.rest.actions.listWorkflowRuns({
                 ...context.repo,
                 workflow_id: 'visual-testing.yaml',
-                head_sha: headSha,
+                branch: 'main',
+                head_sha: main.commit.sha,
                 status: 'completed',
               });
-              const newest = data.workflow_runs.find(
-                ({ event }) => (event === 'pull_request') === Boolean(prNumber)
-              );
+              const newest = data.workflow_runs.find(({ event }) => event !== 'pull_request');
               if (!newest) {
-                throw new Error(`No completed Visual Testing run for ${headSha}.`);
+                throw new Error(`No completed Visual Testing run for ${main.commit.sha}.`);
               }
               runId = String(newest.id);
             }
@@ -131,8 +131,11 @@ jobs:
               ...context.repo,
               run_id: Number(runId),
             });
+            if (run.status !== 'completed') {
+              throw new Error(`Run ${runId} is still running. Wait for it to finish.`);
+            }
             if (run.path.split('@')[0] !== '.github/workflows/visual-testing.yaml' ||
-                run.status !== 'completed' || run.conclusion !== 'failure') {
+                run.conclusion !== 'failure') {
               throw new Error(`Run ${runId} must be a failed Visual Testing run.`);
             }
             if (prNumber) {
@@ -560,5 +563,5 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: Number(process.env.PR_NUMBER),
-              body: `Approve-baselines failed: ${runUrl}\n\nTo retry, untick the approval box and tick it again.`,
+              body: `Approve-baselines failed: ${runUrl}\n\nIf Visual Testing is rerunning, wait for its result. To retry, untick the approval box and tick it again.`,
             });

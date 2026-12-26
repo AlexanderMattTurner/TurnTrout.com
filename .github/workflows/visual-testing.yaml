@@ -589,7 +589,7 @@ jobs:
           script: |
             const marker = '<!-- visual-diff-report -->';
             const prNumber = parseInt(process.env.PR_NUMBER);
-            const sha = context.sha.substring(0, 7);
+            const sha = context.payload.pull_request.head.sha.substring(0, 7);
             const artifactUrl = process.env.ARTIFACT_URL;
             const cloudflareOk = process.env.CLOUDFLARE_OK === 'true';
             const cloudflareUrl = process.env.CLOUDFLARE_URL;
@@ -613,7 +613,7 @@ jobs:
             // button links to the anchor.
             lines.push('<a name="approve-baselines"></a>');
             lines.push('');
-            lines.push(`- [ ] **Approve these screenshots as the new baselines** <!-- approve-run:${context.runId} -->`);
+            lines.push(`- [ ] **Approve the screenshots from run ${context.runId} as the new baselines** <!-- approve-run:${context.runId} -->`);
             const body = lines.join('\n');
 
             const comments = await github.paginate(github.rest.issues.listComments, {
@@ -621,7 +621,7 @@ jobs:
               repo: context.repo.repo,
               issue_number: prNumber,
             });
-            const existing = comments.find(c => c.body?.includes(marker));
+            const existing = comments.find(c => c.user?.login === 'github-actions[bot]' && c.body?.includes(marker));
 
             if (existing) {
               await github.rest.issues.updateComment({

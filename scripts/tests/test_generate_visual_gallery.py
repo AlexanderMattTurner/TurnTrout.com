@@ -266,6 +266,7 @@ def test_cli_with_approve_flags(
 
     page = (report / "index.html").read_text(encoding="utf-8")
     assert f'href="{gvg.REPO_URL}/pull/42#approve-baselines"' in page
+    assert "Tick the box for run 987654 in the PR comment" in page
     assert "<code>run_id</code>" not in page
     assert "nightly drift sentinel" in page
 
