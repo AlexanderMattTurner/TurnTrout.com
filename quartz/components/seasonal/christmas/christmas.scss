@@ -1,132 +1,24 @@
-@use "sass:color";
-@use "sass:list";
-@use "sass:map";
 @use "sass:math";
 @use "sass:string";
-@use "../../styles/palette" as *;
-@use "../../styles/variables.scss" as *;
+@use "../../../styles/palette" as *;
+@use "../../../styles/variables.scss" as *;
 
-#pond-logo {
-  position: relative;
-
-  // The pond itself only appears on desktop
-  @media all and (max-width: $max-mobile-width) {
-    display: none;
+// The page itself changes only while the theme is active, not when it is previewed
+:root[data-seasonal-theme="christmas"] {
+  // Light mode multiplies videos with their backdrop; the isolated group keeps
+  // the falling snow from showing through the pond.
+  #header-video-container {
+    isolation: isolate;
   }
-}
 
-// Light mode multiplies videos with their backdrop; the isolated group keeps
-// the falling snow from showing through the pond.
-#pond-logo > #header-video-container {
-  isolation: isolate;
-}
-
-#pond-decorations {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  pointer-events: none;
-  shape-rendering: crispedges;
-}
-
-// The castle's two round trees are cut out of the video, because the firs drawn
-// in their place leave some of their pixels empty. Units are the art's pixels.
-#pond-video {
-  $pixel: math.div(100%, 128);
-  $castle-left: 25 * $pixel;
-  $wall-left: 27 * $pixel;
-  $castle-right: 49 * $pixel;
-  $wall-right: 48 * $pixel;
-  $wall-top: 31 * $pixel;
-  $wall-top-right: 33 * $pixel;
-  $lawn-top: 43 * $pixel;
-
-  clip-path: polygon(
-    #{$castle-left} 0,
-    #{$castle-right} 0,
-    #{$castle-right} #{$wall-top-right},
-    #{$wall-right} #{$wall-top-right},
-    #{$wall-right} #{$lawn-top},
-    100% #{$lawn-top},
-    100% 100%,
-    0 100%,
-    0 #{$lawn-top},
-    #{$wall-left} #{$lawn-top},
-    #{$wall-left} #{$wall-top},
-    #{$castle-left} #{$wall-top}
-  );
-}
-
-// The pond's art looks the same in both themes, so what sits on it does too.
-$blue: map.get($light-colors, "blue");
-$green: map.get($light-colors, "green");
-$gold: map.get($dark-colors, "gold");
-$orange: map.get($dark-colors, "orange");
-$red: map.get($light-colors, "red");
-$pond-art-colors: (
-  "snow": color.mix($background-light, $blue, 95%),
-  "snow-shade": color.mix($background-light, $blue, 74%),
-  // The trout shows faintly through the ice as it swims below
-  "ice": rgba(#e2eef7, 0.73),
-  "ice-dark": rgba(#b8d0e2, 0.73),
-  // The sheet thins unevenly where it gives way to open water
-  "ice-thin": rgba(#ceeaf6, 0.45),
-  "ice-dark-thin": rgba(#a0cde4, 0.5),
-  "ice-opaque": #ceeaf6,
-  "ice-dark-opaque": #8ec8e2,
-  "water": #7adaf3,
-  "island-side": #17a7d0,
-  "island-side-shadow": #0c5979,
-  "castle-wall": #bec2c6,
-  "window": color.change($gold, $saturation: 100%, $lightness: 62%, $space: hsl),
-  "star": color.change($gold, $saturation: 100%, $lightness: 55%, $space: hsl),
-  "bow": color.change($red, $saturation: 85%, $lightness: 45%, $space: hsl),
-  "leaf": $green,
-  "leaf-shadow": color.mix($green, $foreground-light, 62%),
-  "trunk": map.get($light-colors, "orange"),
-);
-
-@each $name, $color in $pond-art-colors {
-  .pond-#{$name} {
-    fill: $color;
-  }
-}
-
-.pond-snow {
-  // Covers the edge that scaling the video blurs outward
-  stroke: map.get($pond-art-colors, "snow");
-  stroke-width: 0.6;
-}
-
-// Classic Christmas light colors
-$bulb-colors: (
-  "red": #de2228,
-  "green": color.change($green, $saturation: 85%, $lightness: 42%, $space: hsl),
-  "orange": color.change($orange, $saturation: 95%, $lightness: 53%, $space: hsl),
-  "blue": color.change($blue, $saturation: 85%, $lightness: 50%, $space: hsl),
-);
-
-.holiday-bulbs {
-  animation: twinkle 4s steps(4) infinite;
-}
-
-@each $name, $color in $bulb-colors {
-  .holiday-bulbs-#{$name} {
-    fill: $color;
-    animation-delay: #{-1s * list.index(map.keys($bulb-colors), $name)};
-  }
-}
-
-.holiday-bulb-highlight {
-  fill: $background-light;
-  opacity: 0.55;
-}
-
-@keyframes twinkle {
-  50% {
-    opacity: 0.4;
+  // The snow falls behind the page, so the sidebars let it through. On phones the
+  // navbar covers the text that scrolls beneath it, and there is no snow.
+  @media all and (min-width: $min-desktop-width) {
+    #left-sidebar,
+    #navbar,
+    .menu ul {
+      background-color: transparent;
+    }
   }
 }
 
@@ -134,8 +26,8 @@ $bulb-colors: (
 // full CPU core, so there the snow falls in steps. All layers step together.
 $snow-steps-per-second: 5;
 
-#snowfall {
-  position: fixed;
+.snowfall {
+  position: absolute;
   inset: 0;
   z-index: $z-below;
   overflow: hidden;
@@ -150,8 +42,17 @@ $snow-steps-per-second: 5;
     animation-name: snow-fade-in;
   }
 
+  @media print {
+    display: none;
+  }
+}
+
+// The whole site's snow, rather than a preview's
+:root > .snowfall {
+  position: fixed;
+
   // Narrower pages have no margins for the snow to fall in
-  @media print, all and (max-width: $tablet-breakpoint) {
+  @media all and (max-width: $tablet-breakpoint) {
     display: none;
   }
 
@@ -236,15 +137,14 @@ $snow-steps-per-second: 5;
   --tile-height: #{$height};
 
   background-size: $width $height;
-
-  // The font subsetter's parser rejects `var()` in an animation shorthand
   animation: snowfall $fall-duration steps($step-count) infinite;
 
   :root[data-snowfall] & {
     @include snow-image($width, $height, $flakes, $midground-faint-light);
   }
 
-  :root[data-snowfall][data-theme="dark"] & {
+  :root[data-snowfall] .dark-mode &,
+  :root[data-snowfall][data-theme="dark"] > .snowfall > & {
     @include snow-image($width, $height, $flakes, $midground-faint-dark);
   }
 }
@@ -326,7 +226,7 @@ $snow-steps-per-second: 5;
 }
 
 :root[data-snowfall="smooth"] {
-  #snowfall,
+  .snowfall,
   .snow-layer {
     animation-timing-function: linear;
   }
@@ -337,9 +237,10 @@ $snow-steps-per-second: 5;
 // this class on <body> while search is open; a `:has()` on the root would
 // restyle long pages repeatedly as they load.
 body.no-mix-blend-mode {
-  #snowfall,
+  .snowfall,
   .snow-layer,
-  .holiday-bulbs {
+  & ~ .snowfall,
+  & ~ .snowfall .snow-layer {
     animation-play-state: paused;
   }
 }

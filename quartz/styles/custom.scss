@@ -6,8 +6,8 @@
 @use "scroll-indicator";
 @use "print";
 @use "../components/styles/punctilioDemo";
-@use "../components/styles/holiday";
 @use "../components/styles/relatedPosts";
+@use "../components/seasonal/themePreviews";
 @use "../components/styles/tweet";
 
 // Shared bottom-margin for the after-article box, the footnotes heading,
@@ -719,6 +719,13 @@ img {
 // Ordering the z stacks
 #left-sidebar {
   z-index: $z-raised;
+  background-color: var(--background);
+
+  // The navbar carries its own opaque background and covers this box, so a
+  // second backdrop here would only linger as a band once the bar slides off.
+  @media all and (max-width: $max-mobile-width) {
+    background-color: transparent;
+  }
 }
 
 svg {

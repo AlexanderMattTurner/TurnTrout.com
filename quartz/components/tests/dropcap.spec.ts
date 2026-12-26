@@ -78,7 +78,7 @@ test.describe("Random dropcap color", () => {
       .locator('article[data-use-dropcap="true"] > p:not(.subtitle):first-of-type')
       .first()
     await dropcap.scrollIntoViewIfNeeded()
-    const defaultShot = await dropcap.screenshot({ animations: "disabled" })
+    const defaultShot = await dropcap.screenshot()
 
     // Use a fresh page to avoid WebKit crashing on a second navigation to the same URL
     const page2 = await context.newPage()
@@ -89,7 +89,7 @@ test.describe("Random dropcap color", () => {
       .first()
     await dropcap2.scrollIntoViewIfNeeded()
 
-    expect(await dropcap2.screenshot({ animations: "disabled" })).not.toEqual(defaultShot)
+    expect(await dropcap2.screenshot()).not.toEqual(defaultShot)
     await page2.close()
   })
 

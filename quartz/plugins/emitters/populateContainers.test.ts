@@ -21,6 +21,7 @@ import { toHtml } from "hast-util-to-html"
 import { visit } from "unist-util-visit"
 
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
+import { seasonalThemes } from "../../components/seasonal/themes"
 import { type BuildCtx } from "../../util/ctx"
 import { type StaticResources } from "../../util/resources"
 
@@ -559,6 +560,22 @@ describe("PopulateContainers", () => {
         )
         expect(blockquote.properties?.dataAdmonition).toBe("info")
         expect(blockquote.properties?.id).toBeUndefined()
+      })
+    })
+
+    describe("generateThemePreviews", () => {
+      it("shows every theme's pond in light and dark mode", async () => {
+        const figures = await populateModule.generateThemePreviews()()
+
+        expect(figures).toHaveLength(Object.keys(seasonalThemes).length)
+        const html = toHtml(figures)
+        for (const mode of ["light", "dark"]) {
+          expect(html).toContain(
+            `<div class="theme-preview ${mode}-mode" data-theme-preview="christmas">`,
+          )
+        }
+        expect(html).toContain('poster="/static/themes/christmas/pond_frame.avif"')
+        expect(html).toContain("The Christmas theme.")
       })
     })
 

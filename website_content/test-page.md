@@ -901,6 +901,10 @@ Each emoji stays glued to its preceding character and never wraps alone to the s
 
 <span class="populate-markdown-emoji-comparison"></span>
 
+# Seasonal themes
+
+<div class="populate-theme-previews"></div>
+
 # Color palette
 
 <figure>

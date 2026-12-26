@@ -4,7 +4,7 @@
 
 import { afterEach, describe, expect, it, jest } from "@jest/globals"
 
-import { hasGpu, startSnowfall } from "../snowfall"
+import { addSnowfall, hasGpu, startSnowfall } from "./snowfall"
 
 const RENDERER = 1
 const UNMASKED_RENDERER_WEBGL = 2
@@ -50,6 +50,21 @@ describe("hasGpu", () => {
   it("reads the plain renderer when the browser hides the debug details", () => {
     mockRenderer("llvmpipe, or similar", false)
     expect(hasGpu()).toBe(false)
+  })
+})
+
+describe("addSnowfall", () => {
+  it("puts three hidden layers after the body", () => {
+    addSnowfall(document.documentElement)
+    const snowfall = document.body.nextElementSibling
+    expect(snowfall?.className).toBe("snowfall")
+    expect(snowfall?.getAttribute("aria-hidden")).toBe("true")
+    expect(Array.from(snowfall?.children ?? [], (layer) => layer.className)).toEqual([
+      "snow-layer snow-far",
+      "snow-layer snow-middle",
+      "snow-layer snow-near",
+    ])
+    snowfall?.remove()
   })
 })
 

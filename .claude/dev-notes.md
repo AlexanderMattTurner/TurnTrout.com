@@ -170,6 +170,15 @@ PUPPETEER_EXECUTABLE_PATH=$(find ~/.cache/ms-playwright -name "chrome" -path "*/
   npx tsx quartz/bootstrap-cli.ts build --offline
 ```
 
+## Seasonal themes
+
+`quartz/components/seasonal/themes.ts` lists the themes that show around a holiday. Each has a pond replacement, a script, and a date range (`dates.ts` has Easter, Thanksgiving, and Christmas, plus `weekEitherSideOf`). The browser picks the theme from the visitor's local date, so no deploy is needed.
+
+- **Preview**: add `?theme=christmas` to any URL, or `?theme=none` to turn themes off. The design page shows every theme in light and dark mode.
+- **Add a theme**: put `pond.mov`, `pond.webm`, and `pond_frame.avif` (frame 0) in `quartz/static/themes/<id>/`; write `quartz/components/seasonal/<id>/<id>.inline.ts`, which passes `runTheme` a function that decorates a container; then add the theme to `themes.ts` and its script to `seasonalScripts` in `componentResources.ts`. Scope CSS for the page itself by `:root[data-seasonal-theme="<id>"]`, so that a preview doesn't change the page around it.
+- **Tests**: `fixtures.ts` turns themes off so that results don't depend on the date. Opt in with `?theme=<id>`.
+- **Encoding**: the pond is 384×384, 10 fps, 84 frames, with transparency. VP9 in WebM: `ffmpeg -framerate 10 -i %03d.png -vf scale=out_color_matrix=bt709:out_range=tv,format=yuva420p -c:v libvpx-vp9 -crf 24 -b:v 0 -auto-alt-ref 0 pond.webm`. Safari needs HEVC, which ffmpeg's packaged x265 can't encode with transparency: build x265 4.1 with `-DENABLE_ALPHA=ON`, encode raw `yuva420p` with `--alpha --bframes 0`, and mux with ffmpeg 8 or later (`-c copy -tag:v hvc1`). The original `pond.mov` also has an `almo` box in its sample description, which the Christmas one copies.
+
 ## Related posts (Similar links)
 
 Every content page needs an entry in `quartz/plugins/transformers/related_posts.json` (`built-site-checks` fails with "Missing related-posts block" otherwise). The JSON is gitignored: `pnpm build`/`dev`/`start`/`preview` run `pnpm related:build` first.
