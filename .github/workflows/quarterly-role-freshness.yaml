@@ -71,12 +71,12 @@ jobs:
     steps:
       # PRs created with the default GITHUB_TOKEN never start workflows, which
       # would leave the PR's required checks pending forever.
-      - name: Require TEMPLATE_SYNC_TOKEN
+      - name: Require TEMPLATE_SYNC_TOKEN_ORG
         env:
-          HAS_PAT: ${{ secrets.TEMPLATE_SYNC_TOKEN != '' }}
+          HAS_PAT: ${{ secrets.TEMPLATE_SYNC_TOKEN_ORG != '' }}
         run: |
           if [ "$HAS_PAT" != "true" ]; then
-            echo "::error::TEMPLATE_SYNC_TOKEN is not set; a PR created with GITHUB_TOKEN would never trigger its required checks."
+            echo "::error::TEMPLATE_SYNC_TOKEN_ORG is not set; a PR created with GITHUB_TOKEN would never trigger its required checks."
             exit 1
           fi
 
@@ -108,7 +108,7 @@ jobs:
       - name: Open pull request with updates
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          token: ${{ secrets.TEMPLATE_SYNC_TOKEN }}
+          token: ${{ secrets.TEMPLATE_SYNC_TOKEN_ORG }}
           branch: automated/role-freshness
           delete-branch: true
           commit-message: "content: refresh stale current-role descriptions"
