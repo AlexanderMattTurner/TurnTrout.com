@@ -50,6 +50,28 @@ for (const mode of ["light", "dark"] as const) {
   })
 }
 
+test("at Christmas, the winter pond has a transparent background", async ({ page }) => {
+  test.skip(!isDesktopViewport(page), "Desktop-only test")
+  // A small page, so that the video isn't competing with the test page's load
+  await gotoPage(page, "http://localhost:8080/popover-fixture?theme=christmas")
+
+  const video = page.locator("#pond-video")
+  await expect
+    .poll(() => video.evaluate(({ readyState }: HTMLVideoElement) => readyState))
+    .toBeGreaterThanOrEqual(2)
+  // The top left corner is empty and the lake fills the middle of the frame
+  const [corner, lake] = await video.evaluate((element: HTMLVideoElement) => {
+    const { videoWidth: width, videoHeight: height } = element
+    const context = new OffscreenCanvas(width, height).getContext("2d")
+    if (!context) throw new Error("No 2D canvas")
+    context.drawImage(element, 0, 0)
+    const alphaAt = (x: number, y: number) => context.getImageData(x, y, 1, 1).data[3]
+    return [alphaAt(2, 2), alphaAt(width / 2, height * 0.6)]
+  })
+  expect(corner).toBeLessThan(10)
+  expect(lake).toBeGreaterThan(245)
+})
+
 test.describe("at Christmas", () => {
   test.beforeEach(async ({ page }) => {
     await gotoPage(page, `${TEST_PAGE_URL}?theme=christmas`)
@@ -62,26 +84,6 @@ test.describe("at Christmas", () => {
     )
     await expect(page).toHaveURL(/about/)
     await expect.poll(() => getPondUrls(page)).toEqual(pondUrls("/static/themes/christmas"))
-  })
-
-  test("the winter pond has a transparent background", async ({ page }) => {
-    test.skip(!isDesktopViewport(page), "Desktop-only test")
-
-    const video = page.locator("#pond-video")
-    await expect
-      .poll(() => video.evaluate(({ readyState }: HTMLVideoElement) => readyState))
-      .toBeGreaterThanOrEqual(2)
-    // The top left corner is empty and the lake fills the middle of the frame
-    const [corner, lake] = await video.evaluate((element: HTMLVideoElement) => {
-      const { videoWidth: width, videoHeight: height } = element
-      const context = new OffscreenCanvas(width, height).getContext("2d")
-      if (!context) throw new Error("No 2D canvas")
-      context.drawImage(element, 0, 0)
-      const alphaAt = (x: number, y: number) => context.getImageData(x, y, 1, 1).data[3]
-      return [alphaAt(2, 2), alphaAt(width / 2, height * 0.6)]
-    })
-    expect(corner).toBeLessThan(10)
-    expect(lake).toBeGreaterThan(245)
   })
 
   test("snow falls only in the margins", async ({ page }) => {
