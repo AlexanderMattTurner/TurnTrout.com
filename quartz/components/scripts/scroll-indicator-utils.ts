@@ -42,7 +42,7 @@ export function attachVerticalScrollIndicator(
 }
 
 export function wrapScrollables(container: HTMLElement, signal?: AbortSignal): ResizeObserver[] {
-  const observers: ResizeObserver[] = []
+  const wrapped: { wrapper: HTMLElement; scrollable: HTMLElement }[] = []
   for (const scrollable of container.querySelectorAll<HTMLElement>(
     ".table-container, .katex-display",
   )) {
@@ -51,7 +51,7 @@ export function wrapScrollables(container: HTMLElement, signal?: AbortSignal): R
 
     // Already wrapped (e.g. cloned from server-rendered HTML) — just re-attach listeners
     if (parent.classList.contains("scroll-indicator")) {
-      observers.push(attachScrollListeners(parent, scrollable, signal))
+      wrapped.push({ wrapper: parent, scrollable })
       continue
     }
 
@@ -59,8 +59,12 @@ export function wrapScrollables(container: HTMLElement, signal?: AbortSignal): R
     wrapper.className = "scroll-indicator"
     parent.insertBefore(wrapper, scrollable)
     wrapper.appendChild(scrollable)
-
-    observers.push(attachScrollListeners(wrapper, scrollable, signal))
+    wrapped.push({ wrapper, scrollable })
   }
-  return observers
+
+  // Attaching measures the element, which lays out the page if the DOM changed
+  // since the last measurement, so every wrapper goes in before the first one.
+  return wrapped.map(({ wrapper, scrollable }) =>
+    attachScrollListeners(wrapper, scrollable, signal),
+  )
 }

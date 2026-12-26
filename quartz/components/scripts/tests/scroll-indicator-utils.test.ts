@@ -66,6 +66,29 @@ describe("wrapScrollables", () => {
     expect(tc.parentElement).toBe(existing)
   })
 
+  it("inserts every wrapper before measuring", () => {
+    const container = document.createElement("div")
+    const scrollables = [0, 1, 2].map(() => {
+      const el = document.createElement("div")
+      el.className = "katex-display"
+      container.appendChild(el)
+      return el
+    })
+    const wrapperCounts: number[] = []
+    for (const el of scrollables) {
+      Object.defineProperty(el, "scrollWidth", {
+        get: () => {
+          wrapperCounts.push(container.querySelectorAll(".scroll-indicator").length)
+          return 0
+        },
+      })
+    }
+
+    wrapScrollables(container)
+
+    expect(wrapperCounts).toEqual([3, 3, 3])
+  })
+
   it("skips parentless elements", () => {
     const container = document.createElement("div")
     const tc = document.createElement("div")

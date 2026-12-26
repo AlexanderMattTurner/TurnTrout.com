@@ -163,6 +163,8 @@ function fetchContentCacheSet(slug: FullSlug, value: Promise<FetchResult>): void
 
 const contextWindowWords = 30
 const numSearchResults = 8
+// How far outside the visible results a card's preview starts to render
+const cardPreviewRootMargin = "50% 0px"
 
 /**
  * Tokenizes a search term into individual words and their combinations
@@ -681,6 +683,7 @@ function cancelPendingQuery() {
 }
 
 function resetSearchSession() {
+  disconnectCardPreviews()
   cancelPendingQuery()
   currentSearchTerm = ""
   currentHover = null
@@ -1074,20 +1077,54 @@ const getByField = (field: string, searchResults: DefaultDocumentSearchResults):
   return results.length === 0 ? [] : ([...results[0].result] as number[])
 }
 
+/** Renders each card's preview when the card nears the visible part of the results. */
+let cardPreviewObserver: IntersectionObserver | null = null
+
+/* istanbul ignore next */
+function getCardPreviewObserver(): IntersectionObserver {
+  cardPreviewObserver ??= new IntersectionObserver(
+    (entries, observer) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue
+        observer.unobserve(target)
+        const card = target.closest<HTMLElement>(".result-card")
+        if (card) renderCardPreview(target as HTMLElement, card.id as FullSlug)
+      }
+    },
+    { root: document.getElementById("results-container"), rootMargin: cardPreviewRootMargin },
+  )
+  return cardPreviewObserver
+}
+
+/* istanbul ignore next */
+function disconnectCardPreviews(): void {
+  cardPreviewObserver?.disconnect()
+  cardPreviewObserver = null
+}
+
 /**
- * Add an card preview to a result card. Fetches the page content and renders
- * a small preview slice with search matches highlighted.
- * @param card - The result card element
- * @param slug - The slug for the page to preview
+ * Add a card preview to a result card. The preview holds a whole article, so it
+ * stays an empty box of its final size until the card nears view.
+ * @param card - The result card element, whose ID is the slug to preview
  */
 /* istanbul ignore next */
-function addCardPreview(card: HTMLElement, slug: FullSlug): void {
+function addCardPreview(card: HTMLElement): void {
   if (card.querySelector(".card-preview")) return // Already has one
 
   const cardPreview = document.createElement("div")
   cardPreview.classList.add("card-preview")
   card.appendChild(cardPreview)
+  getCardPreviewObserver().observe(cardPreview)
+}
 
+/**
+ * Fetch a page and render it into a card's preview box, with search matches
+ * highlighted and the best match scrolled into view.
+ * @param cardPreview - The preview box
+ * @param slug - The slug for the page to preview
+ */
+/* istanbul ignore next */
+function renderCardPreview(cardPreview: HTMLElement, slug: FullSlug): void {
   // skipcq: JS-0098 -- void marks this fire-and-forget promise as intentionally unhandled
   void fetchContent(slug).then(({ content: contentElements }) => {
     if (!contentElements) return
@@ -1145,7 +1182,7 @@ function handleResizeForCardPreviews(): void {
 
   // Add card previews to all result cards that don't already have them
   document.querySelectorAll(".result-card:not(.no-match)").forEach((card) => {
-    addCardPreview(card as HTMLElement, card.id as FullSlug)
+    addCardPreview(card as HTMLElement)
   })
 }
 
@@ -1205,7 +1242,7 @@ const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) =>
   // (handleResizeForCardPreviews) lazily adds them to cards rendered at
   // desktop width when the viewport narrows.
   if (enablePreview && window.innerWidth <= tabletBreakpoint) {
-    addCardPreview(itemTile, slug as FullSlug)
+    addCardPreview(itemTile)
   }
 
   // Handles the mouse enter event by displaying a preview for the hovered element if mouse events are not locked.
@@ -1374,6 +1411,7 @@ const formatForDisplay = (term: string, id: number, slug: FullSlug, details: Con
 function displayResults(finalResults: Item[], results: HTMLElement, enablePreview: boolean): void {
   if (!results) return
 
+  disconnectCardPreviews()
   removeAllChildren(results)
   const searchBar = document.getElementById("search-bar")
   searchBar?.setAttribute("aria-expanded", finalResults.length > 0 ? "true" : "false")
