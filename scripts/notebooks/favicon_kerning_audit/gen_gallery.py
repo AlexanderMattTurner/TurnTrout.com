@@ -81,13 +81,13 @@ def _summary_md(rows: list[dict]) -> str:
 
 
 def main() -> None:
-    data = json.loads((OUT / "bigrams.json").read_text())
-    results = json.loads((OUT / "results.json").read_text())
+    data = json.loads((OUT / "bigrams.json").read_text(encoding="utf-8"))
+    results = json.loads((OUT / "results.json").read_text(encoding="utf-8"))
     usage = {(b["char"], b["domain"]): b for b in data["bigrams"]}
 
     rows = _measurable_rows(results, usage)
-    (OUT / "gallery.html").write_text(_gallery_html(rows))
-    (OUT / "summary.md").write_text(_summary_md(rows))
+    (OUT / "gallery.html").write_text(_gallery_html(rows), encoding="utf-8")
+    (OUT / "summary.md").write_text(_summary_md(rows), encoding="utf-8")
 
     print(f"gallery with {len(rows)} cells; tightest 10:")
     for r in rows[:10]:

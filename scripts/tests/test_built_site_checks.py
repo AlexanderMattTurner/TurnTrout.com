@@ -1,4 +1,5 @@
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -32,7 +33,7 @@ else:
     import built_site_checks
 
 requires_xmllint = pytest.mark.skipif(
-    shutil.which("xmllint") is None,
+    shutil.which("xmllint") is None and not os.environ.get("CI"),
     reason="xmllint not available in this environment",
 )
 
@@ -81,7 +82,9 @@ def html_file_in_drafts(mock_environment) -> Path:
     drafts_dir = public_dir / "drafts"
     drafts_dir.mkdir()
     html_file = drafts_dir / "draft.html"
-    html_file.write_text("<html><body>Draft content</body></html>")
+    html_file.write_text(
+        "<html><body>Draft content</body></html>", encoding="utf-8"
+    )
     return html_file
 
 
@@ -91,7 +94,8 @@ def valid_css_file(mock_environment) -> Path:
     public_dir = mock_environment["public_dir"]
     index_css = public_dir / "index.css"
     index_css.write_text(
-        "@supports (initial-letter: 4) { p::first-letter { initial-letter: 4; } } :root { --color-primary: #007bff; --color-secondary: #007bff; }"
+        "@supports (initial-letter: 4) { p::first-letter { initial-letter: 4; } } :root { --color-primary: #007bff; --color-secondary: #007bff; }",
+        encoding="utf-8",
     )
     return index_css
 
@@ -121,7 +125,9 @@ def html_file(mock_environment) -> Path:
     """Create a test HTML file."""
     public_dir = mock_environment["public_dir"]
     html_file = public_dir / "test.html"
-    html_file.write_text("<html><body>Test content</body></html>")
+    html_file.write_text(
+        "<html><body>Test content</body></html>", encoding="utf-8"
+    )
     return html_file
 
 
@@ -417,19 +423,25 @@ def test_check_invalid_anchors_external_page(
     within the site."""
     # Create index.html
     index_path = temp_site_root / "index.html"
-    index_path.write_text(f"<html><body>{index_html_content}</body></html>")
+    index_path.write_text(
+        f"<html><body>{index_html_content}</body></html>", encoding="utf-8"
+    )
 
     # Create target.html
     target_path = temp_site_root / "target.html"
-    target_path.write_text(f"<html><body>{target_html_content}</body></html>")
+    target_path.write_text(
+        f"<html><body>{target_html_content}</body></html>", encoding="utf-8"
+    )
 
     # Create other specified HTML files
     for filename, content in other_files_content.items():
         other_path = temp_site_root / filename
-        other_path.write_text(f"<html><body>{content}</body></html>")
+        other_path.write_text(
+            f"<html><body>{content}</body></html>", encoding="utf-8"
+        )
 
     # Parse index.html
-    soup = BeautifulSoup(index_path.read_text(), "html.parser")
+    soup = BeautifulSoup(index_path.read_text(encoding="utf-8"), "html.parser")
 
     # Run the check
     result = built_site_checks.check_invalid_anchors(soup, temp_site_root)
@@ -652,7 +664,7 @@ def test_check_file_for_issues(tmp_path):
     </body>
     </html>
     """
-    file_path.write_text(html_content)
+    file_path.write_text(html_content, encoding="utf-8")
     soup = BeautifulSoup(html_content, "html.parser")
     issues = built_site_checks.check_file_for_issues(
         soup,
@@ -685,7 +697,7 @@ complicated_blockquote = """
 def test_complicated_blockquote(tmp_path):
     file_path = tmp_path / "public" / "test.html"
     file_path.parent.mkdir(parents=True, exist_ok=True)
-    file_path.write_text(complicated_blockquote)
+    file_path.write_text(complicated_blockquote, encoding="utf-8")
     soup = BeautifulSoup(complicated_blockquote, "html.parser")
     issues = built_site_checks.check_file_for_issues(
         soup,
@@ -728,7 +740,7 @@ def test_check_file_for_issues_with_redirect(tmp_path):
     file_path = tmp_path / "public" / "test.html"
     file_path.parent.mkdir(parents=True, exist_ok=True)
     html_content = '<html><head><meta http-equiv="refresh" content="0;url=/new-page"></head></html>'
-    file_path.write_text(html_content)
+    file_path.write_text(html_content, encoding="utf-8")
     soup = BeautifulSoup(html_content, "html.parser")
     issues = built_site_checks.check_file_for_issues(
         soup,
@@ -848,7 +860,7 @@ def test_check_valid_rss_file_with_xmllint(temp_site_root):
     </rss>
     """
 
-    rss_path.write_text(valid_rss_content)
+    rss_path.write_text(valid_rss_content, encoding="utf-8")
     try:
         built_site_checks.check_rss_file_for_issues(
             temp_site_root, built_site_checks.RSS_XSD_PATH
@@ -878,7 +890,7 @@ def test_check_invalid_rss_file_with_xmllint(temp_site_root):
     </rss>
     """
 
-    rss_path.write_text(invalid_rss_content)
+    rss_path.write_text(invalid_rss_content, encoding="utf-8")
     with pytest.raises(subprocess.CalledProcessError):
         built_site_checks.check_rss_file_for_issues(
             temp_site_root, built_site_checks.RSS_XSD_PATH
@@ -1930,8 +1942,10 @@ def test_check_markdown_assets_in_html(
     html_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Write test files
-    md_path.write_text(md_content)
-    html_path.write_text(f"<html><body>{html_content}</body></html>")
+    md_path.write_text(md_content, encoding="utf-8")
+    html_path.write_text(
+        f"<html><body>{html_content}</body></html>", encoding="utf-8"
+    )
 
     # Mock get_git_root to return tmp_path using monkeypatch
     monkeypatch.setattr("scripts.utils.get_git_root", lambda: tmp_path)
@@ -2250,7 +2264,7 @@ _MAX_META_HEAD_SIZE = built_site_checks.MAX_META_HEAD_SIZE
 def test_meta_tags_first_10kb(tmp_path, html, expected):
     """Test checking for meta and title tags after first 9KB of file."""
     test_file = tmp_path / "test.html"
-    test_file.write_text(html)
+    test_file.write_text(html, encoding="utf-8")
 
     result = built_site_checks.meta_tags_early(test_file)
     assert sorted(result) == sorted(expected)
@@ -2365,7 +2379,7 @@ def test_check_invalid_internal_links(html, expected_count):
         ),
         (
             '<a href="https://example.com">@title-l'
-            '<span class="nowrap-span">ower<svg class="favicon"/></span></a>',
+            '<span class="nowrap-span">ower<svg class="favicon"/></span></a>',  # codespell:ignore ower
             1,
         ),
         # Sentinel glued to letters/digits is prose, not a leak (mirrors the
@@ -3163,7 +3177,7 @@ def test_spellcheck_flattened_paragraphs_clean(tmp_path, monkeypatch):
     monkeypatch.setattr(built_site_checks, "_GIT_ROOT", tmp_path)
     wordlist = tmp_path / "config" / "spellcheck" / ".wordlist.txt"
     wordlist.parent.mkdir(parents=True)
-    wordlist.write_text("hello\n")
+    wordlist.write_text("hello\n", encoding="utf-8")
 
     with (
         patch("shutil.which", return_value="/usr/bin/pnpm"),
@@ -3183,7 +3197,7 @@ def test_spellcheck_flattened_paragraphs_with_errors(tmp_path, monkeypatch):
     monkeypatch.setattr(built_site_checks, "_GIT_ROOT", tmp_path)
     wordlist = tmp_path / "config" / "spellcheck" / ".wordlist.txt"
     wordlist.parent.mkdir(parents=True)
-    wordlist.write_text("hello\n")
+    wordlist.write_text("hello\n", encoding="utf-8")
 
     # spellchecker-cli output format: "- LINE:COL-LINE:COL  warning  `word` ..."
     stdout = (
@@ -3224,7 +3238,7 @@ def test_spellcheck_flattened_paragraphs_no_line_match(tmp_path, monkeypatch):
 
 
 _AUGMENT_SCRIPT = (
-    Path(__file__).resolve().parents[2]
+    script_utils.find_repo_root(Path(__file__))
     / "scripts"
     / "augment_spellcheck_wordlist.sh"
 )
@@ -3272,7 +3286,7 @@ def test_augmented_wordlist_returns_none_when_prerequisites_missing(
     wordlist = tmp_path / "config" / "spellcheck" / ".wordlist.txt"
     if wordlist_content is not None:
         wordlist.parent.mkdir(parents=True)
-        wordlist.write_text(wordlist_content)
+        wordlist.write_text(wordlist_content, encoding="utf-8")
 
     assert (
         built_site_checks._augmented_wordlist(wordlist) is None
@@ -4146,14 +4160,17 @@ def test_check_file_for_issues_markdown_check_called_with_valid_md(
     content_dir.mkdir()
 
     html_file_path = base_dir / "test.html"
-    html_file_path.write_text("<html><body>Test</body></html>")
+    html_file_path.write_text(
+        "<html><body>Test</body></html>", encoding="utf-8"
+    )
     md_file_path = content_dir / "test.md"
     md_file_path.write_text(
         """---
 title: Test Title
 description: Test Description
 ---
-# Content here"""
+# Content here""",
+        encoding="utf-8",
     )
     assert md_file_path.is_file()
 
@@ -4188,10 +4205,13 @@ def test_check_file_for_issues_related_posts_required_on_content_page(
     content_dir.mkdir()
 
     html_file_path = base_dir / "post.html"
-    html_file_path.write_text("<html><body>Body</body></html>")
+    html_file_path.write_text(
+        "<html><body>Body</body></html>", encoding="utf-8"
+    )
     md_file_path = content_dir / "post.md"
     md_file_path.write_text(
-        "---\ntitle: T\npermalink: post\ndescription: D\n---\nBody"
+        "---\ntitle: T\npermalink: post\ndescription: D\n---\nBody",
+        encoding="utf-8",
     )
 
     # No .related-posts block on a content page → flagged.
@@ -4233,7 +4253,9 @@ def test_check_file_for_issues_markdown_check_not_called_with_invalid_md(
     content_dir.mkdir()
 
     html_file_path = base_dir / "test.html"
-    html_file_path.write_text("<html><body>Test</body></html>")
+    html_file_path.write_text(
+        "<html><body>Test</body></html>", encoding="utf-8"
+    )
     non_existent_md_path = content_dir / "non_existent.md"
 
     soup = BeautifulSoup("<html><body>Test</body></html>", "html.parser")
@@ -4530,7 +4552,9 @@ def test_main_fixture_issues(
 ):
     """Test main() when a leaked fixture artifact is present."""
     public_dir = mock_environment["public_dir"]
-    (public_dir / "popover-fixture.html").write_text("<html></html>")
+    (public_dir / "popover-fixture.html").write_text(
+        "<html></html>", encoding="utf-8"
+    )
 
     monkeypatch.setattr(
         built_site_checks, "check_file_for_issues", lambda *args, **kwargs: {}
@@ -4705,12 +4729,15 @@ def test_main_skips_alias_files(
     """
     Ensure alias pages are not checked.
 
-    This covers the `files_to_skip` behavior in [`built_site_checks._process_html_files()`](scripts/built_site_checks.py:1818).
+    This covers the `files_to_skip` behavior in
+    `built_site_checks._process_html_files()`.
     """
     alias_stem = "alias-page"
 
     html_file = mock_environment["public_dir"] / f"{alias_stem}.html"
-    html_file.write_text("<html><body>Alias content</body></html>")
+    html_file.write_text(
+        "<html><body>Alias content</body></html>", encoding="utf-8"
+    )
 
     monkeypatch.setattr(
         script_utils, "collect_aliases", lambda md_dir: {alias_stem}
@@ -4731,7 +4758,7 @@ def test_main_skips_non_html_files(
 ):
     """Ensure non-HTML files in `public/` are ignored."""
     non_html = mock_environment["public_dir"] / "notes.txt"
-    non_html.write_text("not html")
+    non_html.write_text("not html", encoding="utf-8")
 
     monkeypatch.setattr(script_utils, "build_html_to_md_map", lambda md_dir: {})
 
@@ -4748,13 +4775,15 @@ def test_main_skips_non_root_html_md_mapping_not_required(
 ):
     """Regression test: only root-level HTML should require markdown mapping.
 
-    In [`built_site_checks._process_html_files()`](scripts/built_site_checks.py:1818), `md_path` lookup happens only
+    In `built_site_checks._process_html_files()`, `md_path` lookup happens only
     when `root_path == public_dir`.
     """
     nested_dir = mock_environment["public_dir"] / "blog"
     nested_dir.mkdir(parents=True)
     nested_html = nested_dir / "nested.html"
-    nested_html.write_text("<html><body>Nested content</body></html>")
+    nested_html.write_text(
+        "<html><body>Nested content</body></html>", encoding="utf-8"
+    )
 
     monkeypatch.setattr(script_utils, "build_html_to_md_map", lambda md_dir: {})
     monkeypatch.setattr(script_utils, "should_have_md", lambda file_path: True)
@@ -6536,8 +6565,7 @@ def test_check_article_dropcap_first_letter(html: str, ok: bool):
 def test_check_article_dropcap_first_letter_comprehensive(
     html: str, expected_issues: list[str]
 ):
-    """Comprehensive tests for [`check_article_dropcap_first_letter()`](scripts/
-    built_site_checks.py:109)."""
+    """Comprehensive tests for ``check_article_dropcap_first_letter``."""
     soup = BeautifulSoup(html, "html.parser")
     issues = built_site_checks.check_article_dropcap_first_letter(soup)
     assert issues == expected_issues
@@ -6805,8 +6833,8 @@ def test_check_top_level_paragraphs_trim_chars(char: str):
 def test_check_top_level_paragraphs_end_with_punctuation(
     html: str, expected_issues: list[str]
 ):
-    """Comprehensive tests for [`check_top_level_paragraphs_end_with_punctuation
-    ()`](scripts/built_site_checks.py:135)."""
+    """Comprehensive tests for
+    ``check_top_level_paragraphs_end_with_punctuation``."""
     soup = BeautifulSoup(html, "html.parser")
     issues = built_site_checks.check_top_level_paragraphs_end_with_punctuation(
         soup
@@ -7634,7 +7662,7 @@ def test_is_asset_href(href, expected):
             set(),
             [],
         ),
-        # Malformed URL with no hostname (should be skipped gracefully)
+        # Malformed URL with no hostname (skipped, not an error)
         (
             '<article><a class="external" href="https://">Bad URL</a></article>',
             {"apple_com"},
@@ -7708,7 +7736,7 @@ def test_check_file_for_issues_with_included_domains(tmp_path):
         '<a class="external" href="https://apple.com">Apple</a>'
         "</p></article></body></html>"
     )
-    file_path.write_text(html)
+    file_path.write_text(html, encoding="utf-8")
 
     soup = BeautifulSoup(html, "html.parser")
     issues = built_site_checks.check_file_for_issues(
@@ -7738,7 +7766,7 @@ def test_check_file_for_issues_without_included_domains(tmp_path):
         '<a class="external" href="https://apple.com">Apple</a>'
         "</p></article></body></html>"
     )
-    file_path.write_text(html)
+    file_path.write_text(html, encoding="utf-8")
 
     soup = BeautifulSoup(html, "html.parser")
     issues = built_site_checks.check_file_for_issues(
@@ -7757,7 +7785,7 @@ def test_maybe_collect_citation_keys_redirect(tmp_path):
         "</head><body><code>@misc{SomeKey,</code></body></html>"
     )
     file_path = public_dir / "redirect.html"
-    file_path.write_text(redirect_html)
+    file_path.write_text(redirect_html, encoding="utf-8")
 
     soup = BeautifulSoup(redirect_html, "html.parser")
     citation_to_files: dict[str, list[str]] = defaultdict(list)
@@ -7773,7 +7801,7 @@ def test_maybe_collect_citation_keys_collects(tmp_path):
     public_dir.mkdir()
     html = "<html><body><code>@misc{Turner2024Design,</code></body></html>"
     file_path = public_dir / "page.html"
-    file_path.write_text(html)
+    file_path.write_text(html, encoding="utf-8")
 
     soup = BeautifulSoup(html, "html.parser")
     citation_to_files: dict[str, list[str]] = defaultdict(list)
@@ -7954,7 +7982,7 @@ def test_collect_srcset_urls_skips_redirect(tmp_path: Path):
         "</html>"
     )
     file_path = public_dir / "redirect.html"
-    file_path.write_text(html)
+    file_path.write_text(html, encoding="utf-8")
 
     srcset_to_files: dict[str, list[str]] = defaultdict(list)
     built_site_checks.collect_srcset_urls(
@@ -7980,7 +8008,7 @@ def test_collect_srcset_urls_collects_and_skips_tags_without_srcset(
         "</body></html>"
     )
     file_path = public_dir / "page.html"
-    file_path.write_text(html)
+    file_path.write_text(html, encoding="utf-8")
 
     srcset_to_files: dict[str, list[str]] = defaultdict(list)
     built_site_checks.collect_srcset_urls(

@@ -93,15 +93,15 @@ def _tags_only(
     return [el for el in seq if isinstance(el, Tag)]
 
 
-_css_variable_declaration_pattern = re.compile(r"(--[\w-]+)\s*:")
-_css_variable_usage_pattern = re.compile(r"var\((--[\w-]+)\)")
+_css_variable_declaration_pattern = re.compile(r"(?P<name>--[\w-]+)\s*:")
+_css_variable_usage_pattern = re.compile(r"var\((?P<name>--[\w-]+)\)")
 
 
 def _get_defined_css_variables(css_file_path: Path) -> set[str]:
     """Extract all defined CSS variable names from a CSS file."""
     css_content = css_file_path.read_text(encoding="utf-8")
     return {
-        match.group(1)
+        match.group("name")
         for match in _css_variable_declaration_pattern.finditer(css_content)
     }
 
@@ -678,7 +678,7 @@ def check_unrendered_transclusions(soup: BeautifulSoup) -> list[str]:
 # Note: We use capturing groups instead of variable-width lookbehind since Python's
 # re module doesn't support `(?<= |^)` (alternation makes lookbehind variable-width)
 _UNRENDERED_EMOTICON_PATTERN = re.compile(
-    r"(?:^| )(;\)|:\)|:\()(?= |$)", re.MULTILINE
+    r"(?:^| )(?P<emoticon>;\)|:\)|:\()(?= |$)", re.MULTILINE
 )
 
 
@@ -1695,11 +1695,11 @@ def _mask_favicon_issue(favicon: Tag) -> str | None:
     if not style or not isinstance(style, str) or not style.strip():
         return f"SVG favicon missing style attribute: {favicon}"
 
-    mask_url_match = re.search(r"--mask-url:\s*url\(([^)]+)\)", style)
+    mask_url_match = re.search(r"--mask-url:\s*url\((?P<url>[^)]+)\)", style)
     if not mask_url_match:
         return f"SVG favicon missing --mask-url in style: {style}"
 
-    mask_url = mask_url_match.group(1).strip()
+    mask_url = mask_url_match.group("url").strip()
     ext = Path(urllib.parse.urlparse(mask_url).path).suffix
     if ext.lower() != ".svg":
         return f"Non-SVG mask favicon found: {mask_url}"
@@ -2401,8 +2401,8 @@ def _report_issues(path: Path, label: str, issues: list[str]) -> bool:
 def _strip_path(path_str: str) -> str:
     """Strip the git root path from a path string."""
     beginning_stripped = re.sub(
-        r"^ *(\.{1,2}((?=\/asset_staging)"
-        r"|\/(?!asset_staging)))?(/asset_staging/)?",
+        r"^ *(?:\.{1,2}(?:(?=\/asset_staging)"
+        r"|\/(?!asset_staging)))?(?:/asset_staging/)?",
         "",
         path_str,
     )
@@ -2423,11 +2423,13 @@ def get_md_asset_counts(md_path: Path) -> Counter[str]:
     trimmed_content = source_file_checks.remove_math(no_code_content)
 
     # Match ![alt](src) pattern, capturing the src
-    md_pattern_assets = re.findall(r"!\[.*?\]\((.*?)\)", trimmed_content)
+    md_pattern_assets = re.findall(r"!\[.*?\]\((?P<src>.*?)\)", trimmed_content)
 
     # Match HTML tags with src attributes
     possible_tag_pattern = rf"{'|'.join(_TAGS_TO_CHECK_FOR_MISSING_ASSETS)}"
-    tag_pattern = rf"<(?:{possible_tag_pattern}) [^>]*?src=[\"'](.*?)[\"']"
+    tag_pattern = (
+        rf"<(?:{possible_tag_pattern}) [^>]*?src=[\"'](?P<src>.*?)[\"']"
+    )
     tag_pattern_assets = re.findall(tag_pattern, trimmed_content)
 
     return Counter(
@@ -3085,7 +3087,7 @@ def check_video_caption_tracks(soup: BeautifulSoup) -> list[str]:
 REQUIRED_ROOT_FILES = ("robots.txt", "favicon.svg", "favicon.ico")
 
 # Pattern to match citation keys in BibTeX entries: @misc{CitationKey,
-_CITATION_KEY_PATTERN = re.compile(r"@misc\{([^,]+),")
+_CITATION_KEY_PATTERN = re.compile(r"@misc\{(?P<key>[^,]+),")
 
 
 def extract_citation_keys_from_html(soup: BeautifulSoup) -> list[str]:
@@ -3355,11 +3357,11 @@ def _normalize_paragraph_text(element: Tag) -> str:
     # inserts a space before apostrophes ("I've" → "I 've") for
     # CSS rendering, which makes the spellchecker see "ve" as a
     # standalone word. Rejoin them here.
-    text = re.sub(r"\b(\w) '", r"\1'", text)
+    text = re.sub(r"\b(?P<letter>\w) '", r"\g<letter>'", text)
     # Pad sentence-ending punctuation with a trailing space so
     # the spellchecker doesn't glue it to the preceding word
     # (e.g. "submodules." → "submodules .")
-    return re.sub(r"(\w)([.!?])$", r"\1 \2", text)
+    return re.sub(r"(?P<last>\w)(?P<punct>[.!?])$", r"\g<last> \g<punct>", text)
 
 
 def _extract_flat_paragraph_texts(soup: BeautifulSoup) -> list[str]:
@@ -3433,11 +3435,11 @@ def _parse_spellcheck_output(
             continue
 
         # spellchecker-cli format: "- LINE:COL-LINE:COL  warning ..."
-        match = re.match(r".*?(\d+):\d+-\d+:\d+", line)
+        match = re.match(r".*?(?P<line>\d+):\d+-\d+:\d+", line)
         if not match:
             issues.append(line)
             continue
-        ln = int(match.group(1))
+        ln = int(match.group("line"))
         source = line_to_source.get(ln, "unknown")
         issues.append(f"[{source}] {line}")
     return issues

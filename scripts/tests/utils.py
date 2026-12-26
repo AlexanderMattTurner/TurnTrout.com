@@ -279,7 +279,7 @@ def setup_test_env(tmp_path: Path) -> Iterator[Path]:
         to_write += f"[[static/asset{ext}]]\n"
         to_write += f'<img src="static/asset{ext}" alt="shrek"/>\n'
         markdown_file = tmp_path / "website_content" / f"{ext.lstrip('.')}.md"
-        markdown_file.write_text(to_write)
+        markdown_file.write_text(to_write, encoding="utf-8")
 
     # Create video assets for testing and add references to markdown files
     for ext in compress.ALLOWED_VIDEO_EXTENSIONS:

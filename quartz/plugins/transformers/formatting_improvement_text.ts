@@ -135,14 +135,15 @@ const LINING_NUMS_STYLE = "font-variant-numeric: lining-nums;"
 
 /** Sets a heading's leading number ("# 10") in lining figures. */
 export function wrapLeadingNumbers(text: string): string {
-  return text.replace(/(?<=# )(?<num>\d+)/g, `<span style="${LINING_NUMS_STYLE}">$<num></span>`)
+  return text.replace(/(?<=# )\d+/g, (num) => `<span style="${LINING_NUMS_STYLE}">${num}</span>`)
 }
 
 /** Sets a single digit before a colon in a heading ("# Part 2:") in lining figures. */
 export function wrapNumbersBeforeColon(text: string): string {
   return text.replace(
     /(?<heading>#[\p{L}\d_ ]*)(?<!\d)(?<digit>\d):/gu,
-    `$<heading><span style="${LINING_NUMS_STYLE}">$<digit></span>:`,
+    (_match, heading: string, digit: string) =>
+      `${heading}<span style="${LINING_NUMS_STYLE}">${digit}</span>:`,
   )
 }
 

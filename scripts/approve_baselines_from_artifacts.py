@@ -9,6 +9,7 @@ import sys
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.append(str(Path(__file__).parent.parent))
 
@@ -32,6 +33,14 @@ def _canonical_baseline_name(attachment_name: str) -> str | None:
     return stem + ".png"
 
 
+class _Actual(NamedTuple):
+    """An actual-PNG attachment inside an open blob-report zip."""
+
+    baseline_name: str
+    open_zip: zipfile.ZipFile
+    entry_path: str
+
+
 def _iter_attachments(zf: zipfile.ZipFile) -> Iterator[dict]:
     """Yield every attachment recorded by the zip's ``onAttach`` events."""
     for event in iter_events_from_zip(zf):
@@ -39,10 +48,8 @@ def _iter_attachments(zf: zipfile.ZipFile) -> Iterator[dict]:
             yield from (event.get("params") or {}).get("attachments") or []
 
 
-def _actual_entry(
-    attachment: dict, zf: zipfile.ZipFile
-) -> tuple[str, str] | None:
-    """``(baseline_name, entry_path)`` for an actual-PNG attachment present in
+def _as_actual(attachment: dict, zf: zipfile.ZipFile) -> _Actual | None:
+    """The attachment as an ``_Actual`` if it is an actual PNG present in
     ``zf``, else None."""
     if attachment.get("contentType") != _PNG_CONTENT_TYPE:
         return None
@@ -50,23 +57,12 @@ def _actual_entry(
     path = attachment.get("path")
     if not baseline_name or not path or path not in zf.namelist():
         return None
-    return baseline_name, path
+    return _Actual(baseline_name, zf, path)
 
 
-def _iter_zip_actuals(zf: zipfile.ZipFile) -> Iterator[tuple[str, str]]:
-    """Yield ``(baseline_name, entry_path)`` for each actual PNG in ``zf``."""
-    for attachment in _iter_attachments(zf):
-        entry = _actual_entry(attachment, zf)
-        if entry is not None:
-            yield entry
-
-
-def _iter_actuals(
-    blob_reports_dir: Path,
-) -> Iterator[tuple[str, zipfile.ZipFile, str]]:
+def _iter_actuals(blob_reports_dir: Path) -> Iterator[_Actual]:
     """
-    Yield ``(baseline_name, open_zip, entry_path)`` for every actual-PNG
-    attachment across all blob-report zips.
+    Yield every actual-PNG attachment across all blob-report zips.
 
     Yields entry paths (verified present) rather than bytes so callers that only
     need names skip decompressing the PNGs. The zip handle is only valid during
@@ -74,8 +70,10 @@ def _iter_actuals(
     """
     for blob_zip in sorted(blob_reports_dir.rglob("*.zip")):
         with zipfile.ZipFile(blob_zip) as zf:
-            for baseline_name, path in _iter_zip_actuals(zf):
-                yield baseline_name, zf, path
+            for attachment in _iter_attachments(zf):
+                actual = _as_actual(attachment, zf)
+                if actual is not None:
+                    yield actual
 
 
 def collect_from_blob_reports(blob_reports_dir: Path, staging_dir: Path) -> int:
@@ -95,7 +93,7 @@ def list_baseline_names(blob_reports_dir: Path) -> list[str]:
     """Return the sorted canonical baseline names found in the blob reports,
     without staging or uploading anything."""
     return sorted(
-        {name for name, _zf, _path in _iter_actuals(blob_reports_dir)}
+        {actual.baseline_name for actual in _iter_actuals(blob_reports_dir)}
     )
 
 

@@ -16,8 +16,8 @@ function lcpImageSrc(imgTag: string): string | null {
 /** Sets `name="value"` on an `<img>` tag string, replacing any existing value. */
 function setImgAttribute(imgTag: string, name: string, value: string): string {
   const existing = new RegExp(`\\b${name}="[^"]*"`)
-  if (existing.test(imgTag)) return imgTag.replace(existing, `${name}="${value}"`)
-  return imgTag.replace("<img ", `<img ${name}="${value}" `)
+  if (existing.test(imgTag)) return imgTag.replace(existing, () => `${name}="${value}"`)
+  return imgTag.replace("<img ", () => `<img ${name}="${value}" `)
 }
 
 /** Promotes an `<img>` tag string to `loading="eager"` and `fetchpriority="high"`. */
@@ -71,7 +71,7 @@ function addImagePreloads(html: string, srcs: readonly string[]): string {
     if (!html.includes(`<link rel="preload" href="${src}" as="image"`)) {
       html = html.replace(
         "</head>",
-        `<link rel="preload" href="${src}" as="image" crossorigin="anonymous"/></head>`,
+        () => `<link rel="preload" href="${src}" as="image" crossorigin="anonymous"/></head>`,
       )
     }
   }

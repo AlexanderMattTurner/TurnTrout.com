@@ -202,7 +202,10 @@ function highlightToken(
   const lowerTok = tok.toLowerCase()
   for (const { lowered, regex } of compiledTerms) {
     if (lowerTok.includes(lowered)) {
-      return escaped.replace(regex, `<span class="${SEARCH_MATCH_CLASS}">$&</span>`)
+      return escaped.replace(
+        regex,
+        (match) => `<span class="${SEARCH_MATCH_CLASS}">${match}</span>`,
+      )
     }
   }
   return escaped
@@ -867,6 +870,22 @@ function registerSearchListeners(
   signal.addEventListener("abort", detachEscape, { once: true })
 }
 
+/**
+ * Fetches the content index in the background, so it is cached by the time
+ * initializeSearch needs it. The index is about a megabyte, so the fetch waits
+ * until the page has loaded, leaving bandwidth for the largest image. Opening
+ * search earlier fetches the index right away. `signal` cancels a fetch that is
+ * still waiting for the page to load.
+ */
+export function prefetchContentIndex(signal: AbortSignal): void {
+  if (document.readyState === "complete") {
+    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
+    void getContentIndex()
+    return
+  }
+  window.addEventListener("load", () => void getContentIndex(), { once: true, signal })
+}
+
 /** Rebinds every search listener to the page an SPA navigation just loaded. */
 /* istanbul ignore next */
 function onNav(e: CustomEventMap["nav"]) {
@@ -879,10 +898,7 @@ function onNav(e: CustomEventMap["nav"]) {
     throw new Error("getContentIndex not initialized - check script injection order")
   }
 
-  // Start fetching the content index in the background; initializeSearch
-  // awaits the cached fetch, so handler registration needn't wait for it.
-  // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-  void getContentIndex()
+  prefetchContentIndex(signal)
 
   const container = document.getElementById("search-container")
   const searchIcon = document.getElementById("search-icon")
@@ -1344,8 +1360,9 @@ async function buildIndex(): Promise<void> {
   const searchIndex = createSearchIndex()
   index = searchIndex
 
-  // onNav started the fetch; the loader injected by renderPage.tsx caches
-  // it and self-heals on tab refocus. getContentIndex may not exist in unit tests.
+  // prefetchContentIndex fetches after page load; the loader injected by
+  // renderPage.tsx caches the result and self-heals on tab refocus.
+  // getContentIndex may not exist in unit tests.
   if (!data && typeof getContentIndex === "function") {
     data = await getContentIndex()
   }

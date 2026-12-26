@@ -1,6 +1,7 @@
 import re
 import sys
 from pathlib import Path
+from typing import NamedTuple
 
 # Assuming utils.py is accessible
 try:
@@ -15,15 +16,15 @@ except ImportError:
 
 
 # Regex to find <video> tags
-# Captures: 1=attributes, 2=inner content
+# Captures: attrs=attributes, inner=inner content
 VIDEO_TAG_RE = re.compile(
-    r"<video([^>]*)>(.*?)</video>", re.IGNORECASE | re.DOTALL
+    r"<video(?P<attrs>[^>]*)>(?P<inner>.*?)</video>", re.IGNORECASE | re.DOTALL
 )
 
 # Regex to find <source> tags within video content
-# Captures: 1=full tag, 2=src attribute value, 3=type attribute value
+# Captures: tag=full tag, src=src attribute value, type=type attribute value
 SOURCE_TAG_RE = re.compile(
-    r'(<source[^>]*src=["\']([^"\']+)["\'][^>]*type=["\']([^"\']+)["\'][^>]*>)',
+    r'(?P<tag><source[^>]*src=["\'](?P<src>[^"\']+)["\'][^>]*type=["\'](?P<type>[^"\']+)["\'][^>]*>)',
     re.IGNORECASE,
 )
 
@@ -40,7 +41,8 @@ def _find_sources(video_content: str) -> list[dict[str, str]]:
             "base_type": type_attr.split(";", 1)[0].lower(),
         }
         for full_tag, src, type_attr in (
-            match.groups() for match in SOURCE_TAG_RE.finditer(video_content)
+            match.group("tag", "src", "type")
+            for match in SOURCE_TAG_RE.finditer(video_content)
         )
     ]
 
@@ -55,7 +57,7 @@ def _with_desired_mp4_type(content: str, mp4_tag: str) -> tuple[str, str]:
     content and new tag."""
     updated_mp4_tag = re.sub(
         r'type=["\'][^"\']+["\']',
-        f'type="{DESIRED_MP4_TYPE}"',
+        lambda _match: f'type="{DESIRED_MP4_TYPE}"',
         mp4_tag,
         count=1,
     )
@@ -80,27 +82,35 @@ def _first_of_type(
     return next((s for s in sources if s["base_type"] == base_type), None)
 
 
+class _Mp4Normalization(NamedTuple):
+    """
+    The outcome of giving the MP4 source the desired ``type``.
+
+    ``mp4_tag`` is the tag to use for ordering, empty when there is no MP4
+    source.
+    """
+
+    content: str
+    mp4_tag: str
+    changed: bool
+
+
 def _normalize_mp4_type(
     content: str, sources: list[dict[str, str]]
-) -> tuple[str, str, bool]:
-    """
-    Give the MP4 source the desired ``type``.
-
-    Returns the content, the MP4 tag to use for ordering (empty when there is no
-    MP4 source), and whether the content changed.
-    """
+) -> _Mp4Normalization:
+    """Give the MP4 source the desired ``type``."""
     mp4_source = _first_of_type(sources, "video/mp4")
     if mp4_source is None:
-        return content, "", False
+        return _Mp4Normalization(content, "", False)
     mp4_tag = _last_tag_of_type(sources, "video/mp4")
     if mp4_source["type"] == DESIRED_MP4_TYPE:
-        return content, mp4_tag, False
+        return _Mp4Normalization(content, mp4_tag, False)
 
     print(
         f"      Updating MP4 type from '{mp4_source['type']}' to '{DESIRED_MP4_TYPE}'"
     )
     content, mp4_tag = _with_desired_mp4_type(content, mp4_source["full_tag"])
-    return content, mp4_tag, True
+    return _Mp4Normalization(content, mp4_tag, True)
 
 
 def _put_mp4_first(
@@ -174,8 +184,8 @@ def process_markdown_file(md_path: Path) -> None:
     offset = 0  # Keep track of index changes due to replacements
 
     for match in VIDEO_TAG_RE.finditer(original_content):
-        video_attrs = match.group(1)
-        video_inner_content = match.group(2)
+        video_attrs = match.group("attrs")
+        video_inner_content = match.group("inner")
         start, end = match.span()
         current_start = start + offset
         current_end = end + offset

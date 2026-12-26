@@ -18,6 +18,7 @@ import {
   matchTextNodes,
   navigateWithSearchTerm,
   noDropcapColor,
+  prefetchContentIndex,
   PreviewManager,
   resetSearchStateForTesting,
   scoreDocByMatchDegree,
@@ -1066,5 +1067,44 @@ describe("noDropcapColor", () => {
     ["absence keeps color", {}, false],
   ])("%s", (_name, frontmatter, expected) => {
     expect(noDropcapColor(frontmatter)).toBe(expected)
+  })
+})
+
+describe("prefetchContentIndex", () => {
+  let getIndex: jest.Mock<() => Promise<null>>
+  let readyState: jest.SpiedGetter<DocumentReadyState>
+  let addListener: jest.SpiedFunction<typeof window.addEventListener>
+
+  beforeEach(() => {
+    getIndex = jest.fn(() => Promise.resolve(null))
+    stubGetContentIndex(getIndex)
+    readyState = jest.spyOn(document, "readyState", "get")
+    // Mocked because jsdom rejects the global AbortSignal as a listener option
+    addListener = jest.spyOn(window, "addEventListener").mockImplementation(() => undefined)
+  })
+
+  afterEach(() => {
+    readyState.mockRestore()
+    addListener.mockRestore()
+    removeGetContentIndex()
+  })
+
+  it("fetches at once when the page has loaded", () => {
+    readyState.mockReturnValue("complete")
+    prefetchContentIndex(new AbortController().signal)
+    expect(getIndex).toHaveBeenCalledTimes(1)
+    expect(addListener).not.toHaveBeenCalled()
+  })
+
+  it.each(["loading", "interactive"] as const)("waits for the load event when %s", (state) => {
+    readyState.mockReturnValue(state)
+    const { signal } = new AbortController()
+    prefetchContentIndex(signal)
+    expect(getIndex).not.toHaveBeenCalled()
+    expect(addListener).toHaveBeenCalledWith("load", expect.any(Function), { once: true, signal })
+
+    const onLoad = addListener.mock.calls[0][1] as () => void
+    onLoad()
+    expect(getIndex).toHaveBeenCalledTimes(1)
   })
 })

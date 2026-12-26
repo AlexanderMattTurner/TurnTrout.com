@@ -1,6 +1,6 @@
 name: Visual Testing
 
-concurrency:
+concurrency: # cancellable-required-check-ok: a schedule run exists only on the default branch, so no sibling ref shares its slot
   group: visual-testing-${{ github.event_name }}-${{ github.ref_name }}
   cancel-in-progress: true
 
@@ -39,7 +39,7 @@ jobs:
       run-macos: ${{ steps.gate.outputs.run-macos }}
       browsers: ${{ steps.gate.outputs.browsers }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           sparse-checkout: .github/actions/ci-gate
@@ -85,6 +85,7 @@ jobs:
   visual-testing-linux:
     needs: [build, should-run, generate-fixtures]
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     # Screenshots must render in a frozen environment: GitHub rotates the
     # ubuntu-24.04 runner image (browser builds, freetype/fontconfig), and
     # each rotation shifts glyph antialiasing enough to diff every
@@ -109,6 +110,11 @@ jobs:
             "2/3",
             "3/3",
           ]
+    # Container jobs run steps with `sh -e {0}`; naming it keeps the linters
+    # parsing the same shell the runner uses.
+    defaults:
+      run:
+        shell: sh
     env:
       PLAYWRIGHT_BROWSERS: ${{ needs.should-run.outputs.browsers }}
       # GitHub Actions sets $HOME to /github/home for every container job,
@@ -121,7 +127,7 @@ jobs:
       # consistent with the UID actually running them.
       HOME: /root
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
@@ -143,7 +149,8 @@ jobs:
       - name: Install container prerequisites
         run: |
           rm -f /etc/apt/sources.list.d/nodesource*
-          apt-get update && apt-get install -y --no-install-recommends sudo unzip zstd
+          # cache-exempt: an apt cache saves no network trip, because `apt-get update` contacts the same mirror first
+          apt-get update && apt-get install -y --no-install-recommends sudo unzip zstd  # pin-exempt: Ubuntu-archive packages in a digest-pinned image; the archive serves one version per release
 
       - name: Setup Frontend Environment
         uses: ./.github/actions/setup-visual-testing-env
@@ -195,6 +202,7 @@ jobs:
     needs: [build, should-run, generate-fixtures]
     if: needs.should-run.outputs.run-macos == 'true'
     runs-on: macos-15
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -210,7 +218,7 @@ jobs:
       # Reverted upstream but no 1.59.2 release yet. Remove when upgrading Playwright.
       PLAYWRIGHT_NO_UA_PLATFORM: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
@@ -277,49 +285,22 @@ jobs:
       has-real-failures: ${{ steps.aggregate.outputs.has-real-failures }}
       environments: ${{ steps.aggregate.outputs.environments }}
     steps:
+      # Checkout empties a workspace that holds no repo, so it precedes the download.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          sparse-checkout: .github/scripts
+          persist-credentials: false
+
       - name: Download shard statuses
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: visual-status-*
+          pattern: visual-status-*  # artifact-pattern-ok: the Linux and macOS shard families are aggregated together on purpose
           path: ./statuses
           merge-multiple: true
 
       - id: aggregate
-        run: |
-          set -euo pipefail
-          any="false"
-          real="false"
-          shopt -s nullglob
-          files=(./statuses/*.txt)
-          if [ "${#files[@]}" -eq 0 ]; then
-            # No status artifacts uploaded at all — surface as a real
-            # failure rather than silently passing.
-            any="true"
-            real="true"
-          else
-            for f in "${files[@]}"; do
-              echo "--- $f"
-              cat "$f"
-              if grep -qx "has_any_failures=true" "$f"; then any="true"; fi
-              if grep -qx "has_real_failures=true" "$f"; then real="true"; fi
-            done
-          fi
-          echo "has-any-failures=$any" >> "$GITHUB_OUTPUT"
-          echo "has-real-failures=$real" >> "$GITHUB_OUTPUT"
-          echo "Aggregated: has-any-failures=$any has-real-failures=$real"
-
-          # Fold every shard's `environment=` provenance line into one
-          # semicolon-joined string here, so publish-visual-report can consume
-          # it as a job output instead of re-downloading and re-parsing the
-          # same status artifacts.
-          environments=""
-          if [ "${#files[@]}" -gt 0 ]; then
-            # Only grep's "no line matched" (exit 1) is expected and swallowed;
-            # a real error in sed/sort/paste still propagates via pipefail.
-            environments=$({ grep -h "^environment=" "${files[@]}" || true; } \
-              | sed 's/^environment=//' | sort -u | paste -sd ';' - | sed 's/;/ · /g')
-          fi
-          echo "environments=${environments}" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/aggregate-visual-statuses.sh
 
   # Unified status check — required by branch protection. Runs always() so it
   # still reports when should-run gated everything off. A superseded run's needs
@@ -328,7 +309,7 @@ jobs:
   # directly-cancelled run (e.g. a manual cancel while auto-merge is armed) merge
   # untested. classify-cancellation tells the two apart: a newer run exists →
   # superseded → pass; none → direct cancel → fail.
-  visual-testing:
+  visual-testing: # required-check: true
     name: visual-testing
     if: always()
     needs:
@@ -343,7 +324,7 @@ jobs:
     steps:
       - name: Checkout
         if: contains(needs.*.result, 'cancelled')
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
@@ -356,26 +337,18 @@ jobs:
       - name: Check results
         if: steps.cancel.outputs.superseded != 'true'
         run: |
+          fail() {
+            echo "$1"
+            exit 1
+          }
           if [[ "${NEEDS_SHOULD_RUN_OUTPUTS_RUN}" == "false" ]] || [[ "${{ needs.should-run.result }}" == "skipped" ]]; then
             echo "Tests were skipped (no label or filtered branch)"
             exit 0
           fi
-          if [[ "${{ needs.aggregate-visual-results.result }}" != "success" ]]; then
-            echo "Aggregator did not succeed (${{ needs.aggregate-visual-results.result }})"
-            exit 1
-          fi
-          if [[ "${{ needs.visual-testing-linux.result }}" == "failure" ]]; then
-            echo "Linux visual tests had real failures"
-            exit 1
-          fi
-          if [[ "${{ needs.visual-testing-macos.result }}" == "failure" ]]; then
-            echo "macOS visual tests had real failures"
-            exit 1
-          fi
-          if [[ "${NEEDS_AGGREGATE_VISUAL_RESULTS_OUTPUTS_HAS_ANY_FAILURES}" == "true" ]]; then
-            echo "Visual diffs present (new or updated screenshots) — see publish-visual-report"
-            exit 1
-          fi
+          [[ "${{ needs.aggregate-visual-results.result }}" == "success" ]] || fail "Aggregator did not succeed (${{ needs.aggregate-visual-results.result }})"
+          [[ "${{ needs.visual-testing-linux.result }}" != "failure" ]] || fail "Linux visual tests had real failures"
+          [[ "${{ needs.visual-testing-macos.result }}" != "failure" ]] || fail "macOS visual tests had real failures"
+          [[ "${NEEDS_AGGREGATE_VISUAL_RESULTS_OUTPUTS_HAS_ANY_FAILURES}" != "true" ]] || fail "Visual diffs present (new or updated screenshots) — see publish-visual-report"
         env:
           NEEDS_SHOULD_RUN_OUTPUTS_RUN: ${{ needs.should-run.outputs.run }}
           NEEDS_AGGREGATE_VISUAL_RESULTS_OUTPUTS_HAS_ANY_FAILURES: ${{ needs.aggregate-visual-results.outputs.has-any-failures }}
@@ -393,7 +366,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
@@ -426,6 +399,7 @@ jobs:
       needs.should-run.outputs.run == 'true' &&
       needs.aggregate-visual-results.outputs.has-any-failures == 'true'
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       # GitHub's git backend intermittently stalls mid-fetch, and a stalled
       # fetch takes the whole job down before a step has run. A healthy fetch
@@ -433,31 +407,31 @@ jobs:
       # that a stall trips quickly rather than one it can sit out; the retry
       # re-checkouts clean, so a partial fetch can't corrupt the workspace.
       - id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 3
         continue-on-error: true
         with:
           persist-credentials: false
-          # Full history so the nightly sentinel can diff the recorded
+          # Full history on the nightly run only, so the sentinel can diff the recorded
           # baseline-approval commit against main HEAD (see the provenance step).
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
 
       - id: checkout-retry
         if: steps.checkout.outcome == 'failure'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 3
         continue-on-error: true
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
           clean: true
 
       - if: steps.checkout-retry.outcome == 'failure'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 3
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
           clean: true
 
       - name: Setup Frontend Environment
@@ -468,7 +442,7 @@ jobs:
       - name: Download all blob reports
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: blob-report-*
+          pattern: blob-report-*  # artifact-pattern-ok: the Linux and macOS shard families are aggregated together on purpose
           path: ./all-blob-reports
           merge-multiple: true
 
@@ -485,7 +459,7 @@ jobs:
       - name: Download trace artifacts (for gallery)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: playwright-traces-*
+          pattern: playwright-traces-*  # artifact-pattern-ok: the Linux and macOS shard families are aggregated together on purpose
           path: ./all-traces
           merge-multiple: true
 
@@ -510,30 +484,7 @@ jobs:
           ACCESS_KEY_ID_TURNTROUT_MEDIA: ${{ secrets.ACCESS_KEY_ID_TURNTROUT_MEDIA }}
           SECRET_ACCESS_TURNTROUT_MEDIA: ${{ secrets.SECRET_ACCESS_TURNTROUT_MEDIA }}
           S3_ENDPOINT_ID_TURNTROUT_MEDIA: ${{ secrets.S3_ENDPOINT_ID_TURNTROUT_MEDIA }}
-        run: |
-          set -euo pipefail
-          args=(--event-name "$EVENT_NAME" --ref-name "$REF_NAME"
-                --environments "$ENVIRONMENTS")
-          if [ "$EVENT_NAME" = "schedule" ]; then
-            sha="$(uv run python scripts/visual_drift.py read-provenance)"
-            if [ -n "$sha" ]; then
-              args+=(--provenance-sha "$sha")
-              if git cat-file -e "${sha}^{commit}" 2>/dev/null; then
-                # Capture via command substitution (not process substitution)
-                # so a render-paths crash aborts the step under `set -e` rather
-                # than leaving `paths` empty — an empty pathspec would diff ALL
-                # paths and mislabel unrelated changes as rendering-relevant.
-                paths_output="$(uv run python scripts/visual_drift.py render-paths)"
-                mapfile -t paths <<< "$paths_output"
-                git diff --name-only "$sha" HEAD -- "${paths[@]}" > changed-paths.txt
-                args+=(--changed-paths-file changed-paths.txt)
-              else
-                args+=(--changed-unknown)
-              fi
-            fi
-          fi
-          note="$(uv run python scripts/visual_drift.py compose-note "${args[@]}")"
-          echo "note=${note}" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/compose-gallery-provenance.sh
 
       # Build a single-page screenshot gallery alongside the Playwright
       # report. Skim-friendly grid view; useful at bootstrap (no
@@ -556,7 +507,7 @@ jobs:
 
       - name: Upload merged HTML report
         id: upload-report
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: visual-diff-report
           path: playwright-report/
@@ -624,24 +575,7 @@ jobs:
           ARTIFACT_URL: ${{ steps.upload-report.outputs.artifact-url }}
           CLOUDFLARE_OK: ${{ steps.deploy-report.outcome == 'success' }}
           CLOUDFLARE_URL: https://${{ steps.cf-branch.outputs.name }}.turntrout.pages.dev
-        run: |
-          {
-            echo "## Visual diff report"
-            echo ""
-            if [ "$CLOUDFLARE_OK" = "true" ]; then
-              echo "- Diff gallery (skim view, expected/actual/diff side-by-side): $CLOUDFLARE_URL"
-              echo "- Playwright report (per-test detail): $CLOUDFLARE_URL/report.html"
-              echo ""
-            fi
-            echo "- Artifact: $ARTIFACT_URL"
-            echo ""
-            echo "### Approve baselines"
-            echo ""
-            echo "If the diffs are intended, run [Update visual baselines](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/update-visual-baselines.yaml) on \`main\` with \`run_id=${GITHUB_RUN_ID}\`."
-            if [ -n "$PR_NUMBER" ]; then
-              echo "Enter \`pr_number=$PR_NUMBER\` as well."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+        run: bash .github/scripts/emit-visual-report-summary.sh
 
       - name: Comment report links on PR
         if: github.event_name == 'pull_request'

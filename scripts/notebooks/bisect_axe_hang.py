@@ -59,6 +59,7 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 from urllib.parse import urlparse
 
 _DEFAULT_ANCHOR = "<h2"
@@ -68,12 +69,12 @@ _FINE_ANCHORS = ("<p", "<figure", "<pre", "<ul", "<ol", "<blockquote")
 def _label(html: str, start: int, anchor: str) -> str:
     snippet = html[start : start + 300]
     if anchor.startswith("<h"):
-        m = re.search(r"<h\d[^>]*>(.*?)</h\d>", snippet, re.DOTALL)
+        m = re.search(r"<h\d[^>]*>(?P<text>.*?)</h\d>", snippet, re.DOTALL)
         if m:
-            return re.sub(r"<[^>]+>", "", m.group(1)).strip()[:50] or "?"
-    tag_m = re.match(r"<(\w+)", snippet)
+            return re.sub(r"<[^>]+>", "", m.group("text")).strip()[:50] or "?"
+    tag_m = re.match(r"<(?P<tag>\w+)", snippet)
     text = re.sub(r"<[^>]+>", " ", snippet[:200]).strip()
-    return f"<{tag_m.group(1) if tag_m else '?'}> {text[:50]}"
+    return f"<{tag_m.group('tag') if tag_m else '?'}> {text[:50]}"
 
 
 def _find_anchors(html: str, anchors: tuple[str, ...]) -> list[int]:
@@ -97,8 +98,16 @@ def _sections(html: str, anchors: tuple[str, ...]) -> list[tuple[int, int]]:
     return bounds
 
 
-def _parse_css_rules(css: str) -> list[tuple[str, int, int]]:
-    rules: list[tuple[str, int, int]] = []
+class _CssRule(NamedTuple):
+    """A top-level rule's selector and its [start, end) span in the CSS."""
+
+    selector: str
+    start: int
+    end: int
+
+
+def _parse_css_rules(css: str) -> list[_CssRule]:
+    rules: list[_CssRule] = []
     i = 0
     while i < len(css):
         j = css.find("{", i)
@@ -112,7 +121,7 @@ def _parse_css_rules(css: str) -> list[tuple[str, int, int]]:
             elif css[k] == "}":
                 depth -= 1
             k += 1
-        rules.append((css[i:j].strip(), i, k))
+        rules.append(_CssRule(css[i:j].strip(), i, k))
         i = k
     return rules
 
@@ -303,7 +312,7 @@ class _CssBisectCtx:
     args: argparse.Namespace
     html: str
     css: str
-    rules: list[tuple[str, int, int]]
+    rules: list[_CssRule]
     css_url_path: str
     variant_prefix: str
     base_url: str
