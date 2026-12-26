@@ -845,7 +845,7 @@ test.describe("waitForAudioAtEnd", () => {
       })
     })
     await pauseMediaElements(page)
-    await expect(waitForAudioAtEnd(page, { timeoutMs: 500 })).resolves.toBeUndefined()
+    await expect(waitForAudioAtEnd(page)).resolves.toBeUndefined()
   })
 
   test("skips audio outside the capture rect", async ({ page }) => {
