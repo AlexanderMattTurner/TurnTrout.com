@@ -6,11 +6,10 @@ from pathlib import Path
 
 import pytest
 
+from .. import utils as script_utils
+
 SCRIPT = (
-    Path(__file__).resolve().parents[2]
-    / ".github"
-    / "scripts"
-    / "check-token-scope.sh"
+    script_utils.get_git_root() / ".github" / "scripts" / "check-token-scope.sh"
 )
 
 # Stands in for curl: answers the push check and the scope check separately, and
