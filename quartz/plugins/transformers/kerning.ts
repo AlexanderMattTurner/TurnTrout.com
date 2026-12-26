@@ -46,7 +46,12 @@ export function kernSpacedSlashes(tree: Root): void {
     if (!node.value.includes("/")) return
     // A text node is never itself a skip element, so inspecting ancestors is
     // enough. Links are skipped so an underline runs past the slash unbroken.
-    if (ancestors.some((a) => toSkip(a as Element) || (a as Element).tagName === "a")) return
+    if (
+      ancestors.some(
+        (ancestor) => toSkip(ancestor as Element) || (ancestor as Element).tagName === "a",
+      )
+    )
+      return
 
     const { value } = node
     const offsets: number[] = []
