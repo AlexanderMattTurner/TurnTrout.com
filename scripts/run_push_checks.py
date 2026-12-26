@@ -21,10 +21,10 @@ import sys
 import threading
 from collections import deque
 from collections.abc import Collection, Sequence
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TextIO
+from typing import Final, TextIO
 
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TaskID, TextColumn
@@ -193,29 +193,40 @@ def run_interactive_command(
     return CommandResult(success=True, stdout="", stderr="")
 
 
+def _stream_output(
+    process: subprocess.Popen[str], progress: Progress, task_id: TaskID
+) -> tuple[str, str]:
+    """Show the process's output as it arrives; return its stdout and stderr."""
+    stdout_lines: list[str] = []
+    stderr_lines: list[str] = []
+    threads: list[threading.Thread] = []
+    for stream, lines in (
+        (process.stdout, stdout_lines),
+        (process.stderr, stderr_lines),
+    ):
+        # Each reader thread gets its own deque: a single shared deque would be
+        # iterated by ``"\n".join(...)`` in one thread while the other appends,
+        # which raises "deque mutated during iteration".
+        last_lines: deque[str] = deque(maxlen=5)
+        thread = threading.Thread(
+            target=stream_reader,
+            args=(stream, lines, last_lines, progress, task_id),
+        )
+        # Start both threads before joining either to avoid deadlock:
+        # if the subprocess fills the stderr pipe buffer while we're
+        # blocked waiting for stdout to EOF, both sides block forever.
+        thread.start()
+        threads.append(thread)
+    for thread in threads:
+        thread.join()
+    return "".join(stdout_lines), "".join(stderr_lines)
+
+
 def run_non_interactive_command(
     step: CheckStep, progress: Progress, task_id: TaskID
 ) -> CommandResult:
-    """
-    Run a non-interactive command with output streaming.
-
-    Args:
-        step: The command step to run
-        progress: Progress bar instance
-        task_id: Task ID for updating progress
-
-    Returns:
-        CommandResult with success status and output
-    """
-    stdout_lines: list[str] = []
-    stderr_lines: list[str] = []
-    # Each reader thread gets its own deque: a single shared deque would be
-    # iterated by ``"\n".join(...)`` in one thread while the other appends,
-    # which raises "deque mutated during iteration".
-    stdout_last: deque[str] = deque(maxlen=5)
-    stderr_last: deque[str] = deque(maxlen=5)
+    """Run a non-interactive command, streaming its output to ``progress``."""
     cmd = " ".join(step.command) if step.shell else step.command
-
     with subprocess.Popen(
         cmd,
         shell=step.shell,  # skipcq: BAN-B602
@@ -224,31 +235,11 @@ def run_non_interactive_command(
         stderr=subprocess.PIPE,
         text=True,
     ) as process:
-        stdout_thread = threading.Thread(
-            target=stream_reader,
-            args=(process.stdout, stdout_lines, stdout_last, progress, task_id),
-        )
-        stderr_thread = threading.Thread(
-            target=stream_reader,
-            args=(process.stderr, stderr_lines, stderr_last, progress, task_id),
-        )
-        # Start both threads before joining either to avoid deadlock:
-        # if the subprocess fills the stderr pipe buffer while we're
-        # blocked waiting for stdout to EOF, both sides block forever.
-        stdout_thread.start()
-        stderr_thread.start()
-        stdout_thread.join()
-        stderr_thread.join()
-
+        stdout, stderr = _stream_output(process, progress, task_id)
         return_code = process.wait()
 
     progress.update(task_id, visible=False)
-
-    return CommandResult(
-        success=return_code == 0,
-        stdout="".join(stdout_lines),
-        stderr="".join(stderr_lines),
-    )
+    return CommandResult(success=return_code == 0, stdout=stdout, stderr=stderr)
 
 
 def run_command(
@@ -272,18 +263,22 @@ def run_command(
         )
 
 
-def commit_step_changes(git_root_path: Path, step_name: str) -> None:
-    """Commit any changes made by a step."""
-    git_path = shutil.which("git") or "git"
+def _changed_files(git_path: str, git_root_path: Path, *args: str) -> list[str]:
+    """List the files that ``git diff`` reports as changed."""
     result = subprocess.run(
-        [git_path, "diff", "--name-only"],
+        [git_path, "diff", *args, "--name-only"],
         cwd=git_root_path,
         capture_output=True,
         text=True,
         check=True,
     )
+    return [file for file in result.stdout.splitlines() if file]
 
-    changed_files = [f for f in result.stdout.splitlines() if f]
+
+def commit_step_changes(git_root_path: Path, step_name: str) -> None:
+    """Commit any changes made by a step."""
+    git_path = shutil.which("git") or "git"
+    changed_files = _changed_files(git_path, git_root_path)
     if not changed_files:
         return
 
@@ -293,17 +288,8 @@ def commit_step_changes(git_root_path: Path, step_name: str) -> None:
         check=True,
         capture_output=True,
     )
-
     # `git commit` fails when nothing is staged.
-    staged_result = subprocess.run(
-        [git_path, "diff", "--cached", "--name-only"],
-        cwd=git_root_path,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-
-    if not staged_result.stdout.strip():
+    if not _changed_files(git_path, git_root_path, "--cached"):
         return
 
     commit_message = f"chore: apply {step_name.lower()} fixes"
@@ -387,33 +373,29 @@ def _run_parallel_group(
     """
     Run a group of read-only check steps concurrently.
 
-    Failures are collected so that all steps complete before raising. The first
-    failure is re-raised after the group finishes (or all are logged if
-    continue_on_failure is set).
+    Every step completes, and every failure is logged, before the first failure
+    is raised (unless continue_on_failure is set).
     """
     console.log(
         f"[cyan]Running {len(group)} checks in parallel: "
         f"{', '.join(s.name for s in group)}[/cyan]"
     )
-    results: dict[str, CommandResult | None] = {}
     with ThreadPoolExecutor(max_workers=len(group)) as pool:
-        futures = {
-            pool.submit(_execute_step, step, progress): step for step in group
-        }
-        for future in as_completed(futures):
-            results[futures[future].name] = future.result()
+        results = list(
+            pool.map(lambda step: _execute_step(step, progress), group)
+        )
 
-    first_failure: tuple[str, CommandResult] | None = None
-    for step in group:
-        result = results[step.name]
+    first_failure: CheckFailedError | None = None
+    for step, result in zip(group, results):
         if result is None:
             continue  # Skipped (missing requires).
         if result.success:
             _record_success(step.name, auto_commit)
             continue
         _print_failure(step.name, result)
-        if first_failure is None:
-            first_failure = (step.name, result)
+        first_failure = first_failure or CheckFailedError(
+            step.name, result.stdout, result.stderr
+        )
 
     # A halted group must re-run in full on --resume, so state only advances
     # when no failure is about to halt the run.
@@ -421,8 +403,7 @@ def _run_parallel_group(
         save_state(group[-1].name)
 
     if first_failure is not None and not continue_on_failure:
-        name, result = first_failure
-        raise CheckFailedError(name, result.stdout, result.stderr)
+        raise first_failure
 
 
 def run_checks(
@@ -505,6 +486,9 @@ def _run_sequential_step(
     console.log(f"[yellow]continuing past failure in {step.name}[/yellow]")
 
 
+_RUFF: Final = ("uvx", "ruff@0.15.8")
+
+
 def _pnpm_exec(*args: str) -> list[str]:
     """Build a `pnpm exec` command line."""
     return ["pnpm", "exec", *args]
@@ -513,6 +497,82 @@ def _pnpm_exec(*args: str) -> list[str]:
 def _uv_python(*args: str) -> list[str]:
     """Build a `uv run python` command line."""
     return ["uv", "run", "python", *args]
+
+
+def _python_dirs(root: str) -> tuple[str, str]:
+    """Return the directories that hold Python code."""
+    return f"{root}/scripts", f"{root}/.github/scripts"
+
+
+def _lint_fix_steps(root: str) -> list[CheckStep]:
+    """Return the linters that fix what they can."""
+    commands = {
+        "Linting Python": [*_RUFF, "check", "--fix", *_python_dirs(root)],
+        "Linting TypeScript": _pnpm_exec(
+            "eslint",
+            "--fix",
+            root,
+            "--config",
+            f"{root}/config/javascript/eslint.config.js",
+        ),
+        "Cleaning up SCSS": _pnpm_exec(
+            "stylelint",
+            "--config",
+            f"{root}/config/stylelint/.stylelintrc.json",
+            "--fix",
+            f"{root}/quartz/**/*.scss",
+        ),
+    }
+    return [
+        CheckStep(name, command, parallel_group="autofix-lint")
+        for name, command in commands.items()
+    ]
+
+
+def _docformatter_command(root: str) -> list[str]:
+    """Build the command that formats every Python docstring."""
+    return _uv_python(
+        "-m",
+        "docformatter",
+        "--in-place",
+        *(
+            file
+            for directory in _python_dirs(root)
+            for file in glob.glob(f"{directory}/**/*.py", recursive=True)
+        ),
+        "--config",
+        f"{root}/config/python/pyproject.toml",
+    )
+
+
+def _format_steps(root: str) -> list[CheckStep]:
+    """Return the formatters."""
+    prettier = _pnpm_exec(
+        "prettier",
+        "--write",
+        "--config",
+        f"{root}/config/prettier/.prettierrc",
+        "--ignore-path",
+        f"{root}/config/prettier/.prettierignore",
+    )
+    commands = {
+        "Formatting Python": [*_RUFF, "format", *_python_dirs(root)],
+        "Formatting Python docstrings": _docformatter_command(root),
+        "Formatting SCSS": [*prettier, f"{root}/quartz/**/*.scss"],
+        "Formatting TypeScript": [
+            *prettier,
+            f"{root}/quartz/**/*.{{js,jsx,ts,tsx}}",
+        ],
+        "Formatting markdown": [
+            *prettier,
+            f"{root}/{script_utils.CONTENT_DIR_NAME}/**/*.md",
+        ],
+        "Formatting JSON": [*prettier, f"{root}/**/*.json"],
+    }
+    return [
+        CheckStep(name, command, parallel_group="autofix-format")
+        for name, command in commands.items()
+    ]
 
 
 def get_formatter_steps(git_root_path: Path) -> list[CheckStep]:
@@ -528,75 +588,31 @@ def get_formatter_steps(git_root_path: Path) -> list[CheckStep]:
     Linters run before formatters so Prettier gets the final pass.
     """
     root = str(git_root_path)
-    config = f"{root}/config"
-    prettier = _pnpm_exec(
-        "prettier",
-        "--write",
-        "--config",
-        f"{config}/prettier/.prettierrc",
-        "--ignore-path",
-        f"{config}/prettier/.prettierignore",
-    )
-    ruff = ["uvx", "ruff@0.15.8"]
-    py_dirs = [f"{root}/scripts", f"{root}/.github/scripts"]
+    return [*_lint_fix_steps(root), *_format_steps(root)]
 
-    lint_steps = [
-        ("Linting Python", [*ruff, "check", "--fix", *py_dirs]),
-        (
-            "Linting TypeScript",
-            _pnpm_exec(
-                "eslint",
-                "--fix",
-                root,
-                "--config",
-                f"{config}/javascript/eslint.config.js",
-            ),
-        ),
-        (
-            "Cleaning up SCSS",
-            _pnpm_exec(
-                "stylelint",
-                "--config",
-                f"{config}/stylelint/.stylelintrc.json",
-                "--fix",
-                f"{root}/quartz/**/*.scss",
-            ),
-        ),
-    ]
-    format_steps = [
-        ("Formatting Python", [*ruff, "format", *py_dirs]),
-        (
-            "Formatting Python docstrings",
-            _uv_python(
-                "-m",
-                "docformatter",
-                "--in-place",
-                *glob.glob(f"{root}/scripts/**/*.py", recursive=True),
-                *glob.glob(f"{root}/.github/scripts/**/*.py", recursive=True),
-                "--config",
-                f"{config}/python/pyproject.toml",
-            ),
-        ),
-        ("Formatting SCSS", [*prettier, f"{root}/quartz/**/*.scss"]),
-        (
-            "Formatting TypeScript",
-            [*prettier, f"{root}/quartz/**/*.{{js,jsx,ts,tsx}}"],
-        ),
-        (
-            "Formatting markdown",
-            [*prettier, f"{root}/{script_utils.CONTENT_DIR_NAME}/**/*.md"],
-        ),
-        ("Formatting JSON", [*prettier, f"{root}/**/*.json"]),
-    ]
+
+def _verify_steps(root: str) -> list[CheckStep]:
+    """Return the read-only checks that mirror CI's lint-and-validate gates."""
+    pylintrc = f"{root}/config/python/.pylintrc"
+    commands = {
+        # Match python-lint.yaml CI invocation: run on `.` so the
+        # ignore-paths in .pylintrc apply consistently. Listing
+        # .github/scripts explicitly fails because it lacks __init__.py.
+        "Pylint": _uv_python("-m", "pylint", "--rcfile", pylintrc, "."),
+        # Bare `pyright` reads the include + rules from pyproject.toml's
+        # [tool.pyright], so it must run from the repo root.
+        "Pyright": ["uv", "run", "pyright"],
+        "Source file checks": _uv_python("scripts/source_file_checks.py"),
+        # No `requires="vale"`: a missing vale must fail the push loudly (the
+        # wrapper errors out) rather than silently skipping the spellcheck gate.
+        "Spellcheck and Vale": [
+            "bash",
+            f"{root}/scripts/run_spellcheck_and_vale.sh",
+        ],
+    }
     return [
-        *(
-            CheckStep(name, command, parallel_group="autofix-lint")
-            for name, command in lint_steps
-        ),
-        *(
-            CheckStep(name, command, parallel_group="autofix-format")
-            for name, command in format_steps
-        ),
+        CheckStep(name, command, cwd=root, parallel_group="verify")
+        for name, command in commands.items()
     ]
 
 
@@ -620,42 +636,7 @@ def get_check_steps(git_root_path: Path) -> list[CheckStep]:
             command=_pnpm_exec("tsx", "quartz/styles/generate-variables.ts"),
             cwd=root,
         ),
-        # Match python-lint.yaml CI invocation: run on `.` so the
-        # ignore-paths in .pylintrc apply consistently. Listing
-        # .github/scripts explicitly fails because it lacks __init__.py.
-        CheckStep(
-            name="Pylint",
-            command=_uv_python(
-                "-m",
-                "pylint",
-                "--rcfile",
-                f"{root}/config/python/.pylintrc",
-                ".",
-            ),
-            cwd=root,
-            parallel_group="verify",
-        ),
-        # Bare `pyright` reads the include + rules from pyproject.toml's
-        # [tool.pyright], so it must run from the repo root.
-        CheckStep(
-            name="Pyright",
-            command=["uv", "run", "pyright"],
-            cwd=root,
-            parallel_group="verify",
-        ),
-        CheckStep(
-            name="Source file checks",
-            command=_uv_python("scripts/source_file_checks.py"),
-            cwd=root,
-            parallel_group="verify",
-        ),
-        # No `requires="vale"`: a missing vale must fail the push loudly (the
-        # wrapper errors out) rather than silently skipping the spellcheck gate.
-        CheckStep(
-            name="Spellcheck and Vale",
-            command=["bash", f"{root}/scripts/run_spellcheck_and_vale.sh"],
-            parallel_group="verify",
-        ),
+        *_verify_steps(root),
         CheckStep(
             name="Compressing and uploading local assets",
             command=["bash", f"{root}/scripts/handle_assets.sh"],
