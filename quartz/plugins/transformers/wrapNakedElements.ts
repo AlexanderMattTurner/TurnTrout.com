@@ -70,7 +70,7 @@ function wrapMedia(node: Element, ancestors: Parent[]): void {
 function shouldNotWrapInFigure(element: Element, ancestors: Parent[]): boolean {
   if (
     element.tagName === "figure" ||
-    ancestors.some((a) => isElement(a) && a.tagName === "figure")
+    ancestors.some((ancestor) => isElement(ancestor) && ancestor.tagName === "figure")
   ) {
     return true
   }
