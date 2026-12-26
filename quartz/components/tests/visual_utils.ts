@@ -152,6 +152,9 @@ const IMAGE_PAINT_TIMEOUT_MS = 15000
 // own, so it matches IMAGE_PAINT_TIMEOUT_MS's generosity for the same reason.
 const VIDEO_PAINT_TIMEOUT_MS = 15000
 
+// Covers fetching the metadata of a long remote file and then seeking in it.
+const AUDIO_SEEK_TIMEOUT_MS = 15000
+
 // Videos that declare a poster are captured as that poster (see
 // showVideoPosters); only the rest go through the decoded-frame helpers.
 const DECODED_VIDEO_SELECTOR = "video:not([poster])"
@@ -414,6 +417,7 @@ export async function takeRegressionScreenshot(
       }
       await showVideoPosters(elementToScreenshot ?? page)
       await pauseMediaElements(page, elementToScreenshot)
+      await waitForAudioAtEnd(elementToScreenshot ?? page)
       await waitForVideosPainted(elementToScreenshot ?? page, playwrightScreenshotOptions.clip)
     }
 
@@ -749,6 +753,32 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
       await handle.evaluate((el) => el.removeAttribute("autoplay"))
       await handle.dispose()
     }
+  }
+}
+
+/**
+ * Blocks until every audio player shows its playhead at the end.
+ *
+ * `pauseMediaElements` starts the seek but moves on after a second, and a player
+ * draws its playhead and elapsed time. An audio file that never gets there
+ * throws, so that a player caught at 00:00 can't become a baseline.
+ */
+export async function waitForAudioAtEnd(
+  scope: Page | Locator,
+  timeoutMs: number = AUDIO_SEEK_TIMEOUT_MS,
+): Promise<void> {
+  for (const audio of await scope.locator("audio[controls]").all()) {
+    const seekToEnd = (): Promise<boolean> =>
+      audio.evaluate((el: HTMLAudioElement) => {
+        if (el.seeking || !Number.isFinite(el.duration)) return false
+        // The last sample can fall just short of the reported duration
+        const isAtEnd = el.duration - el.currentTime < 0.5
+        if (!isAtEnd) el.currentTime = el.duration
+        return isAtEnd
+      })
+    await expect
+      .poll(seekToEnd, { message: "Audio never reached its end", timeout: timeoutMs })
+      .toBe(true)
   }
 }
 

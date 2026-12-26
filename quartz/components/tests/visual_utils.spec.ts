@@ -18,6 +18,7 @@ import {
   setTheme,
   showVideoPosters,
   takeRegressionScreenshot,
+  waitForAudioAtEnd,
   waitForImagesInElement,
   waitForTransitionEnd,
   waitForVideosPainted,
@@ -774,6 +775,52 @@ test.describe("pauseMediaElements", () => {
     await pauseMediaElements(page)
 
     expect(await notMedia.innerHTML()).toBe(initialHtml)
+  })
+})
+
+test.describe("waitForAudioAtEnd", () => {
+  const maxLength = 2842
+
+  test.beforeEach(async ({ page }) => {
+    await page.setContent('<audio id="slow-audio" controls></audio>')
+    // Metadata arrives only when the test says so, and then each seek takes a while
+    await page.locator("#slow-audio").evaluate((el: HTMLAudioElement, maxLen) => {
+      let currentTime = 0
+      let seeking = false
+      Object.defineProperties(el, {
+        duration: { get: () => (el.dataset.loaded ? maxLen : NaN) },
+        seeking: { get: () => seeking },
+        currentTime: {
+          get: () => currentTime,
+          set: (time: number) => {
+            currentTime = time
+            seeking = true
+            setTimeout(() => {
+              seeking = false
+            }, 300)
+          },
+        },
+      })
+    }, maxLength)
+  })
+
+  test("waits for audio that loads after pauseMediaElements gives up", async ({ page }) => {
+    const audio = page.locator("#slow-audio")
+    await pauseMediaElements(page)
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(0)
+
+    await audio.evaluate((el) => el.setAttribute("data-loaded", "true"))
+    await waitForAudioAtEnd(page)
+    expect(
+      await audio.evaluate(({ currentTime, seeking }: HTMLAudioElement) => ({
+        currentTime,
+        seeking,
+      })),
+    ).toEqual({ currentTime: maxLength, seeking: false })
+  })
+
+  test("throws when the audio never loads", async ({ page }) => {
+    await expect(waitForAudioAtEnd(page, 500)).rejects.toThrow("Audio never reached its end")
   })
 })
 
