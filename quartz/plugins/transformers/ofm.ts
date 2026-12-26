@@ -158,7 +158,6 @@ export interface OFMOptions {
   wikilinks: boolean
   admonitions: boolean
   parseTags: boolean
-  parseArrows: boolean
   parseBlockReferences: boolean
   enableInHtmlEmbed: boolean
   enableYouTubeEmbed: boolean
@@ -172,7 +171,6 @@ export const defaultOptions: OFMOptions = {
   wikilinks: true,
   admonitions: true,
   parseTags: true,
-  parseArrows: true,
   parseBlockReferences: true,
   enableInHtmlEmbed: false,
   enableYouTubeEmbed: true,
