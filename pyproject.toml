@@ -123,7 +123,6 @@ exclude_lines = [
     "def __repr__",
     "if __name__ == .__main__.:",
     "^\\s+main\\(\\)$",
-    "^\\s+sys\\.exit\\(main\\(\\)\\)$",
     "class .*\\bProtocol\\):",
     "@(abc\\.)?abstractmethod",
     "^except ImportError:",
@@ -137,7 +136,7 @@ managed = true
 
 [tool.mutmut]
 source_paths = ["scripts/strip_for_spellcheck.py"]
-also_copy = ["scripts/__init__.py", "scripts/utils.py", "scripts/tests/", "config/"]
+also_copy = ["scripts/__init__.py", "scripts/compress.py", "scripts/utils.py", "scripts/tests/", "config/"]
 # Clear the repo-wide addopts: coverage and xdist break mutmut's in-process
 # stats collector, and per-mutant runs don't need either.
 pytest_add_cli_args = ["-o", "addopts="]

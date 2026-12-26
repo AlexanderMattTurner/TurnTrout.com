@@ -130,7 +130,7 @@ Gotchas learned the hard way:
 - Stryker needs `"plugins": ["@stryker-mutator/jest-runner"]` spelled out; with pnpm the default `@stryker-mutator/*` resolution fails in child processes.
 - The sandbox copy chokes on directory symlinks (`.husky -> .hooks`); keep them in `ignorePatterns`.
 - `config/javascript/jest.stryker.config.js` restricts `testMatch` to the suites covering the mutated modules and disables coverage thresholds—update it when adding mutation targets.
-- mutmut runs pytest from a `mutants/` copy of the tree: `also_copy` must include everything tests import (`scripts/tests/`, `scripts/utils.py`, `config/`), and `pytest_add_cli_args = ["-o", "addopts="]` clears the repo-wide `--cov`/`-n auto` addopts that break its in-process stats collector.
+- mutmut runs pytest from a `mutants/` copy of the tree: `also_copy` must include everything tests import (`scripts/tests/`, `scripts/compress.py`, `scripts/utils.py`, `config/`), and `pytest_add_cli_args = ["-o", "addopts="]` clears the repo-wide `--cov`/`-n auto` addopts that break its in-process stats collector.
 - Expect a few semantically equivalent survivors (e.g. mutating a redundant `lstrip` whose effect the following loop already subsumes); document rather than chase them.
 
 ## Running Playwright tests locally

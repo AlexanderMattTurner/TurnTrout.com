@@ -189,6 +189,7 @@ def update_readme_copyright_year(current_datetime: date) -> None:
 
 
 def main(
+    *,
     content_dir: Path = Path(script_utils.CONTENT_DIR_NAME),
     commit_range: str | None = None,
 ) -> None:
@@ -199,7 +200,7 @@ def main(
     Args:
         content_dir: Directory containing markdown files.
         commit_range: Git commit range to check for modifications (e.g.,
-            "abc123..def456"). If None, checks for unpushed changes.
+            "abc123..def456"). Defaults to unpushed changes.
     """
     for md_file_path in content_dir.glob("*.md"):
         metadata, content = script_utils.split_yaml(md_file_path)

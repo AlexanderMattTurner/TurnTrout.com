@@ -149,7 +149,7 @@ def check_external_links(
 
 def main(*, max_rechecks: int = 3, initial_delay: float = 10) -> int:
     """
-    Check external links and return the process exit status.
+    Check external links, rechecking the ones that fail.
 
     Args:
         max_rechecks: How many times to recheck the links that failed.
