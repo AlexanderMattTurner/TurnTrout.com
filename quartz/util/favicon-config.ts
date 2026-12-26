@@ -18,8 +18,9 @@ import {
 
 /**
  * Reduces a hostname to its registered root domain ("blog.example.co.uk" ->
- * "example.co.uk"), applying `specialDomainMappings` first (e.g.,
- * transformer-circuits.pub -> anthropic.com).
+ * "example.co.uk"), applying `specialDomainMappings` first: cross-domain mappings
+ * (e.g., transformer-circuits.pub -> anthropic.com) and allowlisted Google
+ * subdomains, which map to themselves (scholar.google.com, play.google.com, etc.).
  *
  * @returns The mapped or root domain, or `hostname` unchanged if parsing fails
  */

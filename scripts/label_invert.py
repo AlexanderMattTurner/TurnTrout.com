@@ -52,7 +52,10 @@ from flask import Flask, Response, abort, jsonify, render_template, request
 from PIL import Image
 from werkzeug.serving import BaseWSGIServer, make_server
 
-# Allow direct invocation as `python scripts/label_invert.py`.
+# Support `uv run python scripts/label_invert.py`: when Python is given
+# a script path, sys.path[0] is `scripts/`, not the project root, so
+# `from scripts import ...` fails. Other scripts (run_push_checks,
+# built_site_checks) follow the same pattern.
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 # pylint: disable=wrong-import-position
@@ -397,9 +400,10 @@ def _index_handler(
 
     def index() -> str:
         labels = load_labels(labels_path)
-        # Unlabeled cards count as "needs review" alongside labeled-but-
-        # unreviewed ones, matching the template's badge and the JS recount
-        # that targets `data-reviewed="false"`.
+        # An unlabeled card has no JSON entry to review, so it also
+        # counts as "needs review" alongside labeled-but-unreviewed
+        # cards. Mirrors the template's "needs review" badge logic
+        # and the JS recount that targets `data-reviewed="false"`.
         unreviewed_count = len(find_unreviewed(candidates, labels))
         return render_template(
             "invert_labeler.html",

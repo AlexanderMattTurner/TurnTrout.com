@@ -26,23 +26,36 @@ test.use({ stubCdnAssets: false })
 
 // Known-benign console output, each entry outside our control.
 const ALLOWED_PATTERNS: readonly RegExp[] = [
-  // Third-party analytics; fails under ad-blockers or without outbound network.
+  // Third-party analytics; can fail to load when CI lacks outbound network, when
+  // the user has an ad-blocker, or during transient CDN hiccups.
   /umami\.is/i,
   /umami\.dev/i,
-  // Firefox can't decode the hvc1 <source>, warns, then plays the H.264 fallback.
+  // <video> elements declare a codecs=hvc1 source for Safari/Chromium plus an
+  // H.264 fallback. Firefox can't decode hvc1, warns about it, then falls through
+  // to the next <source>. The video plays correctly; the warning is the fallback
+  // mechanism working as intended.
   /codecs=hvc1/i,
   /Trying to load from next <source> element/i,
-  // Firefox deprecation warning for `mathvariant`, which KaTeX still emits.
+  // Firefox warns that `mathvariant` on MathML elements is deprecated. KaTeX
+  // still emits it, and Firefox's own chrome://global/...videocontrols.js trips
+  // the warning too — neither is actionable from our code.
   /mathvariant.*deprecated/i,
-  // Firefox builds MathML frames as the parser flushes, so a flush mid-<mfrac>
-  // complains about an unfinished subtree. The parsed DOM is correct; truly
-  // broken math becomes a `.katex-error`, which the build already rejects.
+  // Firefox builds frames for MathML as the HTML parser flushes, so a flush
+  // landing between an <mfrac>'s numerator and denominator makes it complain
+  // about a subtree it has not finished reading. Splitting `<mfrac><mn>1</mn>`
+  // from `<mn>2</mn></mfrac>` across two `document.write` calls reproduces it on
+  // demand; the parsed DOM is correct either way, and where the chunk boundary
+  // falls is not ours to choose. Math that is actually broken shows up as a
+  // `.katex-error` span, which `check_katex_elements_for_errors` fails the build on.
   /Invalid markup: Incorrect number of children for <\w+\/> tag\./,
-  // Admonition icons preloaded for types absent from this page.
+  // Icons preloaded via <link rel=preload> for admonition types that don't
+  // appear on a given page. Harmless.
   /was preloaded using link preload but not used/i,
-  // The /about feedback embed bundles a PouchDB that logs a deprecation warning.
+  // The third-party feedback-form embed (on /about) ships its own bundled
+  // PouchDB, which logs a `db.type() is deprecated` warning.
   /palform\.app/i,
-  // Preconnect is a speculative hint; the real fetch is judged on its own.
+  // Preconnect is a speculative optimization hint; when it fails the real fetch
+  // still happens and is judged on its own.
   /^Failed to preconnect to \S+ Error: The request timed out\.$/,
 ]
 
@@ -122,7 +135,9 @@ for (const slug of PAGES_TO_CHECK) {
       const type = msg.type()
       if (type !== "error" && type !== "warning") return
       const text = msg.text()
-      // WebKit puts a failed resource's URL in the location, not the text.
+      // WebKit/Safari's "Failed to load resource" console messages don't
+      // include the URL in the text; they put it in `msg.location().url`
+      // instead. Match against both so the allowlist covers all engines.
       const locationUrl = msg.location()?.url ?? ""
       if (isAllowed(text) || isAllowed(locationUrl)) return
       suspects.push({ type, text, locationUrl })
@@ -134,8 +149,12 @@ for (const slug of PAGES_TO_CHECK) {
     })
 
     await gotoPage(page, `${BASE_URL}${slug}`)
-    // Sub-resource fetches can log after `load`; that late output is this
-    // spec's subject, so network idle is the condition under test.
+    // Sub-resource requests (fonts, images, analytics) can emit console
+    // errors after the `load` event, so the network must go idle before
+    // `offenders` is read. Late console output from in-flight fetches is
+    // this spec's subject, so waiting on the network is the condition
+    // under test — not a proxy for UI readiness, which is what the rule
+    // guards against.
     // eslint-disable-next-line playwright/no-networkidle
     await page.waitForLoadState("networkidle")
 

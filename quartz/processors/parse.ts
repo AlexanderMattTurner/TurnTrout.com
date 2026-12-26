@@ -157,7 +157,8 @@ export async function parseMarkdown(ctx: BuildCtx, fps: FilePath[]): Promise<Pro
   const perf = new PerfTimer()
   const log = createWinstonLogger("parse")
 
-  // Small chunks so several worker threads share the files.
+  // Use smaller chunks to enable parallelization with worker threads
+  // With 155 files and CHUNK_SIZE=32, we get 4 workers processing in parallel
   const CHUNK_SIZE = 32
   const concurrency = argv.concurrency ?? clamp(fps.length / CHUNK_SIZE, 1, 4)
 

@@ -114,7 +114,8 @@ export function setBlockTransclusion(
 /**
  * Transcludes the section under the header `headerId` (`![[page#section]]`): up
  * to the next header of the same or higher level, or with `ledeOnly`
- * (`![[page#section#]]`) up to the next header of any level.
+ * (`![[page#section#]]`) up to the next header of any level, so that subsections
+ * are left behind and only the header's own lede comes through.
  */
 export function setHeaderTransclusion(
   node: Element,
@@ -147,7 +148,7 @@ export function setIntroTransclusion(
   transcludeUntil(node, page, slug, transcludeTarget, isHeading)
 }
 
-/** Transcludes the whole target page except its trailing trout decoration (`![[page]]`). */
+/** Transcludes the whole target page (`![[page]]`), excluding the trout decoration and everything after it. */
 export function setPageTransclusion(
   node: Element,
   page: QuartzPluginData,
@@ -182,6 +183,7 @@ function applyTransclusion(
   } else if (blockRef === "#") {
     setIntroTransclusion(node, page, slug, transcludeTarget)
   } else if (blockRef?.startsWith("#")) {
+    // `![[page#section#]]` is the lede-only form of `![[page#section]]`.
     const ledeOnly = blockRef.endsWith("#")
     const headerId = ledeOnly ? blockRef.slice(1, -1) : blockRef.slice(1)
     setHeaderTransclusion(node, page, slug, transcludeTarget, headerId, ledeOnly)
@@ -290,50 +292,6 @@ function renderAll(list: QuartzComponent[], componentData: QuartzComponentProps)
   ))
 }
 
-/** The `<body>`: sidebars, page header, content, and the afterDOMReady scripts. */
-function renderBody(
-  slug: FullSlug,
-  componentData: QuartzComponentProps,
-  { beforeBody, pageBody: Content, left, right }: RenderComponents,
-  pageResources: StaticResources,
-): JSX.Element {
-  const PageShell = PageShellConstructor()
-
-  // Scripts must live inside <body> (or <head>); content between </body> and
-  // </html> is not conforming, so the afterDOMReady scripts render as the
-  // final children of the body element.
-  const afterDOMReadyScripts = pageResources.js
-    .filter((resource) => resource.loadTime === "afterDOMReady")
-    .map((res) => JSResourceToScriptElement(res))
-
-  return (
-    <body data-slug={slug}>
-      <a
-        href="#center-content"
-        className="skip-to-content internal same-page-link"
-        aria-label="Skip to main content"
-      />
-      <div id="site-root" className="page">
-        <PageShell {...componentData}>
-          <aside id="left-sidebar" className="sidebar" aria-label="Site navigation">
-            {renderAll(left, componentData)}
-          </aside>
-          <aside id="right-sidebar" className="sidebar" aria-label="Supplementary content">
-            {renderAll(right, componentData)}
-          </aside>
-          <main id="center-content">
-            <div className="page-header">
-              <div className={PREVIEWABLE_CLASS}>{renderAll(beforeBody, componentData)}</div>
-            </div>
-            <Content {...componentData} />
-          </main>
-        </PageShell>
-      </div>
-      {afterDOMReadyScripts}
-    </body>
-  )
-}
-
 /** Renders a complete HTML page: resolves transclusions, then lays out every component. */
 export function renderPage(
   slug: FullSlug,
@@ -343,11 +301,43 @@ export function renderPage(
 ): string {
   componentData.tree = resolveTransclusions(slug, componentData)
 
-  const { head: Head } = components
+  const { head: Head, beforeBody, pageBody: Content, left, right } = components
+  const PageShell = PageShellConstructor()
+
+  // Scripts must live inside <body> (or <head>); content between </body> and
+  // </html> is not conforming, so the afterDOMReady scripts render as the
+  // final children of the body element.
+  const afterDOMReadyScripts = pageResources.js
+    .filter((resource) => resource.loadTime === "afterDOMReady")
+    .map((res) => JSResourceToScriptElement(res))
+
   const doc = (
     <html lang={locale}>
       <Head {...componentData} />
-      {renderBody(slug, componentData, components, pageResources)}
+      <body data-slug={slug}>
+        <a
+          href="#center-content"
+          className="skip-to-content internal same-page-link"
+          aria-label="Skip to main content"
+        />
+        <div id="site-root" className="page">
+          <PageShell {...componentData}>
+            <aside id="left-sidebar" className="sidebar" aria-label="Site navigation">
+              {renderAll(left, componentData)}
+            </aside>
+            <aside id="right-sidebar" className="sidebar" aria-label="Supplementary content">
+              {renderAll(right, componentData)}
+            </aside>
+            <main id="center-content">
+              <div className="page-header">
+                <div className={PREVIEWABLE_CLASS}>{renderAll(beforeBody, componentData)}</div>
+              </div>
+              <Content {...componentData} />
+            </main>
+          </PageShell>
+        </div>
+        {afterDOMReadyScripts}
+      </body>
     </html>
   )
 

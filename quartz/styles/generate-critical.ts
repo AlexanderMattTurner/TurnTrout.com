@@ -8,7 +8,8 @@ import { darkPalette, lightPalette } from "./variables"
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const prettierConfigPath = path.resolve(__dirname, "../../config/prettier/.prettierrc")
 
-/** Formats SCSS with the project's prettier config, so the output passes `pnpm check`. */
+/** Run the project's prettier on an SCSS string so emitted output matches the
+ *  format that `pnpm check` enforces (otherwise CI flags every regen). */
 async function formatScss(content: string): Promise<string> {
   const config = await prettier.resolveConfig(prettierConfigPath)
   return prettier.format(content, { ...config, parser: "scss" })
@@ -16,8 +17,10 @@ async function formatScss(content: string): Promise<string> {
 
 /**
  * Hand-written critical styles, inlined after the generated critical CSS once
- * the build substitutes the SCSS variables. Downstream tools parse it as plain
- * CSS, so it must not contain SCSS-only syntax such as `//` comments.
+ * the build replaces SCSS variables (like $midground-faint-light) with their
+ * values. The inlined output is parsed as plain CSS downstream (e.g. by
+ * subfont's PostCSS tracer), so it must not contain SCSS-only syntax such as
+ * `//` comments.
  */
 const CRITICAL_SCSS_TEMPLATE = `:root {
   font-family: var(--font-main);

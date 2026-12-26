@@ -179,11 +179,14 @@ def run_interactive_command(
         progress: Progress bar instance
         task_id: Task ID for updating progress
     """
+    # Hide progress display during interactive process
     progress.update(task_id, visible=False)
     cmd = " ".join(step.command) if step.shell else step.command
+    # skipcq: BAN-B602
     subprocess.run(
         cmd,
-        shell=step.shell,  # skipcq: BAN-B602 (a local command, assume safe)
+        # skipcq: BAN-B602 (a local command, assume safe)
+        shell=step.shell,
         cwd=step.cwd,
         check=True,
     )
@@ -291,6 +294,7 @@ def commit_step_changes(git_root_path: Path, step_name: str) -> None:
         capture_output=True,
     )
 
+    # `git commit` fails when nothing is staged.
     staged_result = subprocess.run(
         [git_path, "diff", "--cached", "--name-only"],
         cwd=git_root_path,
@@ -374,40 +378,6 @@ def _record_success(step_name: str, auto_commit: bool) -> None:
         commit_step_changes(_GIT_ROOT, step_name)
 
 
-def _execute_group(
-    group: Sequence[CheckStep], progress: Progress
-) -> dict[str, CommandResult | None]:
-    """Run every step of ``group`` concurrently, keyed by step name."""
-    results: dict[str, CommandResult | None] = {}
-    with ThreadPoolExecutor(max_workers=len(group)) as pool:
-        futures = {
-            pool.submit(_execute_step, step, progress): step for step in group
-        }
-        for future in as_completed(futures):
-            results[futures[future].name] = future.result()
-    return results
-
-
-def _report_group(
-    group: Sequence[CheckStep],
-    results: dict[str, CommandResult | None],
-    auto_commit: bool,
-) -> tuple[str, CommandResult] | None:
-    """Log each step's outcome in order; return the first failure, if any."""
-    first_failure: tuple[str, CommandResult] | None = None
-    for step in group:
-        result = results[step.name]
-        if result is None:
-            continue  # Skipped (missing requires).
-        if result.success:
-            _record_success(step.name, auto_commit)
-            continue
-        _print_failure(step.name, result)
-        if first_failure is None:
-            first_failure = (step.name, result)
-    return first_failure
-
-
 def _run_parallel_group(
     group: Sequence[CheckStep],
     progress: Progress,
@@ -425,8 +395,25 @@ def _run_parallel_group(
         f"[cyan]Running {len(group)} checks in parallel: "
         f"{', '.join(s.name for s in group)}[/cyan]"
     )
-    results = _execute_group(group, progress)
-    first_failure = _report_group(group, results, auto_commit)
+    results: dict[str, CommandResult | None] = {}
+    with ThreadPoolExecutor(max_workers=len(group)) as pool:
+        futures = {
+            pool.submit(_execute_step, step, progress): step for step in group
+        }
+        for future in as_completed(futures):
+            results[futures[future].name] = future.result()
+
+    first_failure: tuple[str, CommandResult] | None = None
+    for step in group:
+        result = results[step.name]
+        if result is None:
+            continue  # Skipped (missing requires).
+        if result.success:
+            _record_success(step.name, auto_commit)
+            continue
+        _print_failure(step.name, result)
+        if first_failure is None:
+            first_failure = (step.name, result)
 
     # A halted group must re-run in full on --resume, so state only advances
     # when no failure is about to halt the run.
@@ -528,22 +515,15 @@ def _uv_python(*args: str) -> list[str]:
     return ["uv", "run", "python", *args]
 
 
-def _python_files_under(*dirs: str) -> list[str]:
-    """List every .py file under the given directories, recursively."""
-    return [
-        path
-        for directory in dirs
-        for path in glob.glob(f"{directory}/**/*.py", recursive=True)
-    ]
-
-
 def get_formatter_steps(git_root_path: Path) -> list[CheckStep]:
     """
     Return deterministic autofixers shared by the pre-push hook and CI.
 
-    The CI autofix job in `.github/workflows/lint-and-validate.yaml` runs these
-    unchanged via `--autofix-only`. Keep them idempotent: running twice must be
-    a no-op.
+    These are the single source of truth for "things the linter should fix
+    automatically" and are invoked unchanged both by the local pre-push flow and
+    by `.github/workflows/lint-and-validate.yaml`'s autofix job (via `--autofix-
+    only`). Keep them idempotent and safe to run on a clean tree — running twice
+    must be a no-op.
 
     Linters run before formatters so Prettier gets the final pass.
     """
@@ -591,7 +571,8 @@ def get_formatter_steps(git_root_path: Path) -> list[CheckStep]:
                 "-m",
                 "docformatter",
                 "--in-place",
-                *_python_files_under(*py_dirs),
+                *glob.glob(f"{root}/scripts/**/*.py", recursive=True),
+                *glob.glob(f"{root}/.github/scripts/**/*.py", recursive=True),
                 "--config",
                 f"{config}/python/pyproject.toml",
             ),
@@ -624,20 +605,24 @@ def get_check_steps(git_root_path: Path) -> list[CheckStep]:
     Return every pre-push step, in order.
 
     After the shared autofixers comes a parallel "verify" group of read-only
-    checks mirroring CI's lint-and-validate gates, then local-only work: asset
-    compression and upload to R2, and alt-text scanning.
+    checks mirroring CI's lint-and-validate gates so failures surface before
+    main goes red, then local-only work: asset compression and upload to R2, and
+    alt-text scanning.
     """
     root = str(git_root_path)
     return [
         *get_formatter_steps(git_root_path),
-        # source_file_checks.py imports the generated variables.scss.
+        # source_file_checks.py imports the generated variables.scss when
+        # validating font references; mirror lint-and-validate.yaml's
+        # generate-variables step so the verify group has what it needs.
         CheckStep(
             name="Generate SCSS variables",
             command=_pnpm_exec("tsx", "quartz/styles/generate-variables.ts"),
             cwd=root,
         ),
-        # Running on `.` applies .pylintrc's ignore-paths, as in CI;
-        # .github/scripts lacks __init__.py so cannot be listed explicitly.
+        # Match python-lint.yaml CI invocation: run on `.` so the
+        # ignore-paths in .pylintrc apply consistently. Listing
+        # .github/scripts explicitly fails because it lacks __init__.py.
         CheckStep(
             name="Pylint",
             command=_uv_python(
@@ -650,7 +635,8 @@ def get_check_steps(git_root_path: Path) -> list[CheckStep]:
             cwd=root,
             parallel_group="verify",
         ),
-        # Bare `pyright` reads its config from the repo root's pyproject.toml.
+        # Bare `pyright` reads the include + rules from pyproject.toml's
+        # [tool.pyright], so it must run from the repo root.
         CheckStep(
             name="Pyright",
             command=["uv", "run", "pyright"],
@@ -663,7 +649,8 @@ def get_check_steps(git_root_path: Path) -> list[CheckStep]:
             cwd=root,
             parallel_group="verify",
         ),
-        # No `requires="vale"`: a missing vale must fail the push loudly.
+        # No `requires="vale"`: a missing vale must fail the push loudly (the
+        # wrapper errors out) rather than silently skipping the spellcheck gate.
         CheckStep(
             name="Spellcheck and Vale",
             command=["bash", f"{root}/scripts/run_spellcheck_and_vale.sh"],

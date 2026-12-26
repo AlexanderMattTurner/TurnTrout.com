@@ -46,29 +46,6 @@ function setupTocTitleScrollToTop(signal: AbortSignal): void {
 }
 
 /**
- * Records when the reader last scrolled the sidebar by hand. Wheel or touch
- * scrolling marks manual browsing; a pointerdown on the sidebar itself (its
- * scrollbar, not a link) covers thumb-drags on platforms with classic scrollbars.
- * Returns a getter for that timestamp.
- */
-function trackManualSidebarScroll(sidebar: HTMLElement, signal: AbortSignal): () => number {
-  let lastManualSidebarScroll = -Infinity
-  const markManualScroll = () => {
-    lastManualSidebarScroll = performance.now()
-  }
-  sidebar.addEventListener("wheel", markManualScroll, { passive: true, signal })
-  sidebar.addEventListener("touchmove", markManualScroll, { passive: true, signal })
-  sidebar.addEventListener(
-    "pointerdown",
-    (event) => {
-      if (event.target === sidebar) markManualScroll()
-    },
-    { signal },
-  )
-  return () => lastManualSidebarScroll
-}
-
-/**
  * The last heading scrolled above the detection band — the fallback when no
  * heading sits in the band (e.g. on a fresh load scrolled partway down).
  */
@@ -101,37 +78,6 @@ function linkedSections(navLinks: readonly HTMLAnchorElement[]): Element[] {
   ).filter((section) => section.id && navLinkSlugs.has(section.id))
 }
 
-/**
- * Scrolls the sidebar to keep the active TOC link in view, unless the reader
- * scrolled the sidebar by hand within the grace period.
- */
-function followActiveLink(
-  sidebar: HTMLElement,
-  navLinks: readonly HTMLAnchorElement[],
-  activeSlug: string,
-  behavior: ScrollBehavior,
-  lastManualSidebarScroll: () => number,
-): void {
-  if (performance.now() - lastManualSidebarScroll() < TOC_MANUAL_SCROLL_GRACE_MS) return
-  const activeIndex = navLinks.findIndex((link) => slugOf(link) === activeSlug)
-  if (activeIndex === -1) return
-  scrollActiveTocLinkIntoView(sidebar, navLinks, activeIndex, behavior)
-}
-
-/** Adds intersecting sections to `visibleSections` and removes the rest. */
-function recordVisibility(
-  entries: readonly IntersectionObserverEntry[],
-  visibleSections: Set<string>,
-): void {
-  entries.forEach((entry) => {
-    if (entry.isIntersecting) {
-      visibleSections.add(entry.target.id)
-    } else {
-      visibleSections.delete(entry.target.id)
-    }
-  })
-}
-
 /** Highlights the TOC link for the section in view and keeps it scrolled into the sidebar. */
 function setupTocActiveHighlighting(signal: AbortSignal): void {
   window.tocObserver?.disconnect()
@@ -141,9 +87,25 @@ function setupTocActiveHighlighting(signal: AbortSignal): void {
   if (sections.length === 0 || navLinks.length === 0) return
 
   const sidebar = document.getElementById("right-sidebar")
-  const lastManualSidebarScroll = sidebar
-    ? trackManualSidebarScroll(sidebar, signal)
-    : () => -Infinity
+  let lastManualSidebarScroll = -Infinity
+  if (sidebar) {
+    const markManualScroll = () => {
+      lastManualSidebarScroll = performance.now()
+    }
+    // Wheel or touch scrolling within the sidebar marks manual browsing; a
+    // pointerdown on the sidebar itself (its scrollbar, not a link) covers
+    // thumb-drags where the platform exposes a classic scrollbar.
+    sidebar.addEventListener("wheel", markManualScroll, { passive: true, signal })
+    sidebar.addEventListener("touchmove", markManualScroll, { passive: true, signal })
+    sidebar.addEventListener(
+      "pointerdown",
+      (event) => {
+        if (event.target === sidebar) markManualScroll()
+      },
+      { signal },
+    )
+  }
+
   let isInitialUpdate = true
   let currentSection = ""
 
@@ -155,18 +117,28 @@ function setupTocActiveHighlighting(signal: AbortSignal): void {
       link.classList.toggle("active", Boolean(currentSection && slugOf(link) === currentSection))
     })
 
-    // Instant only on the first update after a nav (nothing on screen to snap
-    // from); a smooth glide thereafter.
+    // Follow the active link with the sidebar, unless the reader just scrolled it
+    // by hand. Instant only on the first update after a nav (nothing on screen to
+    // snap from); a smooth glide thereafter.
     const behavior: ScrollBehavior = isInitialUpdate ? "instant" : "auto"
     isInitialUpdate = false
     if (sidebar === null) return
-    followActiveLink(sidebar, navLinks, currentSection, behavior, lastManualSidebarScroll)
+    if (performance.now() - lastManualSidebarScroll < TOC_MANUAL_SCROLL_GRACE_MS) return
+    const activeIndex = navLinks.findIndex((link) => slugOf(link) === currentSection)
+    if (activeIndex === -1) return
+    scrollActiveTocLinkIntoView(sidebar, navLinks, activeIndex, behavior)
   }
 
   const visibleSections = new Set<string>()
   const observer = new IntersectionObserver(
     (entries) => {
-      recordVisibility(entries, visibleSections)
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          visibleSections.add(entry.target.id)
+        } else {
+          visibleSections.delete(entry.target.id)
+        }
+      })
       updateActiveLink(resolveActiveSection(sections, visibleSections))
     },
     { rootMargin: TOC_DETECTION_ROOT_MARGIN, threshold: 0 },

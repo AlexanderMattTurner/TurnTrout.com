@@ -383,7 +383,8 @@ article[data-use-dropcap="true"] > p:first-of-type .small-caps {
 }
 
 // A separator slash ("cat / dog") leans forward, crowding the glyph after it,
-// so this opens the right side to match the optical left gap.
+// so an equal space reads as tight on the right. This margin opens the right
+// side to match the optical left gap.
 .slash-gap-after {
   margin-right: 0.125em;
 }

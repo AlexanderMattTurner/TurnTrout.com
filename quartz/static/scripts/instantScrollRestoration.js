@@ -142,33 +142,29 @@
   }
 
   /**
-   * Late layout shifts (e.g. Safari after images load) also emit scroll events,
-   * so a large delta counts as user scrolling only after a real wheel, touch,
-   * pointer, or key interaction. Returns a getter for whether one has happened.
-   */
-  function trackUserInteraction() {
-    let interacted = false
-    const markInteraction = () => {
-      interacted = true
-    }
-    for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
-      window.addEventListener(event, markInteraction, { passive: true, once: true })
-    }
-    return () => interacted
-  }
-
-  /**
    * Re-applies `targetPos` for a few frames to undo late layout drift (Firefox)
    * and late native hash-scrolls (WebKit), stopping as soon as the user scrolls.
    */
   function waitForLayoutStability(targetPos) {
     let frameCount = 0
+    // WebKit's native hash-scroll can fire much later than ordinary layout drift.
     const MAX_MONITOR_FRAMES = expectHashConflict ? 60 : 15
     let userHasScrolled = false
-    const hasUserInteracted = trackUserInteraction()
+
+    // Late layout shifts (e.g. Safari after images load) also emit scroll events,
+    // so track explicit user interaction separately from them.
+    let userInteracted = false
+    const markInteraction = () => {
+      userInteracted = true
+    }
+    for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+      window.addEventListener(event, markInteraction, { passive: true, once: true })
+    }
 
     // Safari can briefly jump by a large amount while layout settles after
-    // reload, so one large drift within the first few frames is forgiven.
+    // reload, so one large drift within the first few frames is forgiven. A
+    // repeated or later one counts as user input even with no recorded
+    // interaction.
     let largeDriftForgiven = false
     const monitoringStart = performance.now()
 
@@ -187,7 +183,7 @@
         return
       }
 
-      if (hasUserInteracted()) {
+      if (userInteracted) {
         stopMonitoring()
         return
       }
@@ -217,7 +213,7 @@
       if (Math.abs(currentScroll - targetPos) > SUBPIXEL_TOLERANCE_PX) {
         // Scroll events fire after rAF callbacks, so scrollHandler may not have
         // seen this drift yet—but the interaction flag is set synchronously.
-        if (hasUserInteracted()) {
+        if (userInteracted) {
           stopMonitoring()
           return
         }

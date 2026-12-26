@@ -444,6 +444,7 @@ def check_unrendered_markdown_link_syntax(soup: BeautifulSoup) -> list[str]:
 def _cross_page_anchor_exists(href: str, base_dir: Path) -> bool:
     """Whether ``page#anchor`` names an existing page holding that id."""
     page_path, anchor = href.split("#", 1)
+    # Internal hrefs may be relative (``../page``); pages sit at the site root.
     full_path = base_dir / page_path.lstrip("./")
     if full_path.suffix != ".html":
         full_path = full_path.with_suffix(".html")
@@ -644,7 +645,11 @@ def _loose_text_canary_matches(soup: BeautifulSoup) -> list[str]:
 
 
 def paragraphs_contain_canary_phrases(soup: BeautifulSoup) -> list[str]:
-    """Flag text containing canary phrases that signal a rendering bug."""
+    """
+    Flag text containing canary phrases that signal a rendering bug.
+
+    Ignores text within <code> and <svg> tags.
+    """
     return _paragraph_canary_matches(soup) + _loose_text_canary_matches(soup)
 
 
@@ -1587,7 +1592,7 @@ def check_iframe_embeds(soup: BeautifulSoup) -> list[str]:
         if normalized_src.startswith("//"):
             normalized_src = "https:" + normalized_src
 
-        # Relative or non-URL embeds are internal and checked elsewhere.
+        # Relative or non-URL embeds are assumed to be internal and skipped.
         if not validators.url(normalized_src):
             continue
         try:
@@ -2327,34 +2332,6 @@ def _soup_issues(soup: BeautifulSoup) -> _IssuesDict:
     }
 
 
-def _site_issues(
-    soup: BeautifulSoup, file_path: Path, base_dir: Path, opts: CheckOptions
-) -> _IssuesDict:
-    """Run the checks that also need the page's path, the site root, or site-
-    wide options."""
-    issues: _IssuesDict = {
-        "invalid_anchors": check_invalid_anchors(soup, base_dir),
-        "missing_media_files": check_local_media_files(soup, base_dir),
-        "missing_assets": check_asset_references(soup, file_path, base_dir),
-        "late_header_tags": meta_tags_early(file_path),
-        "invert_label_mismatches": check_invert_labels(
-            soup, opts.invert_labels
-        ),
-        "inline_style_variables": check_inline_style_variables(
-            soup, opts.defined_css_variables
-        ),
-    }
-    if opts.favicon_included_domains is not None:
-        issues["missing_favicons"] = check_external_links_have_favicons(
-            soup, opts.favicon_included_domains
-        )
-    if opts.should_check_fonts:
-        issues["missing_preloaded_font"] = not check_preloaded_fonts(soup)
-    if file_path.name == "about.html":
-        issues["missing_favicon"] = check_favicons_missing(soup)
-    return issues
-
-
 def _markdown_issues(soup: BeautifulSoup, md_path: Path | None) -> _IssuesDict:
     """Run the checks that compare the page against its markdown source."""
     md_file = md_path if md_path is not None and md_path.is_file() else None
@@ -2398,11 +2375,28 @@ def check_file_for_issues(
         return {}
     initial_soup_str = str(soup)
 
-    issues = {
+    issues: _IssuesDict = {
         **_soup_issues(soup),
-        **_site_issues(soup, file_path, base_dir, opts),
+        "invalid_anchors": check_invalid_anchors(soup, base_dir),
+        "missing_media_files": check_local_media_files(soup, base_dir),
+        "missing_assets": check_asset_references(soup, file_path, base_dir),
+        "late_header_tags": meta_tags_early(file_path),
+        "invert_label_mismatches": check_invert_labels(
+            soup, opts.invert_labels
+        ),
+        "inline_style_variables": check_inline_style_variables(
+            soup, opts.defined_css_variables
+        ),
         **_markdown_issues(soup, md_path),
     }
+    if opts.favicon_included_domains is not None:
+        issues["missing_favicons"] = check_external_links_have_favicons(
+            soup, opts.favicon_included_domains
+        )
+    if opts.should_check_fonts:
+        issues["missing_preloaded_font"] = not check_preloaded_fonts(soup)
+    if file_path.name == "about.html":  # Not all pages need to be checked
+        issues["missing_favicon"] = check_favicons_missing(soup)
 
     if str(soup) != initial_soup_str:
         raise RuntimeError(
@@ -2858,7 +2852,7 @@ def _is_allowed_emphasis(element: Tag) -> bool:
 
 def check_emphasis_spacing(soup: BeautifulSoup) -> list[str]:
     """Check for emphasis/strong elements that don't have proper spacing with
-    surrounding text."""
+    surrounding text, ignoring ``ALLOWED_EMPHASIS_PATTERNS``."""
     problematic_emphasis: list[str] = []
     for element in _tags_only(soup.find_all(["em", "strong", "i", "b", "del"])):
         if _in_backlink_excerpt(element) or _is_allowed_emphasis(element):
@@ -3619,35 +3613,6 @@ def _augmented_wordlist(wordlist: Path) -> Path | None:
         return Path(aug.name)
 
 
-def _spellchecker_command(
-    pnpm: str, text_path: Path, wordlist_path: Path | None
-) -> list[str]:
-    """Build the ``spellchecker-cli`` invocation for one text file."""
-    dict_args = (
-        ["--dictionaries", str(wordlist_path)]
-        if wordlist_path is not None
-        else []
-    )
-    ignore_args = (
-        ["--ignore", *_SPELLCHECK_IGNORE_PATTERNS]
-        if _SPELLCHECK_IGNORE_PATTERNS
-        else []
-    )
-    return [
-        pnpm,
-        "exec",
-        "spellchecker",
-        "--no-suggestions",
-        "--quiet",
-        "--files",
-        str(text_path),
-        "--plugins",
-        "spell",
-        *dict_args,
-        *ignore_args,
-    ]
-
-
 def _spellcheck_flattened_paragraphs(
     paragraph_map: dict[str, list[str]],
 ) -> list[str]:
@@ -3675,9 +3640,31 @@ def _spellcheck_flattened_paragraphs(
     augmented_path = _augmented_wordlist(wordlist)
     tmp_path, line_to_source = _write_paragraphs_to_tempfile(paragraph_map)
 
+    dict_args = (
+        ["--dictionaries", str(augmented_path)]
+        if augmented_path is not None
+        else []
+    )
+    ignore_args = (
+        ["--ignore", *_SPELLCHECK_IGNORE_PATTERNS]
+        if _SPELLCHECK_IGNORE_PATTERNS
+        else []
+    )
     try:
         result = subprocess.run(  # noqa: S603  # pylint: disable=subprocess-run-check
-            _spellchecker_command(pnpm, tmp_path, augmented_path),
+            [
+                pnpm,
+                "exec",
+                "spellchecker",
+                "--no-suggestions",
+                "--quiet",
+                "--files",
+                str(tmp_path),
+                "--plugins",
+                "spell",
+                *dict_args,
+                *ignore_args,
+            ],
             capture_output=True,
             text=True,
             check=False,
@@ -3789,33 +3776,6 @@ def _html_files_to_check(
                 yield root_path, file
 
 
-def _report_site_wide_issues(
-    public_dir: Path,
-    citation_to_files: dict[str, list[str]],
-    srcset_to_files: dict[str, list[str]],
-    paragraph_map: dict[str, list[str]],
-) -> bool:
-    """Print the checks that span pages; ``True`` when any found issues."""
-    reports = [
-        _report_issues(
-            public_dir,
-            "duplicate_citations",
-            _find_duplicate_citations(citation_to_files),
-        ),
-        _report_issues(
-            public_dir,
-            "unresolvable_srcset_urls",
-            check_srcset_urls(srcset_to_files, public_dir),
-        ),
-        _report_issues(
-            public_dir,
-            "rendered_text_spelling",
-            _spellcheck_flattened_paragraphs(paragraph_map),
-        ),
-    ]
-    return any(reports)
-
-
 def _process_html_files(  # pylint: disable=too-many-locals
     public_dir: Path,
     content_dir: Path,
@@ -3862,10 +3822,24 @@ def _process_html_files(  # pylint: disable=too-many-locals
             soup, file, file_path, public_dir, paragraph_map
         )
 
-    site_wide_issues = _report_site_wide_issues(
-        public_dir, citation_to_files, srcset_to_files, paragraph_map
-    )
-    return issues_found_in_html or site_wide_issues
+    site_wide_reports = [
+        _report_issues(
+            public_dir,
+            "duplicate_citations",
+            _find_duplicate_citations(citation_to_files),
+        ),
+        _report_issues(
+            public_dir,
+            "unresolvable_srcset_urls",
+            check_srcset_urls(srcset_to_files, public_dir),
+        ),
+        _report_issues(
+            public_dir,
+            "rendered_text_spelling",
+            _spellcheck_flattened_paragraphs(paragraph_map),
+        ),
+    ]
+    return issues_found_in_html or any(site_wide_reports)
 
 
 def main() -> None:

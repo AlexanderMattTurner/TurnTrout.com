@@ -33,6 +33,9 @@ test.beforeEach(async ({ page }, testInfo) => {
   // Start from the popover fixture: a minimal stable page so anything that
   // bleeds through the search overlay (background, page chrome, page-level
   // styling) doesn't churn whenever /welcome's content changes.
+  // Wait only for domcontentloaded: WebKit's load event can wedge on a stuck
+  // subresource fetch even with the page fully painted, and the assertions
+  // below plus each screenshot's stability wait cover actual readiness.
   await gotoPage(page, "http://localhost:8080/popover-fixture", "domcontentloaded")
 
   await expect(page.locator("#search-container")).toBeAttached()
@@ -321,10 +324,15 @@ test("search matches in headers have correct color styling", async ({ page }) =>
 })
 
 test("search matches keep one highlight color across every element type", async ({ page }) => {
-  // A dedicated, never-screenshotted fixture puts "quotation" in a heading,
-  // body text, and an admonition title. The highlight color must win over any
-  // `color: ... !important` descendant rule, such as the admonition title's
-  // `color: inherit !important`, so every match must share one color.
+  // Searches a dedicated, never-screenshotted fixture whose unique title
+  // phrase deterministically returns it. The word "quotation" appears in a
+  // heading, body text, and an admonition title. Using a private fixture keeps
+  // this test independent: editing it can never churn another test's visual
+  // baseline. The highlight color must win everywhere, including over a
+  // high-specificity `color: ... !important` rule on descendants (admonition
+  // titles force `color: inherit !important` on every child). Asserting all
+  // matches share one color catches any clobbering selector, not just
+  // admonitions.
   await search(page, "Highlighted quotation fixture")
 
   const preview = await waitForArticlePreview(page)
@@ -949,8 +957,10 @@ test("should not select a search result on initial render, even if the mouse is 
   const { x, y, width, height } = secondResultPos!
   await page.mouse.move(x + width / 2, y + height / 2)
 
-  // Park the mouse on the search bar before the new search renders, so the
-  // cursor isn't over a result card when mouseEventsLocked expires.
+  // Park the mouse on the search bar BEFORE the new search renders, so that
+  // when mouseEventsLocked (100ms) expires the cursor isn't over a result card.
+  // On Firefox a move across the cards fires mouseenter once the lock expires,
+  // which steals focus from the first result.
   const searchBar = page.locator("#search-bar")
   const searchBarBox = await searchBar.boundingBox()
   expect(searchBarBox).not.toBeNull()

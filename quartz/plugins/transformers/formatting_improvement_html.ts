@@ -221,6 +221,7 @@ export function formatLNumbers(tree: Root): void {
         })
       }
 
+      // The regex guarantees these named groups always exist.
       const { prefix, number } = match.groups as { prefix: string; number: string }
       newNodes.push({ type: "text", value: prefix }, { type: "text", value: "L" })
       newNodes.push({
@@ -362,7 +363,7 @@ function movePunctuationIntoLink(linkNode: Element, textNode: LiteralContent): v
 
 /**
  * Pulls a quote opening before a link, and punctuation following it, inside the
- * link, so the link's underline and favicon sit outside the punctuation.
+ * link, so its underline covers them and its favicon lands after them.
  */
 export const rearrangeLinkPunctuation = (
   node: Element,
@@ -624,6 +625,8 @@ function transformProseUnits(node: Element, ancestors: Parent[]): void {
     const isNotFractionOrLink =
       unit.kind === "run" || (!hasClass(unit.element, "fraction") && unit.element?.tagName !== "a")
     if (isNotFractionOrLink) {
+      // Slash spacing alone also skips URL-text links, so its entry carries the
+      // extra text-node predicate.
       passes.push({ pass: spacesAroundSlashes, shouldSkipText: shouldSkipLinkUrlText })
     }
     applyPasses(unit, passes, { shouldSkip: toSkip })

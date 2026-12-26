@@ -3,14 +3,21 @@ import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures"
 import { gotoPage, WAIT_POLL_INTERVAL_MS } from "./visual_utils"
 
-// Invariant: no page may overflow horizontally. Two failure modes, one probe each:
+// Invariant: no page may overflow horizontally. Two failure modes hide from our
+// other checks, so each gets its own probe:
 //
-//  1. Document-level horizontal scroll from a box wider than the viewport.
-//  2. Content silently cut off by an `overflow: hidden`/`clip` container, which
-//     neither the scroll probe nor pixel-diff screenshots notice.
+//  1. Document-level horizontal scroll — a box wider than the viewport pushes a
+//     horizontal scrollbar onto the whole page.
+//  2. Content clipped by an `overflow: hidden`/`clip` container — no scrollbar
+//     appears, so the content is silently cut off and both the document-scroll
+//     probe and pixel-diff screenshots miss it.
 //
-// Each test runs at every Playwright project's viewport, so the audit covers
-// exactly the widths we support.
+// Assertion-based, so unlike visual regression it is baseline-independent: it
+// catches pre-existing overflow, not just regressions. Each test runs once per
+// browser/device project at that project's viewport — the same device list the
+// rest of the suite uses (config/playwright/playwright.config.ts: iPhone 12 =
+// 390, iPad Pro 11 = 834, Desktop = 1920), so the audit asserts at exactly the
+// widths we support, with no hardcoded sizes of its own.
 
 // High-overflow-risk pages: long inline code, transcluded external README
 // content, wide tables, and the visual kitchen-sink test page.
@@ -116,12 +123,18 @@ interface OverflowSettleState {
   __overflowFontStart?: number
 }
 
-// True once webfonts have settled and the client-side pass has wrapped wide
-// tables/KaTeX into scroll containers, held for `requiredPolls` consecutive
-// polls. Font readiness lives in this polled predicate because WebKit can
-// destroy the execution context right after load, and `waitForFunction`
-// re-injects into the fresh context (resetting the count, as it should).
-// Serialized into the page, so it may reference only DOM globals.
+// Polled inside `page.waitForFunction`, so the whole settle survives the SPA's
+// initial `nav` — WebKit can destroy the execution context right after load, and
+// `waitForFunction` just re-injects and re-polls in the fresh context (the poll
+// counter resets, which is correct: a recreated context is a fresh page to
+// settle). Font readiness is folded into this same polled predicate rather than
+// awaited via `page.evaluate`, which has no such resilience and loses that race.
+// The predicate is self-contained (serialized into the page, so it can reference
+// only DOM globals): true once webfonts have settled and the client-side pass has
+// wrapped wide tables/KaTeX into scroll containers — measuring before that lands
+// reports them as overflow. The poll count is tracked on `window` so consecutive
+// evaluations can require the predicate to hold stably rather than for a single
+// lucky poll.
 /* istanbul ignore next -- executed in the browser, not under Jest */
 function settledForPolls([
   requiredPolls,

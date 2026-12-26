@@ -62,27 +62,17 @@ function enclosingSliderRange(
 }
 
 /**
- * Adds a `<link rel="preload">` to `<head>` for each `src` not already preloaded.
- * `crossorigin` on the preload must match the <img>'s CORS mode. All content
- * images are CDN-sourced and carry `crossorigin="anonymous"`.
- */
-function addImagePreloads(html: string, srcs: readonly string[]): string {
-  for (const src of srcs) {
-    if (!html.includes(`<link rel="preload" href="${src}" as="image"`)) {
-      html = html.replace(
-        "</head>",
-        () => `<link rel="preload" href="${src}" as="image" crossorigin="anonymous"/></head>`,
-      )
-    }
-  }
-  return html
-}
-
-/**
- * Marks the article's first content image (or every image in its enclosing
- * `<img-comparison-slider>`, whose overlapping images could each be the LCP
- * element) as `loading="eager"`, `fetchpriority="high"`, and preloaded in `<head>`.
- * Idempotent.
+ * Post-processes rendered HTML to ensure the LCP image has `loading="eager"`,
+ * `fetchpriority="high"`, and a matching `<link rel="preload">` in `<head>`.
+ *
+ * The LCP candidate is the first content image in the article. Inside an
+ * `<img-comparison-slider>`, two equally sized images overlap and the browser
+ * can pick the second (overlay) image as the LCP element, so every image in the
+ * slider is promoted.
+ *
+ * Catches images from React components that bypass the CrawlLinks transformer
+ * pipeline. Idempotent: pages already optimized by the transformer are
+ * unchanged.
  */
 export function optimizeLcpImage(html: string): string {
   const articleIdx = html.indexOf("<article")
@@ -104,8 +94,16 @@ export function optimizeLcpImage(html: string): string {
     html = html.slice(0, index) + promoteImgTag(tag) + html.slice(index + tag.length)
   }
 
-  return addImagePreloads(
-    html,
-    targets.map(({ src }) => src),
-  )
+  // `crossorigin` on the preload must match the <img>'s CORS mode. All content
+  // images are CDN-sourced and carry `crossorigin="anonymous"`.
+  for (const { src } of targets) {
+    if (!html.includes(`<link rel="preload" href="${src}" as="image"`)) {
+      html = html.replace(
+        "</head>",
+        () => `<link rel="preload" href="${src}" as="image" crossorigin="anonymous"/></head>`,
+      )
+    }
+  }
+
+  return html
 }

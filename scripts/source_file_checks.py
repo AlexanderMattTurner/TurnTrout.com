@@ -784,25 +784,19 @@ def check_description_list_continuations(text: str) -> list[str]:
         after_definition = current.startswith(": ") and not next_line.strip()
         if not after_definition:
             continue
-        error = _continuation_error(continuation)
-        if error is not None:
-            errors.append(f"Line {index + 3}: {error}")
+        if _is_indented_prose_continuation(continuation):
+            errors.append(
+                f"Line {index + 3}: Description list continuation should start "
+                f"with `: `, not be indented. "
+                f"Found: {continuation[:60]}..."
+            )
+        elif _is_colon_prefixed_list_continuation(continuation):
+            errors.append(
+                f"Line {index + 3}: Description list sub-list should be "
+                f"indented (2 spaces), not start with `: `. "
+                f"Found: {continuation[:60]}..."
+            )
     return errors
-
-
-def _continuation_error(line: str) -> str | None:
-    """Describe how a line continuing a definition is misformatted, if it is."""
-    if _is_indented_prose_continuation(line):
-        return (
-            "Description list continuation should start with `: `, not be "
-            f"indented. Found: {line[:60]}..."
-        )
-    if _is_colon_prefixed_list_continuation(line):
-        return (
-            "Description list sub-list should be indented (2 spaces), not "
-            f"start with `: `. Found: {line[:60]}..."
-        )
-    return None
 
 
 def check_html_with_braces(text: str) -> list[str]:
@@ -871,23 +865,17 @@ def _load_heading_case_config() -> tuple[frozenset[str], frozenset[str]]:
 _HEADING_PROPER_NOUNS, _HEADING_ALLOWLIST = _load_heading_case_config()
 
 
-def _is_acronym_like(bare: str) -> bool:
-    """Whether ``bare`` is an acronym (optionally pluralized or possessive) or
-    an ACRONYM-prefixed compound such as POWER-seeking."""
-    leading_segment = bare.split("-")[0]
-    if leading_segment.isalpha() and leading_segment.isupper():
-        return True
-    core = bare.replace("-", "").rstrip("s")
-    return bare.isupper() or (core.isalpha() and core.isupper())
-
-
 def _heading_word_keeps_caps(word: str, proper_nouns: frozenset[str]) -> bool:
     """Whether a non-initial heading word may legitimately stay capitalized."""
     if any(char.isdigit() for char in word):
         return True  # model / version identifiers, e.g. GPT-2-XL, Llama-2-13B
     bare = _POSSESSIVE_RE.sub("", word.rstrip(".,?!:;"))
-    if _is_acronym_like(bare):
-        return True  # CSS, LLMs, AI's, POWER-seeking
+    leading_segment = bare.split("-")[0]
+    if leading_segment.isalpha() and leading_segment.isupper():
+        return True  # ACRONYM-prefixed compound, e.g. POWER-seeking, VNM-incoherence
+    core = bare.replace("-", "").rstrip("s")
+    if bare.isupper() or (core.isalpha() and core.isupper()):
+        return True  # acronym, optionally pluralized: CSS, LLMs, AI's
     if not (word[0].isupper() and any(char.islower() for char in word)):
         return True  # not a Title-Case word in the first place
     return bare in proper_nouns
@@ -1174,35 +1162,25 @@ def check_footnote_continuation_indents(text: str) -> list[str]:
         if kind == "inside":
             last_footnote_line = line
             continue
-        error = _footnote_exit_error(kind, line_num, line, open_name)
-        if error is not None:
-            errors.append(error)
-        if kind == "follows":
+        if kind == "under_indented":
+            errors.append(
+                f"Line {line_num}: footnote '{open_name}' continuation is "
+                f"indented {_indent_width(line)} space(s), so it falls out "
+                f"of the footnote. Indent it {_FOOTNOTE_CONTINUATION_INDENT} "
+                f"spaces. Found: {line[:60]}..."
+            )
+        elif kind == "after_lead_in":
+            errors.append(
+                f"Line {line_num}: unindented block follows a lead-in colon "
+                f"in footnote '{open_name}', so it falls out of the "
+                f"footnote. Indent it {_FOOTNOTE_CONTINUATION_INDENT} spaces. "
+                f"Found: {line[:60]}..."
+            )
+        elif kind == "follows":
             following_block = (open_name, line_num)
         open_name = None
 
     return errors
-
-
-def _footnote_exit_error(
-    kind: _FootnoteLineKind, line_num: int, line: str, footnote: str
-) -> str | None:
-    """Describe the mistake when ``line`` ends a footnote as ``kind``, if it is
-    one."""
-    indent_hint = f"Indent it {_FOOTNOTE_CONTINUATION_INDENT} spaces."
-    if kind == "under_indented":
-        return (
-            f"Line {line_num}: footnote '{footnote}' continuation is "
-            f"indented {_indent_width(line)} space(s), so it falls out "
-            f"of the footnote. {indent_hint} Found: {line[:60]}..."
-        )
-    if kind == "after_lead_in":
-        return (
-            f"Line {line_num}: unindented block follows a lead-in colon "
-            f"in footnote '{footnote}', so it falls out of the "
-            f"footnote. {indent_hint} Found: {line[:60]}..."
-        )
-    return None
 
 
 _NON_VOID_ELEMENTS = frozenset(
@@ -1601,30 +1579,15 @@ def check_file_data(
     if check_publication_dates:
         issues["publication_date"] = check_publication_date(metadata)
     if metadata:
-        issues.update(
-            _cross_file_issues(metadata, existing_urls, file_path, site_index)
+        urls = get_all_urls(metadata)
+        if urls:
+            issues["duplicate_urls"] = check_url_uniqueness(
+                urls, existing_urls, file_path
+            )
+        issues["post_slug_relationships"] = check_sequence_relationships(
+            metadata.get("permalink", ""), site_index["sequence_data"]
         )
-    return issues
-
-
-def _cross_file_issues(
-    metadata: dict,
-    existing_urls: PathMap,
-    file_path: Path,
-    site_index: SiteIndex,
-) -> MetadataIssues:
-    """Check the frontmatter fields that must agree with other posts or remote
-    assets."""
-    issues: MetadataIssues = {}
-    urls = get_all_urls(metadata)
-    if urls:
-        issues["duplicate_urls"] = check_url_uniqueness(
-            urls, existing_urls, file_path
-        )
-    issues["post_slug_relationships"] = check_sequence_relationships(
-        metadata.get("permalink", ""), site_index["sequence_data"]
-    )
-    issues["card_image"] = check_card_image(metadata)
+        issues["card_image"] = check_card_image(metadata)
     return issues
 
 

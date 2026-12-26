@@ -43,15 +43,6 @@ BLOCK_TAGS = (
 )
 
 
-def _rendered_text(node: object) -> str | None:
-    """Text of a rendered string node, or None for other nodes and for text in
-    non-rendered containers."""
-    if not isinstance(node, NavigableString):
-        return None
-    parent = node.parent.name if node.parent else ""
-    return None if parent in SKIP_PARENTS else str(node)
-
-
 class PrecedingChar(NamedTuple):
     """
     The last non-space char before an element, and the text leading up to it.
@@ -77,16 +68,18 @@ def preceding_char(el: Tag) -> PrecedingChar:
     block = el.find_parent(BLOCK_TAGS)
     node = el.previous
     while node is not None and node is not block:
-        text = _rendered_text(node)
-        if text is not None:
-            stripped = text.rstrip()
-            if stripped:
-                context = (stripped + context)[-20:]
-                return PrecedingChar(
-                    stripped[-1], context, spaced or stripped != text
-                )
-            spaced = spaced or bool(text)
-            context = text + context
+        if isinstance(node, NavigableString):
+            parent = node.parent.name if node.parent else ""
+            if parent not in SKIP_PARENTS:
+                text = str(node)
+                stripped = text.rstrip()
+                if stripped:
+                    context = (stripped + context)[-20:]
+                    return PrecedingChar(
+                        stripped[-1], context, spaced or stripped != text
+                    )
+                spaced = spaced or bool(text)
+                context = text + context
         node = node.previous
     return PrecedingChar("", context, spaced)
 
@@ -107,42 +100,6 @@ def favicon_key(el: Tag) -> tuple[str, str]:
     return domain, src
 
 
-def _nudge_class(el: Tag) -> str:
-    """The spacing-nudge class applied to a favicon, or ``""``."""
-    classes = el.get("class", [])
-    return next((c for c in ("closer-text", "close-text") if c in classes), "")
-
-
-def _record_bigram(entry: dict, nudge: str, rel: str, ctx: str) -> None:
-    """Tally one occurrence into a bigram's entry, keeping a few examples."""
-    entry["count"] += 1
-    entry["nudges"].append(nudge)
-    if len(entry["pages"]) < 3 and rel not in entry["pages"]:
-        entry["pages"].append(rel)
-    if len(entry["contexts"]) < 2 and ctx not in entry["contexts"]:
-        entry["contexts"].append(ctx)
-
-
-def _scan_page(
-    path: Path,
-    bigrams: dict[tuple[str, str], dict],
-    favicons: dict[str, dict],
-) -> None:
-    """Record every favicon bigram on one built page."""
-    rel = str(path.relative_to(PUBLIC))
-    soup = BeautifulSoup(path.read_text(encoding="utf-8"), "html.parser")
-    for el in soup.select(".favicon"):
-        if el.name not in ("svg", "img"):
-            continue
-        domain, url = favicon_key(el)
-        if not domain:
-            continue
-        favicons.setdefault(domain, {"url": url, "tag": el.name})
-        char, ctx, spaced = preceding_char(el)
-        if not spaced:
-            _record_bigram(bigrams[(char, domain)], _nudge_class(el), rel, ctx)
-
-
 def main() -> None:
     bigrams: dict[tuple[str, str], dict] = defaultdict(
         lambda: {"count": 0, "pages": [], "nudges": [], "contexts": []}
@@ -157,7 +114,29 @@ def main() -> None:
     )
     print(f"scanning {len(html_files)} html files")
     for path in html_files:
-        _scan_page(path, bigrams, favicons)
+        rel = str(path.relative_to(PUBLIC))
+        soup = BeautifulSoup(path.read_text(encoding="utf-8"), "html.parser")
+        for el in soup.select(".favicon"):
+            if el.name not in ("svg", "img"):
+                continue
+            domain, url = favicon_key(el)
+            if not domain:
+                continue
+            classes = el.get("class", [])
+            nudge = next(
+                (c for c in ("closer-text", "close-text") if c in classes), ""
+            )
+            favicons.setdefault(domain, {"url": url, "tag": el.name})
+            char, ctx, spaced = preceding_char(el)
+            if spaced:
+                continue
+            entry = bigrams[(char, domain)]
+            entry["count"] += 1
+            entry["nudges"].append(nudge)
+            if len(entry["pages"]) < 3 and rel not in entry["pages"]:
+                entry["pages"].append(rel)
+            if len(entry["contexts"]) < 2 and ctx not in entry["contexts"]:
+                entry["contexts"].append(ctx)
 
     out = {
         "favicons": favicons,

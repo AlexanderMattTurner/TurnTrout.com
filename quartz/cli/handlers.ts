@@ -112,35 +112,6 @@ const inlineScriptLoader: Plugin = {
   },
 }
 
-/** Serves a request from `publicDir` under the build mutex, logging the response status. */
-async function serveAndLog(
-  req: http.IncomingMessage,
-  res: http.ServerResponse,
-  publicDir: string,
-  buildMutex: Mutex,
-  baseDir: string,
-): Promise<void> {
-  const release = await buildMutex.acquire()
-  try {
-    await serveHandler(req, res, {
-      public: publicDir,
-      directoryListing: false,
-      headers: [
-        {
-          source: "**/*.*",
-          headers: [{ key: "Content-Disposition", value: "inline" }],
-        },
-      ],
-    })
-    const status: number = res.statusCode
-    const statusString: string =
-      status >= 200 && status < 300 ? chalk.green(`[${status}]`) : chalk.red(`[${status}]`)
-    console.log(statusString + chalk.grey(` ${baseDir}${req.url}`))
-  } finally {
-    release()
-  }
-}
-
 /**
  * Wikilinked staged assets arrive slug-cased (spaces → dashes), but files on
  * disk keep their original names. Returns the URL of the literal file when the
@@ -250,14 +221,6 @@ function watchSourceChanges(rebuild: () => Promise<void>): void {
   })
 }
 
-/** Writes the generated SCSS variables, palette, and critical styles. */
-async function generateStyles(): Promise<void> {
-  await generateScss()
-  await generatePalette()
-  await generateCritical()
-  console.log("SCSS files generated successfully!")
-}
-
 /**
  * Returns a function that re-bundles the build script and runs it. Calls hold
  * `buildMutex`; a call superseded by a newer one while waiting returns early.
@@ -304,28 +267,6 @@ function createRebuilder(
   }
 }
 
-/** Sends "rebuild" to every client; a socket that fails to send is dropped. */
-function broadcastRebuild(connections: Set<WebSocket>): void {
-  for (const conn of connections) {
-    try {
-      conn.send("rebuild")
-    } catch (err) {
-      console.warn(chalk.yellow(`Failed to notify a WebSocket client of rebuild: ${err}`))
-      connections.delete(conn)
-    }
-  }
-}
-
-/** Tracks open WebSocket connections on `port` in `connections`. */
-function startRefreshSocket(port: number, connections: Set<WebSocket>): void {
-  const wss = new WebSocketServer({ port })
-  wss.on("connection", (ws: WebSocket) => {
-    connections.add(ws)
-    ws.on("close", () => connections.delete(ws))
-    ws.on("error", () => connections.delete(ws))
-  })
-}
-
 /**
  * Serves the built site under `argv.baseDir`, plus staged assets from the
  * content tree, resolving clean URLs to their HTML files.
@@ -347,11 +288,32 @@ function handleDevRequest(
 
   req.url = req.url?.slice(argv.baseDir.length)
 
-  const serve = (publicDir: string = argv.output) =>
-    serveAndLog(req, res, publicDir, buildMutex, argv.baseDir)
+  // Serve the site while logging requests
+  const serve = async (publicDir: string = argv.output): Promise<void> => {
+    const release = await buildMutex.acquire()
+    try {
+      await serveHandler(req, res, {
+        public: publicDir,
+        directoryListing: false,
+        headers: [
+          {
+            source: "**/*.*",
+            headers: [{ key: "Content-Disposition", value: "inline" }],
+          },
+        ],
+      })
+      const status: number = res.statusCode
+      const statusString: string =
+        status >= 200 && status < 300 ? chalk.green(`[${status}]`) : chalk.red(`[${status}]`)
+      console.log(statusString + chalk.grey(` ${argv.baseDir}${req.url}`))
+    } finally {
+      release()
+    }
+  }
 
   // Staged assets live under <contentDir>/asset_staging/ until the pre-push
-  // pipeline uploads them to R2; serve them from the content tree so drafts preview in dev.
+  // pipeline uploads them to R2 and rewrites refs to /static/images/posts/.
+  // Serve them directly from the content tree so drafts preview in dev.
   if (req.url?.startsWith("/asset_staging/")) {
     req.url = resolveStagedAssetUrl(req.url, argv.directory)
     // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
@@ -386,7 +348,12 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
     await checkPortAvailability(argv.port)
   }
 
-  await generateStyles()
+  // Generate SCSS files before building
+  await generateScss()
+  await generatePalette()
+  await generateCritical()
+  console.log("SCSS files generated successfully!")
+
   const ctx = await createBundleContext(argv.bundleInfo)
   const buildMutex = new Mutex()
 
@@ -398,7 +365,19 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
   }
 
   const connections = new Set<WebSocket>()
-  const build = createRebuilder(argv, ctx, buildMutex, () => broadcastRebuild(connections))
+  // Send a rebuild message to all connected clients. One bad socket must not
+  // prevent the broadcast from reaching the others.
+  const clientRefresh = (): void => {
+    for (const conn of connections) {
+      try {
+        conn.send("rebuild")
+      } catch (err) {
+        console.warn(chalk.yellow(`Failed to notify a WebSocket client of rebuild: ${err}`))
+        connections.delete(conn)
+      }
+    }
+  }
+  const build = createRebuilder(argv, ctx, buildMutex, clientRefresh)
 
   if (argv.baseDir !== "" && !argv.baseDir.startsWith("/")) {
     argv.baseDir = `/${argv.baseDir}`
@@ -409,7 +388,12 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
   // skipcq: JS-0255
   const server = http.createServer((req, res) => handleDevRequest(req, res, argv, buildMutex))
   server.listen(argv.port)
-  startRefreshSocket(argv.wsPort, connections)
+  const wss = new WebSocketServer({ port: argv.wsPort })
+  wss.on("connection", (ws: WebSocket) => {
+    connections.add(ws)
+    ws.on("close", () => connections.delete(ws))
+    ws.on("error", () => connections.delete(ws))
+  })
   console.log(
     chalk.cyan(
       `Started a turntrout.com server listening at http://localhost:${argv.port}${argv.baseDir}`,
@@ -427,7 +411,10 @@ export const loadSettings = {
   _useHtmlParser2: true,
 }
 
-/** Inlines the critical CSS into each HTML file's `<head>`, generating it first if needed. */
+/**
+ * Inlines the critical CSS into each HTML file's `<head>`, generating it first if
+ * needed. No file is written until the critical CSS is successfully generated.
+ */
 export async function injectCriticalCSSIntoHTMLFiles(
   htmlFiles: string[],
   outputDir: string,
@@ -482,7 +469,10 @@ async function generatePenthouseCss(outputDir: string): Promise<string> {
   return css
 }
 
-/** Replaces SCSS variables, written as `#{$var}` or bare `$var`, with their values. */
+/**
+ * Replaces SCSS variables, written as `#{$var}` or bare `$var`, with their values,
+ * since `critical.scss` is inlined without going through the Sass compiler.
+ */
 function fillScssVariables(scss: string): string {
   let css = scss
   for (const [key, value] of Object.entries(generateScssRecord())) {
@@ -593,18 +583,10 @@ export function reorderHead(querier: CheerioAPI): void {
   head.empty()
   for (const group of groups) head.append(group)
 
-  assertSameChildren(originalChildren, new Set(head.children()))
-}
-
-/** Throws if reordering gained or lost any `<head>` element. */
-function assertSameChildren(
-  originalChildren: ReadonlySet<unknown>,
-  finalChildren: ReadonlySet<unknown>,
-): void {
+  const finalChildren = new Set(head.children())
   if (!finalChildren.isSubsetOf(originalChildren)) {
     throw new Error("New elements were added to the head")
   }
-
   if (!finalChildren.isSupersetOf(originalChildren)) {
     const lostElements = originalChildren.difference(finalChildren)
     const lostTags: string[] = Array.from(lostElements).map(

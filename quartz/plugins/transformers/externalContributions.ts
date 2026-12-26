@@ -195,12 +195,6 @@ function renderEntry(item: Contribution, annotations: ReadonlyMap<string, string
   return annotation === undefined ? [`- ${row}`] : [`- ${row}`, "", indented(annotation), ""]
 }
 
-/** A repo's `##` heading, with an explicit `id` when `idPrefix` is given. */
-function repoHeading(repo: string, idPrefix: string | undefined): string {
-  if (idPrefix === undefined) return `## \`${repo}\``
-  return toHtml(h("h2", { id: `${idPrefix}${repoSlug(repo)}` }, h("code", repo)))
-}
-
 /**
  * Renders the contributions as markdown: a `##` heading per repo, a subtitle
  * with its star count, then a list with an item per contribution, its status
@@ -217,8 +211,12 @@ export function renderList(
   return groupByRepo(items, snapshot)
     .map(([repo, group]) => {
       const stars = `★ ${repoMeta(snapshot, repo).stars.toLocaleString("en-US")}`
+      const heading =
+        idPrefix === undefined
+          ? `## \`${repo}\``
+          : toHtml(h("h2", { id: `${idPrefix}${repoSlug(repo)}` }, h("code", repo)))
       return [
-        repoHeading(repo, idPrefix),
+        heading,
         "",
         `Subtitle: ${stars}`,
         "",

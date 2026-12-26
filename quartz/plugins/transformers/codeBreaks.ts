@@ -7,15 +7,21 @@ import type { QuartzTransformerPlugin } from "../types"
 import { maxWholeCodeTokenLength, maxWholeCodeTokenLengthWide } from "../../components/constants"
 
 /**
- * Code punctuation offers the line breaker almost no break opportunities, so a
- * long token would wrap at an arbitrary character and strand a fragment like
- * `)` on its own row. A `<wbr>` at the token's seams gives it readable places to
- * break, without changing the text a reader selects, copies, or searches.
+ * @module CodeBreaks
  *
- * The breaker takes the last opportunity that fits, so a `<wbr>` inside the next
- * token would beat the space before it. Each such token is therefore an
- * inline-block: it moves to the next row whole when it fits, and breaks at its
- * seams only when wider than a row.
+ * @description
+ * A long code token wraps only where the line breaker sees an opportunity, and
+ * code's punctuation offers almost none: no break follows `/`, `=`, `(`, or `,`,
+ * nor precedes a member-access `.`. Lacking one, the token wraps at an
+ * arbitrary character through `overflow-wrap`, stranding a fragment like `)` or
+ * `onc` on its own row. A `<wbr>` at the token's seams gives the line breaker a
+ * readable place to break first, and adds nothing to the text a reader selects,
+ * copies, or searches.
+ *
+ * The line breaker takes the last opportunity that fits, so a `<wbr>` inside
+ * the next token would win over the space before it. Each such token is
+ * therefore an inline-block: it moves to the next row whole when it fits there,
+ * and breaks at its seams only when wider than a row.
  */
 
 /** Decides whether a line may break before `text[index]`. */
@@ -80,35 +86,6 @@ export const breaksInCodeBlock: BreakRule = (text, index) => {
 }
 
 const wbr = (): Element => ({ type: "element", tagName: "wbr", properties: {}, children: [] })
-const isWbr = (node: ElementContent): boolean => node.type === "element" && node.tagName === "wbr"
-
-interface Leaf {
-  node: ElementContent
-  // The elements between the line and this leaf, outermost first.
-  chain: readonly Element[]
-}
-
-/** The leaves under `node`, each with the elements enclosing it. */
-function leavesOf(node: Element, chain: readonly Element[] = []): Leaf[] {
-  return node.children.flatMap((child) =>
-    child.type === "element" && child.children.length > 0
-      ? leavesOf(child, [...chain, child])
-      : [{ node: child, chain }],
-  )
-}
-
-/** `value` as text pieces with a `<wbr>` before each offset in `cuts`. */
-function splitAtCuts(value: string, cuts: readonly number[]): ElementContent[] {
-  const pieces: ElementContent[] = []
-  let from = 0
-  for (const cut of cuts) {
-    if (cut > from) pieces.push({ type: "text", value: value.slice(from, cut) })
-    pieces.push(wbr())
-    from = cut
-  }
-  pieces.push({ type: "text", value: value.slice(from) })
-  return pieces
-}
 
 /**
  * Insert a `<wbr>` at each boundary inside ``container`` where ``rule`` allows a
@@ -119,13 +96,13 @@ function splitAtCuts(value: string, cuts: readonly number[]): ElementContent[] {
  * @returns The number of `<wbr>` elements inserted.
  */
 export function insertCodeBreaks(container: Element, rule: BreakRule): number {
-  const textNodes = leavesOf(container).flatMap(({ node, chain }) =>
-    node.type === "text" ? [{ parent: chain.at(-1) ?? container, node }] : [],
+  const nodes = leavesOf(container).flatMap(({ node, chain }) =>
+    node.type === "text" ? [{ parent: chain.at(-1) ?? container, text: node }] : [],
   )
-  const text = textNodes.map(({ node }) => node.value).join("")
+  const text = nodes.map(({ text }) => text.value).join("")
   let inserted = 0
   let start = 0
-  for (const { parent, node } of textNodes) {
+  for (const { parent, text: node } of nodes) {
     const { value } = node
     const cuts: number[] = []
     for (let i = 0; i < value.length; i++) {
@@ -134,10 +111,32 @@ export function insertCodeBreaks(container: Element, rule: BreakRule): number {
     start += value.length
     if (cuts.length === 0) continue
 
-    parent.children.splice(parent.children.indexOf(node), 1, ...splitAtCuts(value, cuts))
+    const pieces: ElementContent[] = []
+    let from = 0
+    for (const cut of cuts) {
+      if (cut > from) pieces.push({ type: "text", value: value.slice(from, cut) })
+      pieces.push(wbr())
+      from = cut
+    }
+    pieces.push({ type: "text", value: value.slice(from) })
+    parent.children.splice(parent.children.indexOf(node), 1, ...pieces)
     inserted += cuts.length
   }
   return inserted
+}
+
+interface Leaf {
+  node: ElementContent
+  // The elements between the line and this leaf, outermost first.
+  chain: readonly Element[]
+}
+
+function leavesOf(node: Element, chain: readonly Element[] = []): Leaf[] {
+  return node.children.flatMap((child) =>
+    child.type === "element" && child.children.length > 0
+      ? leavesOf(child, [...chain, child])
+      : [{ node: child, chain }],
+  )
 }
 
 /** Rebuilds leaves under copies of their elements, sharing a copy between neighbors. */
@@ -187,6 +186,8 @@ function runsOf(leaves: readonly Leaf[]): Run[] {
   }
   return runs
 }
+
+const isWbr = (node: ElementContent): boolean => node.type === "element" && node.tagName === "wbr"
 
 /**
  * Classes for a token run that should move to the next row whole, or null to

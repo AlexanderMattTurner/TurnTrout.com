@@ -22,9 +22,13 @@ const defaultOptions: Options = {
   replaceOrgLatex: true,
 }
 
+// Regex for Hugo relref shortcode
 const relrefRegex = new RegExp(/\[(?<text>[^\]]+)\]\(\{\{< relref "(?<link>[^"]+)" >\}\}\)/, "g")
+// Regex for predefined heading IDs in Markdown
 const predefinedHeadingIdRegex = new RegExp(/(?<headingText>.*) \{#.*\}/, "g")
+// Regex for Hugo shortcodes
 const hugoShortcodeRegex = new RegExp(/\{\{(?<content>.*)\}\}/, "g")
+// Regex for HTML figure tags
 const figureTagRegex = new RegExp(/< ?figure src="(?<src>.*)" ?>/, "g")
 // Regex for inline LaTeX: matches \\( ... \\)
 const inlineLatexRegex = new RegExp(/\\\\\((?<equation>.+?)\\\\\)/, "g")
@@ -35,24 +39,6 @@ const blockLatexRegex = new RegExp(
 )
 // Regex for Quartz-style LaTeX: matches both inline ($...$) and block ($$...$$) equations
 const quartzLatexRegex = new RegExp(/\$\$[\s\S]*?\$\$|\$.*?\$/, "g")
-
-/** Replaces each match of `regex` with `replace` applied to the match's named groups. */
-function replaceGroups(
-  text: string,
-  regex: RegExp,
-  replace: (groups: Record<string, string>) => string,
-): string {
-  return text.replaceAll(regex, (...args) =>
-    replace(args[args.length - 1] as Record<string, string>),
-  )
-}
-
-/** Converts org-mode LaTeX delimiters to `$`/`$$` and unescapes `\_` inside equations. */
-function replaceOrgLatex(text: string): string {
-  const inline = replaceGroups(text, inlineLatexRegex, (groups) => `$${groups.equation}$`)
-  const block = replaceGroups(inline, blockLatexRegex, (groups) => `$$${groups.equation}$$`)
-  return block.replaceAll(quartzLatexRegex, (value) => value.replaceAll("\\_", "_"))
-}
 
 /**
  * ox-hugo is an org exporter backend that exports org files to hugo-compatible
@@ -67,23 +53,60 @@ export const OxHugoFlavouredMarkdown: QuartzTransformerPlugin<Partial<Options> |
   return {
     name: "OxHugoFlavouredMarkdown",
     textTransform(_ctx, src) {
-      let text = src.toString()
       if (opts.wikilinks) {
-        text = replaceGroups(text, relrefRegex, (groups) => `[${groups.text}](${groups.link})`)
+        // Convert Hugo relref shortcodes to Markdown links
+        src = src.toString()
+        src = src.replaceAll(relrefRegex, (...args) => {
+          const groups = args[args.length - 1] as { text: string; link: string }
+          return `[${groups.text}](${groups.link})`
+        })
       }
+
       if (opts.removePredefinedAnchor) {
-        text = replaceGroups(text, predefinedHeadingIdRegex, (groups) => groups.headingText)
+        // Remove predefined heading IDs
+        src = src.toString()
+        src = src.replaceAll(predefinedHeadingIdRegex, (...args) => {
+          const groups = args[args.length - 1] as { headingText: string }
+          return groups.headingText
+        })
       }
+
       if (opts.removeHugoShortcode) {
-        text = replaceGroups(text, hugoShortcodeRegex, (groups) => groups.content)
+        // Remove Hugo shortcodes
+        src = src.toString()
+        src = src.replaceAll(hugoShortcodeRegex, (...args) => {
+          const groups = args[args.length - 1] as { content: string }
+          return groups.content
+        })
       }
+
       if (opts.replaceFigureWithMdImg) {
-        text = replaceGroups(text, figureTagRegex, (groups) => `![](${groups.src})`)
+        // Replace HTML figure tags with Markdown image syntax
+        src = src.toString()
+        src = src.replaceAll(figureTagRegex, (...args) => {
+          const groups = args[args.length - 1] as { src: string }
+          return `![](${groups.src})`
+        })
       }
+
       if (opts.replaceOrgLatex) {
-        text = replaceOrgLatex(text)
+        // Convert org-mode LaTeX to Quartz-compatible LaTeX
+        src = src.toString()
+        src = src.replaceAll(inlineLatexRegex, (...args) => {
+          const groups = args[args.length - 1] as { equation: string }
+          return `$${groups.equation}$`
+        })
+        src = src.replaceAll(blockLatexRegex, (...args) => {
+          const groups = args[args.length - 1] as { equation: string }
+          return `$$${groups.equation}$$`
+        })
+
+        // Unescape underscores in LaTeX equations
+        src = src.replaceAll(quartzLatexRegex, (value) => {
+          return value.replaceAll("\\_", "_")
+        })
       }
-      return text
+      return src
     },
   }
 }

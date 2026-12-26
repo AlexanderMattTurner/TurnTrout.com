@@ -101,7 +101,8 @@ export function isValidDlStructure(children: Element["children"]): boolean {
 
 /**
  * When a <dl> has only orphaned <dd> children, adopts the preceding <p> sibling
- * as its <dt>. A blank line between a term and its `: ` line leaves
+ * as its <dt>. A blank line between a term and its `: ` line breaks the
+ * remark-definition-list association and leaves
  * `<p>Term</p><dl><dd>Def</dd></dl>`; this makes it `<dl><dt>Term</dt><dd>Def</dd></dl>`.
  * Mutates parentChildren in place (splices out the adopted <p>).
  * @returns true if a <p> was successfully adopted as <dt>

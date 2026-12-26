@@ -97,13 +97,24 @@ def _convert_to_jpeg(
 
     for quality in range(_MAX_JPEG_QUALITY, _MIN_JPEG_QUALITY - 1, -5):
         subprocess.run(
-            _card_jpeg_command(
+            [
                 magick_executable,
-                input_path,
-                output_path,
+                str(input_path),
+                "-strip",  # Remove metadata
+                # Fill the card dimensions, then center-crop the overflow so
+                # every card matches the declared ~1.91:1 og:image ratio.
+                "-resize",
+                f"{card_geometry}^",
+                "-gravity",
+                "center",
+                "-extent",
                 card_geometry,
-                quality,
-            ),
+                "-quality",
+                str(quality),
+                "-sampling-factor",
+                "4:2:0",  # Chroma subsampling for better compression
+                str(output_path),
+            ],
             check=True,
             capture_output=True,
             text=True,
@@ -120,34 +131,6 @@ def _convert_to_jpeg(
     print(
         f"Warning: Could not compress below {max_size_kb}KB. Final size: {final_size / 1024:.1f}KB at quality {_MIN_JPEG_QUALITY}"
     )
-
-
-def _card_jpeg_command(
-    magick_executable: str,
-    input_path: Path,
-    output_path: Path,
-    card_geometry: str,
-    quality: int,
-) -> list[str]:
-    """Build the ImageMagick command that writes one card-sized JPEG."""
-    return [
-        magick_executable,
-        str(input_path),
-        "-strip",  # Remove metadata
-        # Fill the card dimensions, then center-crop the overflow so every
-        # card matches the declared ~1.91:1 og:image ratio.
-        "-resize",
-        f"{card_geometry}^",
-        "-gravity",
-        "center",
-        "-extent",
-        card_geometry,
-        "-quality",
-        str(quality),
-        "-sampling-factor",
-        "4:2:0",  # Chroma subsampling for better compression
-        str(output_path),
-    ]
 
 
 def _get_r2_image_url(local_path: Path) -> str:
@@ -199,17 +182,6 @@ def _setup_and_store_image(jpeg_path: Path, jpeg_filename: str) -> Path:
     return local_jpeg_path
 
 
-def _is_convertible(card_image_url: str) -> bool:
-    """Whether the card image is a convertible format and not already a hosted
-    JPEG."""
-    is_hosted_jpeg = card_image_url.startswith(
-        "https://assets.turntrout.com/"
-    ) and card_image_url.endswith((".jpg", ".jpeg"))
-    return not is_hosted_jpeg and card_image_url.endswith(
-        tuple(compress.CONVERTIBLE_CARD_IMAGE_EXTENSIONS)
-    )
-
-
 def process_card_image_in_markdown(md_file: Path) -> None:
     """Process the 'card_image' in the YAML frontmatter of the given md file."""
     content_dir = script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME
@@ -231,8 +203,17 @@ def process_card_image_in_markdown(md_file: Path) -> None:
     md_body = md_body.removeprefix("\n")
 
     card_image_url = data.get("card_image")
-    if not card_image_url or not _is_convertible(card_image_url):
+    if not card_image_url:
         return
+    if card_image_url.startswith(
+        "https://assets.turntrout.com/"
+    ) and card_image_url.endswith((".jpg", ".jpeg")):
+        return
+    if not card_image_url.endswith(
+        tuple(compress.CONVERTIBLE_CARD_IMAGE_EXTENSIONS)
+    ):
+        return
+
     errors = source_file_checks.check_card_image(data)
     if not errors:
         return

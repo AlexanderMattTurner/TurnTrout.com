@@ -192,8 +192,13 @@ def _to_base36(value: float) -> str:
     return f"{int_part}.{''.join(frac_chars)}"
 
 
-def _get_syndication_json(tweet_id: str, session: requests.Session) -> dict:
-    """GET the syndication endpoint for ``tweet_id`` and decode its JSON."""
+def fetch_tweet_result(tweet_id: str, session: requests.Session) -> dict:
+    """
+    Fetch the raw syndication payload for ``tweet_id``.
+
+    Raises ``TweetUnavailableError`` for deleted/protected tweets (tombstones or
+    a 404) and for any network failure.
+    """
     params = {
         "id": tweet_id,
         "token": derive_token(tweet_id),
@@ -216,21 +221,11 @@ def _get_syndication_json(tweet_id: str, session: requests.Session) -> dict:
         ) from error
 
     try:
-        return response.json()
+        data = response.json()
     except ValueError as error:
         raise TweetUnavailableError(
             f"Tweet {tweet_id} returned a non-JSON response"
         ) from error
-
-
-def fetch_tweet_result(tweet_id: str, session: requests.Session) -> dict:
-    """
-    Fetch the raw syndication payload for ``tweet_id``.
-
-    Raises ``TweetUnavailableError`` for deleted/protected tweets (tombstones or
-    a 404) and for any network failure.
-    """
-    data = _get_syndication_json(tweet_id, session)
     if data.get("__typename") == "TweetTombstone":
         raise TweetUnavailableError(
             f"Tweet {tweet_id} is a tombstone (removed)"
@@ -282,24 +277,20 @@ def _video_entry(detail: dict, info: dict, src: str) -> dict:
     }
 
 
-def _media_entry(detail: dict) -> dict | None:
-    """Normalize one ``mediaDetails`` item, or None if it has no usable
-    media."""
-    info = detail.get("original_info", {}) or {}
-    if detail.get("type") == "photo":
-        return _photo_entry(detail, info)
-    is_video = detail.get("type") in ("video", "animated_gif")
-    variants = (detail.get("video_info", {}) or {}).get("variants", [])
-    src = _best_video_variant(variants) if is_video else None
-    return _video_entry(detail, info, src) if src else None
-
-
 def _build_media(raw: dict) -> list[dict]:
     """Normalize photos and videos from a payload's ``mediaDetails``."""
-    entries = (
-        _media_entry(detail) for detail in raw.get("mediaDetails", []) or []
-    )
-    return [entry for entry in entries if entry is not None]
+    media: list[dict] = []
+    for detail in raw.get("mediaDetails", []) or []:
+        info = detail.get("original_info", {}) or {}
+        if detail.get("type") == "photo":
+            media.append(_photo_entry(detail, info))
+        elif detail.get("type") in ("video", "animated_gif"):
+            src = _best_video_variant(
+                (detail.get("video_info", {}) or {}).get("variants", [])
+            )
+            if src:
+                media.append(_video_entry(detail, info, src))
+    return media
 
 
 def _display_text(raw: dict, entities: dict) -> str:
@@ -410,22 +401,18 @@ def normalize(raw: dict, tweet_id: str) -> dict:
     return snapshot
 
 
-def _stream_to_file(response: requests.Response, target: Path) -> None:
-    """Write a streamed response body to ``target``."""
-    # skipcq: PTC-W6004 — target is an internally-built staging path
-    # (staging_dir / a fixed role name like "avatar.jpg"), never user input.
-    with open(target, "wb") as out_file:
-        for chunk in response.iter_content(chunk_size=1 << 16):
-            out_file.write(chunk)
-
-
 def download_file(url: str, target: Path, session: requests.Session) -> None:
     """Stream ``url`` to ``target``, raising ``TweetUnavailableError`` on
     failure."""
     try:
         with session.get(url, stream=True, timeout=60) as response:
             response.raise_for_status()
-            _stream_to_file(response, target)
+            response.raw.decode_content = True
+            # skipcq: PTC-W6004 — target is an internally-built staging path
+            # (staging_dir / a fixed role name like "avatar.jpg"), never user input.
+            with open(target, "wb") as out_file:
+                for chunk in response.iter_content(chunk_size=1 << 16):
+                    out_file.write(chunk)
     except requests.RequestException as error:
         raise TweetUnavailableError(
             f"Failed to download tweet media {url}: {error}"
@@ -470,17 +457,16 @@ def localize_media(
         download_file(url, staging_dir / filename, session)
         return f"{cdn_prefix}/{filename}"
 
-    def localize_media_item(item: dict, index: int, prefix: str) -> None:
-        item["src"] = localize(item["src"], f"{prefix}media-{index}")
-        if item.get("poster"):
-            item["poster"] = localize(item["poster"], f"{prefix}poster-{index}")
-
     def localize_assets(tweet: dict, prefix: str) -> None:
         tweet["author"]["avatarSrc"] = localize(
             tweet["author"]["avatarSrc"], f"{prefix}avatar"
         )
         for index, item in enumerate(tweet["media"]):
-            localize_media_item(item, index, prefix)
+            item["src"] = localize(item["src"], f"{prefix}media-{index}")
+            if item.get("poster"):
+                item["poster"] = localize(
+                    item["poster"], f"{prefix}poster-{index}"
+                )
 
     localize_assets(snapshot, "")
     quoted = snapshot.get("quoted")
@@ -534,21 +520,6 @@ def download_snapshot(
     return snapshot
 
 
-def _capture_live_snapshot(
-    tweet_id: str, cache_dir: Path, session: requests.Session, *, write: bool
-) -> dict:
-    """Fetch the tweet, stage its media, and cache its snapshot; in ``write``
-    mode, also upload both to R2."""
-    snapshot = normalize(fetch_tweet_result(tweet_id, session), tweet_id)
-    staging_dir = cache_dir / tweet_id
-    snapshot_path = cache_dir / f"{tweet_id}.json"
-    localize_media(snapshot, staging_dir, session)
-    script_utils.atomic_write_json(snapshot, snapshot_path)
-    if write:
-        upload_snapshot(snapshot, snapshot_path, staging_dir)
-    return snapshot
-
-
 def resolve_snapshot(
     tweet_id: str,
     cache_dir: Path,
@@ -572,7 +543,14 @@ def resolve_snapshot(
 
     cache_dir.mkdir(parents=True, exist_ok=True)
     try:
-        return _capture_live_snapshot(tweet_id, cache_dir, session, write=write)
+        raw = fetch_tweet_result(tweet_id, session)
+        snapshot = normalize(raw, tweet_id)
+        staging_dir = cache_dir / tweet_id
+        localize_media(snapshot, staging_dir, session)
+        script_utils.atomic_write_json(snapshot, snapshot_path)
+        if write:
+            upload_snapshot(snapshot, snapshot_path, staging_dir)
+        return snapshot
     except TweetUnavailableError as live_error:
         print(
             f"Live fetch failed for {tweet_id} ({live_error}); trying R2.",

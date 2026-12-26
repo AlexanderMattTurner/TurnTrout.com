@@ -318,29 +318,28 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _files_to_upload(
-    args: argparse.Namespace, parser: argparse.ArgumentParser
-) -> Sequence[Path]:
-    """Resolve the files named on the command line, or exit with usage."""
+def main() -> None:
+    """Upload files to R2 storage and update references in markdown files."""
+    parser = _build_parser()
+    args = parser.parse_args()
+
+    files_to_upload: Sequence[Path] = []
     if args.upload_from_directory:
         all_files = script_utils.get_files(
             args.upload_from_directory,
             args.filetypes,
             use_git_ignore=False,  # several image dirs are git ignored
         )
-        return [f for f in all_files if f.name not in args.ignore_files]
-    if not args.file:
-        parser.error(
-            "Either --upload_from_directory or a file must be specified"
-        )
-    return [args.file]
+        files_to_upload = [
+            f for f in all_files if f.name not in args.ignore_files
+        ]
+    elif args.file:
+        files_to_upload = [args.file]
+    else:
+        error_msg = "Either --upload_from_directory or a file must be specified"
+        parser.error(error_msg)
 
-
-def main() -> None:
-    """Upload files to R2 storage and update references in markdown files."""
-    parser = _build_parser()
-    args = parser.parse_args()
-    for file_to_upload in _files_to_upload(args, parser):
+    for file_to_upload in files_to_upload:
         upload_and_move(
             file_to_upload,
             verbose=args.verbose,

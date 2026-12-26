@@ -93,10 +93,12 @@ export const COPY_BUTTON_RESET_DELAY_MS = 2000
  *
  * `rehype-pretty-code` renders each source line as a grid-row `[data-line]`
  * span, and `innerText` over that layout adds a blank line between rows, so
- * join each row's text with one newline instead. An empty source line renders
- * as a lone-space row and so copies back as a single space.
+ * join each row's text with one newline instead. This preserves every source
+ * line, including intentional blank ones. (An empty source line renders as a
+ * lone-space row and so copies back as a single space.)
  *
- * Falls back to the element's own text when the block has no `[data-line]` rows.
+ * Falls back to the element's own text when the block has no `[data-line]` rows
+ * (it did not pass through the syntax highlighter).
  */
 export function getCodeBlockCopyText(codeBlock: HTMLElement): string {
   const lines = codeBlock.querySelectorAll("[data-line]")

@@ -98,7 +98,8 @@ async function updatePage(html: Document, url: URL): Promise<void> {
     announcer.textContent = title
   }
   announcer.dataset.persist = ""
-  // Append announcer to the *new* body; micromorph merges it into the existing DOM.
+  // Append announcer to the *new* body before the morph; micromorph merges it
+  // into the existing DOM structure.
   html.body.appendChild(announcer)
 
   isolatePondVideo(html)
@@ -250,8 +251,9 @@ async function navigate(url: URL, opts?: SpaNavigateOptions): Promise<void> {
   // navigating back restores it (e.g. top-of-page before an in-page anchor).
   saveScrollToHistory(getScrollPosition())
 
-  // The new entry starts without a scroll position; `updateScrollState`
-  // records one after any subsequent scrolling.
+  // Only push a history entry if the URL is actually changing. The new entry
+  // intentionally starts without a scroll position; `updateScrollState` records
+  // one after any subsequent scrolling.
   if (url.toString() !== window.location.href) {
     history.pushState({}, "", url)
   }
@@ -337,6 +339,7 @@ function guardScrollAgainstHashDrift(targetPos: number): void {
  * Fetches content for the target URL, updates DOM, and restores scroll position from state.
  */
 async function handlePopstate(event: PopStateEvent): Promise<void> {
+  // Cancel any pending scroll state updates
   updateScrollState.cancel()
 
   const targetUrl = new URL(window.location.toString())

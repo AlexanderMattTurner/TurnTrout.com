@@ -112,34 +112,6 @@ function generateRSSFeed(
   </rss>`
 }
 
-/** True unless the page opts out of indexing or is empty (and empty pages are excluded). */
-function isIndexable(file: ProcessedContent[1], opts: ContentIndexOptions): boolean {
-  // `avoidIndexing` pages stay out of search, sitemap, and RSS.
-  if (file.data.frontmatter?.avoidIndexing) return false
-  return opts.includeEmptyFiles || Boolean(file.data.text)
-}
-
-/** The index entry for one page. */
-function toIndexEntry(
-  cfg: GlobalConfiguration,
-  tree: ProcessedContent[0],
-  file: ProcessedContent[1],
-  opts: ContentIndexOptions,
-): BuildContentDetails {
-  return {
-    title: formatTitle(file.data.frontmatter?.title ?? ""),
-    links: file.data.links ?? [],
-    tags: file.data.frontmatter?.tags ?? [],
-    content: (file.data.text as string) ?? "",
-    richContent: opts.rssFullHtml
-      ? escapeHTML(toHtml(tree as Root, { allowDangerousHtml: true }))
-      : undefined,
-    date: getDate(cfg, file.data) ?? new Date(),
-    description: (file.data.description as string) ?? undefined,
-    authors: file.data.frontmatter?.authors ?? [],
-  }
-}
-
 /** Collects index entries for every indexable page, keyed by slug. */
 function buildContentIndex(
   cfg: GlobalConfiguration,
@@ -148,47 +120,26 @@ function buildContentIndex(
 ): BuildContentIndex {
   const index: BuildContentIndex = new Map()
   for (const [tree, file] of content) {
-    if (!isIndexable(file, opts)) continue
-    index.set(file.data.slug as FullSlug, toIndexEntry(cfg, tree, file, opts))
+    // `avoidIndexing` pages are kept out of search, sitemap, and RSS (they
+    // already carry a robots `noindex`). Visual-regression section fixtures
+    // use this so they don't pollute search results during test builds.
+    if (file.data.frontmatter?.avoidIndexing) continue
+    if (!opts.includeEmptyFiles && !file.data.text) continue
+
+    index.set(file.data.slug as FullSlug, {
+      title: formatTitle(file.data.frontmatter?.title ?? ""),
+      links: file.data.links ?? [],
+      tags: file.data.frontmatter?.tags ?? [],
+      content: (file.data.text as string) ?? "",
+      richContent: opts.rssFullHtml
+        ? escapeHTML(toHtml(tree as Root, { allowDangerousHtml: true }))
+        : undefined,
+      date: getDate(cfg, file.data) ?? new Date(),
+      description: (file.data.description as string) ?? undefined,
+      authors: file.data.frontmatter?.authors ?? [],
+    })
   }
   return index
-}
-
-/** Strips the date and description, which only the sitemap and RSS feed need. */
-function toClientIndex(index: BuildContentIndex): Record<string, ContentDetails> {
-  return Object.fromEntries(
-    Array.from(index, ([slug, entry]): [string, ContentDetails] => {
-      const { title, links, tags, content, richContent, authors } = entry
-      return [slug, { title, links, tags, content, richContent, authors }]
-    }),
-  )
-}
-
-/** Output paths this emitter writes, relative to the output directory. */
-function outputPaths(opts: ContentIndexOptions): string[] {
-  const outputs = ["static/contentIndex.json"]
-  if (opts.enableSiteMap) outputs.push("sitemap.xml")
-  if (opts.enableRSS) outputs.push("rss.xml")
-  return outputs
-}
-
-/** Makes every output depend on every input file, since each output lists all pages. */
-function buildDependencyGraph(
-  ctx: BuildCtx,
-  content: readonly ProcessedContent[],
-  opts: ContentIndexOptions,
-): DepGraph<FilePath> {
-  const graph = new DepGraph<FilePath>()
-  const outputs = outputPaths(opts)
-  for (const [, file] of content) {
-    for (const output of outputs) {
-      graph.addEdge(
-        file.data.filePath as FilePath,
-        joinSegments(ctx.argv.output, output) as FilePath,
-      )
-    }
-  }
-  return graph
 }
 
 /** Writes `content` to `<output>/<slug>.xml`. */
@@ -203,7 +154,23 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<ContentIndexOptions>> = (
   const opts: ContentIndexOptions = { ...defaultOptions, ...userOpts }
   return {
     name: "ContentIndex",
-    getDependencyGraph: (ctx, content) => buildDependencyGraph(ctx, content, opts),
+    getDependencyGraph(ctx, content) {
+      const outputs = ["static/contentIndex.json"]
+      if (opts.enableSiteMap) outputs.push("sitemap.xml")
+      if (opts.enableRSS) outputs.push("rss.xml")
+
+      // Each output lists all pages, so it depends on every input file.
+      const graph = new DepGraph<FilePath>()
+      for (const [, file] of content) {
+        for (const output of outputs) {
+          graph.addEdge(
+            file.data.filePath as FilePath,
+            joinSegments(ctx.argv.output, output) as FilePath,
+          )
+        }
+      }
+      return graph
+    },
     async emit(ctx, content) {
       const cfg = ctx.cfg.configuration
       const index = buildContentIndex(cfg, content, opts)
@@ -216,10 +183,17 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<ContentIndexOptions>> = (
         emitted.push(await writeXml(ctx, "rss", generateRSSFeed(cfg, index, opts.rssLimit)))
       }
 
+      // Strip date and description — only needed for RSS/sitemap, not the client-side JSON
+      const clientIndex = Object.fromEntries(
+        Array.from(index, ([slug, entry]): [string, ContentDetails] => {
+          const { title, links, tags, content: text, richContent, authors } = entry
+          return [slug, { title, links, tags, content: text, richContent, authors }]
+        }),
+      )
       emitted.push(
         await write({
           ctx,
-          content: JSON.stringify(toClientIndex(index)),
+          content: JSON.stringify(clientIndex),
           slug: "static/contentIndex" as FullSlug,
           ext: ".json",
         }),

@@ -58,25 +58,6 @@ function makeFoldIconAButton(admonition) {
   foldIcon.addEventListener("keydown", handleTitleKeydown)
 }
 
-/** Assigns `admonition` its id, restores its saved state, and wires its toggles. */
-function setupOneAdmonition(admonition, states) {
-  const title = admonition.querySelector(".admonition-title")?.textContent?.trim() || ""
-  const slug = document.body?.dataset?.slug || ""
-  // Keyed by title only, not body, to match the ID formula in detectInitialState.js,
-  // which may run before .admonition-content has streamed into the DOM.
-  const id = window.__quartz_collapsible_id(slug, title)
-  admonition.dataset.collapsibleId = id
-  if (states.has(id)) admonition.classList.toggle("is-collapsed", states.get(id))
-  syncAriaState(admonition, admonition.classList.contains("is-collapsed"))
-
-  admonition.removeEventListener("click", openAdmonition)
-  admonition.addEventListener("click", openAdmonition)
-  const titleEl = admonition.querySelector(".admonition-title")
-  titleEl?.removeEventListener("click", closeAdmonition)
-  titleEl?.addEventListener("click", closeAdmonition)
-  makeFoldIconAButton(admonition)
-}
-
 /** Sets up click handlers and restores state for all collapsible admonitions. */
 function setupAdmonition() {
   // Reset hash counts for consistent IDs (detectInitialState.js always runs first)
@@ -88,7 +69,21 @@ function setupAdmonition() {
   // elements (keeping stale IDs) and replace others (clearing IDs); skipping the
   // preserved ones would desynchronize the counter for the replaced ones.
   for (const admonition of document.getElementsByClassName("admonition is-collapsible")) {
-    setupOneAdmonition(admonition, states)
+    const title = admonition.querySelector(".admonition-title")?.textContent?.trim() || ""
+    const slug = document.body?.dataset?.slug || ""
+    // Keyed by title only, not body, to match the ID formula in detectInitialState.js,
+    // which may run before .admonition-content has streamed into the DOM.
+    const id = window.__quartz_collapsible_id(slug, title)
+    admonition.dataset.collapsibleId = id
+    if (states.has(id)) admonition.classList.toggle("is-collapsed", states.get(id))
+    syncAriaState(admonition, admonition.classList.contains("is-collapsed"))
+
+    admonition.removeEventListener("click", openAdmonition)
+    admonition.addEventListener("click", openAdmonition)
+    const titleEl = admonition.querySelector(".admonition-title")
+    titleEl?.removeEventListener("click", closeAdmonition)
+    titleEl?.addEventListener("click", closeAdmonition)
+    makeFoldIconAButton(admonition)
   }
 }
 

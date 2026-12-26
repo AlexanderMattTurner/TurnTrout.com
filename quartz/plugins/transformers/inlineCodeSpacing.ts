@@ -14,10 +14,14 @@ import { type BreakRule, breaksInCodeBlock, insertCodeBreaks } from "./codeBreak
 import { addClass, INLINE_PASSTHROUGH_TAGS, ITALIC_TAGS, wrapCharsInSpan } from "./utils"
 
 // Inline code's monospace glyph can crowd the word before it, so that word's
-// last glyph gets a right margin (CSS, not a space character, so copied text
-// keeps a single space). These characters hug the code that follows them, so
-// no gap is added: opening delimiters and the binding operators slash, hyphen,
-// and equals.
+// last glyph gets a right margin. The gap is CSS rather than a space character so the text a
+// reader searches for, selects, or copies holds a single space between the word
+// and the code.
+//
+// These characters should instead hug the code that immediately follows them,
+// so no gap is added: opening delimiters and the binding operators
+// slash/hyphen/equals. A leading space would shadow them, so seeing one as the
+// immediately-preceding character means it is glued to the code.
 export const NO_GAP_PREDECESSORS: ReadonlySet<string> = new Set([
   "(",
   "[",
@@ -180,64 +184,49 @@ function isItalicized(ancestors: readonly Parent[]): boolean {
   )
 }
 
-interface CodeGap {
-  parent: Parent
-  node: Text
-  offset: number
-}
-
-/**
- * The word-final glyph to wrap with a `code-gap-after` span ahead of `code`, or
- * null when no gap is wanted: the code is italicized (its leaning glyphs open
- * the space themselves), starts its block, follows a hugging delimiter (see
- * `NO_GAP_PREDECESSORS`), or follows a bare separator with no word to crowd.
- */
-function findCodeGap(code: Element, ancestors: readonly Parent[]): CodeGap | null {
-  if (isItalicized(ancestors)) return null
-  const boundary = precedingBoundary(code, ancestors)
-  if (!boundary || NO_GAP_PREDECESSORS.has(boundary.char)) return null
-  // `index` is always >= 1 here (the boundary char was found at a lower
-  // sibling), so the preceding text node exists.
-  const prev = boundary.parent.children[boundary.index - 1] as RootContent
-  if (prev.type !== "text" || !/\S/u.test(prev.value)) return null
-  const match = /(\S+)(\s*)$/u.exec(prev.value)
-  // istanbul ignore next -- the \S guard above guarantees a match
-  if (!match) return null
-  const [, word, trailing] = match
-  // A bare separator between two inline units (the ", " in `a`, `b`, `c`, a
-  // lone dash, or "); ") has no word for the code to crowd.
-  if (!/[\p{L}\p{N}]/u.test(word)) return null
-  // The gap rides the word's last glyph rather than the code's leading edge,
-  // so a line breaking at the space between them leaves the code flush with
-  // the line start.
-  const offset = prev.value.length - trailing.length - 1
-  return { parent: boundary.parent, node: prev, offset }
-}
-
-/** Lets inline code break at its seams and holds short hyphenated runs whole. */
-function addInlineCodeBreaks(code: Element): void {
-  if (insertCodeBreaks(code, breaksInInlineCode) > 0) {
-    addClass(code, INLINE_CODE_BREAKABLE_CLASS)
-    holdHyphenatedSegments(code)
-  }
-  holdShortHyphenFragments(code)
-}
-
 /**
  * Rehype plugin for inline `<code>` (block code inside `<pre>` is untouched):
- * adds break opportunities (see `addInlineCodeBreaks`), then wraps the last
- * character of the word the code would crowd in a `code-gap-after` span (see
- * `findCodeGap`).
+ *   - lets the code break in place at its seams (see `breaksInInlineCode`),
+ *     holds each short hyphenated segment between them whole, and marks it
+ *     `inline-code-breakable`; holds any hyphen break that would leave a
+ *     short fragment (see `shortHyphenFragmentRanges`);
+ *   - wraps the last character of the word a code's monospace glyph would crowd
+ *     in a `code-gap-after` span, which carries the gap in CSS. Adds no gap when
+ *     the code is italicized (its leaning glyphs open the space themselves),
+ *     follows a hugging delimiter (see `NO_GAP_PREDECESSORS`), follows a bare
+ *     separator with no word to crowd, or starts its block.
  */
 export const rehypeInlineCodeSpacing: Plugin = () => {
   return (tree: Node) => {
-    const gaps: CodeGap[] = []
+    const gaps: { parent: Parent; node: Text; offset: number }[] = []
 
     visitParents(tree, "element", (node: Element, ancestors: Parent[]) => {
       if (node.tagName !== "code" || isInPre(ancestors)) return
-      addInlineCodeBreaks(node)
-      const gap = findCodeGap(node, ancestors)
-      if (gap) gaps.push(gap)
+      if (insertCodeBreaks(node, breaksInInlineCode) > 0) {
+        addClass(node, INLINE_CODE_BREAKABLE_CLASS)
+        holdHyphenatedSegments(node)
+      }
+      holdShortHyphenFragments(node)
+      if (isItalicized(ancestors)) return
+      const boundary = precedingBoundary(node, ancestors)
+      if (!boundary || NO_GAP_PREDECESSORS.has(boundary.char)) return
+      // `index` is always >= 1 here (the boundary char was found at a lower
+      // sibling), so the preceding text node exists.
+      const prev = boundary.parent.children[boundary.index - 1] as RootContent
+      if (prev.type !== "text" || !/\S/u.test(prev.value)) return
+      const match = /(\S+)(\s*)$/u.exec(prev.value)
+      // istanbul ignore next -- the \S guard above guarantees a match
+      if (!match) return
+      const [, word, trailing] = match
+      // A bare separator between two inline units — the ", " in `a`, `b`, `c`,
+      // a lone dash, or closing punctuation like "); " — has no word for the
+      // code to crowd, so add no gap.
+      if (!/[\p{L}\p{N}]/u.test(word)) return
+      // The gap rides the word's last glyph rather than the code's leading edge,
+      // so a line breaking at the space between them leaves the code flush with
+      // the line start.
+      const offset = prev.value.length - trailing.length - 1
+      gaps.push({ parent: boundary.parent, node: prev, offset })
     })
 
     // Applied after the walk, so splicing siblings can't disturb the traversal.

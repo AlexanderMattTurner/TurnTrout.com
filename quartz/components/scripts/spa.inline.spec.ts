@@ -369,8 +369,9 @@ test.describe("Instant Scroll Restoration", () => {
       }
     })
 
-    // A real browser reload preserves history.state.scroll, which reloadPage's
-    // bounce navigation would lose.
+    // location.reload() preserves history.state.scroll, as a reader's own reload
+    // does. reloadPage (about:blank → goto) creates a new history entry, losing
+    // it, and Playwright's page.reload() crashes on Safari.
     await page
       .evaluate(() => location.reload())
       .catch((error: Error) => {
@@ -382,8 +383,9 @@ test.describe("Instant Scroll Restoration", () => {
       })
     await page.waitForLoadState("domcontentloaded")
 
-    // Safari may restore scroll after domcontentloaded. Waiting and reading in
-    // one evaluation survives a late SPA navigation destroying the context.
+    // iPad Pro Safari may restore scroll asynchronously after domcontentloaded.
+    // Waiting and reading in one evaluation survives a late SPA navigation
+    // destroying the execution context between calls (seen on Firefox & Safari).
     const handle = await page.waitForFunction(
       ({ target, tolerance }) => {
         if (Math.abs(window.scrollY - target) <= tolerance) return window.scrollY
@@ -502,7 +504,8 @@ test.describe("Instant Scroll Restoration", () => {
     test.skip(isSafariBrowser(page), "location.reload() via page.evaluate is unreliable on WebKit")
 
     // Patches window.scrollTo to round its target down by 1px, as Safari does
-    // at Retina DPRs. If the restoration loop's early-exit tolerance were
+    // at Retina DPRs, to exercise that rounding deterministically in every
+    // browser (a real-DPR Playwright WebKit repro is too flaky to rely on). If the restoration loop's early-exit tolerance were
     // tighter than that gap, it would run all MAX_ATTEMPTS frames (~3s),
     // locking user scroll input.
     const scrollPos = 500

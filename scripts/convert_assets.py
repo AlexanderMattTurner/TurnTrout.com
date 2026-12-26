@@ -292,34 +292,6 @@ def _check_convertible(
         )
 
 
-def _compress(input_file: Path, strip_metadata: bool) -> tuple[str, str]:
-    """
-    Compress *input_file* to its web formats.
-
-    Returns the patterns that rewrite references from the original file to the
-    compressed one.
-    """
-    if input_file.suffix in compress.ALLOWED_IMAGE_EXTENSIONS:
-        # Get patterns first so that we trigger relative path errors if needed
-        patterns = _image_patterns(input_file)
-        compress.image(input_file)
-        outputs = (".avif",)
-    elif input_file.suffix in compress.ALLOWED_VIDEO_EXTENSIONS:
-        patterns = (
-            _video_original_pattern(input_file),
-            _video_replacement_pattern(input_file),
-        )
-        compress.video(input_file)
-        outputs = (".mp4", ".webm")
-    else:
-        raise ValueError(f"Error: Unsupported file type '{input_file.suffix}'.")
-
-    if strip_metadata:
-        for suffix in outputs:
-            _strip_metadata(input_file.with_suffix(suffix))
-    return patterns
-
-
 def convert_asset(
     input_file: Path,
     remove_originals: bool = False,
@@ -349,9 +321,23 @@ def convert_asset(
           in the quartz/static directory.
     """
     _check_convertible(input_file, md_references_dir)
-    original_pattern, replacement_pattern = _compress(
-        input_file, strip_metadata
-    )
+
+    if input_file.suffix in compress.ALLOWED_IMAGE_EXTENSIONS:
+        # Get patterns first so that we trigger relative path errors if needed
+        original_pattern, replacement_pattern = _image_patterns(input_file)
+        compress.image(input_file)
+        if strip_metadata:
+            _strip_metadata(input_file.with_suffix(".avif"))
+    elif input_file.suffix in compress.ALLOWED_VIDEO_EXTENSIONS:
+        original_pattern = _video_original_pattern(input_file)
+        replacement_pattern = _video_replacement_pattern(input_file)
+        compress.video(input_file)
+        if strip_metadata:
+            for suffix in [".mp4", ".webm"]:
+                _strip_metadata(input_file.with_suffix(suffix))
+    else:
+        raise ValueError(f"Error: Unsupported file type '{input_file.suffix}'.")
+
     for md_file in script_utils.get_files(
         dir_to_search=md_references_dir, filetypes_to_match=(".md",)
     ):
@@ -400,20 +386,6 @@ def _parse_args() -> argparse.Namespace:
     return args
 
 
-def _skip_message(asset: Path, ignore_files: list[str] | None) -> str | None:
-    """Why ``asset`` is left unconverted, or ``None`` to convert it."""
-    if ignore_files and asset.name in ignore_files:
-        return f"Ignoring file: {asset}"
-    if asset.name.startswith("."):
-        return f"Skipping hidden file: {asset}"
-    # Social-card images must stay JPEG for scrapers (X, Slack, Signal);
-    # AVIF is poorly supported there. convert_markdown_yaml.py owns their
-    # pipeline, so never let the AVIF sweep touch them.
-    if "card_images" in asset.parts:
-        return f"Skipping card image (kept as JPEG): {asset}"
-    return None
-
-
 def main() -> None:
     """Convert assets to optimized formats."""
     args = _parse_args()
@@ -424,10 +396,19 @@ def main() -> None:
     )
 
     for asset in assets:
-        skip_message = _skip_message(asset, args.ignore_files)
-        if skip_message:
-            print(skip_message)
+        if args.ignore_files and asset.name in args.ignore_files:
+            print(f"Ignoring file: {asset}")
             continue
+        if asset.name.startswith("."):
+            print(f"Skipping hidden file: {asset}")
+            continue
+        # Social-card images must stay JPEG for scrapers (X, Slack, Signal);
+        # AVIF is poorly supported there. convert_markdown_yaml.py owns their
+        # pipeline, so never let the AVIF sweep touch them.
+        if "card_images" in asset.parts:
+            print(f"Skipping card image (kept as JPEG): {asset}")
+            continue
+
         convert_asset(
             asset,
             remove_originals=args.remove_originals,

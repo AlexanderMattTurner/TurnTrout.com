@@ -1,5 +1,7 @@
 /**
- * Markdown formatting improvements. The rules run in two tiers. A rule that creates or repairs block structure —
+ * Markdown formatting improvements.
+ *
+ * The rules run in two tiers. A rule that creates or repairs block structure —
  * an admonition, a display-math break, a link destination the parser would
  * otherwise reject — must rewrite the source before it is parsed. A rule that
  * substitutes characters within prose runs on the mdast instead, where an
@@ -25,9 +27,19 @@ import { mdLinkRegex } from "./utils"
 const nbspCharRegex = new RegExp(NBSP, "gu")
 
 /**
- * Character substitutions applied to prose text nodes. They run on the mdast
- * because there `inlineCode` and `code` are nodes a text pass cannot reach, so
- * `n := f()` or `:)` inside a code sample renders as the author typed it.
+ * Character substitutions applied to prose text nodes.
+ *
+ * Each rule rewrites characters of running prose, so none of them has any
+ * business inside a code sample: `n := f()`, `f(a , b)`, `GPT-4o` and `:)` are
+ * source the author typed and must render verbatim. On the mdast that
+ * guarantee is structural — a text-node pass cannot see into `inlineCode` or
+ * `code` — whereas the source tier can only skip whole code *blocks*, since a
+ * mid-line cut would let these rules' `^`/`$` anchors read a chunk edge as a
+ * line boundary.
+ *
+ * An `&nbsp;` reaches this tier already decoded to a literal NBSP, and inside
+ * a code sample it stays the entity it was written as — real markup in an HTML
+ * example.
  */
 const proseSubstitutions: [RegExp, string][] = [
   [nbspCharRegex, " "],
@@ -66,8 +78,12 @@ function substituteInMath(value: string): string {
 
 /**
  * Applies {@link proseSubstitutions} to the prose of the tree: text nodes, the
- * alt text and titles a reader sees on hover, and math. Values are rewritten in
- * place, so the node layout later inline passes read is unchanged.
+ * alt text and titles a reader sees on hover, and math.
+ *
+ * `inlineCode` and `code` are the point of running here rather than on the
+ * source — they hold what the author typed, so they are skipped. Every rule
+ * rewrites a node's value in place, leaving the node layout the later inline
+ * passes read (which atoms neighbor which words) exactly as the prose has it.
  */
 export function substituteProseCharacters(tree: Root): void {
   visit(tree, (node) => {
@@ -212,6 +228,9 @@ function improveProse(chunk: string): string {
 export function formattingImprovement(text: string): string {
   const yamlHeader = text.match(/^\s*---\n.*?\n---\n/s)?.[0] ?? ""
   const content = text.substring(yamlHeader.length)
+  // Every source-tier rule rewrites prose, so none may reach inside a fenced code
+  // block: a sample showing `<!-- -->` or `> [!note]` must render as the author
+  // typed it.
   return yamlHeader + transformOutsideCode(content.replaceAll(nbspCharRegex, " "), improveProse)
 }
 

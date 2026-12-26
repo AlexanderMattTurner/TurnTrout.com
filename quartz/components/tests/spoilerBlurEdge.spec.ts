@@ -5,13 +5,16 @@ import sharp, { type OutputInfo } from "sharp"
 import { expect, test } from "./fixtures"
 import { gotoPage, isDesktopViewport, requireBoundingBox, search, setTheme } from "./visual_utils"
 
-// A concealed spoiler is blurred text whose halo spreads past its glyphs. Every
-// container a spoiler renders in (article, popover, search preview) clips its
-// inline axis, which would shear that halo into a hard wall.
+// A concealed spoiler is blurred text, and a Gaussian blur's halo spreads past
+// the glyphs that cast it. Every container a spoiler renders in — the article
+// column, a link popover, the search preview — clips along its inline axis, and
+// a spoiler runs edge to edge inside all three, so that halo has nowhere to
+// spill: the clip shears it into a hard vertical wall of half-blurred text.
 //
-// The invariant: at either inline edge of a concealed spoiler only the page
-// background remains, so the block dissolves instead of ending on a seam. Only
-// pixels can show this; the geometry is the same either way.
+// The invariant: at either inline edge of a concealed spoiler, the page's own
+// background is all that is left, so the block dissolves into the page instead
+// of ending on a seam. Only pixels can show this — the geometry is identical
+// whether the halo fades out or is sheared off.
 
 // Luminance runs 0–255, so these are absolute levels rather than fractions.
 // A sheared edge measures 8–12 at the seam; a dissolved one stays under 1.5
@@ -34,9 +37,15 @@ const INTERIOR_OFFSET = 48
 // measuring anything. Subpixel line-box rounding is the only slack allowed.
 const EDGE_REACH_TOLERANCE = 2
 
-// The edge mask also clips paint to the border box above the first line, so the
-// blur must still carry a few pixels above that line before the page goes bare.
-// (Below the last line, descender space keeps the box clear of the halo.)
+// A mask clips its element's paint to the border box on every side, not only
+// the two the gradient fades, so the block axis is at risk from the very
+// declaration that fixes the inline one. (Below the last line nothing is at
+// risk: descender space and half-leading put the box further from the text than
+// the halo carries.)
+//
+// The invariant is stated about the text rather than the box, whose position
+// carries no meaning of its own: the blur has to carry a few pixels above the
+// first line before the page goes bare.
 
 // Fraction of the line's width trimmed from each side before sampling. The
 // inline gradient fades those columns toward transparent, so they carry no halo.

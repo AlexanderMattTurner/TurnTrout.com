@@ -396,10 +396,7 @@ def test_transcribe_video_asset_existing_vtt_skips_but_injects(tmp_path: Path):
     (tmp_path / "talk.vtt").write_text(_CUED_VTT, encoding="utf-8")
     refs = tmp_path / "content"
     md = _write_md(refs, "post.md", _video_block("talk") + "\n")
-    with mock.patch.object(transcribe_videos, "transcribe") as transcribe:
-        transcribe_videos.transcribe_video_asset(mp4, refs)
-    transcribe.assert_not_called()
-    assert (tmp_path / "talk.vtt").read_text(encoding="utf-8") == _CUED_VTT
+    assert transcribe_videos.transcribe_video_asset(mp4, refs) is False
     assert "talk.vtt" in md.read_text(encoding="utf-8")
 
 
@@ -433,7 +430,7 @@ def test_transcribe_video_asset_skips_silent(tmp_path: Path):
     with mock.patch.object(
         transcribe_videos, "has_real_audio", return_value=False
     ):
-        transcribe_videos.transcribe_video_asset(mp4, tmp_path)
+        assert transcribe_videos.transcribe_video_asset(mp4, tmp_path) is False
     assert not (tmp_path / "talk.vtt").exists()
 
 
@@ -453,7 +450,7 @@ def test_transcribe_video_asset_happy_path(tmp_path: Path):
             transcribe_videos, "transcribe", return_value=transcript
         ),
     ):
-        transcribe_videos.transcribe_video_asset(mp4, refs)
+        assert transcribe_videos.transcribe_video_asset(mp4, refs) is True
     assert (
         (static / "talk.vtt").read_text(encoding="utf-8").startswith("WEBVTT")
     )

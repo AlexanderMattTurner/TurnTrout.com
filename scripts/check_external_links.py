@@ -16,7 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import NamedTuple
 
@@ -107,23 +107,6 @@ def report(failures: Sequence[LinkFailure], heading: str) -> None:
         )
 
 
-def _recheck(
-    urls: Sequence[str], parents: Mapping[str, str], csv_path: Path
-) -> list[LinkFailure]:
-    """
-    Re-check ``urls`` alone, returning those still failing.
-
-    A re-check starts from the URL itself, so its report names no parent;
-    restore the parent from the original crawl.
-    """
-    return [
-        failure._replace(parent=parents.get(failure.url, failure.parent))
-        for failure in run_linkchecker(
-            ["--recursion-level", "0", *urls], csv_path
-        )
-    ]
-
-
 def check_external_links(
     work_dir: Path,
     max_rechecks: int,
@@ -140,18 +123,24 @@ def check_external_links(
         [SITE_URL, "--ignore-url", CHECKED_URLS, "--threads", "30"],
         work_dir / "crawl.csv",
     )
+    # A re-check starts from the URL itself, so its report names no parent.
     parents = {failure.url: failure.parent for failure in failures}
     delay = initial_delay
     for attempt in range(1, max_rechecks + 1):
-        if not failures or not all(f.transient for f in failures):
+        permanent = [failure for failure in failures if not failure.transient]
+        if permanent or not failures:
             break
         urls = dict.fromkeys(failure.url for failure in failures)
         report(failures, f"Re-checking {len(urls)} URL(s) in {delay:g}s:")
         sleep(delay)
         delay *= 2
-        failures = _recheck(
-            list(urls), parents, work_dir / f"recheck-{attempt}.csv"
-        )
+        failures = [
+            failure._replace(parent=parents.get(failure.url, failure.parent))
+            for failure in run_linkchecker(
+                ["--recursion-level", "0", *urls],
+                work_dir / f"recheck-{attempt}.csv",
+            )
+        ]
     if failures:
         report(failures, f"{len(failures)} external link(s) failed:")
         return False

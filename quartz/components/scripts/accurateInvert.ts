@@ -38,8 +38,10 @@ export function invertPictureSrc(img: HTMLImageElement): void {
   img.dataset["invertOriginalSrc"] ??= img.src
   const inverted = invertedUrl(img.dataset["invertOriginalSrc"])
   if (img.currentSrc && isInvertedUrl(img.currentSrc)) {
-    // handleLoadEvent can reach here on the inverted image's own `load`; skip
-    // the no-op assignment because Firefox restarts the request on it.
+    // The document-level capture listener (handleLoadEvent) reaches here on the
+    // inverted image's own `load` event before the once-listener below marks it
+    // processed. Skip the no-op assignment: some browsers (Firefox) restart the
+    // network request even when `src` already holds the same value.
     if (img.src !== inverted) {
       img.src = inverted
     }
@@ -49,8 +51,9 @@ export function invertPictureSrc(img: HTMLImageElement): void {
   img.addEventListener(
     "load",
     () => {
-      // After a fast revert, currentSrc is the original; don't mark it processed
-      // or a later dark toggle would skip it in invertImage.
+      // The {once: true} listener stays armed after a fast revert. If
+      // revertImage() ran before this fires, currentSrc is the original; leave
+      // the marker off so a later dark toggle isn't skipped in invertImage.
       if (isInvertedUrl(img.currentSrc)) {
         img.dataset["invertProcessed"] = "1"
       }
@@ -147,33 +150,25 @@ function decodeQuietly(img: HTMLImageElement): Promise<void> {
   return img.decode().catch(() => undefined)
 }
 
-/** Inverts every decoded, unprocessed image; returns their decode promises. */
-function invertForThemeChange(): Promise<void>[] {
-  const images = [...document.querySelectorAll<HTMLImageElement>(INVERT_SELECTOR)].filter(
-    (img) => img.complete && img.naturalWidth > 0 && !img.dataset["invertProcessed"],
-  )
-  return images.map((img) => {
-    if (isInsidePicture(img)) invertPictureSrc(img)
-    return decodeQuietly(img)
-  })
-}
-
-/** Reverts every inverted image; returns their decode promises. */
-function revertForThemeChange(): Promise<void>[] {
-  const images = [...document.querySelectorAll<HTMLImageElement>(REVERTABLE_SELECTOR)]
-  return images.map((img) => {
-    revertImage(img)
-    return decodeQuietly(img)
-  })
-}
-
 /**
  * Swaps image srcs and waits for decode before the CSS theme change. darkmode.ts
  * calls this before setting `data-theme`, so decoded pixels and CSS filters
  * land in the same paint, without a flash.
  */
 export async function prepareForThemeChange(dark: boolean): Promise<void> {
-  const decodes = dark ? invertForThemeChange() : revertForThemeChange()
+  const decodes: Promise<void>[] = []
+  if (dark) {
+    for (const img of document.querySelectorAll<HTMLImageElement>(INVERT_SELECTOR)) {
+      if (!img.complete || img.naturalWidth === 0 || img.dataset["invertProcessed"]) continue
+      if (isInsidePicture(img)) invertPictureSrc(img)
+      decodes.push(decodeQuietly(img))
+    }
+  } else {
+    for (const img of document.querySelectorAll<HTMLImageElement>(REVERTABLE_SELECTOR)) {
+      revertImage(img)
+      decodes.push(decodeQuietly(img))
+    }
+  }
   await Promise.all(decodes)
   syncPictureSources(document, dark)
   preparedThisToggle = true

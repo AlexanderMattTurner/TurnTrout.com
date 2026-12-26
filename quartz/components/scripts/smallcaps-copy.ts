@@ -42,9 +42,10 @@ export function restoreSmallCapsInHtml(html: string): string {
 }
 
 /**
- * Restores a selection that lies entirely inside one small-caps element. Maps
- * the selected characters onto `data-original-text` by position, or uppercases
- * them when the attribute is missing.
+ * Restores a selection that lies entirely inside one small-caps element, whose
+ * cloned contents therefore hold no `.small-caps` element. Maps the selected
+ * characters onto `data-original-text` by position, or uppercases them when the
+ * attribute is missing.
  */
 function restoreWithinSmallCaps(smallCapsAncestor: Element, selected: HTMLElement): void {
   const originalText = smallCapsAncestor.getAttribute("data-original-text")

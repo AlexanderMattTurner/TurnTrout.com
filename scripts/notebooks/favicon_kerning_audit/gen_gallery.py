@@ -9,10 +9,11 @@ from pathlib import Path
 OUT = Path("/tmp/favicon_kerning_audit")
 
 
-def _measurable_rows(
-    results: list[dict], usage: dict[tuple[str, str], dict]
-) -> list[dict]:
-    """Measured pairs joined with their usage data, worst clearance first."""
+def main() -> None:
+    data = json.loads((OUT / "bigrams.json").read_text(encoding="utf-8"))
+    results = json.loads((OUT / "results.json").read_text(encoding="utf-8"))
+    usage = {(b["char"], b["domain"]): b for b in data["bigrams"]}
+
     rows = []
     for r in results:
         if r["min2dCss"] is None:
@@ -27,15 +28,14 @@ def _measurable_rows(
             }
         )
     rows.sort(key=lambda r: r["min2dCss"])
-    return rows
 
-
-def _cell_html(r: dict) -> str:
-    """One gallery card: the pair's screenshot plus its measurements."""
-    png = (OUT / "cells" / f"{r['id']}.png").read_bytes()
-    b64 = base64.b64encode(png).decode()
-    ctx = "<br>".join(html.escape(c) for c in r["contexts"])
-    return f"""
+    cells_html = []
+    for r in rows:
+        png = (OUT / "cells" / f"{r['id']}.png").read_bytes()
+        b64 = base64.b64encode(png).decode()
+        ctx = "<br>".join(html.escape(c) for c in r["contexts"])
+        cells_html.append(
+            f"""
 <div class="cell {"close" if r["nudge"] else ""}">
   <img src="data:image/png;base64,{b64}" style="height:60px" alt="">
   <div class="meta">
@@ -45,12 +45,9 @@ def _cell_html(r: dict) -> str:
     <span class="ctx">{ctx}</span>
   </div>
 </div>"""
+        )
 
-
-def _gallery_html(rows: list[dict]) -> str:
-    """The full gallery page for ``rows``."""
-    cells_html = [_cell_html(r) for r in rows]
-    return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+    gallery = f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <title>Favicon bigram clearance (sorted worst-first)</title>
 <style>
  body {{ font-family: sans-serif; background: #f6f6f6; }}
@@ -64,10 +61,8 @@ def _gallery_html(rows: list[dict]) -> str:
 <p>{len(rows)} measurable bigrams. Orange left border = spacing nudge applied.</p>
 {"".join(cells_html)}
 </body></html>"""
+    (OUT / "gallery.html").write_text(gallery, encoding="utf-8")
 
-
-def _summary_md(rows: list[dict]) -> str:
-    """Markdown table of the 40 tightest pairs."""
     lines = [
         "| min2d px | hgap px | char | domain | nudge | uses |",
         "|--|--|--|--|--|--|",
@@ -77,17 +72,7 @@ def _summary_md(rows: list[dict]) -> str:
             f"| {r['min2dCss']:.2f} | {r['hgapCss']:.2f} | `{r['char']}` | "
             f"{r['domain']} | {r['nudge']} | {r['count']} |"
         )
-    return "\n".join(lines)
-
-
-def main() -> None:
-    data = json.loads((OUT / "bigrams.json").read_text(encoding="utf-8"))
-    results = json.loads((OUT / "results.json").read_text(encoding="utf-8"))
-    usage = {(b["char"], b["domain"]): b for b in data["bigrams"]}
-
-    rows = _measurable_rows(results, usage)
-    (OUT / "gallery.html").write_text(_gallery_html(rows), encoding="utf-8")
-    (OUT / "summary.md").write_text(_summary_md(rows), encoding="utf-8")
+    (OUT / "summary.md").write_text("\n".join(lines), encoding="utf-8")
 
     print(f"gallery with {len(rows)} cells; tightest 10:")
     for r in rows[:10]:

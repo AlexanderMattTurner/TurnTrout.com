@@ -9,11 +9,15 @@ import { findGitRoot } from "../../util/log"
 
 const CDN_HOSTNAME = "assets.turntrout.com"
 
-// Committed copies of the CDN images that (screenshot) tests capture, so
-// baselines survive CDN re-encodes and need no live network. Populated by
-// running the visual suite with PIN_SCREENSHOT_ASSETS=refresh, so it tracks
-// whatever the built pages fetch. Audio/video stay on the live CDN: they add
-// no pixels or rarely re-encode, and would put ~100 MB into git.
+// Committed copies of the CDN images that (screenshot) tests capture. Serving
+// them locally makes baselines immune to upstream CDN re-encodes AND removes
+// the live-network dependency during capture. The set is populated by running
+// the visual suite with PIN_SCREENSHOT_ASSETS=refresh (see below), so it stays
+// matching whatever the built pages actually fetch — favicons, twemoji,
+// admonition icons and dark-mode inverted variants included, not just the
+// images written literally in the Markdown. Large media (audio/video) is
+// deliberately left on the live CDN: audio contributes no pixels and a paused
+// video frame-0 rarely re-encodes, so pinning ~100 MB into git isn't worth it.
 const PINNED_CDN_ASSET_DIR = join(
   findGitRoot(),
   "quartz",

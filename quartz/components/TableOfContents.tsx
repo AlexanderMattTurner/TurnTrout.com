@@ -186,6 +186,7 @@ export function processTocEntry(entry: TocEntry): Parent {
     } else if (arrowsToWrap.includes(part)) {
       processTextWithArrows(part, parent)
     } else {
+      // Parse as HTML and process for things like leading numbers and smallcaps
       processHtmlAst(fromHtml(part, { fragment: true }), parent)
     }
   }

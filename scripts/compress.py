@@ -180,16 +180,6 @@ def _out_time_seconds(line: str) -> float | None:
     return out_time_us / 1_000_000 if out_time_us >= 0 else None
 
 
-def _progress_bucket(
-    elapsed_seconds: float, duration_seconds: float | None
-) -> int:
-    """Index of the throttling bucket ``elapsed_seconds`` falls in."""
-    if duration_seconds and duration_seconds > 0:
-        pct = min(100, int(elapsed_seconds / duration_seconds * 100))
-        return pct // _PROGRESS_PCT_STEP
-    return int(elapsed_seconds) // _PROGRESS_SECONDS_STEP
-
-
 def _stream_progress(
     stdout: IO[str], label: str, duration_seconds: float | None
 ) -> None:
@@ -197,15 +187,20 @@ def _stream_progress(
     Print throttled progress from ffmpeg's ``-progress pipe:1`` output.
 
     Reads ``key=value`` lines until EOF, printing a line each time the encode
-    crosses another progress bucket. Newline-terminated and prefixed with
-    *label* so concurrent encodes interleave readably.
+    crosses another progress bucket (see ``_PROGRESS_PCT_STEP`` /
+    ``_PROGRESS_SECONDS_STEP``). Newline-terminated and prefixed with *label*
+    so concurrent encodes interleave readably.
     """
     last_bucket = -1
     for raw_line in stdout:
         elapsed_seconds = _out_time_seconds(raw_line)
         if elapsed_seconds is None:
             continue
-        bucket = _progress_bucket(elapsed_seconds, duration_seconds)
+        if duration_seconds and duration_seconds > 0:
+            pct = min(100, int(elapsed_seconds / duration_seconds * 100))
+            bucket = pct // _PROGRESS_PCT_STEP
+        else:
+            bucket = int(elapsed_seconds) // _PROGRESS_SECONDS_STEP
         if bucket != last_bucket:
             print(_progress_line(label, elapsed_seconds, duration_seconds))
             last_bucket = bucket

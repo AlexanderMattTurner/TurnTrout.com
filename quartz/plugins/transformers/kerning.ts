@@ -30,19 +30,6 @@ import {
 // authored plain space or the NBSP the slash rules glue on.
 const SLASH_FLANK_SPACES: ReadonlySet<string> = new Set([" ", NBSP])
 
-/** Offsets of the slashes in `value` flanked on both sides by a plain space or NBSP. */
-function spacedSlashOffsets(value: string): number[] {
-  const offsets: number[] = []
-  for (let i = 0; i < value.length; i++) {
-    const isSpacedSlash =
-      value[i] === "/" &&
-      SLASH_FLANK_SPACES.has(value[i - 1]) &&
-      SLASH_FLANK_SPACES.has(value[i + 1])
-    if (isSpacedSlash) offsets.push(i)
-  }
-  return offsets
-}
-
 /**
  * Wrap each spaced separator slash in a `<span class="slash-gap-after">` so CSS
  * can widen the gap on its right. The forward lean of "/" crowds the following
@@ -57,9 +44,21 @@ export function kernSpacedSlashes(tree: Root): void {
   const ops: { parent: Parent; node: Text; offsets: number[] }[] = []
   visitParents(tree, "text", (node: Text, ancestors) => {
     if (!node.value.includes("/")) return
+    // A text node is never itself a skip element, so inspecting ancestors is
+    // enough. Links are skipped so an underline runs past the slash unbroken.
     if (ancestors.some((a) => toSkip(a as Element) || (a as Element).tagName === "a")) return
 
-    const offsets = spacedSlashOffsets(node.value)
+    const { value } = node
+    const offsets: number[] = []
+    for (let i = 0; i < value.length; i++) {
+      if (
+        value[i] === "/" &&
+        SLASH_FLANK_SPACES.has(value[i - 1]) &&
+        SLASH_FLANK_SPACES.has(value[i + 1])
+      ) {
+        offsets.push(i)
+      }
+    }
     if (offsets.length > 0) {
       ops.push({ parent: ancestors[ancestors.length - 1] as Parent, node, offsets })
     }
@@ -118,22 +117,6 @@ function followingChars(ancestors: readonly Parent[], node: Text): string {
 }
 
 /**
- * Spans for each overhanging glyph in `value` that is followed by a word space
- * and a crowded mark; `following` is the text rendered after the node.
- */
-function overhangSpans(value: string, following: string): CharSpan[] {
-  const context = value + following
-  const spans: CharSpan[] = []
-  for (let i = 0; i < value.length; i++) {
-    const className = OVERHANG_KERN_CLASSES.get(value[i])
-    if (className === undefined) continue
-    if (!OVERHANG_GAP_SPACES.has(context[i + 1])) continue
-    if (CROWDED_AFTER_OVERHANG.has(context[i + 2])) spans.push({ offset: i, className })
-  }
-  return spans
-}
-
-/**
  * Widen the word space between an overhanging glyph and a crowded mark.
  *
  * The gap is opened with a margin rather than an inserted space character, so
@@ -151,7 +134,14 @@ export function kernOverhangBeforeMarks(tree: Root): void {
       toSkip(ancestor) || OVERHANG_KERN_CLASS_NAMES.some((name) => hasClass(ancestor, name))
     if (ancestors.some((ancestor) => skip(ancestor as Element))) return
     const parent = ancestors[ancestors.length - 1] as Parent
-    const spans = overhangSpans(node.value, followingChars(ancestors as readonly Parent[], node))
+    const context = node.value + followingChars(ancestors as readonly Parent[], node)
+    const spans: CharSpan[] = []
+    for (let i = 0; i < node.value.length; i++) {
+      const className = OVERHANG_KERN_CLASSES.get(node.value[i])
+      if (className === undefined) continue
+      if (!OVERHANG_GAP_SPACES.has(context[i + 1])) continue
+      if (CROWDED_AFTER_OVERHANG.has(context[i + 2])) spans.push({ offset: i, className })
+    }
     if (spans.length > 0) ops.push({ parent, node, spans })
   })
   for (const { parent, node, spans } of ops) {
@@ -162,34 +152,6 @@ export function kernOverhangBeforeMarks(tree: Root): void {
 // Upright punctuation with ink near the x-height, which the forward lean of a
 // final italic glyph (e.g. "t") crashes into when set solid against it.
 const collidingPunctuationRegex = /^[:;]/
-
-/**
- * Prefixes a hair space to the text that directly follows `node` (climbing out
- * of closing inline ancestors) when it opens with colliding punctuation.
- */
-function kernAfterItalic(node: Element, ancestors: readonly Parent[]): void {
-  let current: ElementContent = node
-  for (let depth = ancestors.length - 1; depth >= 0; depth--) {
-    const parent = ancestors[depth]
-    const index = parent.children.indexOf(current)
-    const next = parent.children[index + 1]
-    if (next !== undefined) {
-      if (next.type === "text" && collidingPunctuationRegex.test(next.value)) {
-        next.value = HAIR_SPACE + next.value
-      }
-      return
-    }
-    const parentElement = parent as Element
-    if (
-      parent.type !== "element" ||
-      ITALIC_TAGS.has(parentElement.tagName) ||
-      !INLINE_PASSTHROUGH_TAGS.has(parentElement.tagName)
-    ) {
-      return
-    }
-    current = parentElement
-  }
-}
 
 /**
  * Insert a hair space between an italic element and a following upright ':'
@@ -208,6 +170,26 @@ export function kernItalicBeforePunctuation(tree: Root): void {
     // An empty italic renders no glyph, so there is nothing to kern against.
     if (getTextContent(node).length === 0) return
 
-    kernAfterItalic(node, ancestors)
+    let current: ElementContent = node
+    for (let depth = ancestors.length - 1; depth >= 0; depth--) {
+      const parent = ancestors[depth]
+      const index = parent.children.indexOf(current)
+      const next = parent.children[index + 1]
+      if (next !== undefined) {
+        if (next.type === "text" && collidingPunctuationRegex.test(next.value)) {
+          next.value = HAIR_SPACE + next.value
+        }
+        return
+      }
+      const parentElement = parent as Element
+      if (
+        parent.type !== "element" ||
+        ITALIC_TAGS.has(parentElement.tagName) ||
+        !INLINE_PASSTHROUGH_TAGS.has(parentElement.tagName)
+      ) {
+        return
+      }
+      current = parentElement
+    }
   })
 }

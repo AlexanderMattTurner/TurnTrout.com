@@ -197,13 +197,20 @@ _TIGHTEN_TARGET_GLYPHS: Final[tuple[str, ...]] = (
     "semicolon",
 )
 
-# A glyph whose ink overhangs its advance (f's hook, Q's tail) crowds an
-# opening mark across a word space ("of “…”", "if (…)"). The direct overhang
-# kern only fires when the mark abuts the glyph, so the space is widened in the
-# 3-glyph context overhanging glyph · space · open-mark. Only ink inside the
-# marks' vertical band counts (Q's tail sits at the baseline, clear of a high
-# quote but not of a paren), so marks are grouped by band. Closing marks hug
-# the word they follow and need no clearance.
+# A glyph whose ink overhangs its advance (f's hook, Q's tail, ...) reaches
+# across a following word space toward an opening mark, so "of “…”", "if (…)"
+# read cramped even though the space's advance is ordinary. The direct
+# overhang kern only fires when the mark abuts the glyph ("f“"); once a space
+# intervenes it never applies. Widen the space in exactly that 3-glyph
+# context — overhanging glyph · space · open-mark — so the mark clears the
+# ink by the same margin a non-overhanging letter would give it.
+#
+# Sources are found by scanning every spacing glyph's outline, but only ink
+# inside the marks' vertical band counts: Q's tail overhangs at the baseline,
+# where a high quote has no ink, so "Q “" needs no clearance while "Q (" does.
+# The marks are therefore grouped by the band their ink occupies. Only
+# opening marks qualify at all: a preceding word + space introduces them,
+# whereas closing marks hug the word they follow.
 _SPACE_CLEARANCE_TARGET_GROUPS: Final[tuple[tuple[str, ...], ...]] = (
     ("quotedblleft", "quoteleft"),
     ("parenleft", "bracketleft", "braceleft"),
@@ -354,18 +361,6 @@ def _gsub_feature_tags_using(gsub: Any, lookup_index: int) -> set[str]:
     }
 
 
-def _feature_lookup_indices(gsub: Any, tag: str) -> list[int]:
-    """Sorted indices of the lookups used by GSUB features tagged ``tag``."""
-    return sorted(
-        {
-            index
-            for rec in gsub.FeatureList.FeatureRecord
-            if rec.FeatureTag == tag
-            for index in rec.Feature.LookupListIndex
-        }
-    )
-
-
 def _outputs_encoded_base(lookup: Any, encoded_bases: set[str]) -> bool:
     """Whether a Multiple substitution lookup outputs an encoded base glyph."""
     if lookup.LookupType != 2:
@@ -385,7 +380,14 @@ def _find_style_decomposition(
     single substitution after it, or None if no lookup outputs an encoded base
     glyph."""
     lookups = gsub.LookupList.Lookup
-    indices = _feature_lookup_indices(gsub, tag)
+    indices = sorted(
+        {
+            index
+            for rec in gsub.FeatureList.FeatureRecord
+            if rec.FeatureTag == tag
+            for index in rec.Feature.LookupListIndex
+        }
+    )
     decompositions = [
         index
         for index in indices
@@ -462,28 +464,15 @@ def _merge_style_decompositions(font: TTFont) -> None:
         if found is None:
             continue
         decomposition, single_index = found
-        merged = _composed_mapping(
-            _subst_mapping(lookups[decomposition]),
-            _subst_mapping(lookups[single_index]),
-            encoded_bases,
-        )
+
+        single = _subst_mapping(lookups[single_index])
+        merged = {source: [target] for source, target in single.items()}
+        for source, sequence in _subst_mapping(lookups[decomposition]).items():
+            result = [single.get(glyph, glyph) for glyph in sequence]
+            if not encoded_bases & set(result):
+                merged[source] = result
         lookups[single_index] = _multiple_subst_lookup(merged)
         _remove_lookup_from_feature(gsub, tag, decomposition)
-
-
-def _composed_mapping(
-    decomposition: dict[str, Any],
-    single: dict[str, Any],
-    encoded_bases: set[str],
-) -> dict[str, list[str]]:
-    """Map each glyph straight to its sequence after ``decomposition`` then
-    ``single``, dropping sequences that still hold an encoded base glyph."""
-    merged = {source: [target] for source, target in single.items()}
-    for source, sequence in decomposition.items():
-        result = [single.get(glyph, glyph) for glyph in sequence]
-        if not encoded_bases & set(result):
-            merged[source] = result
-    return merged
 
 
 def _remove_lookup_from_feature(gsub: Any, tag: str, lookup_index: int) -> None:
@@ -680,39 +669,31 @@ def _collect_space_clearance_groups(
     dropped.
     """
     glyf_table = font["glyf"]
+    hmtx_table = font["hmtx"]
     reference_overhang = _glyph_overhang(font, _TIGHTEN_REFERENCE_GLYPH)
     sources = _spacing_glyph_names(font)
 
     collected = []
     for targets in _SPACE_CLEARANCE_TARGET_GROUPS:
         present = tuple(t for t in targets if t in glyf_table)
-        band = (
-            min(glyf_table[t].yMin for t in present),
-            max(glyf_table[t].yMax for t in present),
-        )
+        y_min = min(glyf_table[t].yMin for t in present)
+        y_max = max(glyf_table[t].yMax for t in present)
+
         groups: dict[int, list[str]] = {}
         for src in sources:
-            clearance = _space_clearance(font, src, band, reference_overhang)
-            if clearance is not None:
-                groups.setdefault(clearance, []).append(src)
+            ink_xmax = _banded_ink_xmax(font, src, y_min, y_max)
+            if ink_xmax is None:
+                continue
+            clearance = (ink_xmax - hmtx_table[src][0]) - reference_overhang
+            if clearance < _SPACE_CLEARANCE_MIN:
+                continue
+            quantized = (
+                round(clearance / _SPACE_CLEARANCE_QUANTUM)
+                * _SPACE_CLEARANCE_QUANTUM
+            )
+            groups.setdefault(quantized, []).append(src)
         collected.append((present, groups))
     return tuple(collected)
-
-
-def _space_clearance(
-    font: TTFont, src: str, band: tuple[int, int], reference_overhang: int
-) -> int | None:
-    """Quantized extra clearance ``src`` needs across a space before a mark
-    spanning ``band``, or None if it needs none."""
-    ink_xmax = _banded_ink_xmax(font, src, *band)
-    if ink_xmax is None:
-        return None
-    clearance = (ink_xmax - font["hmtx"][src][0]) - reference_overhang
-    if clearance < _SPACE_CLEARANCE_MIN:
-        return None
-    return (
-        round(clearance / _SPACE_CLEARANCE_QUANTUM) * _SPACE_CLEARANCE_QUANTUM
-    )
 
 
 def _coverage(font: TTFont, glyphs: tuple[str, ...]) -> Any:
@@ -930,6 +911,9 @@ def main() -> None:
     With ``--install``, overwrite the committed copies; otherwise exit 1 on
     any difference so CI catches out-of-date fonts.
     """
+    # ``--install`` copies each built file into ``_FONT_DIR`` before this
+    # function returns, so nothing downstream depends on the temp dir
+    # surviving.
     with tempfile.TemporaryDirectory(prefix="build_fonts_") as tmp:
         output_dir = Path(tmp)
         all_match = build_all(output_dir)

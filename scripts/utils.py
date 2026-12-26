@@ -476,6 +476,10 @@ def split_yaml(file_path: Path, verbose: bool = False) -> tuple[dict, str]:
         Tuple of (metadata dict, content string)
     """
     content = file_path.read_text(encoding="utf-8")
+
+    # Frontmatter is a leading YAML block fenced by `---` lines: an opening
+    # `---\n` at the very start of the file and a closing `---` on its own
+    # line.
     fence_match = (
         _CLOSING_FENCE_RE.search(content, 4)
         if content.startswith("---\n")

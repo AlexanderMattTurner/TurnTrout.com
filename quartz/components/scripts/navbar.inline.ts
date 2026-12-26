@@ -27,7 +27,8 @@ function getAutoplayEnabled(): boolean {
 /**
  * Plays the video, re-issuing play() until the playhead advances: WebKit's
  * decode pipeline can accept a play() request, report no error, yet stay
- * frozen at 0. Retries stop once the reader turns autoplay off or pauses.
+ * frozen at 0. Retries stop once the reader turns autoplay off or pauses, so
+ * they never fight a deliberate pause.
  */
 function playVideoWithWatchdog(videoElement: HTMLVideoElement): void {
   const attempt = (retriesLeft: number): void => {
@@ -153,12 +154,9 @@ function restorePausedTimestamp(
 
 /**
  * Runs `onReady` once the video has metadata, which is enough to set
- * `currentTime`. Listens for several events because Safari may not fire the
- * later ones after DOM morphing or a page refresh.
- *
- * With `kickLoader`, also forces loading: Safari may not load metadata after a
- * reload when autoplay is off. The kick is deferred while a load is in
- * progress, because `load()` aborts Firefox's source-selection fallback chain.
+ * `currentTime`. Listens for several events because Safari may not reliably
+ * fire the later ones after DOM morphing or a page refresh. With `kickLoader`,
+ * also forces loading if the browser hasn't started it.
  */
 function whenVideoHasMetadata(
   videoElement: HTMLVideoElement,
@@ -181,6 +179,11 @@ function whenVideoHasMetadata(
     videoElement.addEventListener(eventName, readyOnce, { once: true, signal })
   }
 
+  // Safari/WebKit may not eagerly load video metadata after a full page reload
+  // when autoplay is disabled, despite preload="auto"; load() makes the events
+  // above fire. But load() while Firefox is mid-source-selection (iterating
+  // hvc1→webm fallbacks) aborts that chain, so a kick during a load in progress
+  // waits for Firefox to finish while still unblocking Safari's stalled loader.
   if (!kickLoader) return
   if (videoElement.networkState !== HTMLMediaElement.NETWORK_LOADING) {
     videoElement.load()
@@ -191,16 +194,6 @@ function whenVideoHasMetadata(
       videoElement.load()
     }
   }, VIDEO_LOAD_KICK_DELAY_MS)
-}
-
-/** Persists the playback position during playback and before the page unloads. */
-function saveVideoTimestamps(videoElement: HTMLVideoElement, signal: AbortSignal): void {
-  const saveTimestamp = () => {
-    sessionStorage.setItem(sessionStoragePondVideoKey, videoElement.currentTime.toString())
-  }
-  window.addEventListener("beforeunload", saveTimestamp, { signal })
-  window.addEventListener("pagehide", saveTimestamp, { signal })
-  videoElement.addEventListener("timeupdate", saveTimestamp, { signal })
 }
 
 /** Restores the pond video's saved position and keeps saving it. */
@@ -219,20 +212,27 @@ function setupPondVideo(): void {
 
   const restoreVideoState = () => {
     if (autoplayEnabled) {
-      // Restore the timestamp while paused, then resume playback.
+      // Restore the timestamp first (safe while paused), then resume playback.
       if (hasSavedTime) {
         videoElement.currentTime = savedTime
       }
       playVideoWithWatchdog(videoElement)
     } else if (savedTime > 0) {
-      // Only non-zero positions are restored: a video with nothing to seek
-      // to must not advance.
+      // Only non-zero positions are restored: seeking to 0 needs no
+      // buffer-aware restore, whose play/pause nudge briefly advances the video
+      // (breaking visual tests).
       restorePausedTimestamp(videoElement, savedTime, signal)
     }
   }
 
   whenVideoHasMetadata(videoElement, restoreVideoState, hasSavedTime && !autoplayEnabled, signal)
-  saveVideoTimestamps(videoElement, signal)
+
+  const saveTimestamp = () => {
+    sessionStorage.setItem(sessionStoragePondVideoKey, videoElement.currentTime.toString())
+  }
+  window.addEventListener("beforeunload", saveTimestamp, { signal })
+  window.addEventListener("pagehide", saveTimestamp, { signal })
+  videoElement.addEventListener("timeupdate", saveTimestamp, { signal })
 }
 
 setupDarkMode()

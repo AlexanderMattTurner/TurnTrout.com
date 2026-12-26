@@ -420,16 +420,16 @@ def _select_to_embed(
 ) -> list[Article]:
     """Articles whose cached vector is missing or stale (hash/model
     mismatch)."""
-
-    def is_fresh(article: Article) -> bool:
+    stale: list[Article] = []
+    for article in articles:
         entry = cache.get(article.permalink)
-        return (
-            entry is not None
-            and entry["text_hash"] == article.text_hash
-            and entry["model"] == model
-        )
-
-    return [article for article in articles if not is_fresh(article)]
+        if (
+            entry is None
+            or entry["text_hash"] != article.text_hash
+            or entry["model"] != model
+        ):
+            stale.append(article)
+    return stale
 
 
 @dataclass(frozen=True)
@@ -584,30 +584,6 @@ def _run(args: argparse.Namespace, *, read_only: bool) -> RunResult:
     return result
 
 
-def _exit_code(
-    result: RunResult, args: argparse.Namespace, *, read_only: bool
-) -> int:
-    """Fail when articles were left uncovered, unless that is expected."""
-    if read_only and result.uncovered:
-        logger.warning(
-            "%d content article(s) have no cached embedding and get no "
-            "related-posts block: %s. Set VOYAGE_API_KEY to embed them.",
-            len(result.uncovered),
-            ", ".join(result.uncovered),
-        )
-        return 0
-    if not args.dry_run and not args.allow_incomplete and result.uncovered:
-        logger.error(
-            "%d content article(s) have no neighbor entry: %s\n"
-            "Raise relatedPosts.maxNewEmbeddingsPerRun (or --budget) and "
-            "re-run, or pass --allow-incomplete to bypass.",
-            len(result.uncovered),
-            ", ".join(result.uncovered),
-        )
-        return 1
-    return 0
-
-
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point."""
     args = _parse_args(argv)
@@ -628,7 +604,25 @@ def main(argv: list[str] | None = None) -> int:
         result.reused,
         result.skipped_over_budget,
     )
-    return _exit_code(result, args, read_only=read_only)
+
+    if read_only and result.uncovered:
+        logger.warning(
+            "%d content article(s) have no cached embedding and get no "
+            "related-posts block: %s. Set VOYAGE_API_KEY to embed them.",
+            len(result.uncovered),
+            ", ".join(result.uncovered),
+        )
+        return 0
+    if not args.dry_run and not args.allow_incomplete and result.uncovered:
+        logger.error(
+            "%d content article(s) have no neighbor entry: %s\n"
+            "Raise relatedPosts.maxNewEmbeddingsPerRun (or --budget) and "
+            "re-run, or pass --allow-incomplete to bypass.",
+            len(result.uncovered),
+            ", ".join(result.uncovered),
+        )
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

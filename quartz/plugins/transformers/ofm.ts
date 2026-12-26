@@ -438,7 +438,8 @@ function buildAdmonitionTitle(split: AdmonitionParagraphSplit, header: Admonitio
 
 /**
  * Builds the content node holding the body after an admonition's title: what
- * followed the title line's break, then the blockquote's remaining blocks.
+ * followed the title line's break, then the blockquote's remaining blocks. The
+ * first block held the title and is dropped.
  */
 function buildAdmonitionContent(
   node: Blockquote,
@@ -509,22 +510,6 @@ function createImageEmbed(url: string, alias: string | undefined): PhrasingConte
   return { type: "image", url, data: { hProperties: { width, height, alt } } }
 }
 
-/** Builds the node for an `![[embed]]`, chosen by the target's file extension. */
-function createEmbed(
-  fp: string,
-  ref: string,
-  alias: string | undefined,
-  displayAlias: string | undefined,
-): PhrasingContent {
-  const ext = path.extname(fp).toLowerCase()
-  const url = slugifyFilePath(fp as FilePath)
-  if (imageExtensions.includes(ext)) return createImageEmbed(url, alias)
-  if (videoExtensions.includes(ext)) return createVideoElement(url)
-  if (audioExtensions.includes(ext)) return createAudioElement(url)
-  if (ext === ".pdf") return createPdfEmbed(url)
-  return createTranscludeElement(url, ref, displayAlias)
-}
-
 /** Converts a wikilink match (whole text, then its three capture groups) to an mdast node. */
 export function processWikilink(
   textContent: string,
@@ -536,20 +521,27 @@ export function processWikilink(
   const ref = blockRef?.trim() ?? ""
   const displayAlias = alias ? alias.slice(1).trim() : undefined
 
-  if (textContent.startsWith("!")) {
-    return createEmbed(fp, ref, alias, displayAlias)
+  if (!textContent.startsWith("!")) {
+    return {
+      type: "link",
+      url: `${fp}${ref}`,
+      children: [{ type: "text", value: displayAlias ?? fp }],
+    }
   }
 
-  return {
-    type: "link",
-    url: `${fp}${ref}`,
-    children: [{ type: "text", value: displayAlias ?? fp }],
-  }
+  const ext = path.extname(fp).toLowerCase()
+  const url = slugifyFilePath(fp as FilePath)
+  if (imageExtensions.includes(ext)) return createImageEmbed(url, alias)
+  if (videoExtensions.includes(ext)) return createVideoElement(url)
+  if (audioExtensions.includes(ext)) return createAudioElement(url)
+  if (ext === ".pdf") return createPdfEmbed(url)
+  return createTranscludeElement(url, ref, displayAlias)
 }
 
 /** Creates the replacer that turns `#tag` into a tag link and records it in frontmatter. */
 const createTagProcessor =
   (file: VFile): ReplaceFunction =>
+  // mdast-util-find-and-replace passes capture groups positionally
   (_value: string, rawTag: string) => {
     if (/^\d+$/.test(rawTag)) return false
 
@@ -622,6 +614,7 @@ function applyRegexReplacements(tree: Root, file: VFile, opts: OFMOptions): void
   if (opts.highlight) {
     replacements.push([
       highlightRegex,
+      // mdast-util-find-and-replace passes capture groups positionally
       (_value: string, content: string) => createHighlightElement(content),
     ])
   }
@@ -807,8 +800,9 @@ function wikilinkAnchor(rawHeader: string | undefined, isEmbed: boolean): string
 
   const trimmed = rawHeader.trim()
   const anchor = trimmed.replace(/^#+/, "").replace(/#$/, "")
-  // A trailing "#" marks a lede transclusion (![[page#section#]]); it means
-  // something only to an embed of a named section.
+  // A trailing "#" marks a lede transclusion (![[page#section#]]); it only means
+  // anything to an embed of a named section, so a plain link or an empty anchor
+  // drops it.
   const ledeMarker = anchor && isEmbed && trimmed.endsWith("#") ? "#" : ""
   const blockRef = anchor.startsWith("^") ? "^" : ""
   return `#${blockRef}${slugAnchor(anchor)}${ledeMarker}`
@@ -832,7 +826,10 @@ function rewriteWikilink(
   const anchor = wikilinkAnchor(rawHeader, embedPrefix !== "")
 
   if (rawFp && externalLinkRegex.test(rawFp)) {
-    // An unencoded space would end the link destination.
+    // Encode spaces so the markdown link/image destination parses; an unencoded
+    // space terminates the destination and the embed renders as literal text.
+    // Matches the %20 convention used for external asset URLs elsewhere in the
+    // pipeline.
     const encodedFp = rawFp.replace(/ /g, "%20")
     return `${embedPrefix}[${displayAlias.replace(/^\|/, "")}](${encodedFp})`
   }

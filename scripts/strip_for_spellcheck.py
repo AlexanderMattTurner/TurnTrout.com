@@ -28,7 +28,9 @@ _QUOTE_CALLOUT_RE = re.compile(r"^(?:>\s*)+\[!quote\][+-]?")
 
 # Callout marker (Obsidian syntax: `> [!type]` with optional `+`/`-`), matched
 # only at the start of a blockquote line so plain prose containing
-# `[!something]` isn't touched.
+# `[!something]` isn't touched. Quote callouts are handled separately by
+# `strip_quote_blocks`, which blanks them entirely; this pattern blanks the
+# marker on any remaining callout lines.
 _CALLOUT_MARKER_RE = re.compile(
     r"(?m)^(?P<prefix>(?:>\s*)+)(?P<marker>\[![a-zA-Z]+\][+-]?)"
 )
@@ -45,7 +47,12 @@ _MATH_RE = re.compile(
 # Footnote reference/definition label: `[^label]`, optionally followed by `:`.
 _FOOTNOTE_LABEL_RE = re.compile(r"\[\^(?P<label>[^\]\s]+)\]")
 
-# A `<span>`/`<div>` whose class includes `dropcap`, capturing its inner text.
+# Dropcap span/div pattern: `<span class="dropcap" ...>L</span>` followed
+# by the rest of the word. Replacing the whole tag with just the inner
+# letter fuses it with the following text so the spellchecker sees the
+# full word — `<span class="dropcap">d</span>ropcap` becomes `dropcap`.
+# Narrow to `class="...dropcap..."` so we don't strip unrelated HTML
+# (which could expose code-block contents to spellcheck false positives).
 _DROPCAP_TAG_RE = re.compile(
     r'<(?P<tag>span|div)\b[^>]*\bclass="[^"]*\bdropcap\b[^"]*"[^>]*>'
     r"(?P<inner>[^<]*)</(?P=tag)>"

@@ -187,27 +187,6 @@ def update_readme_copyright_year(current_datetime: date) -> None:
     _README_PATH.write_text(new_readme_content, encoding="utf-8")
 
 
-def _update_file_dates(md_file_path: Path, commit_range: str | None) -> None:
-    """Set the file's publish date if unset, bump its update date if it was
-    modified, and rewrite it if anything changed."""
-    metadata, content = script_utils.split_yaml(md_file_path)
-    if not metadata and not content:
-        return
-    original_metadata = metadata.copy()
-
-    maybe_update_publish_date(metadata)
-    if is_file_modified(md_file_path, commit_range):
-        metadata["date_updated"] = current_date
-    for key in ("date_published", "date_updated"):
-        value = metadata.get(key)
-        if value:
-            metadata[key] = maybe_convert_to_date(value)
-
-    if metadata != original_metadata:
-        print(f"Updated date information on {md_file_path}")
-        write_to_yaml(md_file_path, metadata, content)
-
-
 def main(
     content_dir: Path = Path(script_utils.CONTENT_DIR_NAME),
     commit_range: str | None = None,
@@ -222,7 +201,26 @@ def main(
             "abc123..def456"). If None, checks for unpushed changes.
     """
     for md_file_path in content_dir.glob("*.md"):
-        _update_file_dates(md_file_path, commit_range)
+        metadata, content = script_utils.split_yaml(md_file_path)
+        if not metadata and not content:
+            continue
+        original_metadata = metadata.copy()
+
+        # If the file has never been marked as published, set the publish date
+        maybe_update_publish_date(metadata)
+        if is_file_modified(md_file_path, commit_range):
+            metadata["date_updated"] = current_date
+
+        # Normalize date fields to day-level ``date`` objects
+        for key in ("date_published", "date_updated"):
+            value = metadata.get(key)
+            if value:
+                metadata[key] = maybe_convert_to_date(value)
+
+        if metadata != original_metadata:
+            print(f"Updated date information on {md_file_path}")
+            write_to_yaml(md_file_path, metadata, content)
+
     update_readme_copyright_year(current_date)
 
 

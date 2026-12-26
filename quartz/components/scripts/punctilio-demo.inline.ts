@@ -117,12 +117,6 @@ function restoreSavedSelects(optionInputs: Iterable<HTMLInputElement | HTMLSelec
   }
 }
 
-/** The saved transform mode, or plain text when none is saved. */
-function getSavedMode(): TransformMode {
-  const saved = localStorage.getItem(STORAGE_KEY_MODE)
-  return saved && saved in GHOST_INPUTS ? (saved as TransformMode) : "plaintext"
-}
-
 /** The title-text element of the admonition containing `el`. */
 function admonitionTitleOf(el: Element): HTMLElement | null {
   return el.closest(".admonition")?.querySelector<HTMLElement>(".admonition-title-inner") ?? null
@@ -154,51 +148,17 @@ function renderOutput(
   return isEmpty ? "" : result
 }
 
-/** Clicking a mode button makes it the only active one, then calls `onSelect` with its mode. */
-function bindModeButtons(
-  modeButtons: NodeListOf<HTMLButtonElement>,
-  onSelect: (mode: TransformMode) => void,
-  signal: AbortSignal,
-): void {
-  for (const btn of modeButtons) {
-    btn.addEventListener(
-      "click",
-      () => {
-        for (const b of modeButtons) b.classList.toggle("active", b === btn)
-        onSelect((btn.dataset.mode ?? "plaintext") as TransformMode)
-      },
-      { signal },
-    )
-  }
-}
+let abortController: AbortController | null = null
 
-/** Changing an option saves a `<select>`'s value, then calls `onChange`. */
-function bindOptionInputs(
-  optionInputs: NodeListOf<HTMLInputElement | HTMLSelectElement>,
-  onChange: () => void,
-  signal: AbortSignal,
-): void {
-  for (const opt of optionInputs) {
-    opt.addEventListener(
-      "change",
-      () => {
-        if (opt instanceof HTMLSelectElement) {
-          localStorage.setItem(STORAGE_KEY_OPT_PREFIX + opt.id, opt.value)
-        }
-        onChange()
-      },
-      { signal },
-    )
-  }
-}
+document.addEventListener("nav", () => {
+  abortController?.abort()
 
-/** Restores saved state into the demo, renders it, and binds its listeners to `signal`. */
-function setUpDemo(
-  container: HTMLElement,
-  input: HTMLTextAreaElement,
-  outputContent: HTMLElement,
-  signal: AbortSignal,
-): void {
+  const container = document.getElementById("punctilio-demo")
+  if (!container) return
+  const input = document.getElementById("punctilio-input") as HTMLTextAreaElement | null
+  const outputContent = container.querySelector<HTMLElement>(".punctilio-output-content")
+  if (!input || !outputContent) return
+
   const modeButtons = container.querySelectorAll<HTMLButtonElement>(".punctilio-mode-btn")
   const optionInputs = container.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
     OPTION_INPUTS_SELECTOR,
@@ -206,7 +166,11 @@ function setUpDemo(
   const inputTitleInner = admonitionTitleOf(input)
   const outputTitleInner = admonitionTitleOf(outputContent)
 
-  let currentMode = getSavedMode()
+  abortController = new AbortController()
+  const { signal } = abortController
+
+  const savedMode = localStorage.getItem(STORAGE_KEY_MODE) as TransformMode | null
+  let currentMode: TransformMode = savedMode && savedMode in GHOST_INPUTS ? savedMode : "plaintext"
   let lastResult = ""
   const runTransform = () => {
     lastResult = renderOutput(input, outputContent, currentMode)
@@ -222,37 +186,36 @@ function setUpDemo(
   for (const b of modeButtons) {
     b.classList.toggle("active", b.dataset.mode === currentMode)
   }
-  // Deferred so checkbox.inline.js restores checkbox state first.
+  // Defer initial transform to run after checkbox.inline.js restores checkbox state
   queueMicrotask(runTransform)
 
   input.addEventListener("input", debounce(runTransform, TRANSFORM_DEBOUNCE_MS), { signal })
-  bindModeButtons(
-    modeButtons,
-    (mode) => {
-      currentMode = mode
-      runTransform()
-    },
-    signal,
-  )
-  bindOptionInputs(optionInputs, runTransform, signal)
+  for (const btn of modeButtons) {
+    btn.addEventListener(
+      "click",
+      () => {
+        for (const b of modeButtons) b.classList.toggle("active", b === btn)
+        currentMode = (btn.dataset.mode ?? "plaintext") as TransformMode
+        runTransform()
+      },
+      { signal },
+    )
+  }
+  for (const opt of optionInputs) {
+    opt.addEventListener(
+      "change",
+      () => {
+        if (opt instanceof HTMLSelectElement) {
+          localStorage.setItem(STORAGE_KEY_OPT_PREFIX + opt.id, opt.value)
+        }
+        runTransform()
+      },
+      { signal },
+    )
+  }
 
   const copyBtn = document.getElementById("punctilio-copy-btn") as HTMLButtonElement | null
   if (copyBtn) {
     setupCopyButton(copyBtn, () => lastResult, { signal })
   }
-}
-
-let abortController: AbortController | null = null
-
-document.addEventListener("nav", () => {
-  abortController?.abort()
-
-  const container = document.getElementById("punctilio-demo")
-  if (!container) return
-  const input = document.getElementById("punctilio-input") as HTMLTextAreaElement | null
-  const outputContent = container.querySelector<HTMLElement>(".punctilio-output-content")
-  if (!input || !outputContent) return
-
-  abortController = new AbortController()
-  setUpDemo(container, input, outputContent, abortController.signal)
 })

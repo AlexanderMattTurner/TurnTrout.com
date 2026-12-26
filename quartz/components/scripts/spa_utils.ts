@@ -28,29 +28,6 @@ export const isElement = (target: EventTarget | null): target is Element =>
   (target as Node)?.nodeType === nodeTypeElement
 
 /**
- * Whether a modifier key is held. Modified clicks carry native intent
- * (shift: new window; ctrl/meta/alt: background tab or download) that must not
- * be hijacked into an in-place SPA navigation.
- */
-function hasModifierKey(event: Event): boolean {
-  const { metaKey, ctrlKey, shiftKey, altKey } = event as MouseEvent
-  return metaKey || ctrlKey || shiftKey || altKey
-}
-
-/**
- * Whether the browser must handle this anchor itself: `target="_blank"` (checked
- * on the ancestor anchor so clicks on nested children still open a new tab),
- * `data-router-ignore`, or `download` (the SPA fetch can't honor the filename).
- */
-function isNativeOnlyLink(link: HTMLAnchorElement): boolean {
-  return (
-    link.getAttribute("target") === "_blank" ||
-    "routerIgnore" in link.dataset ||
-    link.hasAttribute("download")
-  )
-}
-
-/**
  * Extracts navigation options from a click event.
  * Returns URL and scroll behavior settings, or `undefined` when the click
  * should not be intercepted by the SPA router (e.g. external links,
@@ -64,7 +41,22 @@ export const getNavigationOpts = (event: Event): { url: URL; scroll?: boolean } 
   const closestLink = target.closest("a")
   if (!closestLink) return undefined
 
-  if (isNativeOnlyLink(closestLink) || hasModifierKey(event)) return undefined
+  // Check target="_blank" on the ancestor anchor, not just the clicked node,
+  // so clicks on nested children (e.g. <span> inside <a target="_blank">) still
+  // open in a new tab.
+  if (closestLink.getAttribute("target") === "_blank") return undefined
+
+  if ("routerIgnore" in closestLink.dataset) return undefined
+
+  // A `download` anchor saves the target to disk with the given filename; the
+  // SPA fetch path can't honor that, so let the browser handle it natively.
+  if (closestLink.hasAttribute("download")) return undefined
+
+  // Modified clicks carry native intent — open-in-new-window (shift),
+  // open-in-background-tab / download (ctrl/meta/alt) — that must not be
+  // hijacked into an in-place SPA navigation.
+  const { metaKey, ctrlKey, shiftKey, altKey } = event as MouseEvent
+  if (metaKey || ctrlKey || shiftKey || altKey) return undefined
 
   const href = closestLink.href
   if (!href || !isLocalUrl(href)) return undefined
@@ -126,7 +118,8 @@ export function scrollToMatch(searchText: string): boolean {
     titleEl.replaceWith(matchedTitle)
   }
 
-  // A title match is already visible at the top of the page.
+  // If the search term matched in the article title, stay at the top of the page:
+  // the title is already visible, and scrolling down is disorienting.
   if (hasTitleMatch) return true
 
   const firstMatch = matchedArticle.querySelector<HTMLElement>(`.${SEARCH_MATCH_CLASS}`)
@@ -206,8 +199,9 @@ const META_KEY_ATTRS = ["name", "property", "http-equiv"] as const
 
 /**
  * Selector matching a meta by its key attribute, or null for a keyless meta.
- * Metas sharing a key but differing by `media` (the light/dark `theme-color`
- * pair) get distinct selectors.
+ * Metas sharing a key but differing only by `media` (e.g. the light/dark
+ * `theme-color` pair) get distinct selectors, so each syncs to its own element
+ * and neither overwrites the other or keeps a stale sibling alive.
  */
 function metaSelector(meta: Element): string | null {
   const keyAttr = META_KEY_ATTRS.find((attr) => meta.getAttribute(attr))
@@ -218,17 +212,6 @@ function metaSelector(meta: Element): string | null {
   return `meta[${keyAttr}="${meta.getAttribute(keyAttr)}"]${mediaSelector}`
 }
 
-/** Builds a meta carrying the source's key attributes, media scope, and content. */
-function copyMeta(source: Element, content: string): HTMLMetaElement {
-  const meta = document.createElement("meta")
-  for (const attr of [...META_KEY_ATTRS, "media"]) {
-    const value = source.getAttribute(attr)
-    if (value) meta.setAttribute(attr, value)
-  }
-  meta.setAttribute("content", content)
-  return meta
-}
-
 /** Writes the new meta's content onto its counterpart in `head`, appending one if absent. */
 function syncMeta(newMeta: Element, head: HTMLHeadElement): void {
   const selector = metaSelector(newMeta)
@@ -236,9 +219,18 @@ function syncMeta(newMeta: Element, head: HTMLHeadElement): void {
   const existing = selector && head.querySelector(`${selector}:not([${SPA_PRESERVE_ATTR}])`)
   if (existing) {
     existing.setAttribute("content", content)
-  } else {
-    head.appendChild(copyMeta(newMeta, content))
+    return
   }
+
+  const meta = document.createElement("meta")
+  // Copying the media scope lets the next sync's media-aware selector find this
+  // element, so navigations don't accumulate duplicates.
+  for (const attr of [...META_KEY_ATTRS, "media"]) {
+    const value = newMeta.getAttribute(attr)
+    if (value) meta.setAttribute(attr, value)
+  }
+  meta.setAttribute("content", content)
+  head.appendChild(meta)
 }
 
 /** Removes metas from `currentHead` that have no counterpart in `newHead`. */
@@ -253,8 +245,11 @@ function removeStaleMetas(currentHead: HTMLHeadElement, newHead: HTMLHeadElement
 
 /**
  * Syncs the document's title, meta tags, and stylesheets to a freshly fetched
- * document. Elements tagged `data-spa-preserve` are left alone, as is the
- * page-invariant charset meta.
+ * document. Elements tagged `data-spa-preserve` are left alone.
+ *
+ * Head updates are driven manually rather than through micromorph because of the
+ * `data-spa-preserve` escape hatch and because Safari/Firefox cache head state
+ * inconsistently.
  */
 export function updateHeadElements(html: Document): void {
   const newHead = html.head
@@ -265,6 +260,10 @@ export function updateHeadElements(html: Document): void {
     document.title = newTitle
   }
 
+  // The charset meta is page-invariant and carries no name/property/http-equiv
+  // key, so it can't be matched against the existing head. Syncing it would
+  // append a keyless <meta content=""> on every SPA navigation that
+  // removeStaleMetas never reclaims, so skip it.
   for (const newMeta of newHead.querySelectorAll(`${SYNCABLE_META}:not([charset])`)) {
     syncMeta(newMeta, currentHead)
   }

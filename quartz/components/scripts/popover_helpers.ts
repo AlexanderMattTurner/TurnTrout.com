@@ -38,6 +38,7 @@ function processFootnoteForPopover(
   const tempContainer = html.createElement("div")
   tempContainer.appendChild(clonedFootnote)
 
+  // Normalize URLs only on the cloned footnote
   normalizeRelativeURLs(tempContainer, targetUrl)
 
   // modifyElementIds only modifies descendants, so also modify the element's own ID
@@ -75,16 +76,6 @@ function renderFootnoteContent(
   popoverInner.appendChild(processFootnoteForPopover(footnoteElement, html, targetUrl))
 }
 
-/** The close button for click-opened footnote popovers. */
-function createCloseButton(): HTMLButtonElement {
-  const closeBtn = document.createElement("button")
-  closeBtn.classList.add("popover-close")
-  closeBtn.setAttribute("aria-label", "Close footnote")
-  closeBtn.setAttribute("type", "button")
-  closeBtn.textContent = "\u00d7" // × multiplication sign
-  return closeBtn
-}
-
 /**
  * Fetches the link target and builds its popover: the footnote alone for
  * footnote links, otherwise the whole page.
@@ -118,8 +109,14 @@ export async function createPopover(options: PopoverOptions): Promise<HTMLElemen
 
   renderFootnoteContent(popoverInner, html, targetUrl, footnoteId)
   popoverElement.classList.add("footnote-popover")
-  // Appended to the outer .popover so it doesn't scroll with .popover-inner content
-  popoverElement.appendChild(createCloseButton())
+
+  const closeBtn = document.createElement("button")
+  closeBtn.classList.add("popover-close")
+  closeBtn.setAttribute("aria-label", "Close footnote")
+  closeBtn.setAttribute("type", "button")
+  closeBtn.textContent = "\u00d7" // × multiplication sign
+  // Append to outer .popover so it doesn't scroll with .popover-inner content
+  popoverElement.appendChild(closeBtn)
   return popoverElement
 }
 
