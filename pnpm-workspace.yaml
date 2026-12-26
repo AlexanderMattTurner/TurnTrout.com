@@ -19,6 +19,10 @@ overrides:
   trim: ^1.0.1
   jest-worker: ^30.2.0
   puppeteer: ^25.0.2
+  # subfont still declares puppeteer-core@24, whose chromium-bidi pulls zod@3
+  # and whose @puppeteer/browsers pulls extract-zip; both are unpatched.
+  "@turntrout/subfont>puppeteer-core": ^25.19.0
+  "@turntrout/subfont>@puppeteer/browsers": ^3.3.0
   path-to-regexp: ^3.3.0
   lodash-es: ^4.18.1
   lodash: ^4.18.1
@@ -50,7 +54,7 @@ overrides:
   postcss-url>minimatch: ^3.1.4
   filelist>minimatch: ^5.1.8
   minimatch@10: ^11.0.1
-  glob@>=9 <14.0.2: ^14.0.2
+  glob@>=9 <14.0.6: ^14.0.6
   "@tootallnate/once": ^3.0.1
   express-rate-limit: ^8.2.2
   serve>ajv: ^8.18.0
@@ -94,6 +98,7 @@ overrides:
   js-yaml@4: ^4.3.2
   shell-quote: ^1.8.5
   toml: ^5.0.1
+  semver@7: ^7.8.6
 
 packageExtensions:
   stylelint-value-no-unknown-custom-properties:
