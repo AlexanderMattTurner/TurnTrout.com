@@ -618,6 +618,39 @@ test("Video autoplay preference persists across page reloads", async ({ page }) 
   await expect(isPaused(video)).resolves.toBe(false)
 })
 
+test("A stalled video is asked to play until it moves", async ({ page }) => {
+  test.skip(!isDesktopViewport(page), "Desktop-only test")
+
+  const { video, autoplayToggle } = getVideoElements(page)
+  // Playback starts but the playhead stays at 0, as in WebKit's stalls
+  await video.evaluate((videoElement: HTMLVideoElement) => {
+    videoElement.dataset.playCalls = "0"
+    videoElement.play = () => {
+      videoElement.dataset.playCalls = String(Number(videoElement.dataset.playCalls) + 1)
+      return Promise.resolve()
+    }
+    Object.defineProperty(videoElement, "paused", { value: false })
+    Object.defineProperty(videoElement, "currentTime", { value: 0, configurable: true })
+  })
+  const getPlayCalls = async () => Number(await video.getAttribute("data-play-calls"))
+
+  // An installed clock keeps running. Once paused, only runFor() moves it.
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(60 * 60 * 1000)
+  await autoplayToggle.click()
+  await page.clock.runFor(30_000)
+  const callsWhileStalled = await getPlayCalls()
+  await page.clock.runFor(30_000)
+  const callsAfterLongerStall = await getPlayCalls()
+  expect(callsAfterLongerStall).toBeGreaterThan(callsWhileStalled)
+
+  await video.evaluate((videoElement) => {
+    Object.defineProperty(videoElement, "currentTime", { value: 1 })
+  })
+  await page.clock.runFor(30_000)
+  expect(await getPlayCalls()).toBe(callsAfterLongerStall)
+})
+
 test("Video autoplay works correctly after SPA navigation", async ({ page }) => {
   test.skip(!isDesktopViewport(page), "Desktop-only test")
 
