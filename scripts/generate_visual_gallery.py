@@ -207,7 +207,7 @@ def render_html(
             else ""
         ),
         approve_panel=_approve_panel(approve) if approve and tiles else "",
-        body="\n".join(_row(t, images_subdir) for t in tiles)
+        body="\n".join(_row(tile, images_subdir) for tile in tiles)
         or '<p class="empty">No failing screenshots found.</p>',
     )
 

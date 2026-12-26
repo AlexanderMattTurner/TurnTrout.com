@@ -120,7 +120,7 @@ def is_svg_url(url: str) -> bool:
 
 def enumerate_candidates(dimensions: Iterable[str]) -> tuple[str, ...]:
     """Sorted, deduplicated raster asset and inline-video URLs."""
-    return tuple(sorted({u for u in dimensions if _is_candidate(u)}))
+    return tuple(sorted({url for url in dimensions if _is_candidate(url)}))
 
 
 # --- labels JSON I/O ---------------------------------------------------------
@@ -199,7 +199,9 @@ def find_unreviewed(
     """Return candidates still requiring a human verdict (absent from ``labels``
     or not yet reviewed)."""
     return tuple(
-        u for u in candidates if u not in labels or not labels[u]["reviewed"]
+        url
+        for url in candidates
+        if url not in labels or not labels[url]["reviewed"]
     )
 
 
@@ -317,9 +319,9 @@ def ensure_luminances(
     cache = load_luminances(cache_path)
     skipped = {*cache, *skip}
     missing = [
-        u
-        for u in candidates
-        if u not in skipped and not is_video_url(u) and not is_svg_url(u)
+        url
+        for url in candidates
+        if url not in skipped and not is_video_url(url) and not is_svg_url(url)
     ]
     if not missing:
         return cache
@@ -327,7 +329,7 @@ def ensure_luminances(
     fetch_fn = fetch or _default_fetch
     logger.info("Computing luminance for %d assets...", len(missing))
     with ThreadPoolExecutor(max_workers=max_workers) as ex:
-        futures = [ex.submit(_try_luminance, u, fetch_fn) for u in missing]
+        futures = [ex.submit(_try_luminance, url, fetch_fn) for url in missing]
         for future in as_completed(futures):
             url, lum = future.result()
             if lum is not None:
@@ -410,7 +412,9 @@ def _index_handler(
             luminance_threshold=LUMINANCE_INVERT_THRESHOLD,
             is_video_url=is_video_url,
             invert_count=sum(
-                1 for u in candidates if u in labels and labels[u]["invert"]
+                1
+                for url in candidates
+                if url in labels and labels[url]["invert"]
             ),
             unreviewed_count=unreviewed_count,
             initial_filter=(
@@ -462,11 +466,11 @@ def _review_handler(
         payload = request.get_json(silent=True) or {}
         urls = payload.get("urls")
         if not isinstance(urls, list) or not all(
-            isinstance(u, str) for u in urls
+            isinstance(url, str) for url in urls
         ):
             abort(400, "body must be {urls: list[str]}")
         labels = load_labels(labels_path)
-        reviewed_count = sum(1 for u in urls if mark_reviewed(labels, u))
+        reviewed_count = sum(1 for url in urls if mark_reviewed(labels, url))
         if reviewed_count:
             save_labels(labels, labels_path)
         return jsonify(ok=True, reviewed=reviewed_count, remaining=remaining())
@@ -604,7 +608,7 @@ def _autolabel(
         candidates, luminances, labels_path=options.labels
     )
     if new:
-        inverts = sum(1 for v in new.values() if v)
+        inverts = sum(new.values())
         logger.info(
             "Auto-labeled %d assets by luminance (threshold=%.2f): "
             "%d invert, %d don't-invert. Override in the UI as needed.",
