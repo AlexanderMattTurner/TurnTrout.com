@@ -756,28 +756,45 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
   }
 }
 
+/** Whether a clipping ancestor (e.g. the scrolled search preview) hides all of `element`. */
+function isHiddenByClipping(element: Element): boolean {
+  const rect = element.getBoundingClientRect()
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(node)
+    const clip = node.getBoundingClientRect()
+    const clipsX = overflowX !== "visible" && (rect.right <= clip.left || rect.left >= clip.right)
+    const clipsY = overflowY !== "visible" && (rect.bottom <= clip.top || rect.top >= clip.bottom)
+    if (clipsX || clipsY) return true
+  }
+  return false
+}
+
 /**
- * Blocks until every audio player shows its playhead at the end.
+ * Blocks until every audio player shows its playhead at the end. Players that a
+ * clipping ancestor hides entirely are skipped.
  *
- * `pauseMediaElements` starts the seek but moves on after a second, and a player
- * draws its playhead and elapsed time. An audio file that never gets there
- * throws, so that a player caught at 00:00 can't become a baseline.
+ * `pauseMediaElements` owns the seek, which it runs as soon as the metadata
+ * arrives, but it moves on after a second. A player draws its playhead and
+ * elapsed time, so audio that never gets to its end throws: a player caught at
+ * 00:00 can't become a baseline.
  */
 export async function waitForAudioAtEnd(
   scope: Page | Locator,
   timeoutMs: number = AUDIO_SEEK_TIMEOUT_MS,
 ): Promise<void> {
   for (const audio of await scope.locator("audio[controls]").all()) {
-    const seekToEnd = (): Promise<boolean> =>
+    if (await audio.evaluate(isHiddenByClipping)) continue
+    const isAtEnd = (): Promise<boolean> =>
       audio.evaluate((el: HTMLAudioElement) => {
-        if (el.seeking || !Number.isFinite(el.duration)) return false
+        // Lazy loading may hold back a player that sits below the viewport
+        el.setAttribute("loading", "eager")
+        const fetchFailed = el.error || el.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
+        if (fetchFailed) el.load()
         // The last sample can fall just short of the reported duration
-        const isAtEnd = el.duration - el.currentTime < 0.5
-        if (!isAtEnd) el.currentTime = el.duration
-        return isAtEnd
+        return !el.seeking && el.duration - el.currentTime < 0.5
       })
     await expect
-      .poll(seekToEnd, { message: "Audio never reached its end", timeout: timeoutMs })
+      .poll(isAtEnd, { message: "Audio never reached its end", timeout: timeoutMs })
       .toBe(true)
   }
 }
@@ -887,30 +904,13 @@ export async function waitForVideosPainted(
     if (box && (box.y >= clip.y + clip.height || box.y + box.height <= clip.y)) continue
     const handle = await video.elementHandle()
     if (!handle) throw new Error("Could not get element handle for video")
+    // WebKit may never advance the load of a video that stays out of view
+    if (await handle.evaluate(isHiddenByClipping)) continue
     await handle.evaluate(
       (el, dataTimeoutMs) =>
         new Promise<void>((resolve, reject) => {
           const videoEl = el as HTMLVideoElement & {
             requestVideoFrameCallback?: (cb: () => void) => number
-          }
-          // A video that a clipping ancestor (e.g. the scrolled search preview)
-          // hides entirely contributes no pixels to the capture, and WebKit
-          // may never advance its load while it stays out of view.
-          const videoRect = videoEl.getBoundingClientRect()
-          for (let node = videoEl.parentElement; node; node = node.parentElement) {
-            const { overflowX, overflowY } = getComputedStyle(node)
-            if (overflowX === "visible" && overflowY === "visible") continue
-            const clip = node.getBoundingClientRect()
-            const clipsX =
-              overflowX !== "visible" &&
-              (videoRect.right <= clip.left || videoRect.left >= clip.right)
-            const clipsY =
-              overflowY !== "visible" &&
-              (videoRect.bottom <= clip.top || videoRect.top >= clip.bottom)
-            if (clipsX || clipsY) {
-              resolve()
-              return
-            }
           }
           let settled = false
           const timer = setTimeout(() => {

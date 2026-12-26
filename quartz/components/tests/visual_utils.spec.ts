@@ -809,7 +809,10 @@ test.describe("waitForAudioAtEnd", () => {
     await pauseMediaElements(page)
     expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(0)
 
-    await audio.evaluate((el) => el.setAttribute("data-loaded", "true"))
+    await audio.evaluate((el) => {
+      el.setAttribute("data-loaded", "true")
+      el.dispatchEvent(new Event("loadedmetadata"))
+    })
     await waitForAudioAtEnd(page)
     expect(
       await audio.evaluate(({ currentTime, seeking }: HTMLAudioElement) => ({
@@ -821,6 +824,37 @@ test.describe("waitForAudioAtEnd", () => {
 
   test("throws when the audio never loads", async ({ page }) => {
     await expect(waitForAudioAtEnd(page, 500)).rejects.toThrow("Audio never reached its end")
+  })
+
+  test("skips audio that is scrolled out of its container", async ({ page }) => {
+    await page.setContent(`
+      <div style="height: 100px; overflow: auto">
+        <div style="height: 1000px"></div>
+        <audio controls></audio>
+      </div>
+    `)
+    await expect(waitForAudioAtEnd(page, 500)).resolves.toBeUndefined()
+  })
+
+  test("reloads audio whose download failed", async ({ page }) => {
+    await page.setContent("<audio controls></audio>")
+    const audio = page.locator("audio")
+    await audio.evaluate((el: HTMLAudioElement) => {
+      let loads = 0
+      Object.defineProperties(el, {
+        error: { get: () => (loads < 2 ? { code: 2 } : null) },
+        networkState: { get: () => HTMLMediaElement.NETWORK_IDLE },
+        duration: { get: () => (loads < 2 ? NaN : 30) },
+        currentTime: { value: 0, writable: true },
+      })
+      el.load = () => {
+        loads += 1
+        if (loads === 2) el.dispatchEvent(new Event("loadedmetadata"))
+      }
+    })
+    await pauseMediaElements(page)
+    await waitForAudioAtEnd(page)
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(30)
   })
 })
 
