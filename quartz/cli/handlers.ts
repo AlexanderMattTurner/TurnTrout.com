@@ -221,6 +221,18 @@ function watchSourceChanges(rebuild: () => Promise<void>): void {
   })
 }
 
+/** Runs the bundled build script; resolves to a function that cleans up after it. */
+async function runBundledBuild(
+  argv: BuildArguments,
+  buildMutex: Mutex,
+  clientRefresh: () => void,
+): Promise<() => Promise<void>> {
+  // The query string busts Node's module cache so each build loads the fresh bundle
+  const modulePath = `../../${cacheFile}?update=${randomUUID()}`
+  const { default: buildQuartz } = await import(modulePath)
+  return buildQuartz(argv, buildMutex, clientRefresh)
+}
+
 /**
  * Returns a function that re-bundles the build script and runs it. Calls hold
  * `buildMutex`; a call superseded by a newer one while waiting returns early.
@@ -258,13 +270,31 @@ function createRebuilder(
       await logBundleInfo(result.metafile)
     }
 
-    // The query string busts Node's module cache so each build loads the fresh bundle
-    const modulePath = `../../${cacheFile}?update=${randomUUID()}`
-    const { default: buildQuartz } = await import(modulePath)
-    cleanupBuild = await buildQuartz(argv, buildMutex, clientRefresh)
-
+    cleanupBuild = await runBundledBuild(argv, buildMutex, clientRefresh)
     clientRefresh()
   }
+}
+
+/** Answers a request with a file from `publicDir`, logging the status. */
+async function serveFile(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  publicDir: string,
+  baseDir: string,
+): Promise<void> {
+  await serveHandler(req, res, {
+    public: publicDir,
+    directoryListing: false,
+    headers: [
+      {
+        source: "**/*.*",
+        headers: [{ key: "Content-Disposition", value: "inline" }],
+      },
+    ],
+  })
+  const status = res.statusCode
+  const color = status >= 200 && status < 300 ? chalk.green : chalk.red
+  console.log(color(`[${status}]`) + chalk.grey(` ${baseDir}${req.url}`))
 }
 
 /**
@@ -288,53 +318,66 @@ function handleDevRequest(
 
   req.url = req.url?.slice(argv.baseDir.length)
 
-  // Serve the site while logging requests
-  const serve = async (publicDir: string = argv.output): Promise<void> => {
-    const release = await buildMutex.acquire()
+  let publicDir = argv.output
+  if (req.url?.startsWith("/asset_staging/")) {
+    // Staged assets live under <contentDir>/asset_staging/ until the pre-push
+    // pipeline uploads them to R2 and rewrites refs to /static/images/posts/.
+    // Serve them directly from the content tree so drafts preview in dev.
+    req.url = resolveStagedAssetUrl(req.url, argv.directory)
+    publicDir = argv.directory
+  } else {
+    const route = routeCleanUrl(req.url?.split("?")[0] ?? "/", argv.output)
+    if (route && "redirect" in route) {
+      const location = argv.baseDir + route.redirect
+      res.writeHead(302, { Location: location })
+      console.log(chalk.yellow("[302]") + chalk.grey(` ${argv.baseDir}${req.url} -> ${location}`))
+      res.end()
+      return
+    }
+    if (route) req.url = route.serve
+  }
+
+  // Requests wait for a running build, so they never see a half-written site.
+  // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
+  void buildMutex.runExclusive(() => serveFile(req, res, publicDir, argv.baseDir))
+}
+
+/**
+ * Tells every connected client to reload. One bad socket must not prevent the
+ * broadcast from reaching the others.
+ */
+function broadcastRebuild(connections: Set<WebSocket>): void {
+  for (const conn of connections) {
     try {
-      await serveHandler(req, res, {
-        public: publicDir,
-        directoryListing: false,
-        headers: [
-          {
-            source: "**/*.*",
-            headers: [{ key: "Content-Disposition", value: "inline" }],
-          },
-        ],
-      })
-      const status: number = res.statusCode
-      const statusString: string =
-        status >= 200 && status < 300 ? chalk.green(`[${status}]`) : chalk.red(`[${status}]`)
-      console.log(statusString + chalk.grey(` ${argv.baseDir}${req.url}`))
-    } finally {
-      release()
+      conn.send("rebuild")
+    } catch (err) {
+      console.warn(chalk.yellow(`Failed to notify a WebSocket client of rebuild: ${err}`))
+      connections.delete(conn)
     }
   }
+}
 
-  // Staged assets live under <contentDir>/asset_staging/ until the pre-push
-  // pipeline uploads them to R2 and rewrites refs to /static/images/posts/.
-  // Serve them directly from the content tree so drafts preview in dev.
-  if (req.url?.startsWith("/asset_staging/")) {
-    req.url = resolveStagedAssetUrl(req.url, argv.directory)
-    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    void serve(argv.directory)
-    return
-  }
-
-  const filepath: string = req.url?.split("?")[0] ?? "/"
-  const route = routeCleanUrl(filepath, argv.output)
-  if (route && "redirect" in route) {
-    const location = argv.baseDir + route.redirect
-    res.writeHead(302, { Location: location })
-    console.log(chalk.yellow("[302]") + chalk.grey(` ${argv.baseDir}${req.url} -> ${location}`))
-    res.end()
-    return
-  }
-  if (route && "serve" in route) {
-    req.url = route.serve
-  }
-  // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-  void serve()
+/** Serves the built site, and tracks live-reload clients in `connections`. */
+function startDevServer(
+  argv: BuildArguments,
+  buildMutex: Mutex,
+  connections: Set<WebSocket>,
+): void {
+  // skipcq: JS-0255
+  const server = http.createServer((req, res) => handleDevRequest(req, res, argv, buildMutex))
+  server.listen(argv.port)
+  const wss = new WebSocketServer({ port: argv.wsPort })
+  wss.on("connection", (ws: WebSocket) => {
+    connections.add(ws)
+    ws.on("close", () => connections.delete(ws))
+    ws.on("error", () => connections.delete(ws))
+  })
+  console.log(
+    chalk.cyan(
+      `Started a turntrout.com server listening at http://localhost:${argv.port}${argv.baseDir}`,
+    ),
+  )
+  console.log("Hint: exit with Ctrl+C")
 }
 
 /**
@@ -365,42 +408,14 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
   }
 
   const connections = new Set<WebSocket>()
-  // Send a rebuild message to all connected clients. One bad socket must not
-  // prevent the broadcast from reaching the others.
-  const clientRefresh = (): void => {
-    for (const conn of connections) {
-      try {
-        conn.send("rebuild")
-      } catch (err) {
-        console.warn(chalk.yellow(`Failed to notify a WebSocket client of rebuild: ${err}`))
-        connections.delete(conn)
-      }
-    }
-  }
-  const build = createRebuilder(argv, ctx, buildMutex, clientRefresh)
+  const build = createRebuilder(argv, ctx, buildMutex, () => broadcastRebuild(connections))
 
   if (argv.baseDir !== "" && !argv.baseDir.startsWith("/")) {
     argv.baseDir = `/${argv.baseDir}`
   }
 
   await build()
-
-  // skipcq: JS-0255
-  const server = http.createServer((req, res) => handleDevRequest(req, res, argv, buildMutex))
-  server.listen(argv.port)
-  const wss = new WebSocketServer({ port: argv.wsPort })
-  wss.on("connection", (ws: WebSocket) => {
-    connections.add(ws)
-    ws.on("close", () => connections.delete(ws))
-    ws.on("error", () => connections.delete(ws))
-  })
-  console.log(
-    chalk.cyan(
-      `Started a turntrout.com server listening at http://localhost:${argv.port}${argv.baseDir}`,
-    ),
-  )
-  console.log("Hint: exit with Ctrl+C")
-
+  startDevServer(argv, buildMutex, connections)
   watchSourceChanges(build)
 }
 

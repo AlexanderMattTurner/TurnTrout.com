@@ -146,6 +146,31 @@ function buildContentIndex(
 const writeXml = (ctx: BuildCtx, slug: string, content: string): Promise<FilePath> =>
   write({ ctx, content, slug: slug as FullSlug, ext: ".xml" })
 
+/** The index as JSON for the client, without the dates and descriptions only RSS and the sitemap use. */
+function clientIndexJson(index: BuildContentIndex): string {
+  const clientIndex = Object.fromEntries(
+    Array.from(index, ([slug, entry]): [string, ContentDetails] => {
+      const { title, links, tags, content, richContent, authors } = entry
+      return [slug, { title, links, tags, content, richContent, authors }]
+    }),
+  )
+  return JSON.stringify(clientIndex)
+}
+
+/** A graph in which every output depends on every input file. */
+function dependOnAllFiles(
+  outputs: readonly FilePath[],
+  content: readonly ProcessedContent[],
+): DepGraph<FilePath> {
+  const graph = new DepGraph<FilePath>()
+  for (const [, file] of content) {
+    for (const output of outputs) {
+      graph.addEdge(file.data.filePath as FilePath, output)
+    }
+  }
+  return graph
+}
+
 /**
  * Emits `static/contentIndex.json` (title, links, tags, and text of every page,
  * for search and popovers), plus an optional sitemap and RSS feed.
@@ -160,16 +185,8 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<ContentIndexOptions>> = (
       if (opts.enableRSS) outputs.push("rss.xml")
 
       // Each output lists all pages, so it depends on every input file.
-      const graph = new DepGraph<FilePath>()
-      for (const [, file] of content) {
-        for (const output of outputs) {
-          graph.addEdge(
-            file.data.filePath as FilePath,
-            joinSegments(ctx.argv.output, output) as FilePath,
-          )
-        }
-      }
-      return graph
+      const outputPaths = outputs.map((output) => joinSegments(ctx.argv.output, output) as FilePath)
+      return dependOnAllFiles(outputPaths, content)
     },
     async emit(ctx, content) {
       const cfg = ctx.cfg.configuration
@@ -183,17 +200,10 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<ContentIndexOptions>> = (
         emitted.push(await writeXml(ctx, "rss", generateRSSFeed(cfg, index, opts.rssLimit)))
       }
 
-      // Strip date and description — only needed for RSS/sitemap, not the client-side JSON
-      const clientIndex = Object.fromEntries(
-        Array.from(index, ([slug, entry]): [string, ContentDetails] => {
-          const { title, links, tags, content: text, richContent, authors } = entry
-          return [slug, { title, links, tags, content: text, richContent, authors }]
-        }),
-      )
       emitted.push(
         await write({
           ctx,
-          content: JSON.stringify(clientIndex),
+          content: clientIndexJson(index),
           slug: "static/contentIndex" as FullSlug,
           ext: ".json",
         }),

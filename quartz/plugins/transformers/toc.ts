@@ -74,6 +74,39 @@ function readmeDepthAfter(htmlValue: string, depth: number): number {
   return depth + opens - closes
 }
 
+/**
+ * The headings up to `maxDepth` that belong to the page itself, and whether it
+ * has footnotes. Blockquotes and embedded READMEs are skipped.
+ */
+function collectHeadings(
+  tree: Root,
+  maxDepth: number,
+): { headings: TocEntry[]; hasFootnotes: boolean } {
+  const headings: TocEntry[] = []
+  let hasFootnotes = false
+  let readmeDivDepth = 0
+
+  visitParents(tree, (node: Node, ancestors: Node[]) => {
+    if (node.type === "html") {
+      readmeDivDepth = readmeDepthAfter((node as Html).value ?? "", readmeDivDepth)
+      return undefined
+    }
+    // README headings are namespaced and belong to third parties.
+    if (readmeDivDepth > 0) return undefined
+    if (node.type === "blockquote" || ancestors.some((a) => a.type === "blockquote")) {
+      return SKIP
+    }
+
+    if (node.type === "footnoteDefinition") hasFootnotes = true
+    if (node.type !== "heading" || (node as Heading).depth > maxDepth) return undefined
+
+    const heading = node as Heading
+    headings.push({ depth: heading.depth, ...headingTextAndSlug(heading) })
+    return undefined
+  })
+  return { headings, hasFootnotes }
+}
+
 /** Collects the page's headings (plus a Footnotes entry) into `file.data.toc`. */
 export const TableOfContents: QuartzTransformerPlugin<Partial<Options> | undefined> = (
   userOpts,
@@ -88,31 +121,8 @@ export const TableOfContents: QuartzTransformerPlugin<Partial<Options> | undefin
           resetSlugger()
           if (!(file.data.frontmatter?.enableToc ?? opts.showByDefault)) return
 
-          const toc: TocEntry[] = []
-          let highestDepth: number = opts.maxDepth
-          let hasFootnotes = false
-          let readmeDivDepth = 0
-
-          visitParents(tree, (node: Node, ancestors: Node[]) => {
-            if (node.type === "html") {
-              readmeDivDepth = readmeDepthAfter((node as Html).value ?? "", readmeDivDepth)
-              return undefined
-            }
-            // README headings are namespaced and belong to third parties.
-            if (readmeDivDepth > 0) return undefined
-            if (node.type === "blockquote" || ancestors.some((a) => a.type === "blockquote")) {
-              return SKIP
-            }
-
-            if (node.type === "footnoteDefinition") hasFootnotes = true
-            if (node.type !== "heading" || (node as Heading).depth > opts.maxDepth) return undefined
-
-            const heading = node as Heading
-            highestDepth = Math.min(highestDepth, heading.depth)
-            toc.push({ depth: heading.depth, ...headingTextAndSlug(heading) })
-            return undefined
-          })
-
+          const { headings: toc, hasFootnotes } = collectHeadings(tree, opts.maxDepth)
+          const highestDepth = Math.min(opts.maxDepth, ...toc.map((entry) => entry.depth))
           if (hasFootnotes) {
             // Push at `highestDepth` so the `entry.depth - highestDepth` shift
             // below lands Footnotes at 0, the top of the rendered TOC, even when

@@ -292,6 +292,30 @@ function renderAll(list: QuartzComponent[], componentData: QuartzComponentProps)
   ))
 }
 
+/** The sidebars and main column, inside the page shell. */
+function renderColumns(
+  componentData: QuartzComponentProps,
+  { beforeBody, pageBody: Content, left, right }: RenderComponents,
+): JSX.Element {
+  const PageShell = PageShellConstructor()
+  return (
+    <PageShell {...componentData}>
+      <aside id="left-sidebar" className="sidebar" aria-label="Site navigation">
+        {renderAll(left, componentData)}
+      </aside>
+      <aside id="right-sidebar" className="sidebar" aria-label="Supplementary content">
+        {renderAll(right, componentData)}
+      </aside>
+      <main id="center-content">
+        <div className="page-header">
+          <div className={PREVIEWABLE_CLASS}>{renderAll(beforeBody, componentData)}</div>
+        </div>
+        <Content {...componentData} />
+      </main>
+    </PageShell>
+  )
+}
+
 /** Renders a complete HTML page: resolves transclusions, then lays out every component. */
 export function renderPage(
   slug: FullSlug,
@@ -301,8 +325,7 @@ export function renderPage(
 ): string {
   componentData.tree = resolveTransclusions(slug, componentData)
 
-  const { head: Head, beforeBody, pageBody: Content, left, right } = components
-  const PageShell = PageShellConstructor()
+  const { head: Head } = components
 
   // Scripts must live inside <body> (or <head>); content between </body> and
   // </html> is not conforming, so the afterDOMReady scripts render as the
@@ -321,20 +344,7 @@ export function renderPage(
           aria-label="Skip to main content"
         />
         <div id="site-root" className="page">
-          <PageShell {...componentData}>
-            <aside id="left-sidebar" className="sidebar" aria-label="Site navigation">
-              {renderAll(left, componentData)}
-            </aside>
-            <aside id="right-sidebar" className="sidebar" aria-label="Supplementary content">
-              {renderAll(right, componentData)}
-            </aside>
-            <main id="center-content">
-              <div className="page-header">
-                <div className={PREVIEWABLE_CLASS}>{renderAll(beforeBody, componentData)}</div>
-              </div>
-              <Content {...componentData} />
-            </main>
-          </PageShell>
+          {renderColumns(componentData, components)}
         </div>
         {afterDOMReadyScripts}
       </body>

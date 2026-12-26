@@ -152,46 +152,53 @@ export function createFileParser(ctx: BuildCtx, fps: FilePath[]) {
 const clamp = (num: number, min: number, max: number) =>
   Math.min(Math.max(Math.round(num), min), max)
 
+// Small chunks let worker threads parse in parallel: 155 files make 5 chunks
+// for 4 workers.
+const CHUNK_SIZE = 32
+
+/** Parses `fps` in chunks on `concurrency` worker threads. */
+async function parseWithWorkers(
+  ctx: BuildCtx,
+  fps: FilePath[],
+  concurrency: number,
+): Promise<ProcessedContent[]> {
+  await transpileWorkerScript()
+  const pool = workerpool.pool("./quartz/bootstrap-worker.mjs", {
+    minWorkers: "max",
+    maxWorkers: concurrency,
+    workerType: "thread",
+  })
+
+  try {
+    const childPromises: WorkerPromise<ProcessedContent[]>[] = [...chunks(fps, CHUNK_SIZE)].map(
+      (chunk) => pool.exec("parseFiles", [ctx.argv, chunk, ctx.allSlugs]),
+    )
+
+    const results: ProcessedContent[][] = await WorkerPromise.all(childPromises).catch((err) => {
+      const errString = err.toString().slice("Error:".length)
+      throw new Error(errString)
+    })
+    return results.flat()
+  } catch (err) {
+    throw new Error(`Failed to parse Markdown files with worker pool: ${String(err)}`, {
+      cause: err,
+    })
+  } finally {
+    await pool.terminate()
+  }
+}
+
+/** Parses Markdown files to HTML trees, on worker threads when there are many. */
 export async function parseMarkdown(ctx: BuildCtx, fps: FilePath[]): Promise<ProcessedContent[]> {
-  const { argv } = ctx
   const perf = new PerfTimer()
   const log = createWinstonLogger("parse")
 
-  // Use smaller chunks to enable parallelization with worker threads
-  // With 155 files and CHUNK_SIZE=32, we get 4 workers processing in parallel
-  const CHUNK_SIZE = 32
-  const concurrency = argv.concurrency ?? clamp(fps.length / CHUNK_SIZE, 1, 4)
-
-  let res: ProcessedContent[]
+  const concurrency = ctx.argv.concurrency ?? clamp(fps.length / CHUNK_SIZE, 1, 4)
   log.info(`Parsing input files using ${concurrency} threads`)
-  if (concurrency === 1) {
-    res = await createFileParser(ctx, fps)(createProcessor(ctx))
-  } else {
-    await transpileWorkerScript()
-    const pool = workerpool.pool("./quartz/bootstrap-worker.mjs", {
-      minWorkers: "max",
-      maxWorkers: concurrency,
-      workerType: "thread",
-    })
-
-    try {
-      const childPromises: WorkerPromise<ProcessedContent[]>[] = [...chunks(fps, CHUNK_SIZE)].map(
-        (chunk) => pool.exec("parseFiles", [argv, chunk, ctx.allSlugs]),
-      )
-
-      const results: ProcessedContent[][] = await WorkerPromise.all(childPromises).catch((err) => {
-        const errString = err.toString().slice("Error:".length)
-        throw new Error(errString)
-      })
-      res = results.flat()
-    } catch (err) {
-      throw new Error(`Failed to parse Markdown files with worker pool: ${String(err)}`, {
-        cause: err,
-      })
-    } finally {
-      await pool.terminate()
-    }
-  }
+  const res =
+    concurrency === 1
+      ? await createFileParser(ctx, fps)(createProcessor(ctx))
+      : await parseWithWorkers(ctx, fps, concurrency)
 
   log.info(`Parsed ${res.length} Markdown files in ${perf.timeSince()}`)
   return res

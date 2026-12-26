@@ -317,14 +317,31 @@ export async function addFaviconsToLinks(subtree: Element | Root): Promise<void>
 
 type Populator = Pick<ElementPopulatorConfig, "generator" | "skipFavicons">
 
+/** A populator that fills its containers with a fixed value. */
+const constant = (value: string | number): Populator => ({
+  generator: generateConstantContent(value),
+})
+
+/** Populators for the repository's commit, test, and line counts, with digit grouping. */
+const repoStatPopulators = (stats: RepoStats): [string, Populator][] => {
+  const counts = {
+    "populate-commit-count": stats.commitCount,
+    "populate-human-commit-count": stats.commitCount - stats.aiCommitCount,
+    "populate-js-test-count": stats.jsTestCount,
+    "populate-playwright-test-count": stats.playwrightTestCount,
+    "populate-playwright-configs": playwrightConfigs,
+    "populate-playwright-total-tests": stats.playwrightTestCount * playwrightConfigs,
+    "populate-pytest-count": stats.pytestCount,
+    "populate-lines-of-code": stats.linesOfCode,
+  }
+  return Object.entries(counts).map(([name, count]) => [name, constant(count.toLocaleString())])
+}
+
 /** Maps each `populate-*` id or class to the populator that fills it. */
 const createPopulatorMap = (
   stats: RepoStats,
   content: ProcessedContent[],
 ): ReadonlyMap<string, Populator> => {
-  const constant = (value: string | number): Populator => ({
-    generator: generateConstantContent(value),
-  })
   return new Map([
     ["populate-metadata-admonition", { generator: generateMetadataAdmonition() }],
     // The demo mirrors the layout's favicon-less "Links to this page" block, so its
@@ -353,20 +370,7 @@ const createPopulatorMap = (
       },
     ],
     ["populate-theme-previews", { generator: generateThemePreviews }],
-    ["populate-commit-count", constant(stats.commitCount.toLocaleString())],
-    [
-      "populate-human-commit-count",
-      constant((stats.commitCount - stats.aiCommitCount).toLocaleString()),
-    ],
-    ["populate-js-test-count", constant(stats.jsTestCount.toLocaleString())],
-    ["populate-playwright-test-count", constant(stats.playwrightTestCount.toLocaleString())],
-    ["populate-playwright-configs", constant(playwrightConfigs.toLocaleString())],
-    [
-      "populate-playwright-total-tests",
-      constant((stats.playwrightTestCount * playwrightConfigs).toLocaleString()),
-    ],
-    ["populate-pytest-count", constant(stats.pytestCount.toLocaleString())],
-    ["populate-lines-of-code", constant(stats.linesOfCode.toLocaleString())],
+    ...repoStatPopulators(stats),
   ])
 }
 
