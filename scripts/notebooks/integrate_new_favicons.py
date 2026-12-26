@@ -68,16 +68,17 @@ def check_exists_on_cdn(target_path: Path) -> bool:
 
 def main() -> None:
     """Move and rename favicons according to mapping."""
-    # Add all unspecified files to the mapping
+    # Add all unspecified files to a per-run copy of the mapping
+    mapping = dict(FAVICON_MAPPING)
     for source_file in SOURCE_DIR.glob("*.svg"):
         str_source_name = str(source_file.name)
-        if str_source_name not in FAVICON_MAPPING:
-            FAVICON_MAPPING[str_source_name] = str_source_name
+        if str_source_name not in mapping:
+            mapping[str_source_name] = str_source_name
 
     TARGET_DIR.mkdir(parents=True, exist_ok=True)
 
     moved_files: list[Path] = []
-    for source_name, target_name in FAVICON_MAPPING.items():
+    for source_name, target_name in mapping.items():
         source_path = SOURCE_DIR / source_name
         target_path = TARGET_DIR / target_name
 

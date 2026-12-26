@@ -81,6 +81,87 @@ describe("wrapScrollables", () => {
     // tc gets wrapped (1 observer), detached is skipped (no parent)
     expect(wrapScrollables(container)).toHaveLength(1)
   })
+
+  it("returns no observers when there is nothing to wrap", () => {
+    expect(wrapScrollables(document.createElement("div"))).toHaveLength(0)
+  })
+
+  describe("with several scrollables", () => {
+    function build(count: number): HTMLElement[] {
+      return Array.from({ length: count }, () => {
+        const el = document.createElement("div")
+        el.className = "table-container"
+        Object.defineProperty(el, "scrollWidth", { value: 200, configurable: true })
+        Object.defineProperty(el, "clientWidth", { value: 100, configurable: true })
+        Object.defineProperty(el, "scrollLeft", { value: 0, configurable: true, writable: true })
+        return el
+      })
+    }
+
+    it("measures every element before writing any class", () => {
+      const container = document.createElement("div")
+      const els = build(3)
+      els.forEach((el) => container.appendChild(el))
+
+      const log: string[] = []
+      const realToggle = DOMTokenList.prototype.toggle
+      jest.spyOn(DOMTokenList.prototype, "toggle").mockImplementation(function (
+        this: DOMTokenList,
+        ...args: [string, boolean?]
+      ) {
+        log.push("write")
+        return realToggle.apply(this, args)
+      })
+      for (const el of els) {
+        Object.defineProperty(el, "scrollWidth", {
+          configurable: true,
+          get: () => {
+            log.push("read")
+            return 200
+          },
+        })
+      }
+
+      wrapScrollables(container)
+
+      const firstWrite = log.indexOf("write")
+      expect(log.slice(0, firstWrite).every((entry) => entry === "read")).toBe(true)
+      expect(log.slice(firstWrite).includes("read")).toBe(false)
+      jest.restoreAllMocks()
+    })
+
+    it("shares one observer that refreshes every wrapper on resize", () => {
+      const container = document.createElement("div")
+      const els = build(2)
+      els.forEach((el) => container.appendChild(el))
+
+      const observers = wrapScrollables(container)
+      expect(observers).toHaveLength(1)
+      expect(observers[0].observe).toHaveBeenCalledTimes(2)
+
+      for (const el of els)
+        Object.defineProperty(el, "clientWidth", { value: 300, configurable: true })
+      ;(observers[0] as unknown as { callback: () => void }).callback()
+
+      for (const el of els) {
+        expect(el.parentElement?.classList.contains("can-scroll-right")).toBe(false)
+      }
+    })
+
+    it("updates only the scrolled element's wrapper on scroll events", () => {
+      const container = document.createElement("div")
+      const [first, second] = build(2)
+      container.append(first, second)
+      wrapScrollables(container)
+
+      Object.defineProperty(first, "scrollLeft", { value: 100, configurable: true })
+      first.dispatchEvent(new Event("scroll"))
+
+      expect(first.parentElement?.classList.contains("can-scroll-left")).toBe(true)
+      expect(first.parentElement?.classList.contains("can-scroll-right")).toBe(false)
+      expect(second.parentElement?.classList.contains("can-scroll-left")).toBe(false)
+    })
+  })
 })
 
 describe("attachVerticalScrollIndicator", () => {

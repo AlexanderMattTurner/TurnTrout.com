@@ -41,7 +41,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           fetch-depth: 1
@@ -66,16 +66,9 @@ jobs:
 
       - name: Record installed subfont SHA
         run: |
-          set -e
-          INSTALLED=$(pnpm -g list --depth 0 --json | node -e '
-            let s = "";
-            process.stdin.on("data", d => s += d);
-            process.stdin.on("end", () => {
-              const pkgs = JSON.parse(s).flatMap(e => Object.entries(e.dependencies || {}));
-              const subfont = pkgs.find(([name]) => name === "subfont");
-              console.log(subfont ? subfont[1].version || subfont[1].from || JSON.stringify(subfont[1]) : "NOT FOUND");
-            });
-          ')
+          set -eo pipefail
+          INSTALLED=$(pnpm -g list --depth 0 --json |
+            jq -r '[.[].dependencies.subfont // empty] | if length == 0 then "NOT FOUND" else .[0] | .version // .from // tojson end')
           echo "Installed subfont: $INSTALLED"
           echo "installed=$INSTALLED" >> "$GITHUB_OUTPUT"
         id: record
@@ -116,7 +109,7 @@ jobs:
 
       - name: Upload subfont log
         if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: subfont-log-${{ inputs.fork_ref }}
           path: subfont.log

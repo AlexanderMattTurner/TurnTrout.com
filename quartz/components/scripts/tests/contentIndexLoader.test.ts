@@ -135,5 +135,22 @@ describe("contentIndexLoader", () => {
       ).toBe(true)
       addEventListenerSpy.mockRestore()
     })
+
+    it("keeps the index URL when an SPA navigation changes the page's folder", async () => {
+      const initialUrl = window.location.href
+      const fetchMock = mockFetchResolving(SAMPLE_INDEX)
+      setupContentIndexLoader()
+
+      window.history.pushState({}, "", "/tags/personal")
+      await getContentIndex()
+      window.history.replaceState({}, "", initialUrl)
+
+      expect(fetchMock).toHaveBeenCalledWith(new URL(`/${INDEX_PATH}`, initialUrl).href)
+    })
+
+    it("throws when the index path was never injected", () => {
+      Reflect.deleteProperty(window, "__contentIndexPath")
+      expect(() => setupContentIndexLoader()).toThrow(/__contentIndexPath/)
+    })
   })
 })

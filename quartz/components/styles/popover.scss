@@ -1,18 +1,22 @@
 @use "../../styles/variables.scss" as *;
 
+// `visibility` stays out of these keyframes: the animation clock only advances
+// when the browser paints, so a popover whose visibility rode on it would stay
+// hidden while frames stall. `pointer-events` keeps the still-transparent
+// popover from covering the text beneath it during the animation delay.
 @keyframes dropin {
   0% {
     opacity: 0;
-    visibility: hidden;
+    pointer-events: none;
   }
 
   1% {
     opacity: 0;
+    pointer-events: auto;
   }
 
   100% {
     opacity: 1;
-    visibility: visible;
   }
 }
 
@@ -222,11 +226,10 @@
 }
 
 // The initial animation is more complicated and is handled via JS.
-// The shown state is declared statically as well as by the animation's final
-// keyframe: an animation that never starts or is interrupted mid-flight would
-// otherwise leave the popover at the base `visibility: hidden` with no way back.
+// The shown state is declared statically: an animation that never starts or is
+// interrupted mid-flight must still leave the popover visible.
 // `animation-fill-mode: both` applies the 0% keyframe through the delay, so the
-// static values only take effect once the animation is out of the picture.
+// static opacity only takes effect once the animation is out of the picture.
 .popover-visible {
   visibility: visible;
   opacity: 1;

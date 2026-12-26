@@ -28,7 +28,7 @@ jobs:
     outputs:
       run: ${{ steps.gate.outputs.run }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           sparse-checkout: .github/actions/ci-gate
@@ -82,7 +82,7 @@ jobs:
     outputs:
       deploy_url: ${{ steps.deploy_cf_pages.outputs.DEPLOY_URL }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
@@ -174,13 +174,24 @@ jobs:
     timeout-minutes: 10
     needs: deploy
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
+      # The runner aborts any `uses:` download after 100 seconds, which this
+      # action's bundled node_modules (~35 MB) can exceed when GitHub is slow.
+      # A git checkout retries and has no such cap.
+      - name: Fetch the Lighthouse action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          repository: treosh/lighthouse-ci-action
+          ref: 3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+          path: .lighthouse-ci-action
+          persist-credentials: false
       - name: CLS Check (Desktop)
         id: lighthouse_desktop
-        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+        uses: ./.lighthouse-ci-action
         with:
           urls: |
             ${{ needs.deploy.outputs.deploy_url }}/design
@@ -193,7 +204,7 @@ jobs:
       - name: Upload CLS reports (Desktop)
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lighthouse-cls-reports-desktop
           path: ${{ github.workspace }}/.lighthouseci/
@@ -204,13 +215,21 @@ jobs:
     timeout-minutes: 10
     needs: deploy
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
+      - name: Fetch the Lighthouse action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          repository: treosh/lighthouse-ci-action
+          ref: 3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+          path: .lighthouse-ci-action
+          persist-credentials: false
       - name: CLS Check (Mobile)
         id: lighthouse_mobile
-        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+        uses: ./.lighthouse-ci-action
         with:
           urls: |
             ${{ needs.deploy.outputs.deploy_url }}/design
@@ -223,7 +242,7 @@ jobs:
       - name: Upload CLS reports (Mobile)
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lighthouse-cls-reports-mobile
           path: ${{ github.workspace }}/.lighthouseci/
@@ -234,13 +253,21 @@ jobs:
     timeout-minutes: 10
     needs: deploy
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
+      - name: Fetch the Lighthouse action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          repository: treosh/lighthouse-ci-action
+          ref: 3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+          path: .lighthouse-ci-action
+          persist-credentials: false
       - name: Run Lighthouse Full Audit (Performance, Accessibility, Best Practices, SEO)
         id: lighthouse_full
-        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+        uses: ./.lighthouse-ci-action
         with:
           urls: |
             ${{ needs.deploy.outputs.deploy_url }}/
@@ -255,7 +282,7 @@ jobs:
       - name: Upload Lighthouse Full Audit reports
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lighthouse-reports-full-audit
           path: ${{ github.workspace }}/.lighthouseci/
@@ -274,7 +301,7 @@ jobs:
       PLAYWRIGHT_BASE_URL: ${{ needs.deploy.outputs.deploy_url }}
       PLAYWRIGHT_BROWSERS: chromium
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
@@ -290,8 +317,8 @@ jobs:
             --config config/playwright/playwright.config.ts \
             quartz/components/tests/console-clean.spec.ts
       - name: Upload Playwright trace on failure
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: console-clean-preview-trace
           path: ${{ github.workspace }}/test-results/

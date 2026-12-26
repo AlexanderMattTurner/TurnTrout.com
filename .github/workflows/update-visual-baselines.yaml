@@ -129,7 +129,7 @@ jobs:
             core.setOutput('head_sha', run.head_sha);
 
       - name: Checkout default branch
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked] the persisted GITHUB_TOKEN is used by the retrigger push below
         with:
           persist-credentials: false
 
@@ -284,7 +284,7 @@ jobs:
             core.setOutput('shards_ok', badShards.length === 0 ? 'true' : 'false');
 
       - name: Download main run's shard statuses
-        if: steps.find-main-run.outputs.main_conclusion == 'failure'
+        if: steps.find-main-run.outputs.main_conclusion == 'failure' # allow-conclusion-subset: only a finished, red main run has shard statuses to compare
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: visual-status-*
@@ -294,7 +294,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download main run's blob reports
-        if: steps.find-main-run.outputs.main_conclusion == 'failure'
+        if: steps.find-main-run.outputs.main_conclusion == 'failure' # allow-conclusion-subset: only a finished, red main run has shard statuses to compare
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: blob-report-*
@@ -309,50 +309,10 @@ jobs:
       # beyond the approval leave the run red for the user to inspect.
       - name: Check the approval covers the main run's diffs
         id: cover
-        if: steps.find-main-run.outputs.main_conclusion == 'failure'
+        if: steps.find-main-run.outputs.main_conclusion == 'failure' # allow-conclusion-subset: only a finished, red main run has shard statuses to compare
         env:
           SHARDS_OK: ${{ steps.find-main-run.outputs.shards_ok }}
-        run: |
-          set -euo pipefail
-          covered="true"
-          reason=""
-          shopt -s nullglob
-          status_files=(./main-shard-statuses/*.txt)
-          if [ "$SHARDS_OK" != "true" ]; then
-            covered="false"
-            reason="one or more of the main run's shard jobs did not finish cleanly, so its failure cannot be classified as snapshot-only"
-          elif [ "${#status_files[@]}" -eq 0 ]; then
-            covered="false"
-            reason="the main run uploaded no shard statuses, so its failure cannot be classified"
-          elif grep -qx "has_real_failures=true" "${status_files[@]}"; then
-            covered="false"
-            reason="the main run has real (non-snapshot) failures"
-          else
-            # Capture via command substitution so a script crash aborts the
-            # step under `set -e` (process substitution would swallow it).
-            names_output=$(uv run python scripts/approve_baselines_from_artifacts.py ./main-blob-reports --names-only)
-            if [ -z "$names_output" ]; then
-              covered="false"
-              reason="the main run produced no snapshot attachments to compare against"
-            else
-              mapfile -t main_names <<< "$names_output"
-              for name in "${main_names[@]}"; do
-                if [ ! -f "$STAGING_DIR/$name" ]; then
-                  covered="false"
-                  reason="the main run has diffs beyond this approval (e.g. $name)"
-                  break
-                fi
-              done
-            fi
-          fi
-          echo "covered=$covered"
-          if [ -n "$reason" ]; then
-            echo "reason: $reason"
-          fi
-          {
-            echo "covered=$covered"
-            echo "reason=$reason"
-          } >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/check-approval-covers-main.sh
 
       # Main runs can't push an empty commit (would pollute history). The
       # actuals we just uploaded ARE the new baselines, so re-running
