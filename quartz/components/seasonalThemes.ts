@@ -15,6 +15,13 @@ export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
       season: (year: number) => [new Date(year, 11, 18), new Date(year + 1, 0, 1)] as const,
     },
   ],
+  [
+    "birthday",
+    {
+      pond: "/static/themes/birthday",
+      season: (year: number) => [new Date(year, 7, 3), new Date(year, 7, 9)] as const,
+    },
+  ],
 ])
 
 export function isInSeason({ season }: SeasonalTheme, now: Date): boolean {

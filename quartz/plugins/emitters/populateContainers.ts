@@ -12,6 +12,7 @@ import { EXIT, visit } from "unist-util-visit"
 import { Backlinks } from "../../components/Backlinks"
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
 import { renderPostStatistics } from "../../components/ContentMeta"
+import { formatMonthDay } from "../../components/Date"
 import { seasonalThemes } from "../../components/seasonalThemes"
 import { type QuartzComponentProps } from "../../components/types"
 import { createWinstonLogger } from "../../util/log"
@@ -331,9 +332,6 @@ const pondAttributes = {
   ariaHidden: "true",
 } as const
 
-const formatDay = (day: Date): string =>
-  day.toLocaleDateString("en-US", { month: "long", day: "numeric" })
-
 /** Shows each seasonal theme's pond in simulated light and dark mode, captioned with its dates. */
 export const generateThemePreviews = (): Element[] =>
   [...seasonalThemes].map(([id, { pond, season }]) => {
@@ -346,11 +344,14 @@ export const generateThemePreviews = (): Element[] =>
         ]),
       ]),
     )
-    const [first, last] = season(new Date().getFullYear()).map(formatDay)
+    const [first, last] = season(new Date().getFullYear()).map((day) => formatMonthDay(day, "long"))
     const name = id[0].toUpperCase() + id.slice(1)
     return h("figure", [
       h("div.theme-panes", panes),
-      h("figcaption", `The ${name} theme runs from ${first} to ${last}.`),
+      h(
+        "figcaption",
+        fromHtml(`The ${name} theme runs from ${first} to ${last}.`, { fragment: true }).children,
+      ),
     ])
   })
 
