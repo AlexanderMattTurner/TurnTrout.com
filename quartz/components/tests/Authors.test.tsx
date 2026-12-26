@@ -29,7 +29,6 @@ const createFileData = (overrides: Partial<QuartzPluginData> = {}): QuartzPlugin
 const createProps = (fileData: QuartzPluginData): QuartzComponentProps => {
   const cfg = {
     baseUrl: "http://example.com",
-    analytics: { provider: "google", tagId: "dummy" },
     configuration: {},
     plugins: [],
   } as unknown as GlobalConfiguration

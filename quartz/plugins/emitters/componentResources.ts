@@ -94,24 +94,13 @@ function minifyCss(stylesheet: string): string {
   }).code.toString()
 }
 
-/** Appends the site-wide popover, analytics, and SPA router resources. */
+/** Appends the site-wide popover and SPA router resources. */
 function addGlobalPageResources(ctx: BuildCtx, componentResources: ComponentResources): void {
   const config = ctx.cfg.configuration
 
   if (config.enablePopovers) {
     componentResources.afterDOMLoaded.push(popoverScript)
     componentResources.css.push(popoverStyle)
-  }
-
-  if (config.analytics?.provider === "umami") {
-    componentResources.afterDOMLoaded.push(`
-      const umamiScript = document.createElement("script")
-      umamiScript.src = "${config.analytics.host ?? "https://analytics.umami.is"}/script.js"
-      umamiScript.setAttribute("data-website-id", "${config.analytics.websiteId}")
-      umamiScript.async = true
-
-      document.head.appendChild(umamiScript)
-    `)
   }
 
   componentResources.afterDOMLoaded.push(spaRouterScript)

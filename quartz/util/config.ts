@@ -5,24 +5,10 @@ type Page = {
   title: string
 }
 
-export type Analytics =
-  | null
-  | {
-      provider: "google"
-      tagId: string
-    }
-  | {
-      provider: "umami"
-      websiteId: string
-      host?: string
-    }
-
 export interface GlobalConfiguration {
   pageTitle: string
   /** Whether to display Wikipedia-style popovers when hovering over links */
   enablePopovers: boolean
-  /** Analytics mode */
-  analytics: Analytics
   /** Glob patterns to not search */
   ignorePatterns: string[]
   /** Whether to use created, modified, or published as the default type of date */

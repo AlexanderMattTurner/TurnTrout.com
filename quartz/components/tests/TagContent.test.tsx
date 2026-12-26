@@ -63,7 +63,6 @@ const createProps = (
   allFiles: allFiles ?? [],
   cfg: {
     baseUrl: "http://example.com",
-    analytics: { provider: "google", tagId: "dummy" },
     configuration: {},
     plugins: [],
     locale: "en-US",
