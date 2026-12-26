@@ -617,7 +617,7 @@ def test_get_formatter_steps():
 
     # `ruff format` is the sole Python formatter (it replaced the
     # autoflake/isort/autopep8/black stack).
-    assert any(s.command[:4] == ["uv", "run", "ruff", "format"] for s in steps)
+    assert any(s.command[:3] == ["uvx", "ruff@0.15.8", "format"] for s in steps)
 
     eslint_step = _step_by_name(steps, "Linting TypeScript")
     assert "--fix" in eslint_step.command

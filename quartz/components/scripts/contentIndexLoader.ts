@@ -15,7 +15,10 @@ type ContentIndexData = Record<FullSlug, ContentDetails>
 
 declare global {
   interface Window {
-    /** Page-relative URL of contentIndex.json, injected by renderPage.tsx. */
+    /**
+     * URL of contentIndex.json. renderPage.tsx injects it relative to the page,
+     * and setupContentIndexLoader makes it absolute.
+     */
     __contentIndexPath?: string
   }
 }
@@ -62,8 +65,16 @@ export function refreshContentIndexOnVisible(): void {
   }
 }
 
-/** Exposes the loader globally and installs the self-heal listener. */
+/**
+ * Exposes the loader globally and installs the self-heal listener. Also resolves
+ * the index path against the page that injected it, because SPA navigation
+ * changes the document's URL but keeps the path.
+ */
 export function setupContentIndexLoader(): void {
+  if (!window.__contentIndexPath) {
+    throw new Error("window.__contentIndexPath is not set; cannot set up the content index loader")
+  }
+  window.__contentIndexPath = new URL(window.__contentIndexPath, document.baseURI).href
   ;(globalThis as { getContentIndex?: typeof getContentIndex }).getContentIndex = getContentIndex
   document.addEventListener("visibilitychange", refreshContentIndexOnVisible)
 }
