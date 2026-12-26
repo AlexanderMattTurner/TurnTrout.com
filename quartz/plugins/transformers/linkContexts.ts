@@ -80,13 +80,6 @@ const INTERACTIVE_DROP_TAGS: ReadonlySet<string> = new Set(["button", "select", 
 const CHECKBOX_MARKER_CHECKED = "☑"
 const CHECKBOX_MARKER_UNCHECKED = "☐"
 
-/** Recursively collects the visible text of a hast node. */
-export function textOf(node: ElementContent): string {
-  if (node.type === "text") return node.value
-  if (node.type === "element") return node.children.map(textOf).join("")
-  return ""
-}
-
 /**
  * Placeholder standing in for one inline atom (twemoji/KaTeX) in the visible-text
  * coordinate model. Non-whitespace so word-boundary trimming treats an atom as
@@ -341,8 +334,9 @@ function sliceNodes(
       cursor.i += node.value.length
       const from = Math.max(start, nodeStart)
       const to = Math.min(end, cursor.i)
-      if (to > from)
+      if (to > from) {
         out.push({ type: "text", value: node.value.slice(from - nodeStart, to - nodeStart) })
+      }
     } else if (node.type === "element") {
       if (isInlineAtom(node)) {
         const nodeStart = cursor.i
@@ -383,31 +377,39 @@ export function trimWindow(
   return { winStart, winEnd }
 }
 
+/**
+ * Splits the excerpt's spare characters between the two sides of the
+ * highlight, evenly where both sides have text and otherwise to whichever does.
+ */
+function allocateWindow(
+  hlStart: number,
+  hlEnd: number,
+  total: number,
+): { left: number; right: number } {
+  const avail = Math.max(0, BACKLINK_EXCERPT_MAX_CHARS - (hlEnd - hlStart))
+  const half = Math.floor(avail / 2)
+  let left = Math.min(hlStart, half)
+  let right = Math.min(total - hlEnd, half)
+  const leftover = avail - left - right
+  if (leftover > 0) {
+    const addLeft = Math.min(leftover, hlStart - left)
+    left += addLeft
+    right += Math.min(leftover - addLeft, total - hlEnd - right)
+  }
+  return { left, right }
+}
+
 /** Truncates a sanitized fragment to ~{@link BACKLINK_EXCERPT_MAX_CHARS} around the highlight. */
 export function truncateFragment(nodes: readonly ElementContent[]): ElementContent[] {
-  const { total, hlStart: rawStart, hlLen: rawLen, found } = measureFragment(nodes)
+  const { total, hlStart, hlLen, found } = measureFragment(nodes)
   // The highlight span is stamped on the citing link before sanitization; if it
   // is gone the excerpt would center on offset 0 with no visible highlight, so
   // fail loudly rather than ship a silently-degraded snippet.
   if (!found) throw new Error("backlink excerpt lost its highlight span during sanitization")
   if (total <= BACKLINK_EXCERPT_MAX_CHARS) return [...nodes]
 
-  const hlStart = Math.max(0, rawStart)
-  const hlLen = Math.max(0, rawLen)
   const hlEnd = hlStart + hlLen
-  const avail = Math.max(0, BACKLINK_EXCERPT_MAX_CHARS - hlLen)
-  const half = Math.floor(avail / 2)
-
-  let left = Math.min(hlStart, half)
-  let right = Math.min(total - hlEnd, half)
-  let leftover = avail - left - right
-  if (leftover > 0) {
-    const addLeft = Math.min(leftover, hlStart - left)
-    left += addLeft
-    leftover -= addLeft
-    right += Math.min(leftover, total - hlEnd - right)
-  }
-
+  const { left, right } = allocateWindow(hlStart, hlEnd, total)
   const full = fragmentText(nodes)
   const { winStart, winEnd } = trimWindow(full, hlStart, hlEnd, total, left, right)
 
@@ -429,6 +431,38 @@ export function buildExcerpt(block: Element, highlightId: string): string {
   return toHtml({ type: "root", children: fragment })
 }
 
+/** Stamps an anchor on each citing link in `tree` and returns its excerpt record. */
+function collectLinkContexts(tree: Root, file: VFile): LinkContext[] {
+  const currentSlug = simplifySlug(file.data.slug as FullSlug)
+  const contexts: LinkContext[] = []
+  let counter = 0
+
+  visitParents(tree, "element", (node: Element, ancestors: Parent[]) => {
+    if (!isCitingLink(node) || isInSkippedContext(ancestors)) return
+
+    const target = simplifySlug(node.properties["data-slug"] as FullSlug)
+    if (target === currentSlug) return
+
+    const block = findEnclosingBlock(ancestors)
+    if (!block) return
+
+    const existingId = node.properties.id
+    const anchor =
+      typeof existingId === "string" && existingId
+        ? existingId
+        : anchorId(file.data.slug as string, counter++)
+    node.properties.id = anchor
+
+    const excerptHtml = buildExcerpt(block, anchor)
+    // A citation whose block sanitizes to no visible text has nothing to
+    // render as a clickable reference, so don't record it.
+    if (excerptHtml === "") return
+
+    contexts.push({ target, excerptHtml, anchor })
+  })
+  return contexts
+}
+
 /**
  * Records, for each page, a sanitized excerpt of every paragraph citing another
  * page it links to — one excerpt per citing location, so a page that references
@@ -443,36 +477,7 @@ export const LinkContexts: QuartzTransformerPlugin = () => ({
   htmlPlugins() {
     return [
       () => (tree: Root, file: VFile) => {
-        const currentSlug = simplifySlug(file.data.slug as FullSlug)
-        const contexts: LinkContext[] = []
-        let counter = 0
-
-        visitParents(tree, "element", (node: Element, ancestors: Parent[]) => {
-          if (!isCitingLink(node)) return
-          if (isInSkippedContext(ancestors)) return
-
-          const dataSlug = node.properties["data-slug"] as string
-          const target = simplifySlug(dataSlug as FullSlug)
-          if (target === currentSlug) return
-
-          const block = findEnclosingBlock(ancestors)
-          if (!block) return
-
-          const existingId = node.properties.id
-          const anchor =
-            typeof existingId === "string" && existingId
-              ? existingId
-              : anchorId(file.data.slug as string, counter++)
-          node.properties.id = anchor
-
-          const excerptHtml = buildExcerpt(block, anchor)
-          // A citation whose block sanitizes to no visible text has nothing to
-          // render as a clickable reference, so don't record it.
-          if (excerptHtml === "") return
-
-          contexts.push({ target, excerptHtml, anchor })
-        })
-
+        const contexts = collectLinkContexts(tree, file)
         if (contexts.length > 0) file.data.linkContexts = contexts
       },
     ]

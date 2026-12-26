@@ -1,7 +1,7 @@
 import type { Element, Root, Text } from "hast"
 import type { VFile } from "vfile"
 
-import fs from "fs"
+import escapeStringRegexp from "escape-string-regexp"
 import { visit } from "unist-util-visit"
 
 import type { TitleIndex } from "../../processors/buildTitleIndex"
@@ -14,6 +14,7 @@ import {
 } from "../../components/constants"
 import { titleIndexFile } from "../../components/constants.server"
 import { type FullSlug, splitAnchor } from "../../util/path"
+import { readFileIfExists } from "./jsonFiles"
 import { addClass } from "./utils"
 
 interface SerializedTarget {
@@ -37,15 +38,10 @@ export function resetTitleIndexCache(): void {
 export async function readTitleIndex(): Promise<TitleIndex> {
   if (cachedIndex) return cachedIndex
 
-  let raw: string
-  try {
-    raw = await fs.promises.readFile(titleIndexFile, "utf8")
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      cachedIndex = new Map()
-      return cachedIndex
-    }
-    throw error
+  const raw = await readFileIfExists(titleIndexFile)
+  if (raw === null) {
+    cachedIndex = new Map()
+    return cachedIndex
   }
 
   const entries = JSON.parse(raw) as Array<[FullSlug, SerializedTarget]>
@@ -58,8 +54,6 @@ export async function readTitleIndex(): Promise<TitleIndex> {
   return cachedIndex
 }
 
-const escapeRegExp = (literal: string): string => literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-
 // HTMLFormattingImprovement runs before this plugin and migrates punctuation
 // into anchors (trailing periods/commas after the link, opening quotes before
 // it), so the sentinel may arrive flanked by punctuation, symbols, or
@@ -67,7 +61,7 @@ const escapeRegExp = (literal: string): string => literal.replace(/[.*+?^${}()|[
 // around the sentinel means the anchor text is ordinary prose, not a binding.
 // Longest sentinel first so "@title-lower" is not matched as "@title" + trail.
 const sentinelAlternation = [LINK_TITLE_LOWER_SENTINEL, LINK_TITLE_SENTINEL]
-  .map(escapeRegExp)
+  .map((sentinel) => escapeStringRegexp(sentinel))
   .join("|")
 // `charsToMoveIntoLinkFromRight` includes "s", so a possessive after the link
 // ("[@title](/slug)'s argument") also arrives inside the anchor. It is the one
@@ -158,13 +152,10 @@ export const BindLinkTitles: QuartzTransformerPlugin = () => {
     name: "BindLinkTitles",
     htmlPlugins() {
       return [
-        () => {
-          return async (tree: Root, file: VFile) => {
-            const index = await readTitleIndex()
-            const slug = file.data.slug as FullSlug | undefined
-            const source = (file.data.filePath ?? slug ?? "<unknown file>") as string
-            bindTitlesInTree(tree, index, slug, source)
-          }
+        () => async (tree: Root, file: VFile) => {
+          const slug = file.data.slug as FullSlug | undefined
+          const source = (file.data.filePath ?? slug ?? "<unknown file>") as string
+          bindTitlesInTree(tree, await readTitleIndex(), slug, source)
         },
       ]
     },

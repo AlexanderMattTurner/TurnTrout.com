@@ -25,13 +25,7 @@ export function constructTwemojiUrl(icon: string, options: TwemojiOptions): stri
   return `${twemojiBaseUrl}${icon}${options.ext}`
 }
 
-/**
- * Parses HTML attributes from an img tag string into a key-value object.
- * Only matches attributes with quoted values using the pattern: attribute="value".
- *
- * @param imgTag - The HTML img tag string to parse attributes from
- * @returns Object containing parsed attribute key-value pairs
- */
+/** Parses the double-quoted `key="value"` attributes of an img tag string. */
 export function parseAttributes(imgTag: string): Record<string, string> {
   const regex = /(?<key>\w+)="(?<value>[^"]*)"?/g
   const result: Record<string, string> = {}
@@ -65,37 +59,17 @@ export function replaceEmoji(content: string): string {
   return twemojiContent
 }
 
-/**
- * Creates an array of text and element nodes from Twemoji-processed content.
- * Splits content by img tags and creates corresponding text nodes and img elements.
- *
- * @param twemojiContent - HTML content containing Twemoji img tags
- * @returns Array of text nodes and img elements for rendering
- */
+/** Splits Twemoji-processed HTML into text nodes and `<img>` elements, in order. */
 export function createNodes(twemojiContent: string): (Text | Element)[] {
-  const newNodes: (Text | Element)[] = []
+  const imgTags = [...twemojiContent.matchAll(/<img.*?>/g)].map((match) => match[0])
   const parts = twemojiContent.split(/<img.*?>/)
-  const imgRegex = /<img.*?>/g
-  const matches: string[] = []
-  let match: RegExpExecArray | null
-  while ((match = imgRegex.exec(twemojiContent)) !== null) {
-    matches.push(match[0])
-  }
 
-  for (let i = 0; i < parts.length; i++) {
-    const part = parts[i]
-    const match = matches[i]
-
-    if (part) {
-      newNodes.push({ type: "text", value: part } as Text)
-    }
-
-    if (match) {
-      const properties = parseAttributes(match)
-      newNodes.push(h("img", properties))
-    }
-  }
-
+  const newNodes: (Text | Element)[] = []
+  parts.forEach((part, i) => {
+    if (part) newNodes.push({ type: "text", value: part })
+    const imgTag = imgTags.at(i)
+    if (imgTag) newNodes.push(h("img", parseAttributes(imgTag)))
+  })
   return newNodes
 }
 
@@ -120,16 +94,11 @@ const ignoreRegexPairs: readonly {
 }))
 
 /**
- * Converts arrow characters and processes emoji with special character handling.
- * Converts ↩ to ⤴, temporarily replaces ignored characters during emoji processing,
- * then restores them to prevent unwanted emoji conversion.
- *
- * @param content - Text content that may contain arrows and emoji
- * @returns Content with arrows converted and emoji processed
+ * Converts ↩ to ⤴, then replaces emoji with Twemoji images, shielding the
+ * characters in {@link ignoreMap} from conversion.
  */
 export function replaceEmojiConvertArrows(content: string): string {
-  let twemojiContent = content
-  twemojiContent = twemojiContent.replaceAll(/↩/gu, "⤴")
+  let twemojiContent = content.replaceAll(/↩/gu, "⤴")
   for (const { keyRegex, value } of ignoreRegexPairs) {
     twemojiContent = twemojiContent.replaceAll(keyRegex, value)
   }
@@ -140,26 +109,20 @@ export function replaceEmojiConvertArrows(content: string): string {
   return twemojiContent
 }
 
-/**
- * Processes an AST tree to replace emoji and arrows in text nodes.
- * Visits all text nodes, applies emoji and arrow conversion, and replaces
- * modified nodes with new text and element nodes.
- */
+/** Replaces emoji (and ↩) in every text node of `tree` with Twemoji images, glued to their neighbors. */
 export function processTree(tree: Node): Node {
   visit(
     tree,
     "text",
-    (node: Text, _index: number, parent: Parent) => {
+    (node: Text, index: number, parent: Parent) => {
       const twemojiContent = replaceEmojiConvertArrows(node.value)
-
-      if (twemojiContent !== node.value) {
-        const nodes = glueNodeSequence(createNodes(twemojiContent))
-        parent.children = [
-          ...parent.children.slice(0, _index),
-          ...nodes,
-          ...parent.children.slice(_index + 1),
-        ]
-      }
+      if (twemojiContent === node.value) return
+      const nodes = glueNodeSequence(createNodes(twemojiContent))
+      parent.children = [
+        ...parent.children.slice(0, index),
+        ...nodes,
+        ...parent.children.slice(index + 1),
+      ]
     },
     true, // Reverse so that we don't re-visit newly created text nodes
   )

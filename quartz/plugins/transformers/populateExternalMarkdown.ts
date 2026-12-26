@@ -166,20 +166,13 @@ export function stripLeadingH1(content: string): string {
   return content.replace(/^\s*#\s+(?:\S.*)?(?:\r?\n)+/, "")
 }
 
-/**
- * Replaces relative markdown links with their link text.
- * Relative links (no scheme, no leading # or /) get misclassified as external
- * by CrawlLinks and receive an https:// prefix, producing invalid hrefs.
- */
-export function stripRelativeLinks(content: string): string {
-  return content.replace(/\[([^\]]+)\]\((?!https?:\/\/|mailto:|#|\/)[^)]+\)/g, "$1")
-}
-
+/** A markdown link with a relative target: no scheme and no leading `#` or `/`. */
 const RELATIVE_LINK_RE = /\[([^\]]+)\]\(((?!https?:\/\/|mailto:|#|\/)[^)]+)\)/g
 
 /**
  * Returns a transform that rewrites relative markdown links to absolute
- * GitHub blob URLs so CrawlLinks doesn't mangle them.
+ * GitHub blob URLs, since CrawlLinks would take a relative target for an
+ * external domain and prefix it with https://.
  */
 export function rewriteRelativeLinksToGitHub(
   owner: string,
@@ -327,29 +320,30 @@ function renderSectionList(name: string, source: SectionListMarkdownSource): str
     .join("\n\n")
 }
 
+/** Key identifying a single-document source in the content cache. */
+function cacheKeyFor(source: GitHubMarkdownSource | LocalMarkdownSource): string {
+  if (isLocalSource(source)) return `local:${source.filePath}:${source.jsonPath}`
+  const { ref, filePath } = resolveGitHubSource(source)
+  return `${source.owner}/${source.repo}/${ref}/${filePath}`
+}
+
+/** The transformed markdown a placeholder named `name` expands to, cached per source. */
 function getContent(name: string, source: MarkdownSource): string {
   if (isSectionListSource(source)) return renderSectionList(name, source)
 
-  const local = isLocalSource(source)
-  const cacheKey = local
-    ? `local:${source.filePath}:${source.jsonPath}`
-    : `${source.owner}/${source.repo}/${source.ref ?? "main"}/${source.path ?? "README.md"}`
-
+  const cacheKey = cacheKeyFor(source)
   const cached = contentCache.get(cacheKey)
   if (cached !== undefined) return cached
 
-  const label = local ? source.filePath : `${source.owner}/${source.repo}`
-
-  const content = (() => {
-    try {
-      return local ? fetchLocalContentSync(source) : readGitHubSnapshotSync(source)
-    } catch (error) {
-      throw new Error(`Failed to load content for placeholder "${name}" from ${label}`, {
-        cause: error,
-      })
-    }
-  })()
-
+  const label = isLocalSource(source) ? source.filePath : `${source.owner}/${source.repo}`
+  let content: string
+  try {
+    content = isLocalSource(source) ? fetchLocalContentSync(source) : readGitHubSnapshotSync(source)
+  } catch (error) {
+    throw new Error(`Failed to load content for placeholder "${name}" from ${label}`, {
+      cause: error,
+    })
+  }
   const transformed = source.transform ? source.transform(content) : content
 
   contentCache.set(cacheKey, transformed)
@@ -402,12 +396,7 @@ export const PopulateExternalMarkdown: QuartzTransformerPlugin<PopulateExternalM
     name: "populateExternalMarkdown",
     textTransform(_ctx, src: string | Buffer) {
       const content = typeof src === "string" ? src : src.toString()
-
-      // Quick check: if no placeholders, skip processing
-      if (!content.includes("populate-markdown-")) {
-        return content
-      }
-
+      if (!content.includes("populate-markdown-")) return content
       return populateExternalContent(content, sources)
     },
   }

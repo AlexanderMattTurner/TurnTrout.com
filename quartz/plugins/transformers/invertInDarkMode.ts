@@ -1,7 +1,6 @@
 import type { Element, Parent, Root } from "hast"
 
 import gitRoot from "find-git-root"
-import fs from "fs/promises"
 import { h } from "hastscript"
 import path from "path"
 import { visit } from "unist-util-visit"
@@ -9,6 +8,7 @@ import { fileURLToPath } from "url"
 
 import { cdnBaseUrl, forceHslInvertClass, invertInDarkModeClass } from "../../components/constants"
 import { invertedUrl, isInvertibleImage } from "../../components/scripts/invertedAssets"
+import { parseJsonObject, readFileIfExists } from "./jsonFiles"
 
 const projectRoot = path.dirname(gitRoot(fileURLToPath(import.meta.url)))
 
@@ -23,12 +23,8 @@ export const labelsPath = path.join(
 export type InvertLabelMap = ReadonlyMap<string, boolean>
 
 function parseLabels(raw: string, source: string): InvertLabelMap {
-  const parsed: unknown = JSON.parse(raw)
-  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error(`${source} must contain a JSON object`)
-  }
   const labels = new Map<string, boolean>()
-  for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(parseJsonObject(raw, source))) {
     if (value === null || typeof value !== "object" || !("invert" in value)) {
       throw new Error(`${source} entry for ${key} must be {invert, reviewed}`)
     }
@@ -39,14 +35,8 @@ function parseLabels(raw: string, source: string): InvertLabelMap {
 
 /** Missing file → empty map; other I/O errors propagate. */
 export async function loadInvertLabels(filePath: string = labelsPath): Promise<InvertLabelMap> {
-  let raw: string
-  try {
-    raw = await fs.readFile(filePath, "utf-8")
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return new Map()
-    throw error
-  }
-  return parseLabels(raw, filePath)
+  const raw = await readFileIfExists(filePath)
+  return raw === null ? new Map() : parseLabels(raw, filePath)
 }
 
 function classTokens(value: unknown): string[] {
