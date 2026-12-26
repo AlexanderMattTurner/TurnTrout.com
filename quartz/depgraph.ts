@@ -1,10 +1,6 @@
 export default class DepGraph<T> {
-  // node: incoming and outgoing edges
+  /** Each node's incoming and outgoing edges. */
   _graph = new Map<T, { incoming: Set<T>; outgoing: Set<T> }>()
-
-  constructor() {
-    this._graph = new Map()
-  }
 
   /**
    * Exports the graph to a plain object.
@@ -59,16 +55,16 @@ export default class DepGraph<T> {
    * Removes a node and all of its associated edges from the graph.
    */
   removeNode(node: T): void {
-    if (this._graph.has(node)) {
-      // first remove all edges so other nodes don't have references to this node
-      for (const target of this._graph.get(node)?.outgoing ?? []) {
-        this.removeEdge(node, target)
-      }
-      for (const source of this._graph.get(node)?.incoming ?? []) {
-        this.removeEdge(source, node)
-      }
-      this._graph.delete(node)
+    const edges = this._graph.get(node)
+    if (!edges) return
+    // Remove the edges first so no other node still references this one
+    for (const target of edges.outgoing) {
+      this.removeEdge(node, target)
     }
+    for (const source of edges.incoming) {
+      this.removeEdge(source, node)
+    }
+    this._graph.delete(node)
   }
 
   /**
@@ -156,11 +152,7 @@ export default class DepGraph<T> {
    * Merges all nodes and edges from another graph into the current graph.
    */
   mergeGraph(other: DepGraph<T>): void {
-    other.forEachEdge(([source, target]) => {
-      this.addNode(source)
-      this.addNode(target)
-      this.addEdge(source, target)
-    })
+    other.forEachEdge(([source, target]) => this.addEdge(source, target))
   }
 
   /**
@@ -218,13 +210,7 @@ export default class DepGraph<T> {
 
     while (stack.length > 0) {
       const node = stack.pop()
-      if (!node) {
-        continue
-      }
-
-      if (visited.has(node)) {
-        continue
-      }
+      if (!node || visited.has(node)) continue
       visited.add(node)
 
       if (this.outDegree(node) === 0) {
@@ -257,13 +243,7 @@ export default class DepGraph<T> {
 
       while (stack.length > 0) {
         const node = stack.pop()
-        if (!node) {
-          continue
-        }
-
-        if (visited.has(node)) {
-          continue
-        }
+        if (!node || visited.has(node)) continue
         visited.add(node)
         // Add node if it's not a leaf node (i.e. destination path)
         // Assumes destination file cannot depend on another destination file

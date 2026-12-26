@@ -11,11 +11,9 @@ import { visit } from "unist-util-visit"
 import type { BuildCtx } from "../util/ctx"
 
 import { formatTitle } from "../components/component_utils"
-import { normalizeNbsp } from "../components/constants"
 import { titleIndexFile } from "../components/constants.server"
-import { applyTextTransforms } from "../plugins/transformers/formatting_improvement_html"
-import { resetSlugger, slugify } from "../plugins/transformers/gfm"
-import { customToString, stripHtmlTagsFromString } from "../plugins/transformers/toc"
+import { resetSlugger } from "../plugins/transformers/gfm"
+import { headingTextAndSlug } from "../plugins/transformers/toc"
 import { parseFrontmatter, resolveTitle } from "../util/frontmatter"
 import { type FilePath, type FullSlug, slugifyFilePath } from "../util/path"
 
@@ -40,9 +38,8 @@ export function extractHeadings(tree: MdRoot): Map<string, string> {
   const headings = new Map<string, string>()
   resetSlugger()
   visit(tree, "heading", (node: Heading) => {
-    const text = applyTextTransforms(customToString(node), { useNbsp: false })
-    const id = slugify(normalizeNbsp(stripHtmlTagsFromString(text)))
-    headings.set(id, text)
+    const { text, slug } = headingTextAndSlug(node)
+    headings.set(slug, text)
   })
   return headings
 }
