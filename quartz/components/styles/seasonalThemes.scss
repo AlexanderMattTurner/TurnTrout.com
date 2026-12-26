@@ -25,7 +25,12 @@
   &:root::after {
     $edge: calc(($page-width + $right-sidebar-width - $left-sidebar-width) / 2);
 
-    mask: linear-gradient(90deg, #000 calc(50% - $edge), #0000 0 calc(50% + $edge), #000 0);
+    mask: linear-gradient(
+      90deg,
+      #000 calc(50% - $edge - $base-margin),
+      #0000 calc(50% - $edge) calc(50% + $edge),
+      #000 calc(50% + $edge + $base-margin)
+    );
 
     @media print, (prefers-reduced-motion: reduce), (max-width: $tablet-breakpoint) {
       content: none;
