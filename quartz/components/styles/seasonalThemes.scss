@@ -4,7 +4,7 @@
 [data-seasonal-theme="christmas"] {
   &::before,
   &::after {
-    --tile: 30rem;
+    --tile: calc(60 * #{$base-margin});
 
     content: "";
     position: fixed;
@@ -16,7 +16,7 @@
   }
 
   &::after {
-    --tile: 54rem;
+    --tile: calc(108 * #{$base-margin});
   }
 
   // On the page itself, snow falls only beside the center column, which the sidebars offset
