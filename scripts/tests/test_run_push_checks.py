@@ -638,9 +638,9 @@ def test_docformatter_step_recurses_into_subdirectories(tmp_path):
     """Docformatter glob must reach both top-level and nested .py files."""
     (tmp_path / "scripts" / "notebooks").mkdir(parents=True)
     top_level = tmp_path / "scripts" / "top_level.py"
-    top_level.write_text("'''doc.'''\n")
+    top_level.write_text("'''doc.'''\n", encoding="utf-8")
     nested = tmp_path / "scripts" / "notebooks" / "nested.py"
-    nested.write_text("'''doc.'''\n")
+    nested.write_text("'''doc.'''\n", encoding="utf-8")
 
     steps = run_push_checks.get_formatter_steps(tmp_path)
     docformatter_step = _step_by_name(steps, "Formatting Python docstrings")

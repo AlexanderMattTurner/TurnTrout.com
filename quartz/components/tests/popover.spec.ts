@@ -128,6 +128,22 @@ test("Popover content matches target page content", async ({ page, dummyLink }) 
   expect(popoverContent).toContain(pageContent)
 })
 
+test("Popover visibility does not depend on its animation advancing", async ({
+  page,
+  dummyLink,
+}) => {
+  await page.addStyleTag({ content: ".popover { animation-play-state: paused !important; }" })
+
+  await dummyLink.hover()
+
+  const popover = page.locator(".popover")
+  await expect(popover).toHaveClass(/popover-visible/)
+  await expect(popover).toHaveCSS("visibility", "visible")
+  // Still transparent, so the pointer must reach the page beneath it.
+  await expect(popover).toHaveCSS("opacity", "0")
+  await expect(popover).toHaveCSS("pointer-events", "none")
+})
+
 test("Multiple popovers don't stack with wait", async ({ page }) => {
   const allLinks = await getAllWithWait(page.locator("#center-content .can-trigger-popover"))
   const firstLinks = allLinks.slice(0, 5)

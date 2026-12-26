@@ -125,7 +125,7 @@ export const SMALLCAPS_UNITS: readonly string[] = [
   "hrs",
   "min",
   // Frequency / speed. Intentionally omit Hz / kHz / MHz / GHz / THz — they
-  // render awkwardly in smallcaps and the project has historically left them
+  // render awkwardly in smallcaps and the project leaves them
   // as plain text.
   "rpm",
   // Digital

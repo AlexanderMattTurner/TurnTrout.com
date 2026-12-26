@@ -1,5 +1,6 @@
 """Tests for transcribe_videos.py."""
 
+import os
 import shutil
 import subprocess
 import sys
@@ -11,7 +12,8 @@ import pytest
 from .. import transcribe_videos
 
 requires_ffmpeg = pytest.mark.skipif(
-    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+    (shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None)
+    and not os.environ.get("CI"),
     reason="ffmpeg/ffprobe not available in this environment",
 )
 

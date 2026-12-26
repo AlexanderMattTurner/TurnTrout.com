@@ -30,33 +30,4 @@ runs:
         SERVE_PATH: ${{ inputs.path }}
         SERVE_PORT: ${{ inputs.port }}
         MAX_ATTEMPTS: ${{ inputs.max-attempts }}
-      run: |
-        # Resolve the binary before the readiness window opens. `pnpm exec`
-        # reaches for the registry when the store lacks the package, and a
-        # slow registry would otherwise spend the attempt budget on a
-        # download that has nothing to do with server startup.
-        pnpm exec serve --version
-
-        SERVER_LOG="$(mktemp)"
-        pnpm exec serve "$SERVE_PATH" -l "$SERVE_PORT" > "$SERVER_LOG" 2>&1 &
-        SERVER_PID=$!
-        echo "pid=$SERVER_PID" >> "$GITHUB_OUTPUT"
-
-        for i in $(seq 1 "$MAX_ATTEMPTS"); do
-          if curl -s --max-time 5 "http://localhost:${SERVE_PORT}" > /dev/null; then
-            echo "Server ready on port $SERVE_PORT (attempt $i)"
-            exit 0
-          fi
-          # A dead server never becomes ready; report its output now.
-          if ! kill -0 "$SERVER_PID" 2>/dev/null; then
-            echo "::error::Server on port $SERVE_PORT exited before becoming ready"
-            cat "$SERVER_LOG"
-            exit 1
-          fi
-          sleep 1
-        done
-
-        echo "::error::Server on port $SERVE_PORT not ready after $MAX_ATTEMPTS attempts"
-        cat "$SERVER_LOG"
-        kill "$SERVER_PID" 2>/dev/null || true
-        exit 1
+      run: bash .github/actions/wait-for-server/start-server.sh

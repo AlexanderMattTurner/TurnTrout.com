@@ -333,7 +333,10 @@ def test_upload_and_move(
             "Standard: ![](https://assets.turntrout.com/static/test.jpg)\nMultiple: ![](https://assets.turntrout.com/static/test.jpg) ![](https://assets.turntrout.com/static/test.jpg)\nNo match: ![](quartz/static/other.jpg)\nInline: This is an inline ![](https://assets.turntrout.com/static/test.jpg) image.",
         ],
     ):
-        assert file_path.read_text().strip() == expected_content.strip()
+        assert (
+            file_path.read_text(encoding="utf-8").strip()
+            == expected_content.strip()
+        )
 
 
 def test_main_upload_all_custom_filetypes(
@@ -376,7 +379,7 @@ def test_main_upload_all_custom_filetypes(
         with patch("sys.argv", arg_list):
             r2_upload.main()
 
-        md_content: str = test_md.read_text()
+        md_content: str = test_md.read_text(encoding="utf-8")
         for file in ("file4.png", "file5.jpg"):
             assert f"https://assets.turntrout.com/static/{file}" in md_content
 
@@ -492,7 +495,7 @@ def test_preserve_path_structure_with_replacement(
             str(static_file), str(expected_moved_path)
         )
 
-        updated_md_content = md_file.read_text()
+        updated_md_content = md_file.read_text(encoding="utf-8")
         assert (
             "![Test Image](https://assets.turntrout.com/static/images/test_static.jpg)"
             in updated_md_content
@@ -736,7 +739,7 @@ def test_upload_to_r2_download_backup(mock_git_root: Path, tmp_path: Path):
     """Test file backup logic when overwriting an existing file."""
     test_file = mock_git_root / "quartz" / "static" / "test_overwrite_move.jpg"
     test_file.parent.mkdir(parents=True, exist_ok=True)
-    test_file.write_text("Original content")
+    test_file.write_text("Original content", encoding="utf-8")
 
     r2_key = r2_upload.get_r2_key(test_file)
     upload_target = f"r2:{r2_upload.R2_BUCKET_NAME}/{r2_key}"
@@ -757,7 +760,7 @@ def test_upload_to_r2_download_backup(mock_git_root: Path, tmp_path: Path):
 
     # Verify the original file still exists
     assert test_file.exists()
-    assert test_file.read_text() == "Original content"
+    assert test_file.read_text(encoding="utf-8") == "Original content"
 
 
 # Ensure we tell rclone to handle the MIME header correctly
@@ -916,7 +919,7 @@ def test_update_markdown_references_with_links(
         test_file, r2_address, references_dir=content_dir
     )
 
-    updated_content = md_file.read_text()
+    updated_content = md_file.read_text(encoding="utf-8")
 
     expected_content = f"""
     # Test Document
@@ -981,7 +984,9 @@ def test_files_to_upload_ignores_gitignore(mock_git_root: Path, quartz_dirs):
     static_dir, content_dir = quartz_dirs
 
     # Create a .gitignore file at the project root
-    (mock_git_root / ".gitignore").write_text("*.ignored.png\n")
+    (mock_git_root / ".gitignore").write_text(
+        "*.ignored.png\n", encoding="utf-8"
+    )
 
     # Create test files
     ignored_file = static_dir / "test.ignored.png"

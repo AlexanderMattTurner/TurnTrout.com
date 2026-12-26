@@ -9,6 +9,7 @@ import sys
 import zipfile
 from collections.abc import Iterator
 from pathlib import Path
+from typing import NamedTuple
 
 sys.path.append(str(Path(__file__).parent.parent))
 
@@ -30,12 +31,17 @@ def _canonical_baseline_name(attachment_name: str) -> str | None:
     return stem + ".png"
 
 
-def _iter_actuals(
-    blob_reports_dir: Path,
-) -> Iterator[tuple[str, zipfile.ZipFile, str]]:
+class _Actual(NamedTuple):
+    """An actual-PNG attachment inside an open blob-report zip."""
+
+    baseline_name: str
+    open_zip: zipfile.ZipFile
+    entry_path: str
+
+
+def _iter_actuals(blob_reports_dir: Path) -> Iterator[_Actual]:
     """
-    Yield ``(baseline_name, open_zip, entry_path)`` for every actual-PNG
-    attachment across all blob-report zips.
+    Yield every actual-PNG attachment across all blob-report zips.
 
     Yields entry paths (verified present) rather than bytes so callers that only
     need names skip decompressing the PNGs. The zip handle is only valid during
@@ -61,7 +67,7 @@ def _iter_actuals(
                         zf.getinfo(path)
                     except KeyError:
                         continue
-                    yield baseline_name, zf, path
+                    yield _Actual(baseline_name, zf, path)
 
 
 def collect_from_blob_reports(blob_reports_dir: Path, staging_dir: Path) -> int:
@@ -81,7 +87,7 @@ def list_baseline_names(blob_reports_dir: Path) -> list[str]:
     """Return the sorted canonical baseline names found in the blob reports,
     without staging or uploading anything."""
     return sorted(
-        {name for name, _zf, _path in _iter_actuals(blob_reports_dir)}
+        {actual.baseline_name for actual in _iter_actuals(blob_reports_dir)}
     )
 
 

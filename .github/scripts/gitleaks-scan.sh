@@ -7,7 +7,7 @@ set -eo pipefail
 CONFIG="config/gitleaks/.gitleaks.toml"
 if [[ -n "$BASE_SHA" ]]; then
   MERGE_BASE=$(git merge-base HEAD "$BASE_SHA")
-  ./gitleaks detect --config "$CONFIG" --no-banner --redact --verbose --log-opts="${MERGE_BASE}..HEAD"
+  gitleaks detect --config "$CONFIG" --no-banner --redact --verbose --log-opts="${MERGE_BASE}..HEAD"
 else
-  ./gitleaks detect --config "$CONFIG" --no-banner --redact --verbose --log-opts="HEAD"
+  gitleaks detect --config "$CONFIG" --no-banner --redact --verbose --log-opts="HEAD"
 fi
