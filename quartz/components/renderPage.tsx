@@ -132,7 +132,7 @@ export function setHeaderTransclusion(
   const depthOf = (el: Element) => Number(el.tagName.substring(1))
   const startDepth = depthOf(children[startIdx] as Element)
   const endIdx = children.findIndex(
-    (el, i) => i > startIdx && isHeading(el) && (ledeOnly || depthOf(el) <= startDepth),
+    (el, index) => index > startIdx && isHeading(el) && (ledeOnly || depthOf(el) <= startDepth),
   )
   const section = children.slice(startIdx + 1, endIdx === -1 ? undefined : endIdx)
   node.children = rebaseNodes(section, slug, transcludeTarget)

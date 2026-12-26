@@ -124,7 +124,9 @@ function resolveStagedAssetUrl(url: string, directory: string): string {
   const stagingDir = path.posix.join(directory, "asset_staging")
   const wanted = path.posix.basename(rawPath)
   try {
-    const match = fs.readdirSync(stagingDir).find((f) => slugifyFilePath(f as FilePath) === wanted)
+    const match = fs
+      .readdirSync(stagingDir)
+      .find((file) => slugifyFilePath(file as FilePath) === wanted)
     return match ? `/asset_staging/${encodeURIComponent(match)}` : url
   } catch {
     // asset_staging missing or unreadable; serve() returns 404

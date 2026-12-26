@@ -284,7 +284,7 @@ export function joinSegments(...args: string[]): string {
 /** Every leading run of segments: `a/b/c` → `["a", "a/b", "a/b/c"]`. */
 export function getAllSegmentPrefixes(tags: string): string[] {
   const segments = tags.split("/")
-  return segments.map((_, i) => segments.slice(0, i + 1).join("/"))
+  return segments.map((_, index) => segments.slice(0, index + 1).join("/"))
 }
 
 export interface TransformOptions {

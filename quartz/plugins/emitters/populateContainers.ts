@@ -109,7 +109,7 @@ function renderWithoutId(vnode: Parameters<typeof render>[0], id: string): Eleme
       delete node.properties.id
     }
   })
-  return root.children.filter((c): c is Element => c.type === "element")
+  return root.children.filter((child): child is Element => child.type === "element")
 }
 
 /**

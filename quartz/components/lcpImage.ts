@@ -86,7 +86,7 @@ export function optimizeLcpImage(html: string): string {
 
   const sliderRange = enclosingSliderRange(html, articleIdx, candidates[0].index)
   const targets = sliderRange
-    ? candidates.filter((c) => c.index < sliderRange.end)
+    ? candidates.filter((candidate) => candidate.index < sliderRange.end)
     : [candidates[0]]
 
   // Rewrite tags back-to-front so earlier indices stay valid as the string grows.
