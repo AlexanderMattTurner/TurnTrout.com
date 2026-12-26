@@ -47,8 +47,8 @@ const PRELOADED_FONTS = [
 
 /** Shows Elvish translations and stacks before/after images when JavaScript is disabled. */
 const NOSCRIPT_CSS = `${ELVISH_NOSCRIPT_CSS}
-img-comparison-slider { visibility: visible; }
-img-comparison-slider [slot="second"] { display: block; }`
+img-comparison-slider:not(.rendered) { display: block; }
+img-comparison-slider:not(.rendered) > [slot="first"] { clip-path: none; }`
 
 /** A parser-blocking script tag that survives SPA navigation. */
 function renderBlockingScript(id: string, src: string): JSX.Element {

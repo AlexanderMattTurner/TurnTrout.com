@@ -1359,6 +1359,41 @@ test.describe("Elvish toggle", () => {
   })
 })
 
+test.describe("Image comparison slider without its script", () => {
+  const readSlider = async (page: Page) => {
+    const slider = page.locator("img-comparison-slider").first()
+    const first = slider.locator('[slot="first"]')
+    const second = slider.locator('[slot="second"]')
+    await expect(first).toBeVisible()
+    await expect(second).toBeVisible()
+    const [firstBox, secondBox] = [await first.boundingBox(), await second.boundingBox()]
+    if (!firstBox || !secondBox) throw new Error("Slider images have no bounding box")
+    return { first, firstBox, secondBox }
+  }
+
+  test("shows the split images before the web component renders", async ({ page }) => {
+    await page.route("**/img-comparison-slider.js", (route) => route.abort())
+    await page.goto("http://localhost:8080/test-page", { waitUntil: "domcontentloaded" })
+
+    const { first, firstBox, secondBox } = await readSlider(page)
+    await expect(first).toHaveCSS("clip-path", "inset(0px 50% 0px 0px)")
+    await expect(first).toHaveCSS("mix-blend-mode", "normal")
+    expect([firstBox.x, firstBox.y]).toEqual([secondBox.x, secondBox.y])
+  })
+
+  test("stacks the whole images when JS is disabled", async ({ browser }) => {
+    const context = await browser.newContext({ javaScriptEnabled: false })
+    const page = await context.newPage()
+    await page.goto("http://localhost:8080/test-page", { waitUntil: "load" })
+
+    const { first, firstBox, secondBox } = await readSlider(page)
+    await expect(first).toHaveCSS("clip-path", "none")
+    expect(secondBox.y).toBeGreaterThanOrEqual(firstBox.y + firstBox.height)
+
+    await context.close()
+  })
+})
+
 test.describe("Video Speed Controller visibility", () => {
   async function renderVscFixture(page: Page, mediaHtml: string): Promise<void> {
     await page.evaluate((html) => {
