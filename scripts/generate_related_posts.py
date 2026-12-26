@@ -471,7 +471,7 @@ def _write_neighbors(
 ) -> dict[str, list[Neighbor]]:
     """Rank every article's neighbors, apply author overrides, and write the map
     to ``config.neighbors_path``."""
-    by_permalink = {a.permalink: a for a in articles}
+    by_permalink = {article.permalink: article for article in articles}
     embeddings = {
         permalink: entry["embedding"]
         for permalink, entry in cache.items()
@@ -532,7 +532,9 @@ def generate(
         reused=reused,
         skipped_over_budget=skipped,
         uncovered=tuple(
-            a.permalink for a in articles if a.permalink not in neighbors
+            article.permalink
+            for article in articles
+            if article.permalink not in neighbors
         ),
     )
 
