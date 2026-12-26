@@ -489,9 +489,9 @@ jobs:
       # Build a single-page screenshot gallery alongside the Playwright
       # report. Skim-friendly grid view; useful at bootstrap (no
       # baselines yet → main report has nothing to slide between).
-      # `--run-id` (+ `--pr-number` on PR runs) wires up the one-click
-      # "Approve baselines" button; the button POSTs to the same-origin
-      # Pages Function staged below (which holds the PAT server-side).
+      # `--run-id` (+ `--pr-number` on PR runs) wires up the "Approve
+      # baselines" button, which opens the approval checkbox in the PR
+      # comment (or the approval workflow, for a main run).
       - name: Generate screenshot gallery
         env:
           GH_PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -608,8 +608,12 @@ jobs:
             lines.push(`Download: ${artifactUrl}`);
             lines.push(`(or see the Artifacts section of the [workflow run](${runUrl}))`);
             lines.push('');
-            const approveUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/workflows/update-visual-baselines.yaml`;
-            lines.push(`If the diffs are intended, run [Update visual baselines](${approveUrl}) on \`main\` with \`run_id=${context.runId}\` and \`pr_number=${prNumber}\`.`);
+            // Ticking this box triggers update-visual-baselines.yaml, which
+            // reads the run ID from the trailing marker. The gallery's approve
+            // button links to the anchor.
+            lines.push('<a name="approve-baselines"></a>');
+            lines.push('');
+            lines.push(`- [ ] **Approve these screenshots as the new baselines** <!-- approve-run:${context.runId} -->`);
             const body = lines.join('\n');
 
             const comments = await github.paginate(github.rest.issues.listComments, {

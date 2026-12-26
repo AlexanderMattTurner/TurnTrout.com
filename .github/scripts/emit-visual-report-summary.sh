@@ -15,8 +15,9 @@ set -euo pipefail
   echo ""
   echo "### Approve baselines"
   echo ""
-  echo "If the diffs are intended, run [Update visual baselines](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/update-visual-baselines.yaml) on \`main\` with \`run_id=${GITHUB_RUN_ID}\`."
   if [ -n "$PR_NUMBER" ]; then
-    echo "Enter \`pr_number=$PR_NUMBER\` as well."
+    echo "If the diffs are intended, tick the approval box in the [PR comment](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/pull/${PR_NUMBER}#approve-baselines)."
+  else
+    echo "If the diffs are intended, run [Update visual baselines](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/update-visual-baselines.yaml) on \`main\`. Blank fields approve the newest run on \`main\`; enter \`run_id=${GITHUB_RUN_ID}\` to approve exactly this one."
   fi
 } >>"$GITHUB_STEP_SUMMARY"
