@@ -32,7 +32,7 @@ function coerceToArray(input: unknown, lowercase: boolean): string[] {
   if (!Array.isArray(input)) {
     const parts = String(input)
       .split(",")
-      .map((s) => s.trim())
+      .map((part) => part.trim())
     return lowercase ? parts.map((part) => part.toLowerCase()) : parts
   }
   return input
@@ -46,7 +46,9 @@ function readList(
   keys: readonly string[],
   lowercase = true,
 ): string[] {
-  const value = keys.map((key) => data[key]).find((v) => v !== undefined && v !== null)
+  const value = keys
+    .map((key) => data[key])
+    .find((candidate) => candidate !== undefined && candidate !== null)
   return coerceToArray(value || [], lowercase)
 }
 

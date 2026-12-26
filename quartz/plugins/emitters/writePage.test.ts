@@ -19,7 +19,7 @@ describe("layoutComponents", () => {
       right: [component("right")],
     }
 
-    const names = layoutComponents(layout).map((c) => c.name)
+    const names = layoutComponents(layout).map((component) => component.name)
 
     expect(names[0]).toBe("head")
     expect(names.slice(2)).toEqual(["before", "body", "left", "right"])
