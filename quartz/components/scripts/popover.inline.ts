@@ -78,10 +78,26 @@ function scrollPopoverToHash(popoverElement: HTMLElement, hash: string): void {
   popoverInner?.scroll({ top: heading.offsetTop - popoverScrollOffset, behavior: "instant" })
 }
 
-/**
- * Attaches a created popover to the page and wires up its positioning,
- * dismissal, and (when pinned) focus handling.
- */
+/** Keeps the popover beside its link and its wide content scrollable until `signal` aborts. */
+function maintainPopoverLayout(
+  popoverElement: HTMLElement,
+  link: HTMLLinkElement,
+  signal: AbortSignal,
+): void {
+  const scrollObservers = wrapScrollables(popoverElement)
+  // Popovers are narrower than the article, so their wide boxes are measured anew.
+  const stopMarkingWideInlines = markWideInlinesOnResize(popoverElement)
+  signal.addEventListener("abort", () => {
+    for (const observer of scrollObservers) observer.disconnect()
+    stopMarkingWideInlines()
+  })
+
+  const updatePosition = () => setPopoverPosition(popoverElement, link)
+  updatePosition()
+  window.addEventListener("resize", updatePosition, { signal })
+}
+
+/** Adds a created popover to the page and wires up its dismissal and, when pinned, its focus. */
 function mountPopover(
   popoverElement: HTMLElement,
   link: HTMLLinkElement,
@@ -90,41 +106,23 @@ function mountPopover(
 ): void {
   // Read by the click toggle to detect whether this link's popover is already open.
   popoverElement.dataset.linkHref = link.href
-  if (pinned) {
-    popoverElement.dataset.pinned = "true"
-  }
+  if (pinned) popoverElement.dataset.pinned = "true"
   parent.prepend(popoverElement)
 
-  const scrollObservers = wrapScrollables(popoverElement)
-  // Popovers are narrower than the article, so their wide boxes are measured anew.
-  const stopMarkingWideInlines = markWideInlinesOnResize(popoverElement)
-
-  const updatePosition = () => setPopoverPosition(popoverElement, link)
-  updatePosition()
-
-  // Hover popovers are ephemeral and close on scroll; pinned ones persist.
-  const closeUnpinnedOnScroll = () => {
-    if (!popoverElement.dataset.pinned) removeActivePopover()
-  }
+  const controller = new AbortController()
+  const { signal } = controller
+  maintainPopoverLayout(popoverElement, link, signal)
 
   let removeFocusTrap: (() => void) | null = null
-  const onPopoverRemove = () => {
+  activePopoverRemover = attachPopoverEventListeners(popoverElement, link, () => {
     activePopoverRemover = null
-    for (const observer of scrollObservers) observer.disconnect()
-    stopMarkingWideInlines()
-    window.removeEventListener("resize", updatePosition)
-    window.removeEventListener("scroll", closeUnpinnedOnScroll)
+    controller.abort()
     removeFocusTrap?.()
-    removeFocusTrap = null
     // Return focus to the link that triggered a pinned popover
-    if (pinned) {
-      link.focus()
-    }
-  }
-
-  activePopoverRemover = attachPopoverEventListeners(popoverElement, link, onPopoverRemove)
-  window.addEventListener("resize", updatePosition)
-  window.addEventListener("scroll", closeUnpinnedOnScroll, { passive: true })
+    if (pinned) link.focus()
+  })
+  // Hover popovers are ephemeral and close on scroll; pinned ones persist.
+  if (!pinned) window.addEventListener("scroll", removeActivePopover, { passive: true, signal })
 
   // skipcq: JS-0098 - Force reflow so the browser commits the initial hidden
   // state before the drop-in animation class is added.
@@ -136,9 +134,7 @@ function mountPopover(
     removeActivePopover()
   })
 
-  if (pinned) {
-    removeFocusTrap = focusPinnedPopover(popoverElement)
-  }
+  if (pinned) removeFocusTrap = focusPinnedPopover(popoverElement)
 }
 
 /** Fetches and shows the popover for a link, unless a newer request supersedes this one. */

@@ -812,6 +812,42 @@ export function prefetchContentIndex(signal: AbortSignal): void {
   window.addEventListener("load", () => void getContentIndex(), { once: true, signal })
 }
 
+/** Opens and closes search from its icon, `/`, and Escape, and sends other keys to the results. */
+/* istanbul ignore next */
+function registerSearchControls(
+  container: HTMLElement | null,
+  searchBar: HTMLInputElement | null,
+  signal: AbortSignal,
+): void {
+  const openSearch = () => {
+    showSearch(container, searchBar).catch((error) => {
+      console.error("Failed to show search:", error)
+    })
+  }
+  const closeSearch = () => hideSearch(previewManager)
+
+  document.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.key !== "/") {
+        handleResultNavigation(event, container, searchBar)
+        return
+      }
+      event.preventDefault()
+      if (container?.classList.contains("active")) {
+        closeSearch()
+      } else {
+        openSearch()
+      }
+    },
+    { signal },
+  )
+  document.getElementById("search-icon")?.addEventListener("click", openSearch, { signal })
+
+  const detachEscape = registerEscapeHandler(container, closeSearch)
+  signal.addEventListener("abort", detachEscape, { once: true })
+}
+
 /** Rebinds every search listener to the page an SPA navigation just loaded. */
 /* istanbul ignore next */
 function onNav(e: CustomEventMap["nav"]) {
@@ -837,43 +873,16 @@ function onNav(e: CustomEventMap["nav"]) {
   prefetchContentIndex(signal)
 
   const container = document.getElementById("search-container")
-  const searchIcon = document.getElementById("search-icon")
   const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
   searchLayout = document.getElementById("search-layout")
   mountResultContainers()
 
-  const openSearch = () => {
-    showSearch(container, searchBar).catch((error) => {
-      console.error("Failed to show search:", error)
-    })
-  }
-  const closeSearch = () => hideSearch(previewManager)
-
-  document.addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key !== "/") {
-        handleResultNavigation(event, container, searchBar)
-        return
-      }
-      event.preventDefault()
-      if (container?.classList.contains("active")) {
-        closeSearch()
-      } else {
-        openSearch()
-      }
-    },
-    { signal },
-  )
-  searchIcon?.addEventListener("click", openSearch, { signal })
+  registerSearchControls(container, searchBar, signal)
   if (searchBar) {
     registerSearchBarListeners(searchBar, signal)
   }
   document.addEventListener("visibilitychange", syncSearchLayoutState, { signal })
   registerResizeHandler(signal)
-
-  const detachEscape = registerEscapeHandler(container, closeSearch)
-  signal.addEventListener("abort", detachEscape, { once: true })
 
   window.__searchHandlersReady = true
 }

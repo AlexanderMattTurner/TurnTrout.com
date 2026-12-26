@@ -12,7 +12,8 @@ const STORAGE_KEY_INPUT = "punctilio-input"
 const STORAGE_KEY_MODE = "punctilio-mode"
 const STORAGE_KEY_OPT_PREFIX = "punctilio-opt-"
 const TRANSFORM_DEBOUNCE_MS = 100
-const OPTION_INPUTS_SELECTOR = ".punctilio-options-list input, .punctilio-options-list select"
+const OPTION_SELECTS_SELECTOR = ".punctilio-options-list select"
+const OPTION_INPUTS_SELECTOR = `.punctilio-options-list input, ${OPTION_SELECTS_SELECTOR}`
 
 type TransformMode = "plaintext" | "markdown" | "html"
 
@@ -106,15 +107,49 @@ function updateTitles(
   )
 }
 
-/** Restores each option `<select>` to its saved value, if that value is still offered. */
-function restoreSavedSelects(optionInputs: Iterable<HTMLInputElement | HTMLSelectElement>): void {
-  for (const opt of optionInputs) {
-    if (!(opt instanceof HTMLSelectElement)) continue
-    const saved = localStorage.getItem(STORAGE_KEY_OPT_PREFIX + opt.id)
-    if (saved && Array.from(opt.options).some((o) => o.value === saved)) {
-      opt.value = saved
+/** Restores each option `<select>` to its saved value, if still offered, and saves later changes. */
+function persistSelects(selects: Iterable<HTMLSelectElement>, signal: AbortSignal): void {
+  for (const select of selects) {
+    const key = STORAGE_KEY_OPT_PREFIX + select.id
+    const saved = localStorage.getItem(key)
+    if (saved && Array.from(select.options).some((o) => o.value === saved)) {
+      select.value = saved
     }
+    select.addEventListener("change", () => localStorage.setItem(key, select.value), { signal })
   }
+}
+
+/** The mode in use on the last visit, or plain text. */
+function savedMode(): TransformMode {
+  const saved = localStorage.getItem(STORAGE_KEY_MODE)
+  return saved && saved in GHOST_INPUTS ? (saved as TransformMode) : "plaintext"
+}
+
+/**
+ * Marks the active mode's button and calls `onSelect` when another is clicked.
+ * Returns the initial mode, which is the one saved on the last visit.
+ */
+function setUpModeButtons(
+  container: HTMLElement,
+  signal: AbortSignal,
+  onSelect: (mode: TransformMode) => void,
+): TransformMode {
+  const buttons = container.querySelectorAll<HTMLButtonElement>(".punctilio-mode-btn")
+  const markActive = (mode: TransformMode) => {
+    for (const b of buttons) b.classList.toggle("active", b.dataset.mode === mode)
+  }
+  for (const button of buttons) {
+    const mode = (button.dataset.mode ?? "plaintext") as TransformMode
+    const select = () => {
+      markActive(mode)
+      onSelect(mode)
+    }
+    button.addEventListener("click", select, { signal })
+  }
+
+  const initialMode = savedMode()
+  markActive(initialMode)
+  return initialMode
 }
 
 /** The title-text element of the admonition containing `el`. */
@@ -159,63 +194,33 @@ document.addEventListener("nav", () => {
   const outputContent = container.querySelector<HTMLElement>(".punctilio-output-content")
   if (!input || !outputContent) return
 
-  const modeButtons = container.querySelectorAll<HTMLButtonElement>(".punctilio-mode-btn")
-  const optionInputs = container.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
-    OPTION_INPUTS_SELECTOR,
-  )
-  const inputTitleInner = admonitionTitleOf(input)
-  const outputTitleInner = admonitionTitleOf(outputContent)
-
   abortController = new AbortController()
   const { signal } = abortController
 
-  const savedMode = localStorage.getItem(STORAGE_KEY_MODE) as TransformMode | null
-  let currentMode: TransformMode = savedMode && savedMode in GHOST_INPUTS ? savedMode : "plaintext"
   let lastResult = ""
   const runTransform = () => {
     lastResult = renderOutput(input, outputContent, currentMode)
     sessionStorage.setItem(STORAGE_KEY_INPUT, input.value)
     localStorage.setItem(STORAGE_KEY_MODE, currentMode)
-    updateTitles(currentMode, inputTitleInner, outputTitleInner)
+    updateTitles(currentMode, admonitionTitleOf(input), admonitionTitleOf(outputContent))
     input.placeholder = GHOST_INPUTS[currentMode]
   }
+  let currentMode = setUpModeButtons(container, signal, (mode) => {
+    currentMode = mode
+    runTransform()
+  })
 
-  restoreSavedSelects(optionInputs)
+  persistSelects(container.querySelectorAll<HTMLSelectElement>(OPTION_SELECTS_SELECTOR), signal)
   // With no saved input, the empty textarea shows the ghost placeholder.
   input.value = sessionStorage.getItem(STORAGE_KEY_INPUT) ?? ""
-  for (const b of modeButtons) {
-    b.classList.toggle("active", b.dataset.mode === currentMode)
-  }
   // Defer initial transform to run after checkbox.inline.js restores checkbox state
   queueMicrotask(runTransform)
 
   input.addEventListener("input", debounce(runTransform, TRANSFORM_DEBOUNCE_MS), { signal })
-  for (const btn of modeButtons) {
-    btn.addEventListener(
-      "click",
-      () => {
-        for (const b of modeButtons) b.classList.toggle("active", b === btn)
-        currentMode = (btn.dataset.mode ?? "plaintext") as TransformMode
-        runTransform()
-      },
-      { signal },
-    )
-  }
-  for (const opt of optionInputs) {
-    opt.addEventListener(
-      "change",
-      () => {
-        if (opt instanceof HTMLSelectElement) {
-          localStorage.setItem(STORAGE_KEY_OPT_PREFIX + opt.id, opt.value)
-        }
-        runTransform()
-      },
-      { signal },
-    )
+  for (const opt of container.querySelectorAll(OPTION_INPUTS_SELECTOR)) {
+    opt.addEventListener("change", runTransform, { signal })
   }
 
   const copyBtn = document.getElementById("punctilio-copy-btn") as HTMLButtonElement | null
-  if (copyBtn) {
-    setupCopyButton(copyBtn, () => lastResult, { signal })
-  }
+  if (copyBtn) setupCopyButton(copyBtn, () => lastResult, { signal })
 })

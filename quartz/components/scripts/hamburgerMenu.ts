@@ -19,27 +19,21 @@ export function setupHamburgerMenu() {
     hamburger?.setAttribute("aria-expanded", String(isMenuOpen()))
   }
 
+  const closeOnOutsideClick = (event: MouseEvent) => {
+    const target = event.target as Node
+    if (isMenuOpen() && !menu?.contains(target) && !hamburger?.contains(target)) {
+      setMenuOpen(false)
+    }
+  }
+
+  const closeOnEscape = (event: KeyboardEvent) => {
+    if (event.key === "Escape" && isMenuOpen()) {
+      setMenuOpen(false)
+      hamburger?.focus()
+    }
+  }
+
   hamburger?.addEventListener("click", () => setMenuOpen(!isMenuOpen()), { signal })
-
-  document.addEventListener(
-    "click",
-    (event) => {
-      const target = event.target as Node
-      if (isMenuOpen() && !menu?.contains(target) && !hamburger?.contains(target)) {
-        setMenuOpen(false)
-      }
-    },
-    { signal },
-  )
-
-  document.addEventListener(
-    "keydown",
-    (event) => {
-      if (event.key === "Escape" && isMenuOpen()) {
-        setMenuOpen(false)
-        hamburger?.focus()
-      }
-    },
-    { signal },
-  )
+  document.addEventListener("click", closeOnOutsideClick, { signal })
+  document.addEventListener("keydown", closeOnEscape, { signal })
 }

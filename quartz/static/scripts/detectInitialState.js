@@ -7,10 +7,23 @@
   const actualTheme = themeMode === "auto" ? systemTheme : themeMode
   document.documentElement.setAttribute("data-theme", actualTheme)
 
+  // Set theme label content in CSS custom property - show the mode, not the resolved theme
+  document.documentElement.style.setProperty(
+    "--theme-label-content",
+    `"${themeMode[0].toUpperCase()}${themeMode.slice(1)}"`,
+  )
+})()
+;(function fixPictureSources() {
+  // When the manual theme disagrees with system preference, the browser's
+  // <picture> source selection would show the wrong variant during parse.
+  // Intercept <source> elements as they're added and fix them before paint.
+  const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+  const actualTheme = document.documentElement.getAttribute("data-theme")
+  if (actualTheme === systemTheme) return
+
   /** Points a themed <picture> <source> at the variant for `actualTheme`. */
   const fixSource = (el) => {
-    if (el.tagName !== "SOURCE" || el.parentElement?.tagName !== "PICTURE") return
-    if (!el.media || !el.media.includes("prefers-color-scheme")) return
+    if (!el.matches('picture > source[media*="prefers-color-scheme"]')) return
     if (actualTheme === "light") {
       el.setAttribute(
         "srcset",
@@ -21,27 +34,15 @@
     }
   }
 
-  // When the manual theme disagrees with system preference, the browser's
-  // <picture> source selection would show the wrong variant during parse.
-  // Intercept <source> elements as they're added and fix them before paint.
-  if (actualTheme !== systemTheme) {
-    const fixAddedNode = (n) => {
-      if (n.nodeType !== 1) return
-      if (n.tagName === "SOURCE") fixSource(n)
-      else if (n.querySelectorAll) n.querySelectorAll("picture > source[media]").forEach(fixSource)
+  const srcObs = new MutationObserver((muts) => {
+    for (const n of muts.flatMap((m) => [...m.addedNodes])) {
+      if (n.nodeType !== Node.ELEMENT_NODE) continue
+      fixSource(n)
+      n.querySelectorAll("picture > source[media]").forEach(fixSource)
     }
-    const srcObs = new MutationObserver((muts) => {
-      for (const m of muts) m.addedNodes.forEach(fixAddedNode)
-    })
-    srcObs.observe(document.documentElement, { childList: true, subtree: true })
-    document.addEventListener("DOMContentLoaded", () => srcObs.disconnect(), { once: true })
-  }
-
-  // Set theme label content in CSS custom property - show the mode, not the resolved theme
-  document.documentElement.style.setProperty(
-    "--theme-label-content",
-    `"${themeMode[0].toUpperCase()}${themeMode.slice(1)}"`,
-  )
+  })
+  srcObs.observe(document.documentElement, { childList: true, subtree: true })
+  document.addEventListener("DOMContentLoaded", () => srcObs.disconnect(), { once: true })
 })()
 ;(function setUpRandomDropcapColor() {
   // Random chance of a colored dropcap (keep in sync with --dropcap-background-* in colors.scss)
@@ -93,7 +94,7 @@
   window.__quartz_checkbox_states = loadBooleanStates("-checkbox-")
   window.__quartz_collapsible_states = loadBooleanStates("-collapsible-")
 })()
-;(function setUpCollapsibleState() {
+;(function defineCollapsibleIds() {
   /** djb2 hash → 8-char hex. */
   const hash = (str) => {
     let h = 5381
@@ -112,7 +113,8 @@
     hashCounts.set(key, index + 1)
     return `${slug}-collapsible-${contentHash}-${index}`
   }
-
+})()
+;(function restoreCollapsibleStates() {
   /** Applies saved state immediately when element added to DOM (prevents layout shift). */
   function applyCollapsibleState(element) {
     if (element.dataset.collapsibleId) return // Already processed

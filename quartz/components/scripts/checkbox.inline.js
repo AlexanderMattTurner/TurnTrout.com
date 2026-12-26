@@ -4,6 +4,23 @@ const checkboxId = (index) => {
   return `${slug}-checkbox-${index}`
 }
 
+/** The checkboxes nested in lists under `el`'s own list item. */
+const nestedCheckboxes = (el) =>
+  el
+    .closest("li")
+    ?.querySelectorAll(":scope > ul input.checkbox-toggle, :scope > ol input.checkbox-toggle") ?? []
+
+/** Only direct checkbox clicks toggle; clicks elsewhere on the label do not. */
+const ignoreLabelClicks = () => {
+  document.querySelectorAll("label:has(> input.checkbox-toggle)").forEach((label) => {
+    label.addEventListener("click", (e) => {
+      if (e.target !== label.querySelector("input.checkbox-toggle")) {
+        e.preventDefault()
+      }
+    })
+  })
+}
+
 document.addEventListener("nav", () => {
   const checkboxes = document.querySelectorAll("input.checkbox-toggle")
   const states = window.__quartz_checkbox_states || new Map()
@@ -19,12 +36,7 @@ document.addEventListener("nav", () => {
 
   /** Checks every checkbox nested under `el`'s list item and saves their state. */
   const checkDescendants = (el) => {
-    const li = el.closest("li")
-    if (!li) return
-    const descendants = li.querySelectorAll(
-      ":scope > ul input.checkbox-toggle, :scope > ol input.checkbox-toggle",
-    )
-    descendants.forEach((descendant) => {
+    nestedCheckboxes(el).forEach((descendant) => {
       descendant.checked = true
       const descIndex = indexMap.get(descendant)
       if (descIndex !== undefined) saveState(checkboxId(descIndex), true)
@@ -44,12 +56,5 @@ document.addEventListener("nav", () => {
     }
   })
 
-  // Only direct checkbox clicks toggle; clicks elsewhere on the label do not.
-  document.querySelectorAll("label:has(> input.checkbox-toggle)").forEach((label) => {
-    label.addEventListener("click", (e) => {
-      if (e.target !== label.querySelector("input.checkbox-toggle")) {
-        e.preventDefault()
-      }
-    })
-  })
+  ignoreLabelClicks()
 })

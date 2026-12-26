@@ -135,11 +135,9 @@ export async function fetchWithMetaRedirect(
   customFetch: typeof fetch = fetch,
   maxRedirects = 3,
 ): Promise<Response> {
-  const initialOrigin = url.origin
   let currentUrl = url
-  let redirectCount = 0
 
-  while (redirectCount < maxRedirects) {
+  for (let redirects = 0; redirects < maxRedirects; redirects++) {
     const response = await customFetch(currentUrl.toString())
 
     const contentType = response.headers.get("Content-Type")
@@ -163,11 +161,10 @@ export async function fetchWithMetaRedirect(
     const nextUrl = new URL(urlMatch.groups.url, currentUrl)
     // The caller injects this HTML into the live page, so never follow a
     // meta refresh off-origin; return the same-origin page already fetched.
-    if (nextUrl.origin !== initialOrigin) {
+    if (nextUrl.origin !== url.origin) {
       return rebuildResponse(html, response)
     }
     currentUrl = nextUrl
-    redirectCount++
   }
 
   throw new Error(`Maximum number of redirects (${maxRedirects}) exceeded`)
@@ -255,17 +252,6 @@ export function attachPopoverEventListeners(
   }
 }
 
-/** Calls `onEnter` and `onLeave` as the pointer enters and leaves `element`. */
-function onHoverChange(
-  element: HTMLElement,
-  onEnter: () => void,
-  onLeave: () => void,
-  signal: AbortSignal,
-): void {
-  element.addEventListener("mouseenter", onEnter, { signal })
-  element.addEventListener("mouseleave", onLeave, { signal })
-}
-
 /**
  * Shows the popover while the pointer is on its link, and removes it once the
  * pointer has been off both link and popover for `popoverRemovalDelayMs`.
@@ -277,45 +263,37 @@ function removeWhenHoverLeaves(
   onRemove: () => void,
   signal: AbortSignal,
 ): void {
-  let isMouseOverLink = false
-  let isMouseOverPopover = false
+  const hovered = new Set<HTMLElement>()
   let pendingRemovalTimer: ReturnType<typeof setTimeout> | undefined
+  signal.addEventListener("abort", () => clearTimeout(pendingRemovalTimer), { once: true })
 
   const scheduleRemoval = () => {
     if (popoverElement.dataset.pinned) return
     clearTimeout(pendingRemovalTimer)
     pendingRemovalTimer = setTimeout(() => {
-      if (isMouseOverLink || isMouseOverPopover) return
+      if (hovered.size > 0) return
       popoverElement.classList.remove("popover-visible")
       popoverElement.remove()
       onRemove()
     }, popoverRemovalDelayMs)
   }
-  signal.addEventListener("abort", () => clearTimeout(pendingRemovalTimer), { once: true })
 
-  onHoverChange(
-    linkElement,
-    () => {
-      isMouseOverLink = true
-      popoverElement.classList.add("popover-visible")
-    },
-    () => {
-      isMouseOverLink = false
-      scheduleRemoval()
-    },
-    signal,
+  linkElement.addEventListener(
+    "mouseenter",
+    () => popoverElement.classList.add("popover-visible"),
+    { signal },
   )
-  onHoverChange(
-    popoverElement,
-    () => {
-      isMouseOverPopover = true
-    },
-    () => {
-      isMouseOverPopover = false
-      scheduleRemoval()
-    },
-    signal,
-  )
+  for (const element of [linkElement, popoverElement]) {
+    element.addEventListener("mouseenter", () => hovered.add(element), { signal })
+    element.addEventListener(
+      "mouseleave",
+      () => {
+        hovered.delete(element)
+        scheduleRemoval()
+      },
+      { signal },
+    )
+  }
 }
 
 /** Prefixes `_` to a `#` id that starts with a digit, making it a valid selector. */
