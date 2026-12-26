@@ -133,7 +133,6 @@
   "cdnBaseUrl": "https://assets.turntrout.com",
   "imageCacheVersion": 1,
   "spaFetchTimeoutMs": 10000,
-  "snowfallDelayMs": 3000,
   "popoverRemovalDelayMs": 300,
   "dropcapColors": [
     "red",

@@ -7,10 +7,6 @@ import popoverScript from "../../components/scripts/popover.inline"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
 import spaRouterScript from "../../components/scripts/spa.inline"
-// @ts-expect-error Not a module but a script
-// skipcq: JS-W1028
-import christmasScript from "../../components/seasonal/christmas/christmas.inline"
-import { type SeasonalThemeId, seasonalThemes } from "../../components/seasonal/themes"
 import popoverStyle from "../../components/styles/popover.scss"
 import { type QuartzComponent } from "../../components/types"
 import DepGraph from "../../depgraph"
@@ -24,19 +20,6 @@ type ComponentResources = {
   css: string[]
   beforeDOMLoaded: string[]
   afterDOMLoaded: string[]
-}
-
-const seasonalScripts: Readonly<Record<SeasonalThemeId, string>> = {
-  christmas: christmasScript,
-}
-
-/** Writes each seasonal theme's script to its own file, which only loads in season. */
-function emitSeasonalScripts(ctx: BuildCtx): Promise<FilePath>[] {
-  return Object.entries(seasonalScripts).map(async ([id, script]) => {
-    const { code } = await joinScripts([script])
-    const url = seasonalThemes[id as SeasonalThemeId].script
-    return write({ ctx, slug: url.slice(1) as FullSlug, ext: "", content: code })
-  })
 }
 
 /**
@@ -199,8 +182,6 @@ export const ComponentResources: QuartzEmitterPlugin = () => {
           content: postscript.code,
         }),
       )
-
-      promises.push(...emitSeasonalScripts(ctx))
 
       if (postscript.sourceMap) {
         promises.push(

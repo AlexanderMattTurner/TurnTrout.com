@@ -21,7 +21,6 @@ import { toHtml } from "hast-util-to-html"
 import { visit } from "unist-util-visit"
 
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
-import { seasonalThemes } from "../../components/seasonal/themes"
 import { type BuildCtx } from "../../util/ctx"
 import { type StaticResources } from "../../util/resources"
 
@@ -563,20 +562,12 @@ describe("PopulateContainers", () => {
       })
     })
 
-    describe("generateThemePreviews", () => {
-      it("shows every theme's pond in light and dark mode", async () => {
-        const figures = await populateModule.generateThemePreviews()()
-
-        expect(figures).toHaveLength(Object.keys(seasonalThemes).length)
-        const html = toHtml(figures)
-        for (const mode of ["light", "dark"]) {
-          expect(html).toContain(
-            `<div class="theme-preview ${mode}-mode" data-seasonal-theme="christmas">`,
-          )
-        }
-        expect(html).toContain('poster="/static/themes/christmas/pond_frame.avif"')
-        expect(html).toContain("The Christmas theme.")
-      })
+    it("previews every seasonal theme's pond in light and dark mode", () => {
+      const html = toHtml(populateModule.generateThemePreviews())
+      for (const mode of ["light", "dark"]) {
+        expect(html).toContain(`<div class="${mode}-mode" style="contain: paint"`)
+      }
+      expect(html).toContain('<img src="/static/themes/christmas/pond_frame.avif"')
     })
 
     describe("generateBacklinksDemo", () => {

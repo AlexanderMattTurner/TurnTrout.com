@@ -21,7 +21,6 @@
       "svg[id^=\"mermaid\"]",
       ".spoiler-content",
       "#trout-ornament-container",
-      ".snowfall",
       ".katex-html"
     ],
     "ignore": [

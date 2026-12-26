@@ -5262,16 +5262,6 @@ def test_main_skips_non_root_html_md_mapping_not_required(
             """,
             [],
         ),
-        # A seasonal theme's preview of the pond
-        (
-            """
-            <video class="pond-preview no-vsc">
-                <source src="video.mov" type="video/mp4; codecs=hvc1">
-                <source src="video.webm" type="video/webm">
-            </video>
-            """,
-            [],
-        ),
     ],
 )
 def test_check_video_source_order_and_match(
@@ -7645,12 +7635,6 @@ def test_check_invert_labels_inverted_variants(
         # Pond video is exempt regardless of attributes.
         (
             '<video id="pond-video" autoplay loop muted>'
-            '<source src="https://x/pond.mp4"></video>',
-            {},
-            [],
-        ),
-        (
-            '<video class="pond-preview" autoplay loop muted>'
             '<source src="https://x/pond.mp4"></video>',
             {},
             [],

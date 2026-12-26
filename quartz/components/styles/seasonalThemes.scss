@@ -1,0 +1,37 @@
+@use "../../styles/variables.scss" as *;
+
+// Two layers of snow, on the page and on previews. Each loops after falling by one tile.
+[data-seasonal-theme="christmas"] {
+  &::before,
+  &::after {
+    --tile: 730px;
+
+    content: "";
+    position: fixed;
+    z-index: $z-accent;
+    inset: calc(-1 * var(--tile)) 0 0;
+    background: url("/static/themes/christmas/snow.svg") 0 0 / auto var(--tile);
+    pointer-events: none;
+    animation: snowfall 120s steps(3600) infinite;
+  }
+
+  &::after {
+    --tile: 1300px;
+  }
+
+  // The page's own snow falls only beside the text, where there is room
+  &:root::before,
+  &:root::after {
+    mask: linear-gradient(90deg, #000 calc(50% - 28rem), #0000 0 calc(50% + 24rem), #000 0);
+
+    @media print, (prefers-reduced-motion: reduce), (max-width: $tablet-breakpoint) {
+      content: none;
+    }
+  }
+}
+
+@keyframes snowfall {
+  to {
+    transform: translateY(var(--tile));
+  }
+}

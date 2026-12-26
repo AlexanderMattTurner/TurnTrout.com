@@ -198,7 +198,6 @@ jobs:
             ${{ needs.deploy.outputs.deploy_url }}/design?theme=none#footnotes
             ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=none
             ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=none#footnotes
-            ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=christmas
           temporaryPublicStorage: true
           configPath: ".github/lighthouse-cls-only-config.json"
 
@@ -237,7 +236,6 @@ jobs:
             ${{ needs.deploy.outputs.deploy_url }}/design?theme=none#footnotes
             ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=none
             ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=none#footnotes
-            ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=christmas
           temporaryPublicStorage: true
           configPath: ".github/lighthouse-cls-only-config-mobile.json"
 
@@ -278,7 +276,6 @@ jobs:
             ${{ needs.deploy.outputs.deploy_url }}/research?theme=none
             ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=none
             ${{ needs.deploy.outputs.deploy_url }}/posts?theme=none
-            ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=christmas
           temporaryPublicStorage: true
           configPath: ".github/lighthouse-full-config.json"
 

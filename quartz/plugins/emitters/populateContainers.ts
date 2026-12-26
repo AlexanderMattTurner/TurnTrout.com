@@ -12,7 +12,7 @@ import { EXIT, visit } from "unist-util-visit"
 import { Backlinks } from "../../components/Backlinks"
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
 import { renderPostStatistics } from "../../components/ContentMeta"
-import { seasonalThemes } from "../../components/seasonal/themes"
+import { seasonalThemes } from "../../components/seasonalThemes"
 import { type QuartzComponentProps } from "../../components/types"
 import { createWinstonLogger } from "../../util/log"
 import {
@@ -323,43 +323,15 @@ export const generateBacklinksDemo = (content: ProcessedContent[]): ContentGener
   }
 }
 
-/**
- * Generates a light and a dark preview pane for each seasonal theme. The theme's
- * script finds the panes by `data-seasonal-theme` and decorates them.
- */
-export const generateThemePreviews = (): ContentGenerator => {
-  return (): Element[] =>
-    Object.entries(seasonalThemes).map(([id, { pond }]) => {
-      const panes = ["Light", "Dark"].map((mode) =>
-        h("div", { class: `theme-preview ${mode.toLowerCase()}-mode`, dataSeasonalTheme: id }, [
-          h("div", `${mode} mode`),
-          h(
-            "video",
-            {
-              class: "pond-preview no-select no-vsc",
-              autoplay: true,
-              loop: true,
-              muted: true,
-              playsInline: true,
-              width: 384,
-              height: 384,
-              poster: `${pond}/pond_frame.avif`,
-              ariaHidden: "true",
-            },
-            [
-              h("source", { src: `${pond}/pond.mov`, type: "video/mp4; codecs=hvc1" }),
-              h("source", { src: `${pond}/pond.webm`, type: "video/webm" }),
-            ],
-          ),
-        ]),
-      )
-      const name = id[0].toUpperCase() + id.slice(1)
-      return h("figure", [
-        h("div", { class: "theme-previews" }, panes),
-        h("figcaption", `The ${name} theme.`),
-      ])
-    })
-}
+/** Shows each seasonal theme's pond in simulated light and dark mode. */
+export const generateThemePreviews = (): Element[] =>
+  [...seasonalThemes].flatMap(([id, { pond }]) =>
+    ["light", "dark"].map((mode) => {
+      const alt = `The ${id} pond in ${mode} mode.`
+      const image = h("img", { src: `${pond}/pond_frame.avif`, alt, width: 384, height: 384 })
+      return h(`div.${mode}-mode`, { style: "contain: paint", dataSeasonalTheme: id }, image)
+    }),
+  )
 
 /**
  * Generates favicon elements based on favicon counts from the build process.
@@ -547,7 +519,7 @@ const createPopulatorMap = (
       generateSpecialFaviconContent(specialFaviconPaths.anchor, "A counterclockwise arrow."),
     ],
     // Classes
-    ["populate-theme-previews", generateThemePreviews()],
+    ["populate-theme-previews", generateThemePreviews],
     ["populate-commit-count", generateConstantContent(stats.commitCount.toLocaleString())],
     [
       "populate-human-commit-count",

@@ -13,7 +13,6 @@ import {
   sessionStoragePondVideoKey,
   simpleConstants,
 } from "../constants"
-import { getActiveTheme, swapPond } from "../seasonal/activeTheme"
 import { debounce } from "./component_script_utils"
 import { isPrinting } from "./printState"
 import {
@@ -84,12 +83,6 @@ async function updatePage(html: Document, url: URL): Promise<void> {
     announcer.textContent = title
   }
   announcer.dataset.persist = ""
-  // The incoming page has the ordinary pond, which must match the current one
-  const seasonalTheme = getActiveTheme()
-  if (seasonalTheme) {
-    swapPond(html, seasonalTheme)
-  }
-
   // Append announcer to the *new* body before morph
   // micromorph will merge it into the existing DOM structure
   html.body.appendChild(announcer)

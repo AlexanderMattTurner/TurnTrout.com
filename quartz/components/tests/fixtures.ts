@@ -170,13 +170,11 @@ interface SiteTestOptions {
    * real assets.
    */
   stubCdnAssets: boolean
-  /** Keep seasonal themes off (see disableSeasonalThemes). A `?theme=` URL still wins. */
-  pinSeasonalTheme: boolean
 }
 
 /**
- * Keeps seasonal themes off so that results don't depend on the date. Tests that
- * make their own context must call this, because the fixtures don't reach it.
+ * Keeps seasonal themes off, so that results don't depend on the date. A `?theme=`
+ * URL still wins. Tests that make their own context must call this themselves.
  */
 export async function disableSeasonalThemes(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
@@ -191,13 +189,10 @@ export async function disableSeasonalThemes(context: BrowserContext): Promise<vo
  */
 export const test = base.extend<SiteTestOptions>({
   stubCdnAssets: [true, { option: true }],
-  pinSeasonalTheme: [true, { option: true }],
   // The route lives on the context so it also covers pages the test opens
   // itself via context.newPage().
-  context: async ({ context, pinSeasonalTheme, stubCdnAssets }, use, testInfo) => {
-    if (pinSeasonalTheme) {
-      await disableSeasonalThemes(context)
-    }
+  context: async ({ context, stubCdnAssets }, use, testInfo) => {
+    await disableSeasonalThemes(context)
     const isScreenshotTest = testInfo.titlePath.join(" ").includes("(screenshot)")
     if (!isScreenshotTest) {
       if (stubCdnAssets) {

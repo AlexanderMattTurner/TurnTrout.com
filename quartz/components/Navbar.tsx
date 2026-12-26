@@ -10,7 +10,7 @@ import { defaultTitle, pondVideoId } from "./constants"
 import script from "./scripts/navbar.inline"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
-import seasonalThemeScript from "./seasonal/seasonalTheme.inline"
+import seasonalThemeScript from "./scripts/seasonalTheme.inline"
 import navbarStyle from "./styles/navbar.scss"
 import {
   type QuartzComponent,
