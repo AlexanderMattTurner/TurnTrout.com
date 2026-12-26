@@ -189,7 +189,7 @@ For images, I pre-compute perfectly inverted variants at build time. The browser
 
 ### Deciding when to invert
 
-<span class="float-right" style="max-width: 40%; margin-top: -0.75rem;"><img class="force-hsl-invert" src="https://assets.turntrout.com/Attachments/Pasted%20image%2020240614164142.avif" alt="A professional photograph of me, but flipped."/>Evidently, the high-luminance rule is not always correct --- counterexamples exist. Scary. </span>
+<span class="float-right" style="max-width: 40%; margin-top: -1rem;"><img class="force-hsl-invert" src="https://assets.turntrout.com/Attachments/Pasted%20image%2020240614164142.avif" alt="A professional photograph of me, but flipped."/>Evidently, the high-luminance rule is not always correct --- counterexamples exist. Scary. </span>
 
 A blanket invert would butcher certain photos. `gwern` trained a [machine learning classifier for exactly this question](https://gwern.net/invertornot). However, his classifier didn't have much better accuracy than a simple rule which says to invert images with average luminance exceeding 0.7 (since they're "mostly white") --- that's the baseline recommendation. I can quickly skim through a webpage showing light-mode vs dark-mode images in a grid, overriding any which the luminance rule misclassifies.
 
