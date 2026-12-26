@@ -18,7 +18,7 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
-# Add the project root to sys.path
+# Allow direct invocation as `python scripts/strip_for_spellcheck.py`.
 # pylint: disable=wrong-import-position
 sys.path.append(str(Path(__file__).parent.parent))
 # skipcq: FLK-E402
@@ -26,8 +26,8 @@ from scripts import utils as script_utils  # noqa: E402
 
 _QUOTE_CALLOUT_RE = re.compile(r"^(?:>\s*)+\[!quote\][+-]?")
 
-# Generic callout marker (Obsidian syntax: `> [!type]` with optional `+`/`-`).
-# Matched only at the start of a blockquote line so plain prose containing
+# Callout marker (Obsidian syntax: `> [!type]` with optional `+`/`-`), matched
+# only at the start of a blockquote line so plain prose containing
 # `[!something]` isn't touched. Quote callouts are handled separately by
 # `strip_quote_blocks`, which blanks them entirely; this pattern blanks the
 # marker on any remaining callout lines.
@@ -89,19 +89,18 @@ def strip_quote_blocks(text: str) -> str:
     removes `[!quote]` blocks, not other callout types like `[!note]`,
     `[!warning]`, etc.
     """
-    lines = text.split("\n")
     result: list[str] = []
-    line_iter = enumerate(lines)
+    line_iter = iter(text.split("\n"))
 
-    for _i, line in line_iter:
+    for line in line_iter:
         if not is_quote_callout_start(line):
             result.append(line)
             continue
 
-        # Strip all lines at this nesting level or deeper
+        # Blank every following line at this nesting level or deeper.
         level = get_quote_level(line)
         result.append("")
-        for _j, next_line in line_iter:
+        for next_line in line_iter:
             if get_quote_level(next_line) < level:
                 result.append(next_line)
                 break
