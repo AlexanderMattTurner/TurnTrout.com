@@ -15,12 +15,14 @@ from pathlib import Path
 import git
 import pytest
 
+from scripts import utils as script_utils
+
 # The helper and these tests drive git against throwaway tmp_path repos, never
 # the project repo, so opt out of conftest's real-git-operation guard.
 pytestmark = pytest.mark.allow_git_operations
 
 SCRIPT = (
-    Path(__file__).resolve().parents[2]
+    script_utils.find_repo_root(Path(__file__))
     / "scripts"
     / "configure_timestamps_remote.sh"
 )

@@ -228,6 +228,37 @@ test("Menu button makes menu visible (screenshot)", async ({ page }, testInfo) =
   await expect(navbarRightMenu).not.toHaveClass(/visible/)
 })
 
+for (const rootFontSize of ["16px", "20px", "24px"]) {
+  test(`Open menu button is a symmetric X at ${rootFontSize} root font size`, async ({ page }) => {
+    test.skip(isDesktopViewport(page), "Mobile-only test")
+
+    await page.addStyleTag({
+      content: `:root { font-size: ${rootFontSize} !important; } .bar { transition: none !important; }`,
+    })
+    await page.locator("#menu-button").click()
+
+    const bars = page.locator("#menu-button .bar")
+    await expect(bars.first()).toHaveClass(/\bx\b/)
+    const [first, middle, last] = await bars.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { x, y, width, height } = element.getBoundingClientRect()
+        const slope = Math.sign(new DOMMatrix(getComputedStyle(element).transform).b)
+        return { centerX: x + width / 2, centerY: y + height / 2, width, height, slope }
+      }),
+    )
+
+    expect(middle.width).toBe(0)
+    for (const arm of [first, last]) {
+      expect(arm.width).toBeGreaterThan(0)
+      expect(arm.width).toBeCloseTo(arm.height, 1)
+      expect(arm.centerX).toBeCloseTo(middle.centerX, 1)
+      expect(arm.centerY).toBeCloseTo(middle.centerY, 1)
+    }
+    expect(first.width).toBeCloseTo(last.width, 1)
+    expect([first.slope, last.slope]).toEqual([1, -1])
+  })
+}
+
 test("Pressing Escape closes the menu and returns focus to button", async ({ page }) => {
   test.skip(isDesktopViewport(page), "Mobile-only test")
 

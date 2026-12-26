@@ -124,8 +124,8 @@ interface GitCountOptions {
 /**
  * Sentinel returned for a cosmetic stat whose underlying command failed. These
  * counts feed decorative badges only, so a missing tool (no `.venv`, no `git`,
- * an unexpected output format) must degrade gracefully rather than abort the
- * whole build.
+ * an unexpected output format) must yield this sentinel (0) rather than abort
+ * the whole build.
  */
 export const STAT_UNAVAILABLE = 0
 

@@ -564,7 +564,7 @@ export function optimizeLcpImage(html: string): string {
     if (!html.includes(`<link rel="preload" href="${src}" as="image"`)) {
       html = html.replace(
         "</head>",
-        `<link rel="preload" href="${src}" as="image" crossorigin="anonymous"/></head>`,
+        () => `<link rel="preload" href="${src}" as="image" crossorigin="anonymous"/></head>`,
       )
     }
   }

@@ -1,14 +1,29 @@
 #!/usr/bin/env bash
-# Check that the GitHub token used for template sync has the 'workflow' scope
-# (only enforceable for classic PATs; fine-grained PATs and GITHUB_TOKEN don't
-# expose scopes via the API response header).
+# Check that the GitHub token used for template sync can push to this repository
+# and has the 'workflow' scope (the scope is only enforceable for classic PATs;
+# fine-grained PATs and GITHUB_TOKEN don't expose scopes via the API response
+# header).
 #
 # Inputs (env):
-#   TOKEN  GitHub token to inspect
+#   TOKEN              GitHub token to inspect
+#   GITHUB_REPOSITORY  owner/name of the repository to push to (set by Actions)
 
 set -euo pipefail
 
 : "${TOKEN:?TOKEN must be set}"
+: "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY must be set}"
+
+# The endpoint `git push` contacts first. GitHub refuses it when the token has no
+# write access to the repository, whatever access the token's owner has.
+if ! PUSH_CHECK=$(curl --proto '=https' -sSf -o /dev/null -u "x-access-token:$TOKEN" \
+  "https://github.com/${GITHUB_REPOSITORY}.git/info/refs?service=git-receive-pack" 2>&1); then
+  if grep -qE 'error: 40[134]' <<<"$PUSH_CHECK"; then
+    echo "::error::TEMPLATE_SYNC_TOKEN cannot push to ${GITHUB_REPOSITORY} (${PUSH_CHECK}). A fine-grained PAT needs resource owner '${GITHUB_REPOSITORY%%/*}', access to this repository, and 'Contents: Read and write'. Update the TEMPLATE_SYNC_TOKEN repository secret." >&2
+  else
+    echo "::error::Could not check whether TEMPLATE_SYNC_TOKEN can push to ${GITHUB_REPOSITORY}: ${PUSH_CHECK}" >&2
+  fi
+  exit 1
+fi
 
 # Capture stderr so a network error gets surfaced instead of silently producing
 # an empty $HEADERS (which would misclassify a classic PAT as fine-grained).
@@ -19,9 +34,9 @@ if ! HEADERS=$(curl --proto '=https' -sSf -I -H "Authorization: token $TOKEN" \
   exit 1
 fi
 
-if echo "$HEADERS" | grep -qi '^x-oauth-scopes:'; then
+if grep -qi '^x-oauth-scopes:' <<<"$HEADERS"; then
   SCOPES=$(echo "$HEADERS" | grep -i '^x-oauth-scopes:' | sed 's/^[^:]*: //' | tr -d '\r\n')
-  if echo "$SCOPES" | tr ',' '\n' | sed 's/^ *//' | grep -qx 'workflow'; then
+  if grep -qx 'workflow' <<<"$(tr ',' '\n' <<<"$SCOPES" | sed 's/^ *//')"; then
     echo "Classic PAT has 'workflow' scope."
   else
     echo "::error::Classic TEMPLATE_SYNC_TOKEN lacks the 'workflow' scope, which GitHub requires to push changes to .github/workflows/ files. Add the 'workflow' scope to your PAT at https://github.com/settings/tokens and update the TEMPLATE_SYNC_TOKEN repository secret."
