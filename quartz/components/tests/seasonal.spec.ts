@@ -112,6 +112,13 @@ test.describe("at Christmas", () => {
   test("snow shows around the pond but not over the metadata", async ({ page }) => {
     test.skip(!isDesktopViewport(page), "Desktop-only test")
 
+    // Solid snow, holding still, shows wherever it isn't covered
+    await page.addStyleTag({
+      content: `#pond-video { visibility: hidden }
+        #table-of-contents { display: none } /* Can push the metadata off screen */
+        html::before, html::after { animation: none !important }
+        html.snowed-in::before { background: red !important }`,
+    })
     // A small square a quarter of the way down the element, `inset` from its left
     const getSquare = (selector: string, inset: number) =>
       page.locator(selector).evaluate((element, left) => {
@@ -120,13 +127,6 @@ test.describe("at Christmas", () => {
       }, inset)
     const metadata = await getSquare("#post-statistics", 10)
     const besidePond = await getSquare("#header-video-container", 0)
-
-    // Solid snow, holding still, shows wherever it isn't covered
-    await page.addStyleTag({
-      content: `#pond-video { visibility: hidden }
-        html::before, html::after { animation: none !important }
-        html.snowed-in::before { background: red !important }`,
-    })
     const clearMetadata = await page.screenshot({ clip: metadata })
     const clearPond = await page.screenshot({ clip: besidePond })
 
