@@ -26,7 +26,7 @@ import logging
 import re
 from collections.abc import Iterator
 from pathlib import Path
-from typing import Final
+from typing import Final, NamedTuple
 from urllib.parse import unquote, urlparse
 
 # Stdlib ElementTree is used only to register XML namespaces and serialize
@@ -112,27 +112,36 @@ _RGB_RGBA_RE = re.compile(
     r"(?:\s*,\s*[\d.]+)?\s*\)$"
 )
 
-_CSS_NAMED_COLORS: Final[dict[str, tuple[int, int, int]]] = {
-    "black": (0, 0, 0),
-    "white": (255, 255, 255),
-    "red": (255, 0, 0),
-    "green": (0, 128, 0),
-    "blue": (0, 0, 255),
-    "yellow": (255, 255, 0),
-    "cyan": (0, 255, 255),
-    "magenta": (255, 0, 255),
-    "gray": (128, 128, 128),
-    "grey": (128, 128, 128),
-    "silver": (192, 192, 192),
-    "maroon": (128, 0, 0),
-    "olive": (128, 128, 0),
-    "lime": (0, 255, 0),
-    "aqua": (0, 255, 255),
-    "teal": (0, 128, 128),
-    "navy": (0, 0, 128),
-    "fuchsia": (255, 0, 255),
-    "purple": (128, 0, 128),
-    "orange": (255, 165, 0),
+
+class _Rgb(NamedTuple):
+    """An sRGB color with 0-255 channels."""
+
+    red: int
+    green: int
+    blue: int
+
+
+_CSS_NAMED_COLORS: Final[dict[str, _Rgb]] = {
+    "black": _Rgb(0, 0, 0),
+    "white": _Rgb(255, 255, 255),
+    "red": _Rgb(255, 0, 0),
+    "green": _Rgb(0, 128, 0),
+    "blue": _Rgb(0, 0, 255),
+    "yellow": _Rgb(255, 255, 0),
+    "cyan": _Rgb(0, 255, 255),
+    "magenta": _Rgb(255, 0, 255),
+    "gray": _Rgb(128, 128, 128),
+    "grey": _Rgb(128, 128, 128),
+    "silver": _Rgb(192, 192, 192),
+    "maroon": _Rgb(128, 0, 0),
+    "olive": _Rgb(128, 128, 0),
+    "lime": _Rgb(0, 255, 0),
+    "aqua": _Rgb(0, 255, 255),
+    "teal": _Rgb(0, 128, 128),
+    "navy": _Rgb(0, 0, 128),
+    "fuchsia": _Rgb(255, 0, 255),
+    "purple": _Rgb(128, 0, 128),
+    "orange": _Rgb(255, 165, 0),
 }
 
 _SKIP_TOKENS: Final[frozenset[str]] = frozenset(
@@ -140,7 +149,7 @@ _SKIP_TOKENS: Final[frozenset[str]] = frozenset(
 )
 
 
-def _parse_color(token: str) -> tuple[int, int, int] | None:
+def _parse_color(token: str) -> _Rgb | None:
     token = token.strip()
     low = token.lower()
     if low in _SKIP_TOKENS or low.startswith("url("):
@@ -151,15 +160,17 @@ def _parse_color(token: str) -> tuple[int, int, int] | None:
     if m:
         digits = m.group("digits")
         if len(digits) == 3:
-            return (
+            return _Rgb(
                 int(digits[0] * 2, 16),
                 int(digits[1] * 2, 16),
                 int(digits[2] * 2, 16),
             )
-        return int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16)
+        return _Rgb(
+            int(digits[0:2], 16), int(digits[2:4], 16), int(digits[4:6], 16)
+        )
     m = _RGB_RGBA_RE.match(token)
     if m:
-        return int(m.group("r")), int(m.group("g")), int(m.group("b"))
+        return _Rgb(int(m.group("r")), int(m.group("g")), int(m.group("b")))
     return None
 
 

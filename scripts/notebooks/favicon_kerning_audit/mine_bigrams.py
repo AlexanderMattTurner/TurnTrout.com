@@ -10,6 +10,7 @@ class was applied, and example pages/contexts.
 import json
 from collections import defaultdict
 from pathlib import Path
+from typing import NamedTuple
 
 from bs4 import BeautifulSoup, NavigableString, Tag
 
@@ -42,11 +43,22 @@ BLOCK_TAGS = (
 )
 
 
-def preceding_char(el: Tag) -> tuple[str, str, bool]:
+class PrecedingChar(NamedTuple):
     """
-    Last non-space char before el within its block, plus context, plus whether
-    whitespace renders between that char and el (a spaced pair has a visible gap
-    already and is not a kerning bigram).
+    The last non-space char before an element, and the text leading up to it.
+
+    ``spaced`` is True when whitespace renders between the char and the element
+    (a spaced pair has a visible gap already and is not a kerning bigram).
+    """
+
+    char: str
+    context: str
+    spaced: bool
+
+
+def preceding_char(el: Tag) -> PrecedingChar:
+    """
+    Last non-space char before el within its block.
 
     A line break separates the favicon from any earlier block's text, so the
     walk stops at the nearest block ancestor instead of crossing into it.
@@ -63,11 +75,13 @@ def preceding_char(el: Tag) -> tuple[str, str, bool]:
                 stripped = text.rstrip()
                 if stripped:
                     context = (stripped + context)[-20:]
-                    return stripped[-1], context, spaced or stripped != text
+                    return PrecedingChar(
+                        stripped[-1], context, spaced or stripped != text
+                    )
                 spaced = spaced or bool(text)
                 context = text + context
         node = node.previous
-    return "", context, spaced
+    return PrecedingChar("", context, spaced)
 
 
 def favicon_key(el: Tag) -> tuple[str, str]:
