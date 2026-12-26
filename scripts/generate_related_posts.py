@@ -540,7 +540,7 @@ def generate(
 
 @Parameter(name="*")
 @dataclass(frozen=True)
-class _Options:
+class _RelatedPostsOptions:
     """
     The command-line options.
 
@@ -561,7 +561,7 @@ class _Options:
     allow_incomplete: bool = False
 
 
-def _run(options: _Options, *, read_only: bool) -> RunResult:
+def _run(options: _RelatedPostsOptions, *, read_only: bool) -> RunResult:
     """Fetch the vector cache, generate, and upload any new vectors."""
     with tempfile.TemporaryDirectory() as tmp:
         cache_path = Path(tmp) / "related-posts-voyage.json"
@@ -602,7 +602,7 @@ def _report_uncovered(uncovered: Sequence[str], *, read_only: bool) -> None:
     )
 
 
-def main(*, options: _Options = _Options()) -> int:
+def main(*, options: _RelatedPostsOptions = _RelatedPostsOptions()) -> int:
     """Embed new or changed articles and write the related-posts map."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 

@@ -162,7 +162,7 @@ def _passes(
 
 @Parameter(name="*")
 @dataclass(frozen=True, kw_only=True)
-class _Options:
+class _BisectOptions:
     """
     The command-line options.
 
@@ -209,7 +209,7 @@ def _drill_sections(
 
 
 def _select_sections(
-    options: _Options, src: str
+    options: _BisectOptions, src: str
 ) -> list[tuple[int, int]] | None:
     """Pick sections to bisect; ``None`` on user error (already logged)."""
     if options.drill is None:
@@ -234,7 +234,7 @@ def _label_for_cut(src: str, start: int, drill: int | None, anchor: str) -> str:
     return _label(src, start, anchor if drill is None else "<")
 
 
-def _bisect_dom(options: _Options, src: str, base_url: str) -> int:
+def _bisect_dom(options: _BisectOptions, src: str, base_url: str) -> int:
     """Run the section-strip bisection over ``src``."""
     sections = _select_sections(options, src)
     if sections is None:
@@ -273,7 +273,7 @@ def _css_cut_plan(n: int, trials: int) -> list[tuple[str, tuple[int, int]]]:
     return [("a", (0, n // 2)), ("b", (n // 2, n))]
 
 
-def main(*, options: _Options) -> int:
+def main(*, options: _BisectOptions) -> int:
     """Run baseline pa11y, then dispatch to DOM/CSS bisect."""
     base_url = options.url.rsplit("/", 1)[0]
     src = subprocess.check_output(["curl", "-s", options.url], text=True)
@@ -295,7 +295,7 @@ def main(*, options: _Options) -> int:
 class _CssBisectCtx:
     """Shared context for one CSS bisect run."""
 
-    options: _Options
+    options: _BisectOptions
     html: str
     css: str
     rules: list[_CssRule]
@@ -336,7 +336,7 @@ def _css_drop_variant(ctx: _CssBisectCtx, label: str, lo: int, hi: int) -> None:
         css_out.unlink(missing_ok=True)
 
 
-def _bisect_css(options: _Options, html: str, base_url: str) -> int:
+def _bisect_css(options: _BisectOptions, html: str, base_url: str) -> int:
     """Drop chunks of a stylesheet and check whether the page now passes."""
     parsed = urlparse(options.url)
     css = subprocess.check_output(
