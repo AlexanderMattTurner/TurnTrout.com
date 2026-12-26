@@ -18,7 +18,11 @@ import shutil
 from collections import Counter
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[3]
+REPO = next(
+    p
+    for p in Path(__file__).resolve().parents
+    if (p / "package.json").is_file()
+)
 PUBLIC = REPO / "public"
 DATA = Path("/tmp/favicon_kerning_audit/bigrams.json")
 MIRROR = os.environ.get("FAVICON_MIRROR_DIR")
@@ -71,7 +75,7 @@ def page(body: str) -> str:
 
 
 def main() -> None:
-    data = json.loads(DATA.read_text())
+    data = json.loads(DATA.read_text(encoding="utf-8"))
 
     if MIRROR:
         dest = PUBLIC / "mirror"

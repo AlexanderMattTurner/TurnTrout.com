@@ -91,7 +91,7 @@ describe("HTMLFormattingImprovement", () => {
   // A separator slash is wrapped for right-side kerning in the full HTML
   // pipeline (not in the standalone string pass).
   const SLASH_GAP_SPAN = '<span class="slash-gap-after">/</span>'
-  const withSlashGaps = (html: string): string => html.replace(/ \/ /g, ` ${SLASH_GAP_SPAN} `)
+  const withSlashGaps = (html: string): string => html.replace(/ \/ /g, () => ` ${SLASH_GAP_SPAN} `)
 
   describe("Quotes", () => {
     // Handle HTML inputs
@@ -2686,7 +2686,7 @@ describe("HTMLFormattingImprovement plugin", () => {
       ["an empty inline element before the operand", `<p>${PLAIN} <em></em>2049</p>`],
       ["a space opening the operand's own text node", `<p>${PLAIN}${NBSP}2049</p>`],
     ])("lowers, run on its own, an arrow before %s", (_label: string, input: string) => {
-      expect(runLowering(input)).toBe(input.replace(PLAIN, LOWERED))
+      expect(runLowering(input)).toBe(input.replace(PLAIN, () => LOWERED))
     })
 
     // `processTocEntry` hands the pass an element, so the root can be an arrow.
@@ -2714,7 +2714,7 @@ describe("HTMLFormattingImprovement plugin", () => {
         processor.use(p as never)
       }
       const input = `<p>${PLAIN}${NBSP}<abbr class="small-caps">webm</abbr></p>`
-      expect(processor.processSync(input).toString()).toBe(input.replace(PLAIN, LOWERED))
+      expect(processor.processSync(input).toString()).toBe(input.replace(PLAIN, () => LOWERED))
     })
   })
 })

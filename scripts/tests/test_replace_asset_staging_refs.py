@@ -24,7 +24,7 @@ def temp_dirs(tmp_path: Path) -> dict[str, Path]:
 
 def create_staged_file(staging_dir: Path, filename: str) -> Path:
     """Create a dummy file in the staging directory."""
-    (staging_dir / filename).write_text("dummy")
+    (staging_dir / filename).write_text("dummy", encoding="utf-8")
     return staging_dir / filename
 
 
@@ -32,7 +32,7 @@ def create_markdown_file(
     content_dir: Path, filename: str, content: str
 ) -> Path:
     """Create a markdown file with given content."""
-    (content_dir / filename).write_text(content)
+    (content_dir / filename).write_text(content, encoding="utf-8")
     return content_dir / filename
 
 
@@ -46,7 +46,7 @@ def test_replace_asset_staging_prefix(temp_dirs: dict[str, Path]) -> None:
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    content = md_file.read_text()
+    content = md_file.read_text(encoding="utf-8")
     assert "static/images/posts/test_image.png" in content
     assert "asset_staging" not in content
 
@@ -59,7 +59,10 @@ def test_replace_standalone_filename(temp_dirs: dict[str, Path]) -> None:
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    assert md_file.read_text() == "![Image](static/images/posts/standalone.jpg)"
+    assert (
+        md_file.read_text(encoding="utf-8")
+        == "![Image](static/images/posts/standalone.jpg)"
+    )
 
 
 def test_preserve_card_image_urls(temp_dirs: dict[str, Path]) -> None:
@@ -77,7 +80,7 @@ def test_preserve_card_image_urls(temp_dirs: dict[str, Path]) -> None:
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    content = md_file.read_text()
+    content = md_file.read_text(encoding="utf-8")
     assert card_url in content  # Card image URL unchanged
     # asset_staging replaced
     assert f"static/images/posts/{filename}" in content
@@ -96,7 +99,7 @@ def test_preserve_other_urls(temp_dirs: dict[str, Path]) -> None:
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    content = md_file.read_text()
+    content = md_file.read_text(encoding="utf-8")
     assert "![Local](static/images/posts/example.png)" in content
     assert (
         "https://assets.turntrout.com/static/images/posts/example.png"
@@ -118,7 +121,7 @@ def test_preserve_longer_filename_with_shared_suffix(
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    content = md_file.read_text()
+    content = md_file.read_text(encoding="utf-8")
     # The staged reference is rewritten...
     assert "![New](static/images/posts/trout.png)" in content
     # ...while the unrelated hyphen-prefixed asset is left untouched.
@@ -134,7 +137,10 @@ def test_filename_at_start_of_line(temp_dirs: dict[str, Path]) -> None:
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    assert md_file.read_text() == "static/images/posts/start.png is an image"
+    assert (
+        md_file.read_text(encoding="utf-8")
+        == "static/images/posts/start.png is an image"
+    )
 
 
 def test_special_characters_in_filename(temp_dirs: dict[str, Path]) -> None:
@@ -147,7 +153,9 @@ def test_special_characters_in_filename(temp_dirs: dict[str, Path]) -> None:
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    assert "static/images/posts/test-image_v2.0.png" in md_file.read_text()
+    assert "static/images/posts/test-image_v2.0.png" in md_file.read_text(
+        encoding="utf-8"
+    )
 
 
 def test_multiple_files_in_staging(temp_dirs: dict[str, Path]) -> None:
@@ -163,7 +171,7 @@ def test_multiple_files_in_staging(temp_dirs: dict[str, Path]) -> None:
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    content = md_file.read_text()
+    content = md_file.read_text(encoding="utf-8")
     assert "static/images/posts/image1.png" in content
     assert "static/images/posts/image2.jpg" in content
     assert "static/images/posts/image3.svg" in content
@@ -181,8 +189,8 @@ def test_multiple_markdown_files(temp_dirs: dict[str, Path]) -> None:
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    assert "static/images/posts/shared.png" in md1.read_text()
-    assert "static/images/posts/shared.png" in md2.read_text()
+    assert "static/images/posts/shared.png" in md1.read_text(encoding="utf-8")
+    assert "static/images/posts/shared.png" in md2.read_text(encoding="utf-8")
 
 
 def test_empty_staging_directory(temp_dirs: dict[str, Path]) -> None:
@@ -192,7 +200,7 @@ def test_empty_staging_directory(temp_dirs: dict[str, Path]) -> None:
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    assert md_file.read_text() == "Some content"
+    assert md_file.read_text(encoding="utf-8") == "Some content"
 
 
 def test_no_matching_references(temp_dirs: dict[str, Path]) -> None:
@@ -203,7 +211,7 @@ def test_no_matching_references(temp_dirs: dict[str, Path]) -> None:
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    assert md_file.read_text() == "Some content without images"
+    assert md_file.read_text(encoding="utf-8") == "Some content without images"
 
 
 def test_preserve_url_with_colon(temp_dirs: dict[str, Path]) -> None:
@@ -216,7 +224,7 @@ def test_preserve_url_with_colon(temp_dirs: dict[str, Path]) -> None:
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    content = md_file.read_text()
+    content = md_file.read_text(encoding="utf-8")
     assert "![Local](static/images/posts/test.png)" in content
     assert "https://example.com/test.png" in content
 
@@ -231,7 +239,9 @@ def test_nested_markdown_files(temp_dirs: dict[str, Path]) -> None:
     )
     replace_asset_staging_refs(temp_dirs["staging"], temp_dirs["content"])
 
-    assert "static/images/posts/nested.png" in md_file.read_text()
+    assert "static/images/posts/nested.png" in md_file.read_text(
+        encoding="utf-8"
+    )
 
 
 def test_no_markdown_files(temp_dirs: dict[str, Path], capsys) -> None:
@@ -279,10 +289,10 @@ def test_main_function_success(tmp_path: Path, monkeypatch, capsys) -> None:
 
     # Create a test file and markdown
     test_file = staging_dir / "test.png"
-    test_file.write_text("dummy")
+    test_file.write_text("dummy", encoding="utf-8")
 
     md_file = website_content / "test.md"
-    md_file.write_text("![Image](asset_staging/test.png)")
+    md_file.write_text("![Image](asset_staging/test.png)", encoding="utf-8")
 
     # Mock get_git_root to return our temp directory
     monkeypatch.setattr(
@@ -294,7 +304,7 @@ def test_main_function_success(tmp_path: Path, monkeypatch, capsys) -> None:
     replace_asset_staging_refs.main()
 
     # Verify the replacement happened
-    content = md_file.read_text()
+    content = md_file.read_text(encoding="utf-8")
     assert "static/images/posts/test.png" in content
     assert "asset_staging" not in content
 

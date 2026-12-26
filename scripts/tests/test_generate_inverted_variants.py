@@ -60,11 +60,12 @@ def test_invert_svg_file(tmp_path: Path) -> None:
         '<svg xmlns="http://www.w3.org/2000/svg">'
         '<rect fill="white" stroke="#000"/>'
         '<path style="fill: green"/>'
-        "</svg>"
+        "</svg>",
+        encoding="utf-8",
     )
     dst = tmp_path / "chart-inverted.svg"
     giv.invert_svg_file(src, dst)
-    content = dst.read_text()
+    content = dst.read_text(encoding="utf-8")
     assert 'fill="#000000"' in content
     assert 'stroke="#ffffff"' in content
     assert "fill: #7fff7f" in content
@@ -76,11 +77,12 @@ def test_invert_svg_file_preserves_structure(tmp_path: Path) -> None:
         '<svg xmlns="http://www.w3.org/2000/svg">'
         "<style>circle { fill: white; }</style>"
         '<circle cx="10" cy="10" r="5"/>'
-        "</svg>"
+        "</svg>",
+        encoding="utf-8",
     )
     dst = tmp_path / "chart-inverted.svg"
     giv.invert_svg_file(src, dst)
-    content = dst.read_text()
+    content = dst.read_text(encoding="utf-8")
     assert "fill: #000000" in content
     assert "<circle" in content
 
@@ -234,7 +236,9 @@ def test_iter_invert_targets_filters_correctly(asset_dir: Path) -> None:
     valid.rename(valid)  # noop, exercises path
 
     valid_svg = asset_dir / "Attachments" / "chart.svg"
-    valid_svg.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+    valid_svg.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"/>', encoding="utf-8"
+    )
 
     skipped_video = asset_dir / "Attachments" / "vid.mp4"
     skipped_video.write_bytes(b"")
@@ -290,7 +294,8 @@ def test_generate_all_writes_inverted_and_is_idempotent(
 def test_generate_all_inverts_svg(asset_dir: Path) -> None:
     src = asset_dir / "Attachments" / "chart.svg"
     src.write_text(
-        '<svg xmlns="http://www.w3.org/2000/svg"><rect fill="white"/></svg>'
+        '<svg xmlns="http://www.w3.org/2000/svg"><rect fill="white"/></svg>',
+        encoding="utf-8",
     )
     labels = {
         f"{_BASE_URL}/Attachments/chart.svg": {
@@ -302,7 +307,7 @@ def test_generate_all_inverts_svg(asset_dir: Path) -> None:
     assert (gen, skip) == (1, 0)
     dst = giv.inverted_path(src)
     assert dst.is_file()
-    assert 'fill="#000000"' in dst.read_text()
+    assert 'fill="#000000"' in dst.read_text(encoding="utf-8")
 
 
 def test_generate_all_force_regenerates(asset_dir: Path) -> None:
@@ -362,7 +367,8 @@ def test_main_happy_path(asset_dir: Path, tmp_path: Path) -> None:
                     "reviewed": True,
                 }
             }
-        )
+        ),
+        encoding="utf-8",
     )
     giv.main(
         [
@@ -394,7 +400,7 @@ def test_main_missing_labels_file_raises(
 
 def test_main_missing_asset_directory_raises(tmp_path: Path) -> None:
     labels_file = tmp_path / "labels.json"
-    labels_file.write_text("{}")
+    labels_file.write_text("{}", encoding="utf-8")
     with pytest.raises(NotADirectoryError):
         giv.main(
             [
