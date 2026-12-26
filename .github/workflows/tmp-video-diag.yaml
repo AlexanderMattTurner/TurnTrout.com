@@ -29,7 +29,7 @@ jobs:
           install-playwright: "false"
       - run: pnpm exec playwright install webkit
       - run: xattr -cr ~/Library/Caches/ms-playwright
-      - run: pnpm exec playwright test --config quartz/components/tests/diag/diag.config.ts --repeat-each 60 --trace=off
+      - run: pnpm exec playwright test --config quartz/components/tests/diag/diag.config.ts --repeat-each 30 --trace=off
         env:
           CI: "true"
           DIAG_OUT: ${{ github.workspace }}/diag-out
