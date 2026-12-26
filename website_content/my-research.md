@@ -16,7 +16,7 @@ Over the years, I've worked on lots of research problems. Every time, I felt inv
 
 <span class="float-right" style="max-width: 40%; margin-top: 0;"><img src="https://assets.turntrout.com/Attachments/Pasted%20image%2020240614164142.avif" alt="A professional photograph of me."/> While not _technically_ a part of my research, I've included a photo of myself anyways.</span>
 
-I lead [a MATS mentorship team called "Team Shard". If you want to break into the alignment field, consider applying to work with me](/team-shard). My [Google Scholar is here.](https://scholar.google.com/citations?user=thAHiVcAAAAJ)
+I lead [a MATS mentorship team called "Team Shard". If you want to break into the alignment field, consider applying to work with me](/team-shard). My [Google Scholar is here.](https://scholar.google.com/citations?user=thAHiVcAAAAJ) I also keep [a list of my interviews and media appearances](/media).
 
 This page is chronological. For my most recent work, [navigate to the end of the page!](#footnotes)
 

@@ -1,0 +1,121 @@
+import type { Page } from "@playwright/test"
+
+import { expect, test } from "./fixtures"
+import { gotoPage, isDesktopViewport, setTheme, triggerAndWaitForSPANav } from "./visual_utils"
+
+const TEST_PAGE_URL = "http://localhost:8080/test-page"
+
+/** The pond's poster and sources. */
+function getPondUrls(page: Page): Promise<(string | null)[]> {
+  return page
+    .locator("#pond-video")
+    .evaluate((video) => [
+      video.getAttribute("poster"),
+      ...Array.from(video.querySelectorAll("source"), (source) => source.getAttribute("src")),
+    ])
+}
+
+function pondUrls(folder: string): string[] {
+  return ["pond_frame.avif", "pond.mov", "pond.webm"].map((file) => `${folder}/${file}`)
+}
+
+/** `content` of the page's own snow, which is "none" when no snow falls. */
+function getSnowContent(page: Page): Promise<string> {
+  return page.evaluate(() => getComputedStyle(document.documentElement, "::before").content)
+}
+
+test("out of season, the pond is the ordinary one and no snow falls", async ({ page }) => {
+  await gotoPage(page, TEST_PAGE_URL)
+  expect(await getPondUrls(page)).toEqual(pondUrls("/static"))
+  expect(await getSnowContent(page)).toBe("none")
+})
+
+for (const mode of ["light", "dark"] as const) {
+  test(`snow falls on both previews on a ${mode} page`, async ({ page }) => {
+    await gotoPage(page, TEST_PAGE_URL)
+    await setTheme(page, mode)
+    for (const [pane, filter] of [
+      ["light", "none"],
+      ["dark", "grayscale(0.5)"],
+    ]) {
+      const preview = page.locator(`.populate-theme-previews .${pane}-mode`)
+      const pond = preview.locator("video")
+      await expect(pond).toHaveCSS("filter", filter)
+      await expect(pond).toHaveCSS("mix-blend-mode", "normal")
+      const animation = await preview.evaluate(
+        (element) => getComputedStyle(element, "::before").animationName,
+      )
+      expect(animation).toBe("snowfall")
+    }
+  })
+}
+
+test.describe("at Christmas", () => {
+  test.beforeEach(async ({ page }) => {
+    await gotoPage(page, `${TEST_PAGE_URL}?theme=christmas`)
+  })
+
+  test("the pond is wintry, also after an SPA navigation", async ({ page }) => {
+    expect(await getPondUrls(page)).toEqual(pondUrls("/static/themes/christmas"))
+    await triggerAndWaitForSPANav(page, () =>
+      page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin))),
+    )
+    await expect(page).toHaveURL(/about/)
+    await expect.poll(() => getPondUrls(page)).toEqual(pondUrls("/static/themes/christmas"))
+  })
+
+  test("the winter pond has a transparent background", async ({ page }) => {
+    test.skip(!isDesktopViewport(page), "Desktop-only test")
+
+    const video = page.locator("#pond-video")
+    await expect
+      .poll(() => video.evaluate(({ readyState }: HTMLVideoElement) => readyState))
+      .toBeGreaterThanOrEqual(2)
+    // The top left corner is empty and the lake fills the middle of the frame
+    const [corner, lake] = await video.evaluate((element: HTMLVideoElement) => {
+      const { videoWidth: width, videoHeight: height } = element
+      const context = new OffscreenCanvas(width, height).getContext("2d")
+      if (!context) throw new Error("No 2D canvas")
+      context.drawImage(element, 0, 0)
+      const alphaAt = (x: number, y: number) => context.getImageData(x, y, 1, 1).data[3]
+      return [alphaAt(2, 2), alphaAt(width / 2, height * 0.6)]
+    })
+    expect(corner).toBeLessThan(10)
+    expect(lake).toBeGreaterThan(245)
+  })
+
+  test("snow falls only in the margins", async ({ page }) => {
+    const { width, height } = page.viewportSize() ?? { width: 0, height: 0 }
+    test.skip(width <= 1000, "Narrow pages have no snow")
+
+    const column = await page.locator("#center-content").evaluate((content) => {
+      const { x, width: columnWidth } = content.getBoundingClientRect()
+      return { x, width: columnWidth }
+    })
+    // Leaves only the snow on the page, holding still
+    await page.addStyleTag({ content: "body { visibility: hidden }" })
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) animation.pause()
+    })
+    const center = { ...column, y: 0, height }
+    const margin = { x: 0, y: 0, width: column.x, height }
+    const snowyCenter = await page.screenshot({ clip: center })
+    const snowyMargin = await page.screenshot({ clip: margin })
+
+    await page.addStyleTag({
+      content: "html::before, html::after { visibility: hidden }",
+    })
+    expect(snowyCenter.equals(await page.screenshot({ clip: center }))).toBe(true)
+    expect(snowyMargin.equals(await page.screenshot({ clip: margin }))).toBe(false)
+  })
+
+  test("reduced motion turns the snow off", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" })
+    expect(await getSnowContent(page)).toBe("none")
+  })
+
+  test("narrow pages have no snow", async ({ page }) => {
+    test.skip((page.viewportSize()?.width ?? 0) > 1000, "Narrow pages only")
+    expect(await getSnowContent(page)).toBe("none")
+  })
+})

@@ -8,6 +8,9 @@ import { defaultTitle, pondVideoId } from "./constants"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
 import script from "./scripts/navbar.inline"
+// @ts-expect-error Not a module but a script
+// skipcq: JS-W1028
+import seasonalThemeScript from "./scripts/seasonalTheme.inline"
 import navbarStyle from "./styles/navbar.scss"
 import {
   type QuartzComponent,
@@ -224,6 +227,7 @@ const NavbarComponent: QuartzComponent = ({ cfg, fileData }: QuartzComponentProp
 
 const Navbar = (() => {
   NavbarComponent.css = navbarStyle
+  NavbarComponent.beforeDOMLoaded = seasonalThemeScript
   NavbarComponent.afterDOMLoaded = script
   return NavbarComponent
 }) satisfies QuartzComponentConstructor
