@@ -1,14 +1,10 @@
-import type { Element, Parent, Text } from "hast"
+import type { Element, Parent } from "hast"
 
 import { createElementVisitorPlugin } from "./utils"
 
 export const SUBTITLE_REGEX = /^Subtitle:\s*(?<subtitleText>.*)/
 
-/**
- * Create a subtitle paragraph element with the given children.
- * @param children - The child nodes to include in the subtitle
- * @returns A paragraph element with the "subtitle" class
- */
+/** A `<p class="subtitle">` holding `children`. */
 export function createSubtitleWithChildren(children: Element["children"]): Element {
   return {
     type: "element",
@@ -18,40 +14,17 @@ export function createSubtitleWithChildren(children: Element["children"]): Eleme
   }
 }
 
-/**
- * Strip the "Subtitle: " prefix from a text node if present.
- * Modifies the text node in place.
- * @param firstChild - The text node to process
- * @returns True if the subtitle prefix was found and stripped, false otherwise
- */
-function stripSubtitlePrefix(firstChild: Text): boolean {
+/** If the paragraph starts with "Subtitle:", strips that prefix in place and returns true. */
+export function processParagraph(paragraph: Element): boolean {
+  const firstChild = paragraph.children[0]
+  if (firstChild?.type !== "text") return false
   const match = SUBTITLE_REGEX.exec(firstChild.value)
-  if (!match?.groups) {
-    return false
-  }
-
+  if (!match?.groups) return false
   firstChild.value = match.groups.subtitleText.trimStart()
   return true
 }
 
-/**
- * Check if a paragraph element starts with subtitle syntax and process it.
- * @param paragraph - The paragraph element to check
- * @returns True if the paragraph contains subtitle syntax, false otherwise
- */
-export function processParagraph(paragraph: Element): boolean {
-  const firstChild = paragraph.children[0]
-  return Boolean(firstChild?.type === "text" && stripSubtitlePrefix(firstChild))
-}
-
-/**
- * Transform paragraph elements with subtitle syntax into subtitle elements.
- * This function is called by the AST visitor for each element node.
- * @param node - The element to potentially transform
- * @param index - The index of the node in its parent's children array
- * @param parent - The parent node containing this element
- * @throws Error if the index doesn't match the node's position in parent
- */
+/** Replaces a "Subtitle: ..." paragraph with a subtitle paragraph. */
 export function modifyNode(
   node: Element,
   index: number | undefined,
@@ -60,20 +33,11 @@ export function modifyNode(
   if (index && parent?.children[index] !== node) {
     throw new Error("Index does not match node")
   }
-
-  if (node.tagName !== "p" || !processParagraph(node)) {
-    return
-  }
-
-  const newNode = createSubtitleWithChildren(node.children)
+  if (node.tagName !== "p" || !processParagraph(node)) return
   if (parent && index !== undefined) {
-    parent.children[index] = newNode
+    parent.children[index] = createSubtitleWithChildren(node.children)
   }
 }
 
-/**
- * Quartz transformer plugin that converts "Subtitle: " prefixed paragraphs
- * into styled subtitle elements with the "subtitle" class.
- */
 /* istanbul ignore next -- Quartz calls this plugin via integration (not unit tests) */
 export const rehypeCustomSubtitle = createElementVisitorPlugin("customSubtitle", modifyNode)

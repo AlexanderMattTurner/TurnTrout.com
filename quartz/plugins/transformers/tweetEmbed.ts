@@ -1,6 +1,5 @@
 import type { Element, Root, Text } from "hast"
 
-import fs from "fs/promises"
 import path from "path"
 import { visit } from "unist-util-visit"
 
@@ -8,6 +7,7 @@ import type { QuartzTransformerPlugin } from "../types"
 
 import { cdnBaseUrl } from "../../components/constants"
 import { findGitRoot } from "../../util/log"
+import { readFileIfExists } from "./jsonFiles"
 import { buildTweetEmbed, type TweetSlot, type TweetSnapshot } from "./tweetCard"
 
 /**
@@ -38,11 +38,7 @@ export function extractTweetId(text: string): string | null {
 
 /** Rewrite an x.com/twitter.com permalink to its canonical x.com equivalent. */
 export function toXUrl(rawUrl: string): string {
-  const trimmed = rawUrl.trim()
-  if (TWEET_HOST_RE.test(trimmed)) {
-    return trimmed.replace(TWEET_HOST_RE, "https://x.com")
-  }
-  return trimmed
+  return rawUrl.trim().replace(TWEET_HOST_RE, "https://x.com")
 }
 
 export interface TweetReference {
@@ -110,13 +106,8 @@ const snapshotCache = new Map<string, TweetSnapshot | null>()
 
 /** Read a pinned snapshot from disk; missing files resolve to null. */
 async function readPinnedSnapshot(id: string, dir: string): Promise<TweetSnapshot | null> {
-  try {
-    const raw = await fs.readFile(path.join(dir, `${id}.json`), "utf-8")
-    return JSON.parse(raw) as TweetSnapshot
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null
-    throw error
-  }
+  const raw = await readFileIfExists(path.join(dir, `${id}.json`))
+  return raw === null ? null : (JSON.parse(raw) as TweetSnapshot)
 }
 
 const R2_FETCH_RETRIES = 3

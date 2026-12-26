@@ -34,501 +34,60 @@ import { UNICODE_WORD_CHAR } from "../../util/regex"
 import { resetSlugger, slugify as slugAnchor } from "./gfm"
 import { transformOutsideCode } from "./markdownSource"
 
-const currentFilePath = fileURLToPath(import.meta.url)
-const currentDirPath = path.dirname(currentFilePath)
+const currentDirPath = path.dirname(fileURLToPath(import.meta.url))
 
-/** Regular expression to match external URLs (http/https) */
-export const externalLinkRegex = /^https?:\/\//i
+const externalLinkRegex = /^https?:\/\//i
 
 /**
  * Matches Obsidian wikilinks: [[page]], [[page#section]], [[page#]],
  * ![[page#section#]] (lede), [[page|alias]], ![[embed]]
  */
-export const wikilinkRegex = new RegExp(
-  /!?\[\[(?<page>[^[\]|#\\]+)?(?<section>#+[^[\]|#\\]*#?)?(?<alias>\\?\|[^[\]#]+)?\]\]/,
-  "g",
-)
+const wikilinkRegex =
+  /!?\[\[(?<page>[^[\]|#\\]+)?(?<section>#+[^[\]|#\\]*#?)?(?<alias>\\?\|[^[\]#]+)?\]\]/g
 
 /** Matches Markdown tables with header, separator, and body rows. */
-export const tableRegex = new RegExp(
-  /^\|[^\n]+\|\n\|(?: ?:?-{3,}:? ?\|)+\n(?:\|[^\n]+\|\n?)+/,
-  "gm",
-)
+const tableRegex = /^\|[^\n]+\|\n\|(?: ?:?-{3,}:? ?\|)+\n(?:\|[^\n]+\|\n?)+/gm
 
-/** Regular expression to match wikilinks within tables for escaping purposes */
-export const tableWikilinkRegex = new RegExp(/(?<wikilink>!?\[\[[^\]]*\]\])/, "g")
+const tableWikilinkRegex = /!?\[\[[^\]]*\]\]/g
 
-/** Regular expression to match highlight syntax (==text==) */
-const highlightRegex = new RegExp(/[=]{2}(?<content>[^=]+)[=]{2}/, "g")
+/** Matches highlight syntax (==text==). */
+const highlightRegex = /[=]{2}(?<content>[^=]+)[=]{2}/g
 
-/** Matches an Obsidian-style comment (%%comment%%) inside a text node. */
-const commentRegex = new RegExp(/%%[\s\S]*?%%/, "g")
+/** Matches an Obsidian-style comment (%%comment%%). */
+const commentRegex = /%%[\s\S]*?%%/g
 
-/** Matches an HTML comment inside a raw-HTML node. */
 const htmlCommentRegex = /<!--[\s\S]*?-->/g
 
-/** Regular expression to match admonition syntax ([!type][fold]) */
+/** Matches an admonition directive: `[!type]`, optionally followed by a fold marker `+` or `-`. */
 const admonitionRegex = new RegExp(`^\\[!(?<type>${UNICODE_WORD_CHAR}+)\\](?<collapse>[+-]?)`, "u")
 
-/**
- * Reports the default fold state encoded by an admonition's first line.
- *
- * @param firstLine - The first line of a blockquote (the `>` markers stripped).
- * @returns `"collapsed"` for `[!type]-`, `"expanded"` for `[!type]` or `[!type]+`,
- *   or `null` when the line isn't an admonition directive.
- */
-export function admonitionCollapseState(firstLine: string): "collapsed" | "expanded" | null {
-  const match = admonitionRegex.exec(firstLine)
-  if (!match?.groups) return null
-  return match.groups.collapse === "-" ? "collapsed" : "expanded"
-}
-
 /** Matches tags with Unicode support: #tag, #tag/subtag */
-const tagRegex = new RegExp(
-  /(?:^| )#(?<tag>[-_\p{L}\p{Emoji}\p{M}]+(?:\/[-_\p{L}\p{Emoji}\p{M}]+)*)/u,
-  "gu",
-)
+const tagRegex = /(?:^| )#(?<tag>[-_\p{L}\p{Emoji}\p{M}]+(?:\/[-_\p{L}\p{Emoji}\p{M}]+)*)/gu
 
-/** Regular expression to match block references (^blockid) */
+/** Matches a block reference (^blockid) at the end of a text node. */
 const blockReferenceRegex = /\^(?<blockId>[-_\p{L}\d]+)$/gu
 
-/** Regular expression to match YouTube video URLs */
 const ytLinkRegex = /^.*(?:youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)(?<videoId>[^#&?]*).*/
-
-/** Regular expression to match YouTube playlist parameters */
 const ytPlaylistLinkRegex = /[?&]list=(?<playlistId>[^#?&]*)/
 
-/** Regular expression to match video file extensions */
-const videoExtensionRegex = new RegExp(/\.(?:mp4|webm|ogg|avi|mov|flv|wmv|mkv|mpg|mpeg|3gp|m4v)$/)
+const videoExtensionRegex = /\.(?:mp4|webm|ogg|avi|mov|flv|wmv|mkv|mpg|mpeg|3gp|m4v)$/
 
-/** Regular expression to parse image embed dimensions and alt text */
+/** Parses an image embed's `|WIDTHxHEIGHT` or `|alt text` suffix. */
 const wikilinkImageEmbedRegex = /^\|?(?:(?<width>\d+)(?:x(?<height>\d+))?|(?<alt>.+))?$/
 
-/** Extended ElementData interface for custom HAST element properties. */
-interface CustomElementData extends ElementData {
-  hName?: string
-  hProperties?: Record<string, unknown>
-}
+const imageExtensions: readonly string[] = [
+  ".bmp",
+  ".gif",
+  ".jpeg",
+  ".jpg",
+  ".png",
+  ".svg",
+  ".webp",
+]
+const videoExtensions: readonly string[] = [".mkv", ".mov", ".mp4", ".ogv", ".webm"]
+const audioExtensions: readonly string[] = [".3gp", ".flac", ".m4a", ".mp3", ".ogg", ".wav"]
 
-function customData(data: Partial<CustomElementData>): ElementData {
-  return data as ElementData
-}
-
-function readInlineScript(filename: string): JSResource {
-  const scriptPath = path.join(currentDirPath, "../components/scripts", filename)
-  try {
-    return {
-      script: fs.readFileSync(scriptPath, "utf8"),
-      loadTime: "afterDOMReady",
-      contentType: "inline",
-    }
-  } catch (error) {
-    // istanbul ignore next -- only fails if build artifacts are missing
-    throw new Error(`Failed to read inline script at ${scriptPath}`, { cause: error })
-  }
-}
-
-/** Creates an admonition icon element. */
-const createAdmonitionIcon = (): Element => ({
-  type: "element",
-  tagName: "span",
-  properties: {},
-  data: customData({
-    hName: "span",
-    hProperties: {
-      className: ["admonition-icon"],
-    },
-    position: {},
-  }),
-  children: [],
-})
-
-/** Creates the inner title content for an admonition. */
-const createAdmonitionTitleInner = (
-  useDefaultTitle: boolean,
-  capitalizedTypeString: string,
-  titleContent: string,
-  titleSeparator: string,
-  remainingChildren: ElementContent[],
-): Element => ({
-  type: "element",
-  tagName: "span",
-  properties: {},
-  data: customData({
-    hName: "span",
-    hProperties: {
-      className: ["admonition-title-inner"],
-    },
-  }),
-  children: [
-    createAdmonitionIcon(),
-    {
-      type: "text",
-      /* istanbul ignore next -- admonition title formatting edge case */
-      value: useDefaultTitle ? capitalizedTypeString : `${titleContent}${titleSeparator}`,
-    },
-    ...remainingChildren,
-  ],
-})
-
-/** Creates a fold/collapse icon for collapsible admonitions. */
-const createFoldIcon = (): Element => ({
-  type: "element",
-  tagName: "div",
-  data: customData({
-    hName: "div",
-    hProperties: {
-      className: ["fold-admonition-icon"],
-    },
-    position: {},
-  }),
-  children: [],
-  properties: {},
-})
-
-/** Creates the complete title element for an admonition. */
-const createAdmonitionTitle = (
-  useDefaultTitle: boolean,
-  capitalizedTypeString: string,
-  titleContent: string,
-  titleSeparator: string,
-  remainingChildren: ElementContent[],
-  collapse: boolean,
-): Element => {
-  const children: ElementContent[] = [
-    createAdmonitionTitleInner(
-      useDefaultTitle,
-      capitalizedTypeString,
-      titleContent,
-      titleSeparator,
-      remainingChildren,
-    ),
-  ]
-
-  if (collapse) {
-    children.push(createFoldIcon())
-  }
-
-  // Admonition titles render their acronyms in full caps: the titles are short,
-  // often cite a work, and small-caps there reads as a typographic accident.
-  const className = ["admonition-title", NO_SMALLCAPS_CLASS]
-
-  return {
-    type: "element",
-    tagName: "div",
-    properties: {},
-    data: customData({
-      hName: "div",
-      hProperties: {
-        className,
-      },
-      position: {},
-    }),
-    children,
-  }
-}
-
-/** Creates the content container for an admonition. */
-const createAdmonitionContent = (contentChildren: ElementContent[]): Element | null => {
-  if (contentChildren.length === 0) return null
-  return {
-    type: "element",
-    tagName: "div",
-    properties: {},
-    children: contentChildren,
-    data: customData({
-      hName: "div",
-      hProperties: {
-        className: ["admonition-content"],
-      },
-      position: {},
-    }),
-  }
-}
-
-/** Creates a video element for embedding. */
-const createVideoElement = (url: string): PhrasingContent => ({
-  type: "html",
-  value: `<span class="video-container" data-src="${escapeHTML(url)}"><video src="${escapeHTML(url)}" controls><track kind="captions" src="data:text/vtt,WEBVTT"></video></span>`,
-})
-
-/** Creates an audio element for embedding. */
-const createAudioElement = (url: string): PhrasingContent => ({
-  type: "html",
-  value: `<span class="audio-container" data-src="${escapeHTML(url)}"><audio src="${escapeHTML(url)}" controls></audio></span>`,
-})
-
-/** Creates a PDF embed iframe. */
-const createPdfEmbed = (url: string): PhrasingContent => ({
-  type: "html",
-  value: `<iframe src="${escapeHTML(url)}"></iframe>`,
-})
-
-/** Creates a transclude element for embedding content from other pages. */
-const createTranscludeElement = (
-  url: string,
-  ref: string,
-  displayAlias?: string,
-): PhrasingContent => {
-  const isExternal = externalLinkRegex.test(url)
-  // The lede marker is a transclusion instruction, not part of the anchor, so
-  // the fallback link points at the plain section.
-  const linkRef = ref === "#" ? ref : ref.replace(/#$/, "")
-  const href = isExternal ? `${url}${linkRef}` : `/${url}${linkRef}`
-  return {
-    type: "html",
-    data: { hProperties: { transclude: true } },
-    value: `<div class="transclude" data-url="${escapeHTML(url)}" data-block="${escapeHTML(ref)}"><a href="${escapeHTML(href)}" class="transclude-inner">${escapeHTML(
-      displayAlias ?? `Transclude of ${url}${linkRef}`,
-    )}</a></div>`,
-  }
-}
-
-/** Creates a highlight span element. */
-const createHighlightElement = (content: string): PhrasingContent => ({
-  type: "html",
-  value: `<span class="text-highlight">${escapeHTML(content)}</span>`,
-})
-
-/** Returns iframe properties for a YouTube embed, including playlist support when provided. */
-export const createYouTubeEmbed = (videoId: string, playlistId?: string): Properties => ({
-  class: "external-embed",
-  allow: "fullscreen",
-  frameborder: 0,
-  width: "600px",
-  height: "350px",
-  src: playlistId
-    ? `https://www.youtube.com/embed/${videoId}?list=${playlistId}`
-    : `https://www.youtube.com/embed/${videoId}`,
-})
-
-/** Creates YouTube playlist embed properties. */
-const createPlaylistEmbed = (playlistId: string): Properties => ({
-  class: "external-embed",
-  allow: "fullscreen",
-  frameborder: 0,
-  width: "600px",
-  height: "350px",
-  src: `https://www.youtube.com/embed/videoseries?list=${playlistId}`,
-})
-
-/** Parsed metadata from an admonition's `[!type]±` directive. */
-interface AdmonitionHeader {
-  admonitionDirective: string
-  typeString: string
-  collapse: boolean
-  defaultState: "collapsed" | "expanded"
-  admonitionType: string
-}
-
-/** Parses the `[!type]±` directive from an admonition's first line. */
-const parseAdmonitionHeader = (firstLine: string): AdmonitionHeader | null => {
-  const match = admonitionRegex.exec(firstLine)
-  if (!match?.groups) return null
-
-  const collapseChar = match.groups.collapse
-  return {
-    admonitionDirective: match[0],
-    typeString: match.groups.type,
-    collapse: collapseChar === "+" || collapseChar === "-",
-    defaultState: collapseChar === "-" ? "collapsed" : "expanded",
-    admonitionType: canonicalizeAdmonition(match.groups.type.toLowerCase()),
-  }
-}
-
-/** An opening callout paragraph split into its title and its first body block. */
-interface AdmonitionParagraphSplit {
-  /** The paragraph's opening text node, truncated when the break falls inside it. */
-  head: Text
-  /** Inline nodes after the head that still belong to the title. */
-  titleRest: PhrasingContent[]
-  body: PhrasingContent[]
-}
-
-/**
- * Splits a callout's opening paragraph at its first line break. The title ends
- * there; everything after it is body content the author typed on the next line.
- *
- * The break is a `\n` inside a text node for a soft wrap and a `break` node for
- * a hard one, and it can sit behind any number of inline nodes — a linked title
- * leaves the break in a *later* text node, not the paragraph's first child.
- */
-function splitAdmonitionParagraph(
-  head: Text,
-  rest: readonly PhrasingContent[],
-): AdmonitionParagraphSplit {
-  const headBreak = head.value.indexOf("\n")
-  if (headBreak !== -1) {
-    const after = head.value.slice(headBreak + 1)
-    return {
-      head: { ...head, value: head.value.slice(0, headBreak) },
-      titleRest: [],
-      body: [...(after !== "" ? [{ ...head, value: after }] : []), ...rest],
-    }
-  }
-
-  const titleRest: PhrasingContent[] = []
-  for (const [index, child] of rest.entries()) {
-    if (child.type === "break") {
-      return { head, titleRest, body: [...rest.slice(index + 1)] }
-    }
-    if (child.type === "text") {
-      const newline = child.value.indexOf("\n")
-      if (newline !== -1) {
-        const before = child.value.slice(0, newline)
-        const after = child.value.slice(newline + 1)
-        if (before !== "") titleRest.push({ ...child, value: before })
-        return {
-          head,
-          titleRest,
-          body: [...(after !== "" ? [{ ...child, value: after }] : []), ...rest.slice(index + 1)],
-        }
-      }
-    }
-    titleRest.push(child)
-  }
-
-  return { head, titleRest, body: [] }
-}
-
-/** Reports whether inline nodes carry anything beyond whitespace. */
-function hasVisibleContent(nodes: readonly PhrasingContent[]): boolean {
-  return nodes.some((node) => node.type !== "text" || node.value.trim() !== "")
-}
-
-/** Builds the title element from an admonition's title nodes. */
-const buildAdmonitionTitle = (
-  split: AdmonitionParagraphSplit,
-  header: AdmonitionHeader,
-): BlockContent => {
-  // The directive opens the paragraph's first text node; the rest of that node
-  // is the plain-text head of the title.
-  const rawTitle = split.head.value.slice(header.admonitionDirective.length)
-  const titleContent = rawTitle.trim()
-  // Preserve the source spacing between the plain-text title and any following
-  // inline child (e.g. a link). Appending a space unconditionally would insert
-  // one after a trailing opening delimiter, turning "remarks ([video])" into
-  // "remarks ( video)".
-  const titleSeparator = /\s$/u.test(rawTitle) ? " " : ""
-  const useDefaultTitle = titleContent === "" && split.titleRest.length === 0
-  const capitalizedTypeString =
-    header.typeString.charAt(0).toUpperCase() + header.typeString.slice(1)
-  const remainingChildren = split.titleRest
-
-  return createAdmonitionTitle(
-    useDefaultTitle,
-    capitalizedTypeString,
-    titleContent,
-    titleSeparator,
-    remainingChildren as ElementContent[],
-    header.collapse,
-  ) as unknown as BlockContent
-}
-
-/** Builds the content node holding the body after an admonition's title. */
-const buildAdmonitionContentNode = (
-  node: Blockquote,
-  body: readonly PhrasingContent[],
-): Element | null => {
-  // The body is what followed the title line's break, then the blockquote's
-  // remaining block children — the first block held the title and is dropped.
-  const contentChildren = [
-    ...(hasVisibleContent(body) ? [{ type: "paragraph" as const, children: [...body] }] : []),
-    ...node.children.slice(1),
-  ]
-
-  return createAdmonitionContent(contentChildren as ElementContent[])
-}
-
-/** Applies admonition classes and data attributes to the blockquote node. */
-const setAdmonitionProperties = (node: Blockquote, header: AdmonitionHeader): void => {
-  const classNames = ["admonition", header.admonitionType]
-  if (header.collapse) {
-    classNames.push("is-collapsible")
-  }
-  if (header.defaultState === "collapsed") {
-    classNames.push("is-collapsed")
-  }
-
-  node.data = {
-    ...node.data,
-    hProperties: {
-      ...(node.data?.hProperties ?? {}),
-      className: classNames.join(" "),
-      "data-admonition": header.admonitionType,
-      "data-admonition-fold": header.collapse,
-    },
-  }
-}
-
-/**
- * Converts an Obsidian callout blockquote (`> [!type] Title`) into an
- * admonition: a `<div class="admonition …">` wrapping a title node and, when
- * there is body text, a content node. Mutates `node` in place. Runs on every
- * blockquote, so a blockquote that isn't a callout is left untouched.
- */
-const processAdmonitionBlockquote = (node: Blockquote, file: VFile): void => {
-  if (node.children.length === 0) return
-
-  // A callout always opens with a paragraph whose first child is the plain-text
-  // `[!type]` marker. Any other shape is an ordinary blockquote.
-  const firstChild = node.children[0]
-  if (firstChild.type !== "paragraph" || firstChild.children[0]?.type !== "text") {
-    return
-  }
-
-  const header = parseAdmonitionHeader(firstChild.children[0].value)
-  if (!header) return // Not a `[!type]` directive — an ordinary blockquote.
-
-  recordAdmonitionIcons(file, header.admonitionType, header.collapse)
-
-  const split = splitAdmonitionParagraph(firstChild.children[0], firstChild.children.slice(1))
-  const admonitionTitle = buildAdmonitionTitle(split, header)
-  const contentNode = buildAdmonitionContentNode(node, split.body)
-
-  // Swap the blockquote's children for the title (+ content when present); the
-  // admonition classes/data attributes go on the blockquote element itself.
-  node.children = [admonitionTitle]
-  if (contentNode) {
-    node.children.push(contentNode as unknown as BlockContent)
-  }
-
-  setAdmonitionProperties(node, header)
-}
-
-/** Configuration options for the OFM transformer. */
-export interface OFMOptions {
-  comments: boolean
-  highlight: boolean
-  wikilinks: boolean
-  admonitions: boolean
-  mermaid: boolean
-  parseTags: boolean
-  parseArrows: boolean
-  parseBlockReferences: boolean
-  enableInHtmlEmbed: boolean
-  enableYouTubeEmbed: boolean
-  enableVideoEmbed: boolean
-  enableCheckbox: boolean
-}
-
-/** Default OFM configuration. */
-export const defaultOptions: OFMOptions = {
-  comments: true,
-  highlight: true,
-  wikilinks: true,
-  admonitions: true,
-  mermaid: true,
-  parseTags: true,
-  parseArrows: true,
-  parseBlockReferences: true,
-  enableInHtmlEmbed: false,
-  enableYouTubeEmbed: true,
-  enableVideoEmbed: true,
-  enableCheckbox: false,
-}
-
-/** Admonition type aliases mapping. */
+/** Admonition type aliases, mapped to their canonical type. */
 const admonitionMapping = {
   note: "note",
   abstract: "abstract",
@@ -558,12 +117,6 @@ const admonitionMapping = {
   quote: "quote",
   cite: "quote",
 } as const
-
-/** Normalizes admonition names to canonical forms. */
-function canonicalizeAdmonition(admonitionName: string): keyof typeof admonitionMapping {
-  const normalizedAdmonition = admonitionName.toLowerCase() as keyof typeof admonitionMapping
-  return admonitionMapping[normalizedAdmonition] ?? admonitionName
-}
 
 /**
  * Maps canonical admonition types to the icon filenames their CSS rules
@@ -596,9 +149,176 @@ const ADMONITION_ICON_FILENAMES: Readonly<Record<string, string>> = {
 }
 
 /** Filename of the chevron icon shown on collapsible admonitions. */
-export const FOLD_ADMONITION_ICON = "fold"
+const FOLD_ADMONITION_ICON = "fold"
 
-export function admonitionIconFilename(admonitionType: string): string {
+/** Configuration options for the OFM transformer. */
+export interface OFMOptions {
+  comments: boolean
+  highlight: boolean
+  wikilinks: boolean
+  admonitions: boolean
+  parseTags: boolean
+  parseArrows: boolean
+  parseBlockReferences: boolean
+  enableInHtmlEmbed: boolean
+  enableYouTubeEmbed: boolean
+  enableVideoEmbed: boolean
+  enableCheckbox: boolean
+}
+
+export const defaultOptions: OFMOptions = {
+  comments: true,
+  highlight: true,
+  wikilinks: true,
+  admonitions: true,
+  parseTags: true,
+  parseArrows: true,
+  parseBlockReferences: true,
+  enableInHtmlEmbed: false,
+  enableYouTubeEmbed: true,
+  enableVideoEmbed: true,
+  enableCheckbox: false,
+}
+
+/** mdast-to-hast rendering hints for an element-shaped node. */
+interface CustomElementData extends ElementData {
+  hName?: string
+  hProperties?: Record<string, unknown>
+}
+
+function readInlineScript(filename: string): JSResource {
+  const scriptPath = path.join(currentDirPath, "../components/scripts", filename)
+  try {
+    return {
+      script: fs.readFileSync(scriptPath, "utf8"),
+      loadTime: "afterDOMReady",
+      contentType: "inline",
+    }
+  } catch (error) {
+    // istanbul ignore next -- only fails if build artifacts are missing
+    throw new Error(`Failed to read inline script at ${scriptPath}`, { cause: error })
+  }
+}
+
+/** An element-shaped mdast node that renders as `<tagName class=...>`. */
+function hastBox(
+  tagName: string,
+  className: readonly string[],
+  children: ElementContent[],
+): Element {
+  const data: CustomElementData = {
+    hName: tagName,
+    hProperties: { className: [...className] },
+    position: {},
+  }
+  return { type: "element", tagName, properties: {}, data, children }
+}
+
+const createVideoElement = (url: string): PhrasingContent => ({
+  type: "html",
+  value: `<span class="video-container" data-src="${escapeHTML(url)}"><video src="${escapeHTML(url)}" controls><track kind="captions" src="data:text/vtt,WEBVTT"></video></span>`,
+})
+
+const createAudioElement = (url: string): PhrasingContent => ({
+  type: "html",
+  value: `<span class="audio-container" data-src="${escapeHTML(url)}"><audio src="${escapeHTML(url)}" controls></audio></span>`,
+})
+
+const createPdfEmbed = (url: string): PhrasingContent => ({
+  type: "html",
+  value: `<iframe src="${escapeHTML(url)}"></iframe>`,
+})
+
+/** Creates a transclude element for embedding content from other pages. */
+const createTranscludeElement = (
+  url: string,
+  ref: string,
+  displayAlias?: string,
+): PhrasingContent => {
+  // The lede marker is a transclusion instruction, not part of the anchor, so
+  // the fallback link points at the plain section.
+  const linkRef = ref === "#" ? ref : ref.replace(/#$/, "")
+  const href = externalLinkRegex.test(url) ? `${url}${linkRef}` : `/${url}${linkRef}`
+  const linkText = displayAlias ?? `Transclude of ${url}${linkRef}`
+  return {
+    type: "html",
+    data: { hProperties: { transclude: true } },
+    value: `<div class="transclude" data-url="${escapeHTML(url)}" data-block="${escapeHTML(ref)}"><a href="${escapeHTML(href)}" class="transclude-inner">${escapeHTML(linkText)}</a></div>`,
+  }
+}
+
+const createHighlightElement = (content: string): PhrasingContent => ({
+  type: "html",
+  value: `<span class="text-highlight">${escapeHTML(content)}</span>`,
+})
+
+/** Iframe properties for a YouTube embed of `src`. */
+const youTubeIframe = (src: string): Properties => ({
+  class: "external-embed",
+  allow: "fullscreen",
+  frameborder: 0,
+  width: "600px",
+  height: "350px",
+  src,
+})
+
+/** Returns iframe properties for a YouTube embed, including playlist support when provided. */
+export const createYouTubeEmbed = (videoId: string, playlistId?: string): Properties =>
+  youTubeIframe(
+    playlistId
+      ? `https://www.youtube.com/embed/${videoId}?list=${playlistId}`
+      : `https://www.youtube.com/embed/${videoId}`,
+  )
+
+const createPlaylistEmbed = (playlistId: string): Properties =>
+  youTubeIframe(`https://www.youtube.com/embed/videoseries?list=${playlistId}`)
+
+// ---------------------------------------------------------------------------
+// Admonitions
+// ---------------------------------------------------------------------------
+
+/** Normalizes admonition names to canonical forms. */
+function canonicalizeAdmonition(admonitionName: string): keyof typeof admonitionMapping {
+  const normalized = admonitionName.toLowerCase() as keyof typeof admonitionMapping
+  return admonitionMapping[normalized] ?? normalized
+}
+
+/** Parsed metadata from an admonition's `[!type]±` directive. */
+interface AdmonitionHeader {
+  admonitionDirective: string
+  typeString: string
+  collapse: boolean
+  defaultState: "collapsed" | "expanded"
+  admonitionType: string
+}
+
+/** Parses the `[!type]±` directive from an admonition's first line. */
+function parseAdmonitionHeader(firstLine: string): AdmonitionHeader | null {
+  const match = admonitionRegex.exec(firstLine)
+  if (!match?.groups) return null
+
+  const collapseChar = match.groups.collapse
+  return {
+    admonitionDirective: match[0],
+    typeString: match.groups.type,
+    collapse: collapseChar === "+" || collapseChar === "-",
+    defaultState: collapseChar === "-" ? "collapsed" : "expanded",
+    admonitionType: canonicalizeAdmonition(match.groups.type),
+  }
+}
+
+/**
+ * Reports the default fold state encoded by an admonition's first line.
+ *
+ * @param firstLine - The first line of a blockquote (the `>` markers stripped).
+ * @returns `"collapsed"` for `[!type]-`, `"expanded"` for `[!type]` or `[!type]+`,
+ *   or `null` when the line isn't an admonition directive.
+ */
+export function admonitionCollapseState(firstLine: string): "collapsed" | "expanded" | null {
+  return parseAdmonitionHeader(firstLine)?.defaultState ?? null
+}
+
+function admonitionIconFilename(admonitionType: string): string {
   const filename = ADMONITION_ICON_FILENAMES[admonitionType]
   if (filename === undefined) {
     throw new Error(
@@ -609,86 +329,223 @@ export function admonitionIconFilename(admonitionType: string): string {
 }
 
 /**
- * Append the icon filename(s) needed by an admonition onto
+ * Adds the icon filename(s) an admonition needs to
  * `file.data.usedAdmonitionIcons`. Head.tsx reads this to emit prefetch
  * hints only for icons the page actually renders.
  */
-function recordAdmonitionIcons(file: VFile, admonitionType: string, collapse: boolean): void {
-  const existing = (file.data.usedAdmonitionIcons ?? []) as readonly string[]
-  const icons = new Set<string>(existing)
-  icons.add(admonitionIconFilename(admonitionType))
-  if (collapse) {
+function recordAdmonitionIcons(file: VFile, header: AdmonitionHeader): void {
+  const icons = new Set<string>((file.data.usedAdmonitionIcons ?? []) as readonly string[])
+  icons.add(admonitionIconFilename(header.admonitionType))
+  if (header.collapse) {
     icons.add(FOLD_ADMONITION_ICON)
   }
   file.data.usedAdmonitionIcons = [...icons].sort()
 }
 
-/** Converts MDAST nodes to HTML strings. */
-const mdastToHtml = (ast: PhrasingContent | Paragraph): string => {
-  const hast = toHast(ast, { allowDangerousHtml: true })
-  return toHtml(hast, { allowDangerousHtml: true })
+/** An opening callout paragraph split into its title and its first body block. */
+interface AdmonitionParagraphSplit {
+  /** The paragraph's opening text node, truncated when the break falls inside it. */
+  head: Text
+  /** Inline nodes after the head that still belong to the title. */
+  titleRest: PhrasingContent[]
+  body: PhrasingContent[]
 }
 
-/** Processes wikilinks and converts them to appropriate MDAST nodes. */
+/** Splits a text node at its first newline; the parts omit empty strings. */
+function splitTextAtNewline(node: Text): { before: Text[]; after: Text[] } | null {
+  const newline = node.value.indexOf("\n")
+  if (newline === -1) return null
+  const before = node.value.slice(0, newline)
+  const after = node.value.slice(newline + 1)
+  return {
+    before: before === "" ? [] : [{ ...node, value: before }],
+    after: after === "" ? [] : [{ ...node, value: after }],
+  }
+}
+
+/**
+ * Splits a callout's opening paragraph at its first line break. The title ends
+ * there; everything after it is body content the author typed on the next line.
+ *
+ * The break is a `\n` inside a text node for a soft wrap and a `break` node for
+ * a hard one, and it can sit behind any number of inline nodes — a linked title
+ * leaves the break in a *later* text node, not the paragraph's first child.
+ */
+function splitAdmonitionParagraph(
+  head: Text,
+  rest: readonly PhrasingContent[],
+): AdmonitionParagraphSplit {
+  const headBreak = head.value.indexOf("\n")
+  if (headBreak !== -1) {
+    const after = head.value.slice(headBreak + 1)
+    return {
+      head: { ...head, value: head.value.slice(0, headBreak) },
+      titleRest: [],
+      body: [...(after !== "" ? [{ ...head, value: after }] : []), ...rest],
+    }
+  }
+
+  const titleRest: PhrasingContent[] = []
+  for (const [index, child] of rest.entries()) {
+    if (child.type === "break") {
+      return { head, titleRest, body: rest.slice(index + 1) }
+    }
+    const split = child.type === "text" ? splitTextAtNewline(child) : null
+    if (split) {
+      titleRest.push(...split.before)
+      return { head, titleRest, body: [...split.after, ...rest.slice(index + 1)] }
+    }
+    titleRest.push(child)
+  }
+
+  return { head, titleRest, body: [] }
+}
+
+/** Reports whether inline nodes carry anything beyond whitespace. */
+function hasVisibleContent(nodes: readonly PhrasingContent[]): boolean {
+  return nodes.some((node) => node.type !== "text" || node.value.trim() !== "")
+}
+
+/** Builds the title element from an admonition's title nodes. */
+function buildAdmonitionTitle(split: AdmonitionParagraphSplit, header: AdmonitionHeader): Element {
+  // The directive opens the paragraph's first text node; the rest of that node
+  // is the plain-text head of the title.
+  const rawTitle = split.head.value.slice(header.admonitionDirective.length)
+  const titleContent = rawTitle.trim()
+  // Keep the source spacing between the plain-text title and a following inline
+  // child (e.g. a link), so "remarks ([video])" keeps its "(" against the link.
+  const titleSeparator = /\s$/u.test(rawTitle) ? " " : ""
+  const useDefaultTitle = titleContent === "" && split.titleRest.length === 0
+  /* istanbul ignore next -- admonition title formatting edge case */
+  const titleText = useDefaultTitle
+    ? header.typeString.charAt(0).toUpperCase() + header.typeString.slice(1)
+    : `${titleContent}${titleSeparator}`
+
+  const inner = hastBox(
+    "span",
+    ["admonition-title-inner"],
+    [
+      hastBox("span", ["admonition-icon"], []),
+      { type: "text", value: titleText },
+      ...(split.titleRest as ElementContent[]),
+    ],
+  )
+  const children = header.collapse ? [inner, hastBox("div", ["fold-admonition-icon"], [])] : [inner]
+  // Admonition titles render their acronyms in full caps: the titles are short,
+  // often cite a work, and small-caps there reads as a typographic accident.
+  return hastBox("div", ["admonition-title", NO_SMALLCAPS_CLASS], children)
+}
+
+/**
+ * Builds the content node holding the body after an admonition's title: what
+ * followed the title line's break, then the blockquote's remaining blocks. The
+ * first block held the title and is dropped.
+ */
+function buildAdmonitionContent(
+  node: Blockquote,
+  body: readonly PhrasingContent[],
+): Element | null {
+  const contentChildren = [
+    ...(hasVisibleContent(body) ? [{ type: "paragraph" as const, children: [...body] }] : []),
+    ...node.children.slice(1),
+  ] as ElementContent[]
+  if (contentChildren.length === 0) return null
+  return hastBox("div", ["admonition-content"], contentChildren)
+}
+
+/** Applies admonition classes and data attributes to the blockquote node. */
+function setAdmonitionProperties(node: Blockquote, header: AdmonitionHeader): void {
+  const classNames = ["admonition", header.admonitionType]
+  if (header.collapse) classNames.push("is-collapsible")
+  if (header.defaultState === "collapsed") classNames.push("is-collapsed")
+
+  node.data = {
+    ...node.data,
+    hProperties: {
+      ...(node.data?.hProperties ?? {}),
+      className: classNames.join(" "),
+      "data-admonition": header.admonitionType,
+      "data-admonition-fold": header.collapse,
+    },
+  }
+}
+
+/**
+ * Converts an Obsidian callout blockquote (`> [!type] Title`) into an
+ * admonition: a title node and, when there is body text, a content node.
+ * Mutates `node` in place; a blockquote that isn't a callout is left untouched.
+ */
+function processAdmonitionBlockquote(node: Blockquote, file: VFile): void {
+  // A callout always opens with a paragraph whose first child is the plain-text
+  // `[!type]` marker. Any other shape is an ordinary blockquote.
+  const firstChild = node.children.at(0)
+  if (firstChild?.type !== "paragraph" || firstChild.children[0]?.type !== "text") return
+  const [head, ...rest] = firstChild.children as [Text, ...PhrasingContent[]]
+
+  const header = parseAdmonitionHeader(head.value)
+  if (!header) return
+
+  recordAdmonitionIcons(file, header)
+
+  const split = splitAdmonitionParagraph(head, rest)
+  const title = buildAdmonitionTitle(split, header)
+  const content = buildAdmonitionContent(node, split.body)
+  node.children = (content ? [title, content] : [title]) as unknown as BlockContent[]
+
+  setAdmonitionProperties(node, header)
+}
+
+// ---------------------------------------------------------------------------
+// Wikilinks, highlights and tags (mdast)
+// ---------------------------------------------------------------------------
+
+/** Builds an image node, reading `|WIDTHxHEIGHT` or `|alt` from the alias. */
+function createImageEmbed(url: string, alias: string | undefined): PhrasingContent {
+  const groups = wikilinkImageEmbedRegex.exec(alias ?? "")?.groups
+  const width = groups?.width ?? "auto"
+  const height = groups?.height ?? "auto"
+  const specifiedDimensions = width !== "auto" || height !== "auto"
+  /* istanbul ignore next -- edge case for image alt text handling */
+  const alt = specifiedDimensions ? "" : (groups?.alt ?? "")
+  return { type: "image", url, data: { hProperties: { width, height, alt } } }
+}
+
+/** Converts a wikilink match (whole text, then its three capture groups) to an mdast node. */
 export function processWikilink(
   textContent: string,
-  ...captureGroups: [string, string, string]
-): PhrasingContent | null {
-  const [filePath, blockRef, alias] = captureGroups
+  filePath?: string,
+  blockRef?: string,
+  alias?: string,
+): PhrasingContent {
   const fp = filePath?.trim() ?? ""
   const ref = blockRef?.trim() ?? ""
   const displayAlias = alias ? alias.slice(1).trim() : undefined
 
-  if (textContent.startsWith("!")) {
-    const ext: string = path.extname(fp).toLowerCase()
-    const url = slugifyFilePath(fp as FilePath)
-    if ([".bmp", ".gif", ".jpeg", ".jpg", ".png", ".svg", ".webp"].includes(ext)) {
-      const match = wikilinkImageEmbedRegex.exec(alias ?? "")
-      const width = match?.groups?.width ?? "auto"
-      const height = match?.groups?.height ?? "auto"
-      const specifiedDimensions = width !== "auto" || height !== "auto"
-      /* istanbul ignore next -- edge case for image alt text handling */
-      const alt = specifiedDimensions ? "" : (match?.groups?.alt ?? "")
-      return {
-        type: "image",
-        url,
-        data: {
-          hProperties: {
-            width,
-            height,
-            alt,
-          },
-        },
-      }
-    } else if ([".mkv", ".mov", ".mp4", ".ogv", ".webm"].includes(ext)) {
-      return createVideoElement(url)
-    } else if ([".3gp", ".flac", ".m4a", ".mp3", ".ogg", ".wav", ".webm"].includes(ext)) {
-      return createAudioElement(url)
-    } else if ([".pdf"].includes(ext)) {
-      return createPdfEmbed(url)
-    } else {
-      return createTranscludeElement(url, ref, displayAlias)
-      // otherwise, fall through to regular link
+  if (!textContent.startsWith("!")) {
+    return {
+      type: "link",
+      url: `${fp}${ref}`,
+      children: [{ type: "text", value: displayAlias ?? fp }],
     }
   }
 
-  return {
-    type: "link",
-    url: `${fp}${ref}`,
-    children: [{ type: "text", value: displayAlias ?? fp }],
-  }
+  const ext = path.extname(fp).toLowerCase()
+  const url = slugifyFilePath(fp as FilePath)
+  if (imageExtensions.includes(ext)) return createImageEmbed(url, alias)
+  if (videoExtensions.includes(ext)) return createVideoElement(url)
+  if (audioExtensions.includes(ext)) return createAudioElement(url)
+  if (ext === ".pdf") return createPdfEmbed(url)
+  return createTranscludeElement(url, ref, displayAlias)
 }
 
-/** Creates a tag processing function. */
+/** Creates the replacer that turns `#tag` into a tag link and records it in frontmatter. */
 const createTagProcessor =
   (file: VFile): ReplaceFunction =>
-  (_value: string, tag: string) => {
-    // Note: mdast-util-find-and-replace passes capture groups positionally
-    if (/^\d+$/.test(tag)) {
-      return false
-    }
+  // mdast-util-find-and-replace passes capture groups positionally
+  (_value: string, rawTag: string) => {
+    if (/^\d+$/.test(rawTag)) return false
 
-    tag = slugTag(tag)
+    const tag = slugTag(rawTag)
     /* istanbul ignore next -- frontmatter handling is tested elsewhere */
     if (file.data.frontmatter) {
       const noteTags = file.data.frontmatter.tags ?? []
@@ -698,70 +555,29 @@ const createTagProcessor =
     return {
       type: "link" as const,
       url: `/tags/${tag}`,
-      data: {
-        hProperties: {
-          className: ["tag-link"],
-        },
-      },
-      children: [
-        {
-          type: "text" as const,
-          value: tag,
-        },
-      ],
+      data: { hProperties: { className: ["tag-link"] } },
+      children: [{ type: "text" as const, value: tag }],
     }
   }
 
-/** Applies regex-based text replacements to MDAST tree. */
-function applyRegexReplacements(tree: Root, file: VFile, opts: OFMOptions): void {
-  const replacements: [RegExp, string | ReplaceFunction][] = []
+const mdastToHtml = (ast: PhrasingContent | Paragraph): string =>
+  toHtml(toHast(ast, { allowDangerousHtml: true }), { allowDangerousHtml: true })
 
-  if (opts.wikilinks) {
-    replacements.push([wikilinkRegex, processWikilink])
-  }
-
-  if (opts.highlight) {
-    replacements.push([
-      highlightRegex,
-      // Note: mdast-util-find-and-replace passes capture groups positionally
-      (_value: string, content: string) => {
-        return createHighlightElement(content)
-      },
-    ])
-  }
-
-  if (opts.parseTags) {
-    replacements.push([tagRegex, createTagProcessor(file)])
-  }
-
-  if (opts.enableInHtmlEmbed) {
-    visit(tree, "html", (node: Html) => {
-      for (const [regex, replace] of replacements) {
-        /* istanbul ignore next -- string replacements are not used in current implementation */
-        if (typeof replace === "string") {
-          node.value = node.value.replace(regex, replace)
-        } else {
-          node.value = node.value.replace(regex, (substring: string, ...args) => {
-            const replaceValue = replace(substring, ...args)
-            /* istanbul ignore next -- string return case is covered by existing tests */
-            if (typeof replaceValue === "string") {
-              return replaceValue
-              /* istanbul ignore next -- array return case is covered by existing tests */
-            } else if (Array.isArray(replaceValue)) {
-              return replaceValue.map(mdastToHtml).join("")
-            } else if (typeof replaceValue === "object" && replaceValue !== null) {
-              return mdastToHtml(replaceValue)
-              /* istanbul ignore next -- fallback case for edge scenarios */
-            } else {
-              return substring
-            }
-          })
-        }
-      }
-    })
-  }
-  mdastFindReplace(tree, replacements)
-  if (opts.wikilinks) unwrapTranscludeParagraphs(tree)
+/** Applies a find-and-replace function to raw HTML, serializing any mdast it returns. */
+function replaceInHtml(value: string, regex: RegExp, replace: ReplaceFunction): string {
+  return value.replace(regex, (substring: string, ...args) => {
+    const replaceValue = replace(substring, ...args)
+    /* istanbul ignore if -- no OFM replacer returns a string */
+    if (typeof replaceValue === "string") return replaceValue
+    /* istanbul ignore if -- no OFM replacer returns an array */
+    if (Array.isArray(replaceValue)) return replaceValue.map(mdastToHtml).join("")
+    /* istanbul ignore else -- a declined match, such as a numeric #tag */
+    if (typeof replaceValue === "object" && replaceValue !== null) {
+      return mdastToHtml(replaceValue)
+    } else {
+      return substring
+    }
+  })
 }
 
 /** True for the node `createTranscludeElement` emits. */
@@ -775,7 +591,7 @@ function isTranscludeNode(node: PhrasingContent): node is Html {
  * the paragraph at the `<div>`, stranding an empty `<p></p>` on either side,
  * whose margins then pad the transcluded content.
  */
-export function unwrapTranscludeParagraphs(tree: Root): void {
+function unwrapTranscludeParagraphs(tree: Root): void {
   visit(tree, "paragraph", (node: Paragraph, index, parent) => {
     // istanbul ignore next -- a paragraph always has a parent
     if (!parent || index === undefined) return undefined
@@ -789,70 +605,87 @@ export function unwrapTranscludeParagraphs(tree: Root): void {
   })
 }
 
-/** Creates a plugin that applies regex-based text replacements. */
-// istanbul ignore next -- this is a plugin
-const createRegexReplacementsPlugin = (opts: OFMOptions) => () => {
-  return (tree: Root, file: VFile) => {
-    applyRegexReplacements(tree, file, opts)
+/** Applies the enabled wikilink, highlight and tag replacements to the tree. */
+function applyRegexReplacements(tree: Root, file: VFile, opts: OFMOptions): void {
+  const replacements: [RegExp, ReplaceFunction][] = []
+  if (opts.wikilinks) {
+    replacements.push([wikilinkRegex, processWikilink])
   }
+  if (opts.highlight) {
+    replacements.push([
+      highlightRegex,
+      // mdast-util-find-and-replace passes capture groups positionally
+      (_value: string, content: string) => createHighlightElement(content),
+    ])
+  }
+  if (opts.parseTags) {
+    replacements.push([tagRegex, createTagProcessor(file)])
+  }
+
+  if (opts.enableInHtmlEmbed) {
+    visit(tree, "html", (node: Html) => {
+      for (const [regex, replace] of replacements) {
+        node.value = replaceInHtml(node.value, regex, replace)
+      }
+    })
+  }
+  mdastFindReplace(tree, replacements)
+  if (opts.wikilinks) unwrapTranscludeParagraphs(tree)
 }
 
 /** Converts image nodes with video extensions to video embeds. */
 function convertImageToVideoEmbed(tree: Root): void {
   visit(tree, "image", (node, index, parent) => {
-    if (parent && index !== undefined && videoExtensionRegex.test(node.url)) {
-      const newNode = createVideoElement(node.url) as Html
-      parent.children.splice(index, 1, newNode)
-      return SKIP
-    }
-    return undefined
+    if (!parent || index === undefined || !videoExtensionRegex.test(node.url)) return undefined
+    parent.children.splice(index, 1, createVideoElement(node.url) as Html)
+    return SKIP
   })
 }
 
-/** Creates a plugin that converts image nodes with video extensions to video embeds. */
-// istanbul ignore next -- this is a plugin
-const createVideoEmbedPlugin = () => () => {
-  return (tree: Root) => {
-    convertImageToVideoEmbed(tree)
+/** Creates markdown processing plugins based on configuration. */
+export function markdownPlugins(opts: OFMOptions): PluggableList {
+  const plugins: PluggableList = [
+    () => (tree: Root, file: VFile) => applyRegexReplacements(tree, file, opts),
+  ]
+
+  /* istanbul ignore next -- config-dependent branch; video embed is always enabled in production */
+  if (opts.enableVideoEmbed) {
+    plugins.push(() => convertImageToVideoEmbed)
   }
+
+  if (opts.admonitions) {
+    plugins.push(() => (tree: Root, file: VFile) => {
+      visit(tree, "blockquote", (node) => processAdmonitionBlockquote(node, file))
+    })
+  }
+
+  return plugins
 }
 
-/** Creates a plugin that processes blockquotes and converts them to admonitions. */
-// istanbul ignore next -- this is a plugin
-const createAdmonitionsPlugin = () => () => {
-  return (tree: Root, file: VFile) => {
-    visit(tree, "blockquote", (node) => processAdmonitionBlockquote(node, file))
-  }
-}
+// ---------------------------------------------------------------------------
+// HTML plugins
+// ---------------------------------------------------------------------------
 
-/** Parses block references in HTML elements and stores them in file data. */
+/** Moves a trailing `^blockid` onto its `<p>`/`<li>` as `data-block` and records it in file data. */
 function parseBlockReferences(tree: HtmlRoot, file: VFile): void {
   /* istanbul ignore next -- blocks are always initialized by preceding pipeline stages */
   if (!file.data.blocks) {
     file.data.blocks = {}
   }
 
+  const blocks = file.data.blocks
   visit(tree, "element", (node) => {
-    if (node.tagName === "p" || node.tagName === "li") {
-      const last = node.children.at(-1)
-      if (last?.type === "text" && typeof last.value === "string") {
-        blockReferenceRegex.lastIndex = 0
-        const match = blockReferenceRegex.exec(last.value)
-        if (match?.groups) {
-          const blockId = match.groups.blockId
-          if (file.data.blocks && !file.data.blocks[blockId]) {
-            // Remove the block reference from the text
-            last.value = last.value.replace(blockReferenceRegex, "")
+    if (node.tagName !== "p" && node.tagName !== "li") return
+    const last = node.children.at(-1)
+    if (last?.type !== "text") return
 
-            node.properties = {
-              ...node.properties,
-              "data-block": blockId,
-            }
-            file.data.blocks[blockId] = node
-          }
-        }
-      }
-    }
+    blockReferenceRegex.lastIndex = 0
+    const blockId = blockReferenceRegex.exec(last.value)?.groups?.blockId
+    if (blockId === undefined || blocks[blockId]) return
+
+    last.value = last.value.replace(blockReferenceRegex, "")
+    node.properties = { ...node.properties, "data-block": blockId }
+    blocks[blockId] = node
   })
 
   file.data.htmlAst = tree
@@ -861,161 +694,163 @@ function parseBlockReferences(tree: HtmlRoot, file: VFile): void {
 /** Converts image elements with YouTube URLs to iframe embeds. */
 function convertImagesToYouTubeEmbeds(tree: HtmlRoot): void {
   visit(tree, "element", (node) => {
-    if (node.tagName === "img" && typeof node.properties.src === "string") {
-      const match = ytLinkRegex.exec(node.properties.src)
-      const videoId =
-        match?.groups?.videoId && match.groups.videoId.length === 11 ? match.groups.videoId : null
-      const playlistMatch = ytPlaylistLinkRegex.exec(node.properties.src)
-      const playlistId = playlistMatch?.groups?.playlistId
-      if (videoId) {
-        node.tagName = "iframe"
-        node.properties = createYouTubeEmbed(videoId, playlistId)
-      } else if (playlistId) {
-        node.tagName = "iframe"
-        node.properties = createPlaylistEmbed(playlistId)
-      }
+    const src = node.properties.src
+    if (node.tagName !== "img" || typeof src !== "string") return
+
+    const candidateId = ytLinkRegex.exec(src)?.groups?.videoId
+    const videoId = candidateId?.length === 11 ? candidateId : null
+    const playlistId = ytPlaylistLinkRegex.exec(src)?.groups?.playlistId
+    if (videoId) {
+      node.tagName = "iframe"
+      node.properties = createYouTubeEmbed(videoId, playlistId)
+    } else if (playlistId) {
+      node.tagName = "iframe"
+      node.properties = createPlaylistEmbed(playlistId)
     }
   })
 }
 
-/** Checks if a checkbox is inside a list item with content after it. */
-function isCheckboxInListItemWithContent(
-  parent: Parent | undefined,
-  index: number | undefined,
-): boolean {
-  // istanbul ignore if -- defensive coding
-  if (!parent || index === undefined) {
-    return false
-  }
-  if (parent.type !== "element" || (parent as Element).tagName !== "li") {
-    return false
-  }
+function isElementWithTag(node: { type: string }, tagNames: readonly string[]): boolean {
+  return node.type === "element" && tagNames.includes((node as Element).tagName)
+}
+
+/**
+ * Wraps a checkbox and the text after it in a `<label>`. A nested task list,
+ * ordered or unordered, stays outside the label so its own labels don't nest
+ * inside this one.
+ */
+function wrapCheckboxInLabel(node: Element, parent: Parent, index: number): void {
   const siblingsAfterCheckbox = parent.children.slice(index + 1)
-  return siblingsAfterCheckbox.length > 0
-}
-
-/** Creates checkbox properties with appropriate accessibility attributes. */
-function createCheckboxProperties(
-  isChecked: boolean,
-  checkboxId: string,
-  willBeWrappedInLabel: boolean,
-): Properties {
-  return {
-    type: "checkbox",
-    disabled: false,
-    checked: isChecked,
-    class: "checkbox-toggle",
-    id: checkboxId,
-    ...(willBeWrappedInLabel ? {} : { ariaLabel: "checkbox" }),
-  }
-}
-
-interface CheckboxInfo {
-  node: Element
-  index: number
-  parent: Parent
-  checkboxId: string
-  willBeWrappedInLabel: boolean
-}
-
-/** Wraps a checkbox and its immediate text content in a label element. */
-function wrapCheckboxInLabel(
-  node: Element,
-  parent: Parent,
-  index: number,
-  checkboxId: string,
-): void {
-  const siblingsAfterCheckbox = parent.children.slice(index + 1)
-
-  // Find where text content ends (before any nested list). A nested task
-  // list may be ordered or unordered; both must stay outside the label so
-  // their own labels don't nest inside this one.
-  const textContentEndIndex = siblingsAfterCheckbox.findIndex(
-    (sibling) => sibling.type === "element" && ["ol", "ul"].includes((sibling as Element).tagName),
+  const nestedListIndex = siblingsAfterCheckbox.findIndex((sibling) =>
+    isElementWithTag(sibling, ["ol", "ul"]),
   )
-  const endIndex = textContentEndIndex === -1 ? siblingsAfterCheckbox.length : textContentEndIndex
+  const endIndex = nestedListIndex === -1 ? siblingsAfterCheckbox.length : nestedListIndex
 
   const label: Element = {
     type: "element",
     tagName: "label",
-    properties: { htmlFor: checkboxId },
+    properties: { htmlFor: node.properties.id },
     children: [node, ...siblingsAfterCheckbox.slice(0, endIndex)] as ElementContent[],
   }
-
-  // Replace checkbox and text content with label; nested lists remain as siblings
   parent.children.splice(index, endIndex + 1, label)
 }
 
-/** Processes checkbox input elements and wraps them with their text in label elements. */
+/**
+ * Makes task-list checkboxes interactive and accessible. A checkbox followed
+ * by content in its `<li>` is wrapped with that content in a `<label>`; a lone
+ * checkbox gets an `aria-label` instead.
+ */
 function processCheckboxElements(tree: HtmlRoot): void {
-  const checkboxes: CheckboxInfo[] = []
+  const toWrap: { node: Element; index: number; parent: Parent }[] = []
   let checkboxCounter = 0
 
   visit(tree, "element", (node, index, parent) => {
-    if (
-      node.tagName !== "input" ||
-      node.properties.type !== "checkbox" ||
-      !parent ||
-      index === undefined
-    ) {
-      return undefined
+    const isCheckbox = node.tagName === "input" && node.properties.type === "checkbox"
+    if (!isCheckbox || !parent || index === undefined) return undefined
+    if (isElementWithTag(parent, ["label"])) return SKIP
+
+    const hasLabelText = isElementWithTag(parent, ["li"]) && index < parent.children.length - 1
+    node.properties = {
+      type: "checkbox",
+      disabled: false,
+      checked: Boolean(node.properties.checked ?? false),
+      class: "checkbox-toggle",
+      id: `checkbox-${checkboxCounter++}`,
+      ...(hasLabelText ? {} : { ariaLabel: "checkbox" }),
     }
-
-    // Skip checkboxes already inside a label
-    if (parent.type === "element" && (parent as Element).tagName === "label") {
-      return SKIP
-    }
-
-    const isChecked = Boolean(node.properties?.checked ?? false)
-    const checkboxId = `checkbox-${checkboxCounter++}`
-    const willBeWrappedInLabel = isCheckboxInListItemWithContent(parent, index)
-
-    node.properties = createCheckboxProperties(isChecked, checkboxId, willBeWrappedInLabel)
-    checkboxes.push({ node, index, parent, checkboxId, willBeWrappedInLabel })
+    if (hasLabelText) toWrap.push({ node, index, parent })
     return undefined
   })
 
-  // Process in reverse order to avoid index shifting during tree modification
-  for (let i = checkboxes.length - 1; i >= 0; i--) {
-    const { node, index, parent, checkboxId, willBeWrappedInLabel } = checkboxes[i]
-    if (willBeWrappedInLabel) {
-      wrapCheckboxInLabel(node, parent, index, checkboxId)
-    }
+  // Wrap last-first so earlier splices don't shift the recorded indices.
+  for (const { node, index, parent } of toWrap.reverse()) {
+    wrapCheckboxInLabel(node, parent, index)
   }
 }
 
 /** Unwraps video elements that are the only child of a paragraph. */
 function unwrapSingleVideoElements(tree: HtmlRoot): void {
   visit(tree, "element", (node, index, parent) => {
-    if (
-      parent &&
-      index !== undefined &&
-      node.tagName === "p" &&
-      node.children.length === 1 &&
-      node.children[0].type === "element" &&
-      node.children[0].tagName === "video"
-    ) {
-      parent.children.splice(index, 1, node.children[0])
+    if (!parent || index === undefined || node.tagName !== "p") return
+    const [only] = node.children
+    if (node.children.length === 1 && isElementWithTag(only, ["video"])) {
+      parent.children.splice(index, 1, only)
     }
   })
 }
 
-/** Creates markdown processing plugins based on configuration. */
-export function markdownPlugins(opts: OFMOptions): PluggableList {
-  const plugins: PluggableList = []
+// ---------------------------------------------------------------------------
+// Source text transforms
+// ---------------------------------------------------------------------------
 
-  plugins.push(createRegexReplacementsPlugin(opts))
+/** Escapes `#` and `|` in wikilinks inside tables, where `|` would split the cell. */
+function escapeTableWikilinks(src: string): string {
+  return src.replace(tableRegex, (table: string) =>
+    table.replace(tableWikilinkRegex, (wikilink: string) =>
+      wikilink.replaceAll("#", "\\#").replaceAll("|", "\\|"),
+    ),
+  )
+}
 
-  /* istanbul ignore next -- config-dependent branch; video embed is always enabled in production */
-  if (opts.enableVideoEmbed) {
-    plugins.push(createVideoEmbedPlugin())
+/** The slugged anchor of a wikilink's `#section` part. */
+function wikilinkAnchor(rawHeader: string | undefined, isEmbed: boolean): string {
+  if (!rawHeader) return ""
+  // A bare "#" marks an intro transclusion (![[page#]]).
+  if (rawHeader === "#") return "#"
+
+  const trimmed = rawHeader.trim()
+  const anchor = trimmed.replace(/^#+/, "").replace(/#$/, "")
+  // A trailing "#" marks a lede transclusion (![[page#section#]]); it only means
+  // anything to an embed of a named section, so a plain link or an empty anchor
+  // drops it.
+  const ledeMarker = anchor && isEmbed && trimmed.endsWith("#") ? "#" : ""
+  const blockRef = anchor.startsWith("^") ? "^" : ""
+  return `#${blockRef}${slugAnchor(anchor)}${ledeMarker}`
+}
+
+/**
+ * Rewrites one wikilink before parsing: slugs its anchor, so the anchor survives
+ * any syntax (code, LaTeX) in the heading it names, and turns an external target
+ * into a plain Markdown link or image.
+ */
+function rewriteWikilink(
+  value: string,
+  rawFp: string | undefined,
+  rawHeader: string | undefined,
+  rawAlias: string | undefined,
+): string {
+  const embedPrefix = value.startsWith("!") ? "!" : ""
+  const displayAlias = rawAlias ?? ""
+  // Slugging advances the shared slugger's duplicate counter, so it runs for
+  // every wikilink, external ones included.
+  const anchor = wikilinkAnchor(rawHeader, embedPrefix !== "")
+
+  if (rawFp && externalLinkRegex.test(rawFp)) {
+    // Encode spaces so the markdown link/image destination parses; an unencoded
+    // space terminates the destination and the embed renders as literal text.
+    // Matches the %20 convention used for external asset URLs elsewhere in the
+    // pipeline.
+    const encodedFp = rawFp.replace(/ /g, "%20")
+    return `${embedPrefix}[${displayAlias.replace(/^\|/, "")}](${encodedFp})`
   }
 
-  if (opts.admonitions) {
-    plugins.push(createAdmonitionsPlugin())
-  }
+  /* istanbul ignore next -- wikilink parsing edge cases */
+  const fp = rawFp ?? ""
+  return `${embedPrefix}[[${fp}${anchor}${displayAlias}]]`
+}
 
-  return plugins
+/**
+ * Strips HTML comments and, when enabled, Obsidian `%%comments%%`. This runs
+ * on the source rather than the tree: an HTML comment left in the source opens
+ * an HTML block, which ends the surrounding list or footnote and re-parses the
+ * rest of it as indented code. Running outside fenced blocks keeps a code
+ * sample that documents comment syntax rendering as the author typed it.
+ */
+function stripComments(src: string, stripObsidianComments: boolean): string {
+  return transformOutsideCode(src, (chunk) => {
+    const stripped = chunk.replace(htmlCommentRegex, "")
+    return stripObsidianComments ? stripped.replace(commentRegex, "") : stripped
+  })
 }
 
 /** Main Obsidian Flavored Markdown transformer plugin for Quartz. */
@@ -1026,150 +861,41 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<Partial<OFMOption
 
   return {
     name: "ObsidianFlavoredMarkdown",
-    /** Performs text-level transformations on the raw markdown source. */
     textTransform(_ctx, src: string | Buffer) {
       /* istanbul ignore next -- Buffer input handling edge case */
-      src = typeof src === "string" ? src : src.toString()
+      let text = typeof src === "string" ? src : src.toString()
 
       // Reset slugger per file so IDs are unique per page, not globally
       resetSlugger()
 
-      // Comments are stripped before parsing, not on the tree: an HTML comment
-      // left in the source opens an HTML block, which ends the surrounding list
-      // or footnote and re-parses the rest of it as indented code. Running
-      // outside fenced blocks keeps a code sample that documents comment syntax
-      // rendering as the author typed it.
-      src = transformOutsideCode(src, (chunk) => {
-        const stripped = chunk.replace(htmlCommentRegex, "")
-        return opts.comments ? stripped.replace(commentRegex, "") : stripped
-      })
-
-      // pre-transform wikilinks (fix anchors to things that may contain illegal syntax e.g. codeblocks, latex)
+      text = stripComments(text, opts.comments)
       if (opts.wikilinks) {
-        // replace all wikilinks inside a table first
-        src = src.replace(tableRegex, (value: string): string => {
-          // escape all aliases and headers in wikilinks inside a table
-          return value.replace(tableWikilinkRegex, (_match: string, raw: string) => {
-            // `raw` is the `wikilink` capture group, which always matches, so the
-            // `?? ""` fallback is unreachable defensive code.
-            /* istanbul ignore next -- defensive fallback for always-present capture group */
-            let escaped = raw ?? ""
-            escaped = escaped.replaceAll("#", "\\#")
-            escaped = escaped.replaceAll("|", "\\|")
-
-            return escaped
-          })
-        })
-
-        // replace all other wikilinks
-        src = src.replace(
-          wikilinkRegex,
-          (
-            value: string,
-            rawFp: string | undefined,
-            rawHeader: string | undefined,
-            rawAlias: string | undefined,
-          ): string => {
-            /* istanbul ignore next -- wikilink parsing edge cases */
-            const fp = rawFp ?? ""
-            const embedDisplay = value.startsWith("!") ? "!" : ""
-
-            // Handle anchor/header processing
-            let displayAnchor = ""
-            if (rawHeader === "#") {
-              // Preserve bare "#" for intro transclusion (![[page#]])
-              displayAnchor = "#"
-            } else if (rawHeader) {
-              const trimmed = rawHeader.trim()
-              const anchor = trimmed.replace(/^#+/, "").replace(/#$/, "")
-              // A trailing "#" marks a lede transclusion (![[page#section#]]);
-              // it only means anything to an embed of a named section, so a
-              // plain link or an empty anchor drops it.
-              const ledeMarker = anchor && embedDisplay && trimmed.endsWith("#") ? "#" : ""
-              const blockRef = anchor.startsWith("^") ? "^" : ""
-              displayAnchor = `#${blockRef}${slugAnchor(anchor)}${ledeMarker}`
-            }
-
-            // Handle alias processing - only use explicitly provided aliases
-            const displayAlias = rawAlias ?? ""
-
-            if (rawFp && externalLinkRegex.test(rawFp)) {
-              // Encode spaces so the markdown link/image destination parses; an
-              // unencoded space terminates the destination and the embed renders
-              // as literal text. Matches the %20 convention used for external
-              // asset URLs elsewhere in the pipeline.
-              const encodedFp = rawFp.replace(/ /g, "%20")
-              return `${embedDisplay}[${displayAlias.replace(/^\|/, "")}](${encodedFp})`
-            }
-
-            return `${embedDisplay}[[${fp}${displayAnchor}${displayAlias}]]`
-          },
-        )
+        text = escapeTableWikilinks(text).replace(wikilinkRegex, rewriteWikilink)
       }
-
-      return src
+      return text
     },
-    /** Returns the markdown processing plugins. */
     // istanbul ignore next -- this is a plugin
     markdownPlugins() {
       return markdownPlugins(opts)
     },
-    /** Returns the HTML processing plugins. */
     // istanbul ignore next -- this is a plugin
     htmlPlugins() {
       const plugins: PluggableList = [rehypeRaw]
-
-      if (opts.parseBlockReferences) {
-        plugins.push(() => {
-          return (tree: HtmlRoot, file: VFile) => {
-            parseBlockReferences(tree, file)
-          }
-        })
-      }
-
-      if (opts.enableYouTubeEmbed) {
-        plugins.push(() => {
-          return (tree: HtmlRoot) => {
-            convertImagesToYouTubeEmbeds(tree)
-          }
-        })
-      }
-
-      if (opts.enableCheckbox) {
-        plugins.push(() => {
-          return (tree: HtmlRoot) => {
-            processCheckboxElements(tree)
-          }
-        })
-      }
-
-      // unwrap video tags which are only children of a paragraph
-      plugins.push(() => {
-        return (tree: HtmlRoot) => {
-          unwrapSingleVideoElements(tree)
-        }
-      })
-
+      if (opts.parseBlockReferences) plugins.push(() => parseBlockReferences)
+      if (opts.enableYouTubeEmbed) plugins.push(() => convertImagesToYouTubeEmbeds)
+      if (opts.enableCheckbox) plugins.push(() => processCheckboxElements)
+      plugins.push(() => unwrapSingleVideoElements)
       return plugins
     },
-    /** Returns external resources needed by this transformer. */
     externalResources() {
       const js: JSResource[] = []
-
-      if (opts.enableCheckbox) {
-        js.push(readInlineScript("checkbox.inline.js"))
-      }
-
-      if (opts.admonitions) {
-        js.push(readInlineScript("admonition.inline.js"))
-      }
-
+      if (opts.enableCheckbox) js.push(readInlineScript("checkbox.inline.js"))
+      if (opts.admonitions) js.push(readInlineScript("admonition.inline.js"))
       return { js }
     },
   }
 }
 
-/** Extends VFile data interface for OFM-specific data. */
 declare module "vfile" {
   interface DataMap {
     blocks: Record<string, Element>

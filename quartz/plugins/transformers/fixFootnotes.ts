@@ -12,16 +12,10 @@ export interface FootnoteLocation {
   index: number
 }
 
-/**
- * Checks if an element is a footnote list item.
- * Footnote list items have IDs starting with "user-content-fn-".
- */
+/** True for a footnote list item: an `<li>` whose id starts with "user-content-fn-". */
 export function isFootnoteListItem(child: ElementContent): boolean {
-  if (child.type !== "element") {
-    return false
-  }
-  const id = child.properties?.id?.toString()
-  return child.tagName === "li" && Boolean(id?.startsWith("user-content-fn-"))
+  if (child.type !== "element" || child.tagName !== "li") return false
+  return Boolean(child.properties?.id?.toString().startsWith("user-content-fn-"))
 }
 
 /** Locates the `<ol>` of footnote list items in `tree`, returning its node + parent + index. */
@@ -29,16 +23,10 @@ export function findFootnoteList(tree: Root): FootnoteLocation | null {
   let footnoteLocation: FootnoteLocation | null = null
 
   visit(tree, "element", (node, index, parent) => {
-    if (
-      node.tagName === "ol" &&
-      node.children.some(isFootnoteListItem) &&
-      parent !== undefined &&
-      index !== undefined
-    ) {
-      footnoteLocation = { node, parent, index }
-      return SKIP
-    }
-    return null
+    const isFootnoteList = node.tagName === "ol" && node.children.some(isFootnoteListItem)
+    if (!isFootnoteList || parent === undefined || index === undefined) return null
+    footnoteLocation = { node, parent, index }
+    return SKIP
   })
 
   return footnoteLocation
@@ -58,15 +46,18 @@ function isFootnoteHeadingId(id: unknown): boolean {
   return typeof id === "string" && FOOTNOTE_HEADING_IDS.has(id)
 }
 
-/** True if the section already contains a footnote heading (h1 or h2 with a known id). */
+/** True for an h1, or remark-gfm's h2, carrying a recognized footnote-heading id. */
+function isFootnoteHeading(child: ElementContent): child is Element {
+  return (
+    child.type === "element" &&
+    (child.tagName === "h1" || child.tagName === "h2") &&
+    isFootnoteHeadingId(child.properties?.id)
+  )
+}
+
+/** True if the section already contains a footnote heading. */
 export function hasFootnoteHeading(sectionElement: Element): boolean {
-  return sectionElement.children.some((child: ElementContent) => {
-    // Check for both h1 and h2 (remark-gfm-footnotes generates h2)
-    if (child.type !== "element" || (child.tagName !== "h1" && child.tagName !== "h2")) {
-      return false
-    }
-    return isFootnoteHeadingId(child.properties?.id)
-  })
+  return sectionElement.children.some(isFootnoteHeading)
 }
 
 /** Creates the visually-hidden `<h1>` "Footnotes" heading used for the footnotes section. */
@@ -80,55 +71,40 @@ export function createFootnoteHeading(): Element {
  * one is added.
  */
 export function addHeadingToSection(sectionElement: Element): void {
-  const existingHeading = sectionElement.children.find(
-    (child: ElementContent) =>
-      child.type === "element" &&
-      (child.tagName === "h1" || child.tagName === "h2") &&
-      isFootnoteHeadingId(child.properties?.id),
-  ) as Element | undefined
+  const existingHeading = sectionElement.children.find(isFootnoteHeading)
+  if (!existingHeading) {
+    sectionElement.children.unshift(createFootnoteHeading())
+    return
+  }
 
-  if (existingHeading) {
-    existingHeading.tagName = "h1"
-    existingHeading.properties = {
-      ...existingHeading.properties,
-      id: footnoteHeadingId,
-      className: ["sr-only"],
+  existingHeading.tagName = "h1"
+  existingHeading.properties = {
+    ...existingHeading.properties,
+    id: footnoteHeadingId,
+    className: ["sr-only"],
+  }
+  // rehypeAutolinkHeadings wraps the heading text in <a href="#old-id">;
+  // point it at the normalized id.
+  for (const child of existingHeading.children) {
+    if (
+      child.type === "element" &&
+      child.tagName === "a" &&
+      child.properties?.href === `#${UPSTREAM_FOOTNOTE_HEADING_ID}`
+    ) {
+      child.properties.href = `#${footnoteHeadingId}`
     }
-    // Update any autolinked anchor inside the heading (rehypeAutolinkHeadings wraps
-    // heading text in <a href="#old-id">) to point to the normalized ID
-    for (const child of existingHeading.children) {
-      if (
-        child.type === "element" &&
-        child.tagName === "a" &&
-        typeof child.properties?.href === "string" &&
-        child.properties.href === `#${UPSTREAM_FOOTNOTE_HEADING_ID}`
-      ) {
-        child.properties.href = `#${footnoteHeadingId}`
-      }
-    }
-  } else {
-    sectionElement.children.unshift(createFootnoteHeading() as ElementContent)
   }
 }
 
-/**
- * Checks if the parent is already a properly wrapped footnote section.
- */
+/** True when `parent` is already a `<section data-footnotes>`. */
 export function isAlreadyWrapped(parent: Parent): parent is Element {
-  if (parent.type !== "element") {
-    return false
-  }
   const element = parent as Element
-  if (element.tagName !== "section") {
-    return false
-  }
+  if (parent.type !== "element" || element.tagName !== "section") return false
   const dataFootnotes = element.properties?.dataFootnotes ?? element.properties?.["data-footnotes"]
   return dataFootnotes === true || dataFootnotes === ""
 }
 
-/**
- * Creates a properly wrapped footnote section with heading.
- */
+/** Wraps a footnote list in a `<section data-footnotes>` with its heading. */
 export function createFootnoteSection(footnoteList: Element): Element {
   return h("section", { dataFootnotes: true, className: ["footnotes"] }, [
     createFootnoteHeading(),
@@ -136,9 +112,7 @@ export function createFootnoteSection(footnoteList: Element): Element {
   ])
 }
 
-/**
- * Removes "Footnotes" text from iframe children.
- */
+/** Removes the stray "Footnotes" (and blank) text nodes HTML parsing leaves inside iframes. */
 export function cleanupIframeFootnoteText(tree: Root): void {
   visit(tree, "element", (node) => {
     if (node.tagName !== "iframe") {
@@ -158,59 +132,40 @@ export function cleanupIframeFootnoteText(tree: Root): void {
 }
 
 /**
- * Fixes malformed footnotes sections that can occur when raw HTML (like iframes)
- * appears at the end of a document. The issue manifests as:
- * 1. Missing <section data-footnotes> wrapper
- * 2. Missing or wrong-level heading (remark-gfm generates h2 instead of h1)
- * 3. Footnotes text content appearing inside iframe tags
- *
- * This plugin:
- * 1. Finds footnote lists (ol elements with li children that have user-content-fn- ids)
- * 2. Ensures they're wrapped in a proper section with data-footnotes attribute
- * 3. Adds the footnotes heading if missing
- * 4. Cleans up any text nodes that were placed incorrectly in iframes
+ * Repairs the footnotes section when raw HTML (like an iframe) ends a document:
+ * wraps the footnote list in `<section data-footnotes>`, gives it an h1 heading
+ * (remark-gfm emits h2), and removes footnote text stranded inside iframes.
  */
 export const FixFootnotes: QuartzTransformerPlugin = () => {
   return {
     name: "FixFootnotes",
     htmlPlugins() {
-      return [
-        () => {
-          return (tree: Root) => {
-            const location = findFootnoteList(tree)
-
-            if (!location) {
-              return
-            }
-
-            // Check if the list is already properly wrapped in a section with data-footnotes
-            if (isAlreadyWrapped(location.parent)) {
-              addHeadingToSection(location.parent)
-            } else {
-              // Clean up any text nodes that contain "Footnotes" from preceding iframes
-              cleanupIframeFootnoteText(tree)
-
-              // Create the proper section wrapper and replace the ol
-              const footnoteSection = createFootnoteSection(location.node)
-              location.parent.children[location.index] = footnoteSection as ElementContent
-            }
-
-            // Rename aria-describedby from upstream "footnote-label" to "footnotes"
-            visit(tree, "element", (node) => {
-              const describedBy = node.properties?.ariaDescribedBy
-              if (
-                Array.isArray(describedBy) &&
-                describedBy.includes(UPSTREAM_FOOTNOTE_HEADING_ID) &&
-                node.properties
-              ) {
-                node.properties.ariaDescribedBy = describedBy.map((v) =>
-                  v === UPSTREAM_FOOTNOTE_HEADING_ID ? footnoteHeadingId : v,
-                )
-              }
-            })
-          }
-        },
-      ]
+      return [() => fixFootnotes]
     },
   }
+}
+
+/** Repoints `aria-describedby` from upstream's "footnote-label" to our heading id. */
+function renameFootnoteDescribedBy(tree: Root): void {
+  visit(tree, "element", (node) => {
+    const describedBy = node.properties?.ariaDescribedBy
+    if (!Array.isArray(describedBy) || !describedBy.includes(UPSTREAM_FOOTNOTE_HEADING_ID)) return
+    node.properties.ariaDescribedBy = describedBy.map((v) =>
+      v === UPSTREAM_FOOTNOTE_HEADING_ID ? footnoteHeadingId : v,
+    )
+  })
+}
+
+/** Wraps the footnote list in its section (or fixes the existing section's heading). */
+function fixFootnotes(tree: Root): void {
+  const location = findFootnoteList(tree)
+  if (!location) return
+
+  if (isAlreadyWrapped(location.parent)) {
+    addHeadingToSection(location.parent)
+  } else {
+    cleanupIframeFootnoteText(tree)
+    location.parent.children[location.index] = createFootnoteSection(location.node)
+  }
+  renameFootnoteDescribedBy(tree)
 }
