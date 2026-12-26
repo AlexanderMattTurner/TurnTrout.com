@@ -17,7 +17,11 @@ set -euo pipefail
 # write access to the repository, whatever access the token's owner has.
 if ! PUSH_CHECK=$(curl --proto '=https' -sSf -o /dev/null -u "x-access-token:$TOKEN" \
   "https://github.com/${GITHUB_REPOSITORY}.git/info/refs?service=git-receive-pack" 2>&1); then
-  echo "::error::TEMPLATE_SYNC_TOKEN cannot push to ${GITHUB_REPOSITORY} (${PUSH_CHECK}). A fine-grained PAT only reaches repositories of its resource owner: create one with resource owner '${GITHUB_REPOSITORY%%/*}' and update the TEMPLATE_SYNC_TOKEN repository secret." >&2
+  if grep -qE 'error: 40[134]' <<<"$PUSH_CHECK"; then
+    echo "::error::TEMPLATE_SYNC_TOKEN cannot push to ${GITHUB_REPOSITORY} (${PUSH_CHECK}). A fine-grained PAT needs resource owner '${GITHUB_REPOSITORY%%/*}', access to this repository, and 'Contents: Read and write'. Update the TEMPLATE_SYNC_TOKEN repository secret." >&2
+  else
+    echo "::error::Could not check whether TEMPLATE_SYNC_TOKEN can push to ${GITHUB_REPOSITORY}: ${PUSH_CHECK}" >&2
+  fi
   exit 1
 fi
 

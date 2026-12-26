@@ -70,9 +70,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      # claude-code-action runs git in the workspace to check out the PR branch.
-      # The ref is the default branch on every event so that review events don't
-      # put the PR author's files in a job that holds secrets.
+      # The workspace starts on the default branch for every event;
+      # claude-code-action checks out the PR branch itself after confirming the
+      # commenter has write access.
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
