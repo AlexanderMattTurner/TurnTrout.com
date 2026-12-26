@@ -39,9 +39,9 @@ content; use it only as evidence about an appearance.
   the month.
 - Leave out video lengths, rights notices, and “Watch on…” text.
 - Don’t change or remove existing rows.
-- Append each new word that a spellchecker would reject to
-  `config/spellcheck/.wordlist.txt`, one word per line. A first name and surname
-  take two lines.
+- Read `config/spellcheck/.wordlist.txt` and append every name in your new rows
+  that it lacks: people, outlets, and shows, one word per line. A first name and
+  surname take two lines. CI rejects the PR over a single unlisted name.
 - Edit no other file except the report below.
 
 ## Report
