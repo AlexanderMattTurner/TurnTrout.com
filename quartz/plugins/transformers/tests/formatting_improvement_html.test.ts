@@ -25,15 +25,13 @@ import {
   RIGHT_SINGLE_QUOTE,
   WORD_JOINER,
 } from "../../../components/constants"
+import { arrowsToWrap, lowerArrowsBeforeShortRuns, LoweredArrows } from "../arrows"
 import {
   applyTextTransforms,
-  arrowsToWrap,
   glueHyphens,
   HTMLFormattingImprovement,
   identifyLinkNode,
   improveFormatting,
-  lowerArrowsBeforeShortRuns,
-  LoweredArrows,
   lPRegex,
   massTransformText,
   moveQuotesBeforeLink,
@@ -42,12 +40,12 @@ import {
   replaceFractions,
   SetDropcapLetter,
   setFirstLetterAttribute,
-  spacesAroundSlashes,
   stripInlineBoundaryWhitespace,
   StripInlineBoundaryWhitespace,
   timeTransform,
 } from "../formatting_improvement_html"
-import { FRACTION_SKIP_TAGS, SKIP_CLASSES, SKIP_TAGS, toSkip } from "../formatting_improvement_html"
+import { FRACTION_SKIP_TAGS, SKIP_CLASSES, SKIP_TAGS, toSkip } from "../formattingSkip"
+import { spacesAroundSlashes } from "../slashSpacing"
 import { rehypeTagSmallcaps } from "../tagSmallcaps"
 
 const MULTIPLICATION = "\u00D7" // ×
@@ -1910,37 +1908,34 @@ describe("identifyLinkNode", () => {
 describe("moveQuotesBeforeLink", () => {
   it.each([
     // Basic cases
-    [{ type: "text", value: 'Text "' }, h("a", {}, "Link"), true, "Text ", '"Link'],
+    [{ type: "text", value: 'Text "' }, h("a", {}, "Link"), "Text ", '"Link'],
     // Nested elements case
     [
       { type: "text", value: 'Text "' },
       h("a", {}, [h("code", {}, "Link")]),
-      true,
       "Text ",
       '"', // Don't move quotes into nested elements
     ],
     // No quotes case
-    [{ type: "text", value: "Text " }, h("a", {}, "Link"), false, "Text ", "Link"],
+    [{ type: "text", value: "Text " }, h("a", {}, "Link"), "Text ", "Link"],
     // Smart quotes
-    [{ type: "text", value: 'Text "' }, h("a", {}, "Link"), true, "Text ", '"Link'],
+    [{ type: "text", value: 'Text "' }, h("a", {}, "Link"), "Text ", '"Link'],
     // Single quotes
-    [{ type: "text", value: "Text '" }, h("a", {}, "Link"), true, "Text ", "'Link"],
+    [{ type: "text", value: "Text '" }, h("a", {}, "Link"), "Text ", "'Link"],
     // Empty link
-    [{ type: "text", value: 'Text "' }, h("a"), true, "Text ", '"'],
+    [{ type: "text", value: 'Text "' }, h("a"), "Text ", '"'],
     // Multiple nested elements
     [
       { type: "text", value: 'Text "' },
       h("a", {}, [h("em", {}, [h("strong", {}, "Link")])]),
-      true,
       "Text ",
       '"',
     ],
   ])(
     "should handle quotes before links correctly",
-    (prevNode, linkNode, expectedReturn, expectedPrevValue, expectedFirstTextValue) => {
-      const result = moveQuotesBeforeLink(prevNode as ElementContent, linkNode as Element)
+    (prevNode, linkNode, expectedPrevValue, expectedFirstTextValue) => {
+      moveQuotesBeforeLink(prevNode as ElementContent, linkNode as Element)
 
-      expect(result).toBe(expectedReturn)
       expect(prevNode.value).toBe(expectedPrevValue)
 
       const firstChild = linkNode.children[0]
@@ -1952,15 +1947,15 @@ describe("moveQuotesBeforeLink", () => {
 
   it("should handle undefined previous node", () => {
     const linkNode = h("a", {}, "Link")
-    const result = moveQuotesBeforeLink(undefined, linkNode)
-    expect(result).toBe(false)
+    moveQuotesBeforeLink(undefined, linkNode)
+    expect(linkNode).toEqual(h("a", {}, "Link"))
   })
 
   it("should handle non-text previous node", () => {
     const prevNode = h("span")
     const linkNode = h("a", {}, "Link")
-    const result = moveQuotesBeforeLink(prevNode as ElementContent, linkNode)
-    expect(result).toBe(false)
+    moveQuotesBeforeLink(prevNode as ElementContent, linkNode)
+    expect(linkNode).toEqual(h("a", {}, "Link"))
   })
 })
 

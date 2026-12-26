@@ -25,20 +25,22 @@ import {
   INLINE_PASSTHROUGH_TAGS,
   isCode,
   looksLikeWorkTitle,
+  type ReplaceFnResult,
   replaceRegex,
   shouldCapitalizeNodeText,
   wrapCharsInSpan,
 } from "./utils"
 
-/** Validates if string matches Roman numeral pattern with optional trailing punctuation */
+const romanNumeralRegex =
+  /(?<= |^)(?:M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:I{1,2}X|I{1,2}V|V?I{0,3})(?<=[A-Z]{2})|I[CDM])(?=[\s.,!?;:]|$)/
+
+/** True when `str` holds a Roman numeral of two or more letters, optionally before punctuation. */
 export function isRomanNumeral(str: string): boolean {
-  const romanNumeralRegex =
-    /(?<= |^)(?:M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:I{1,2}X|I{1,2}V|V?I{0,3})(?<=[A-Z]{2})|I[CDM])(?=[\s.,!?;:]|$)/
   return romanNumeralRegex.test(str)
 }
 
-// Regex for acronyms and abbreviations
-//  E.g. "IID" is technically a roman numeral
+// Acronyms always small-capped, including ones that read as a Roman numeral
+// ("IID") or fall outside the uppercase patterns below ("TL;DR", "mp4").
 export const allowAcronyms: readonly string[] = [
   "IF",
   "CCC",
@@ -60,11 +62,8 @@ export const allowAcronyms: readonly string[] = [
 // Ignore these words if included in a potential acronym
 export const ignoreList: readonly string[] = ["th", "hz", "st", "nd", "rd"]
 
-// Escaped and joined allowAcronyms as an intermediate variable
-const escapedAllowAcronyms = allowAcronyms.map((acronym) => escapeStringRegexp(acronym))
-
-const boundaryAllowAcronyms = escapedAllowAcronyms
-  .map((acronym) => `\\b${acronym}(?!-)\\b`)
+const boundaryAllowAcronyms = allowAcronyms
+  .map((acronym) => `\\b${escapeStringRegexp(acronym)}(?!-)\\b`)
   .join("|")
 
 export const smallCapsSeparators = "-'’"
@@ -124,9 +123,8 @@ export const SMALLCAPS_UNITS: readonly string[] = [
   "hr",
   "hrs",
   "min",
-  // Frequency / speed. Intentionally omit Hz / kHz / MHz / GHz / THz — they
-  // render awkwardly in smallcaps and the project leaves them
-  // as plain text.
+  // Frequency / speed. Hz units stay plain text: they render awkwardly in
+  // small caps.
   "rpm",
   // Digital
   "KB",
@@ -191,11 +189,11 @@ export const SMALLCAPS_UNITS: readonly string[] = [
 ]
 
 // Sort longest-first so alternation prefers e.g. "kWh" over "kW" and "Mbps"
-// over "MB". RegExp backtracking would also find the right match, but an
+// over "MB". RegExp backtracking finds the right match in any order; the
 // explicit ordering avoids the extra work.
 const escapedUnits = [...SMALLCAPS_UNITS]
   .sort((a, b) => b.length - a.length)
-  .map((u) => u.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&"))
+  .map((unit) => escapeStringRegexp(unit))
   .join("|")
 
 // Optional non-breaking space between number and unit is captured as part of
@@ -219,8 +217,7 @@ export const validSmallCapsPhrase = `(?=[${upperCapsChars}\\-'’\\s]*[${upperCa
 const decimalOrSeparator = `[${smallCapsSeparators}\\d\\s]|\\d\\.\\d`
 export const allCapsContinuation = `(?:(?:${decimalOrSeparator})+[${upperCapsChars}]+)`
 
-// Skip sentence-leading single capitals (e.g. "A") unless the pronoun "I".
-// De Morgan of the original (?!lookbehind ∧ lookahead ∧ ¬exception):
+// Skip sentence-leading single capitals (e.g. "A") unless the pronoun "I":
 // proceed if NOT at sentence start ∨ NOT single-cap+space ∨ IS "I".
 export const noSentenceStartSingleCapital = `(?:(?<![.!?]\\s)(?<!^)|(?![${upperCapsChars}]\\s)|(?=I\\s))`
 export const REGEX_ALL_CAPS_PHRASE = new RegExp(
@@ -232,7 +229,6 @@ const combinedRegex = new RegExp(
   "g",
 )
 
-// Predicate if we should skip smallcaps for a given node
 export const skipSmallcapsClasses: readonly string[] = [
   NO_SMALLCAPS_CLASS,
   WORK_TITLE_CLASS,
@@ -241,30 +237,23 @@ export const skipSmallcapsClasses: readonly string[] = [
   KATEX_CLASS,
 ]
 
-// skipcq: JS-0257
+/** True for an element whose text never gets small caps. */
 export function skipSmallcaps(node: Node): boolean {
-  if (node.type === "element") {
-    const elementNode = node as Element
-    return (
-      skipSmallcapsClasses.some((className: string) => hasClass(elementNode, className)) ||
-      elementNode.tagName === "style"
-    )
-  }
-  return false
+  if (node.type !== "element") return false
+  const element = node as Element
+  return (
+    element.tagName === "style" ||
+    skipSmallcapsClasses.some((className) => hasClass(element, className))
+  )
 }
 
-/**
- * Determines if text node should skip acronym formatting
- */
+/** True when a text node sits where acronyms are left alone. */
 export function shouldSkipNode(node: Text, ancestors: Parent[]): boolean {
-  if (
-    ancestors?.some(
-      (ancestor) =>
-        ancestor.type === "element" && (skipSmallcaps(ancestor) || isCode(ancestor as Element)),
-    )
-  ) {
-    return true
-  }
+  const inSkippedElement = ancestors.some(
+    (ancestor) =>
+      ancestor.type === "element" && (skipSmallcaps(ancestor) || isCode(ancestor as Element)),
+  )
+  if (inSkippedElement) return true
 
   const parent = ancestors[ancestors.length - 1] as Element
   return hasClass(parent, "elvish") || parent.tagName === "abbr"
@@ -283,13 +272,12 @@ export const capitalizeAfterEnding = new RegExp(
 
 export const PUNCTUATION_BEFORE_MATCH = /[([{"“‘`]/gu
 /**
- * Determines if a matched text should be capitalized based on its position in the document
- * @param match - The regex match containing the text to potentially capitalize
- * @param node - The text node containing the match
- * @param index - The index of the node within its parent's children
- * @param ancestors - Array of parent nodes, from root to immediate parent
- * @returns True if the matched text should be capitalized, false otherwise
- * @throws Error if parent relationship is invalid
+ * True when a match opens a sentence and so keeps its first letter capital.
+ * A match at the very start of its text node (opening punctuation aside)
+ * inherits the sentence position of an enclosing inline element.
+ *
+ * @param index - The index of `node` within its parent's children
+ * @param ancestors - Parent nodes, from root to immediate parent
  */
 export function shouldCapitalizeMatch(
   match: RegExpMatchArray,
@@ -297,53 +285,38 @@ export function shouldCapitalizeMatch(
   index: number,
   ancestors: Parent[],
 ): boolean {
-  // Check if this is the first node and match is at start (ignoring punctuation)
-  const shouldBeginWithCapital = shouldCapitalizeNodeText(index, ancestors[ancestors.length - 1])
-  // Remove any punctuation before the match
+  const parent = ancestors[ancestors.length - 1]
   const textBeforeMatch = node.value.substring(0, match.index).replace(PUNCTUATION_BEFORE_MATCH, "")
   const isStartOfNode = textBeforeMatch.trim().length === 0
 
-  // If it should begin with capital and match starts at beginning, check parent context
-  if (shouldBeginWithCapital && isStartOfNode) {
-    if (ancestors.length === 1) {
-      return true
-    }
+  if (shouldCapitalizeNodeText(index, parent) && isStartOfNode) {
+    const parentIsInline =
+      parent.type === "element" && INLINE_PASSTHROUGH_TAGS.has((parent as Element).tagName)
+    if (ancestors.length === 1 || !parentIsInline) return true
 
-    // If parent is an inline element, check its context
-    const parent = ancestors[ancestors.length - 1]
-    if (parent.type === "element" && INLINE_PASSTHROUGH_TAGS.has((parent as Element).tagName)) {
-      const grandParent = ancestors[ancestors.length - 2]
-      const parentIndex = grandParent.children.indexOf(parent as Element)
-      // istanbul ignore if
-      if (parentIndex === -1) {
-        throw new Error("capitalizeMatch: parent is not the child of its grandparent")
-      }
-
-      return shouldCapitalizeMatch(match, node, parentIndex, ancestors.slice(0, -1))
+    const grandParent = ancestors[ancestors.length - 2]
+    const parentIndex = grandParent.children.indexOf(parent as Element)
+    // istanbul ignore if
+    if (parentIndex === -1) {
+      throw new Error("capitalizeMatch: parent is not the child of its grandparent")
     }
-    return true
+    return shouldCapitalizeMatch(match, node, parentIndex, ancestors.slice(0, -1))
   }
 
-  // If there's text before the match, check for sentence endings
-  if (match.index !== undefined) {
-    const textBefore =
-      gatherTextBeforeIndex(ancestors[ancestors.length - 1], index) +
-      node.value.substring(0, match.index + 1)
-    const cleanedTextBefore = textBefore.replace(PUNCTUATION_BEFORE_MATCH, "")
-    return capitalizeAfterEnding.test(cleanedTextBefore)
-  }
-
-  return false
+  // Otherwise capitalize only after a sentence ending.
+  if (match.index === undefined) return false
+  const textBefore = gatherTextBeforeIndex(parent, index) + node.value.substring(0, match.index + 1)
+  return capitalizeAfterEnding.test(textBefore.replace(PUNCTUATION_BEFORE_MATCH, ""))
 }
 
-// Process matched text with capitalization rules
+/** Lowercases matched text, keeping its first letter capital when `shouldCapitalize`. */
 export function processMatchedText(text: string, shouldCapitalize: boolean): string {
   return shouldCapitalize
     ? text.charAt(0).toUpperCase() + text.slice(1).toLowerCase()
     : text.toLowerCase()
 }
 
-// Check if the matched text is in the allowlist
+/** True for an allowlisted acronym, optionally pluralized with "s" or "x". */
 export function isInAllowList(matchText: string): boolean {
   return allowAcronyms.some(
     (acronym) =>
@@ -351,18 +324,23 @@ export function isInAllowList(matchText: string): boolean {
   )
 }
 
-// Check if matched text should be ignored based on numeric abbreviations
+/** True for a number followed by an ignored suffix such as "th" or "Hz". */
 export function shouldIgnoreNumericAbbreviation(matchText: string): boolean {
   const lowerCaseValue = matchText.toLowerCase()
   return /^\d/.test(lowerCaseValue) && ignoreList.some((item) => lowerCaseValue.includes(item))
 }
 
-/**
- * Replaces text with smallcaps version in HTML node
- * @param node - Text node to process
- * @param ancestors - Array of parent nodes
- * @throws Error if node is not child of parent
- */
+/** A replacement that small-caps `text`, followed by `after` unchanged. */
+function smallcapped(text: string, capitalize: boolean, after = ""): ReplaceFnResult {
+  return {
+    before: "",
+    replacedMatch: processMatchedText(text, capitalize),
+    after,
+    originalText: text,
+  }
+}
+
+/** Wraps the acronyms, all-caps phrases, units and version numbers in `node` in small caps. */
 export function replaceSCInNode(node: Text, ancestors: Parent[]): void {
   const parent = ancestors[ancestors.length - 1]
   const index = parent?.children.indexOf(node)
@@ -377,41 +355,21 @@ export function replaceSCInNode(node: Text, ancestors: Parent[]): void {
     combinedRegex,
     (match: RegExpMatchArray) => {
       const matchText = match[0]
-      // Read the named groups captured by combinedRegex directly. Re-running a
-      // sub-regex against the isolated matchText would re-anchor lookarounds
-      // like `(?<!^)` to the fragment's start, letting REGEX_ALL_CAPS_PHRASE
-      // skip a leading single-capital token (turning "Model X API" into
-      // "Model API"). The combined match already knows the exact boundaries.
-      // combinedRegex declares named capture groups, so every match carries a
-      // `groups` object; the fallback is unreachable defensive code.
-      const groups = match.groups ?? /* istanbul ignore next */ {}
-
-      const allowed = isInAllowList(matchText)
-      // Return unchanged - no formatting
-      if (!allowed && isRomanNumeral(matchText)) {
+      if (!isInAllowList(matchText) && isRomanNumeral(matchText)) {
         return { before: matchText, replacedMatch: "", after: "" }
       }
 
-      // Format the text based on match type
+      // The named groups carry the exact boundaries the combined match found. A
+      // sub-regex re-run on the isolated matchText would re-anchor lookarounds
+      // like `(?<!^)` to the fragment's start, so REGEX_ALL_CAPS_PHRASE would
+      // skip a leading single-capital token (the "X" of "Model X API").
+      const groups = match.groups ?? /* istanbul ignore next */ {}
       const shouldCapitalize = shouldCapitalizeMatch(match, node, index, ancestors)
       if (groups.phrase !== undefined) {
-        const { phrase } = groups
-        return {
-          before: "",
-          replacedMatch: processMatchedText(phrase, shouldCapitalize),
-          after: "",
-          originalText: phrase,
-        }
+        return smallcapped(groups.phrase, shouldCapitalize)
       }
-
       if (groups.acronym !== undefined) {
-        const { acronym, suffix } = groups
-        return {
-          before: "",
-          replacedMatch: processMatchedText(acronym, shouldCapitalize),
-          after: suffix || "",
-          originalText: acronym,
-        }
+        return smallcapped(groups.acronym, shouldCapitalize, groups.suffix || "")
       }
 
       if (groups.number !== undefined) {
@@ -425,26 +383,18 @@ export function replaceSCInNode(node: Text, ancestors: Parent[]): void {
       }
 
       // Only the version-number branch of combinedRegex has no named groups.
-      // Render the V at full cap height so it aligns with the lining digit.
-      // Small-caps would render the V ~70–80% of cap height, mismatching the
-      // lining figure. Original casing is preserved in data-original-text.
-      /* istanbul ignore else -- combinedRegex always matches one of the branches above */
-      if (REGEX_VERSION_NUMBER.test(matchText)) {
-        return {
-          before: "",
-          replacedMatch: h(
-            `abbr.${SMALL_CAPS_CLASS}.${VERSION_NUM_CLASS}`,
-            { "data-original-text": matchText },
-            matchText.toUpperCase(),
-          ),
-          after: "",
-        }
+      // Render the V at full cap height so it aligns with the lining digit:
+      // small caps would render it at ~70–80% of cap height. Original casing is
+      // preserved in data-original-text.
+      return {
+        before: "",
+        replacedMatch: h(
+          `abbr.${SMALL_CAPS_CLASS}.${VERSION_NUM_CLASS}`,
+          { "data-original-text": matchText },
+          matchText.toUpperCase(),
+        ),
+        after: "",
       }
-
-      // istanbul ignore next -- shouldn't happen
-      throw new Error(
-        `Regular expression logic is broken; one of the regexes should match for ${matchText}`,
-      )
     },
     (nd: Text) => shouldSkipNode(nd, ancestors),
     `abbr.${SMALL_CAPS_CLASS}`,
@@ -512,10 +462,7 @@ export function spaceSmallcapsAfterOpenBracket(tree: Node): void {
   }
 }
 
-/**
- * Rehype plugin that visits text nodes and replaces
- * detected all-caps or acronyms with smallcaps <abbr>.
- */
+/** Rehype plugin: marks work titles, then wraps acronyms and all-caps runs in small-caps `<abbr>`s. */
 export const rehypeTagSmallcaps: Plugin = () => {
   return (tree: Node) => {
     markWorkTitles(tree)

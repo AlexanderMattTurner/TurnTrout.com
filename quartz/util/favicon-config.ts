@@ -17,16 +17,12 @@ import {
 } from "../components/constants"
 
 /**
- * Normalizes a hostname by removing subdomains and extracting the root domain.
- * Converts subdomains like "blog.openai.com" to their root domain "openai.com".
- * Properly handles multi-part TLDs like "co.uk" (e.g., "blog.example.co.uk" -> "example.co.uk").
+ * Reduces a hostname to its registered root domain ("blog.example.co.uk" ->
+ * "example.co.uk"), applying `specialDomainMappings` first: cross-domain mappings
+ * (e.g., transformer-circuits.pub -> anthropic.com) and allowlisted Google
+ * subdomains, which map to themselves (scholar.google.com, play.google.com, etc.).
  *
- * Special cases:
- * - Applies cross-domain mappings (e.g., transformer-circuits.pub -> anthropic.com)
- * - Preserves allowlisted Google subdomains (scholar.google.com, play.google.com, etc.)
- *
- * @param hostname - The hostname to normalize
- * @returns The root domain or mapped domain, or the original hostname if parsing fails
+ * @returns The mapped or root domain, or `hostname` unchanged if parsing fails
  */
 export function normalizeHostname(hostname: string): string {
   for (const mapping of specialDomainMappings) {

@@ -58,10 +58,8 @@
 // every size: a heading, a subtitle, a table cell and inline code all get the
 // same box, the same rise off the baseline, and therefore the same slice of the
 // neighboring glyph beside the icon. That last part is what makes one per-glyph
-// nudge correct everywhere — a rem-sized icon covers a different part of the
-// glyph in each context, so no single correction can suit more than one of
-// them. `$faux-bold-offset` stays px: it is a text-shadow displacement, not a
-// typographic length.
+// nudge correct everywhere. `$faux-bold-offset` stays px: it is a text-shadow
+// displacement, not a typographic length.
 .favicon {
   --size-decrease: 0em; // Decrease in width and height of favicon size -- set this to a positive value to decrease the size
   --base-vertical-adjustment: 0.25em;
@@ -70,19 +68,19 @@
   --favicon-size: var(--favicon-base-size);
 
   // Left-gap model: constant visual gap = base + glyph nudge + bold nudge −
-  // icon ink inset. `--glyph-nudge` compensates glyphs whose ink overhangs
-  // their advance width (set via .close-text / .closer-text and their
-  // .code-close-text / .code-closer-text counterparts, assigned per
-  // charsToSpace/-Most in quartz/plugins/transformers/favicons.ts).
-  // `--favicon-bold-nudge` compensates faux-bold contexts, whose text-shadow
-  // paints every glyph's ink $faux-bold-offset further right; the faux-bold
-  // mixin (_faux-bold.scss) emits the shadow and the nudge together. It is
-  // consumed only through the var() fallback and must never be initialized on
-  // .favicon itself — the value has to inherit from the bold ancestor.
-  // `--left-inset` is the fraction of the icon box left of its first ink
-  // column (measured by scripts/notebooks/favicon_kerning_audit, capped at
-  // ~2px); subtracting it puts every icon's visual left edge the same
-  // distance from the text.
+  // icon ink inset.
+  // - `--glyph-nudge` compensates glyphs whose ink overhangs their advance
+  //   width (set via .close-text / .closer-text and their .code-close-text /
+  //   .code-closer-text counterparts, assigned per charsToSpace/-Most in
+  //   quartz/plugins/transformers/faviconGlyphNudges.ts).
+  // - `--favicon-bold-nudge` compensates faux-bold contexts, whose text-shadow
+  //   paints every glyph's ink $faux-bold-offset further right; the faux-bold
+  //   mixin (_faux-bold.scss) emits the shadow and the nudge together. It is
+  //   consumed only through the var() fallback and must never be initialized on
+  //   .favicon itself — the value has to inherit from the bold ancestor.
+  // - `--left-inset` is the fraction of the icon box left of its first ink
+  //   column (see $domain-left-insets below); subtracting it puts every icon's
+  //   visual left edge the same distance from the text.
   --glyph-nudge: 0em;
   --left-inset: 0;
   --text-gap: calc(0.0625em + var(--glyph-nudge) + var(--favicon-bold-nudge, 0px));
@@ -109,19 +107,19 @@
 
   // A favicon appended after inline code sits inside the <code>. Monospace
   // advances end in built-in right side bearing, so the last code glyph already
-  // clears the icon: the negative nudge returns that surplus. FiraCode centers each glyph
-  // in one fixed advance, so the surplus varies far more than in the
+  // clears the icon: the negative nudge returns that surplus. FiraCode centers
+  // each glyph in one fixed advance, so the surplus varies far more than in the
   // proportional serif: the two classes below return a half and a whole step to
   // the glyphs whose bearing falls short of the uniform correction (assigned
-  // per charsToSpace(Most)Code in quartz/plugins/transformers/favicons.ts).
-  // The icon annotates a link inside a paragraph; inline code runs smaller than
-  // the prose it sits in, so an em basis taken from the code face would shrink
-  // the icon against the very line it shares. Dividing that basis back out
+  // per charsToSpace(Most)Code in
+  // quartz/plugins/transformers/faviconGlyphNudges.ts). The face still sits a
+  // step wider than the proportional faces, since the icon meets a glyph whose
+  // ink stops short of where the advance ends.
+
+  // The icon annotates a link inside a paragraph, and inline code runs smaller
+  // than the prose it sits in. Dividing the code scale back out of the em basis
   // denominates the box, the gap and the rise in the surrounding text, which is
   // the size the reader compares them to.
-  // The face still sits a step wider than the proportional faces: FiraCode
-  // centers each glyph in a fixed advance, so the icon meets a glyph whose ink
-  // stops short of where the advance ends.
   code & {
     font-size: calc(1em / var(--font-size-code-scale));
 
@@ -317,10 +315,6 @@ $domain-left-insets: (
   svg.favicon[data-domain="#{$domain}"] {
     --left-inset: #{$inset};
   }
-}
-
-svg.favicon[data-domain="huggingface_co"] {
-  --target-percentage: 100%;
 }
 
 // Yellow arrow on bottom
