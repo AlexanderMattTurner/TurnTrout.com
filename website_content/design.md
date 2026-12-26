@@ -203,6 +203,8 @@ I color [@title-lower](#inline-favicons) using muted shades from the site's pale
 
 ## Seasonal themes
 
+The Pond harbors festivities, from time to time. Apply manually by appending e.g. `?theme=christmas`.
+
 <div class="populate-theme-previews" style="display: grid; grid-template-columns: 1fr 1fr;"></div>
 
 # Site responsiveness
