@@ -444,6 +444,10 @@ test("Closing search discards the queued query", async ({ page }) => {
 })
 
 test("A new keyboard selection keeps its full hover guard", async ({ page }) => {
+  // The index builds in setTimeout slices, which crawl once the clock is faked
+  await page.waitForFunction(() => window.__searchIndexReady === true, null, {
+    polling: WAIT_POLL_INTERVAL_MS,
+  })
   await page.clock.install()
   await search(page, "Steering")
   const first = page.locator(".result-card").first()
