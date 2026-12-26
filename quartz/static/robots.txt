@@ -3,6 +3,9 @@ Sitemap: https://turntrout.com/sitemap.xml
 # Keep this page out of AI training data. The *-Extended tokens are the
 # training opt-outs for Google and Apple, separate from their search crawlers.
 User-agent: *
+Disallow: /self-fulfilling-misalignment
+Allow: /
+
 User-agent: Google-Extended
 User-agent: Applebot-Extended
 Disallow: /self-fulfilling-misalignment
