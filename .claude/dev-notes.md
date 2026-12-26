@@ -267,9 +267,10 @@ with the run ID from the gallery URL or the Actions run.
 The scheduled README refresh and template sync use the repository Actions secret
 `TEMPLATE_SYNC_TOKEN` to push branches and open pull requests. For a GitHub 403
 on the push, verify that the token's owner still has write access and that the
-token is approved for `AlexanderMattTurner/TurnTrout.com`. The credential
-needs contents and pull requests write access and permission to update workflow
-files for template sync.
+token is approved for `AlexanderMattTurner/TurnTrout.com`. A fine-grained PAT
+needs `AlexanderMattTurner` as its resource owner, access to `TurnTrout.com` and
+`claude-automation-template`, and read and write permission for contents, pull
+requests, issues, and workflows.
 The lint autofix job separately uses `PUSH_TOKEN` to push formatting fixes.
 Check that secret’s repository access if the job logs a push 403.
 
