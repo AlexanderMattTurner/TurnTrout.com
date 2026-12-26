@@ -344,14 +344,8 @@ def get_files(
         file
         for filetype in filetypes_to_match
         for file in dir_to_search.rglob(f"*{filetype}")
+        if not set(ignore_dirs or ()).intersection(file.parts)
     ]
-    if ignore_dirs:
-        files = [
-            f
-            for f in files
-            if not any(ignore_dir in f.parts for ignore_dir in ignore_dirs)
-        ]
-
     if use_git_ignore:
         try:
             files = _drop_git_ignored(files, dir_to_search)
