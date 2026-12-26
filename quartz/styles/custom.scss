@@ -1163,8 +1163,7 @@ img-comparison-slider {
     border-radius: 0;
   }
 
-  // Match the web component's initial 50% split so that the images paint before
-  // its deferred script runs.
+  // Paint the web component's initial 50% split before its deferred script runs
   &:not(.rendered) {
     display: grid;
 

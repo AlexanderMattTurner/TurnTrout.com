@@ -1,8 +1,8 @@
-import type { Page, Request } from "playwright"
+import type { ElementHandle, Page, Request } from "playwright"
 
 import { expect, type Locator, type TestInfo } from "@playwright/test"
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "fs"
-import { basename, extname, join } from "path"
+import { appendFileSync, mkdirSync, readFileSync } from "fs"
+import { join, parse } from "path"
 import sanitize from "sanitize-filename"
 
 import { minDesktopWidth } from "../../styles/variables"
@@ -152,22 +152,11 @@ const IMAGE_PAINT_TIMEOUT_MS = 15000
 const VIDEO_PAINT_TIMEOUT_MS = 15000
 
 // Videos that declare a poster are captured as that poster (see
-// showVideoPosters), and WebKit captures the rest as stills (see
-// showVideoStills); only what remains goes through the decoded-frame helpers.
+// showVideoPosters); only the rest go through the decoded-frame helpers.
 const DECODED_VIDEO_SELECTOR = "video:not([poster])"
 const POSTER_STASH_ATTR = "data-visual-poster-stash"
-
-// First frames of the poster-less videos that WebKit captures, named after the
-// video file. See "Video stills" in .claude/dev-notes.md.
-const VIDEO_STILLS_DIR = join(
-  findGitRoot(),
-  "quartz",
-  "components",
-  "tests",
-  "fixtures",
-  "video-stills",
-)
-const VIDEO_STILL_ATTR = "data-visual-video-still"
+// See "Video stills" in .claude/dev-notes.md.
+const VIDEO_STILLS_DIR = join(findGitRoot(), "quartz/components/tests/fixtures/video-stills")
 
 // WebKit's `document.fonts.ready` can hang indefinitely when a `@font-face`
 // request never settles, burning the whole test timeout. Bound the wait: the
@@ -419,10 +408,10 @@ export async function takeRegressionScreenshot(
   try {
     await forceHighQualityImageInterpolation(page)
     if (!skipMediaPause) {
-      await showVideoPosters(elementToScreenshot ?? page)
       if (page.context().browser()?.browserType().name() === "webkit") {
-        await showVideoStills(elementToScreenshot ?? page)
+        await addStillPosters(elementToScreenshot ?? page)
       }
+      await showVideoPosters(elementToScreenshot ?? page)
       await pauseMediaElements(page, elementToScreenshot)
       await waitForVideosPainted(elementToScreenshot ?? page, playwrightScreenshotOptions.clip)
     }
@@ -796,13 +785,8 @@ export async function showVideoPosters(scope: Page | Locator): Promise<void> {
   }
 }
 
-/** Undoes `showVideoPosters` and `showVideoStills`. */
+/** Reattaches the media resources that `showVideoPosters` detached. */
 export async function restoreVideoSources(page: Page): Promise<void> {
-  await page.evaluate((stillAttr) => {
-    for (const still of document.querySelectorAll<VideoStill>(`video[${stillAttr}]`)) {
-      if (still.originalVideo) still.replaceWith(still.originalVideo)
-    }
-  }, VIDEO_STILL_ATTR)
   await page.evaluate((stashAttr) => {
     const stashes = document.querySelectorAll<HTMLTemplateElement>(`video > template[${stashAttr}]`)
     for (const stash of stashes) {
@@ -816,72 +800,31 @@ export async function restoreVideoSources(page: Page): Promise<void> {
   }, POSTER_STASH_ATTR)
 }
 
-/** Returns the committed first frame of the video at `videoUrl` as a data URL. */
-export function videoStillDataUrl(videoUrl: string): string {
-  const { pathname } = new URL(videoUrl)
-  const stillPath = join(VIDEO_STILLS_DIR, `${basename(pathname, extname(pathname))}.avif`)
-  if (!existsSync(stillPath)) {
-    throw new Error(
-      `No first-frame still for ${videoUrl}. Add ${stillPath} (see "Video stills" in .claude/dev-notes.md).`,
-    )
-  }
-  return `data:image/avif;base64,${readFileSync(stillPath).toString("base64")}`
-}
-
 /**
- * Captures every poster-less video as a still image of its first frame. Used
- * for WebKit only.
- *
- * WebKit's media state doesn't describe its pixels on macOS runners: a video
- * can report that it is paused at time 0 with data loaded and the seek done
- * while the screen shows a later frame or nothing. Each video is therefore
- * swapped for a copy that has the still as its poster and no media resource.
- * It must be a copy because WebKit doesn't show a poster on an element that
- * has played. `restoreVideoSources` swaps the originals back.
+ * Gives each poster-less video its committed first frame as a poster, for
+ * `showVideoPosters` to capture. WebKit can report a video paused on frame 0
+ * while the screen shows a later frame or nothing. Each video is replaced by a
+ * copy because WebKit shows no poster on an element that has played.
  */
-export async function showVideoStills(scope: Page | Locator): Promise<void> {
-  for (const video of await scope.locator(DECODED_VIDEO_SELECTOR).all()) {
-    // A search preview can detach its videos when it re-renders.
-    const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
-    if (!handle) continue
-    const videoUrl = await handle.evaluate((el) => {
-      const videoEl = el as HTMLVideoElement
-      return videoEl.src || (videoEl.querySelector("source")?.src ?? "")
-    })
-    await handle.evaluate(swapVideoForStill, {
-      stillUrl: videoStillDataUrl(videoUrl),
-      stillAttr: VIDEO_STILL_ATTR,
-    })
-    await handle.dispose()
+export async function addStillPosters(scope: Page | Locator): Promise<void> {
+  // Resolved up front: a video stops matching the selector once it has a poster.
+  for (const handle of await scope.locator(DECODED_VIDEO_SELECTOR).elementHandles()) {
+    const video = handle as ElementHandle<HTMLVideoElement>
+    const src = await video.evaluate((el) => el.querySelector("source")?.src ?? el.src)
+    const still = readFileSync(join(VIDEO_STILLS_DIR, `${parse(src).name}.avif`), "base64")
+    await video.evaluate((el, poster) => {
+      const copy = el.cloneNode(true) as HTMLVideoElement
+      copy.autoplay = false
+      copy.poster = poster
+      el.replaceWith(copy)
+    }, `data:image/avif;base64,${still}`)
   }
-}
-
-type VideoStill = HTMLVideoElement & { originalVideo?: HTMLVideoElement }
-
-// Runs in the browser, so it must not reference module scope.
-async function swapVideoForStill(
-  el: Node,
-  { stillUrl, stillAttr }: { stillUrl: string; stillAttr: string },
-): Promise<void> {
-  const image = new Image()
-  image.src = stillUrl
-  await image.decode()
-
-  const original = el as HTMLVideoElement
-  const still = original.cloneNode(false) as VideoStill
-  still.removeAttribute("src")
-  still.removeAttribute("autoplay")
-  still.setAttribute(stillAttr, "")
-  still.poster = stillUrl
-  still.originalVideo = original
-  original.replaceWith(still)
 }
 
 /**
  * Blocks until every poster-less video has actually painted its frame-0 to the
- * compositor. Videos that a clipping ancestor hides entirely, or that lie
- * wholly outside `captureRect` (viewport coordinates, as Playwright's `clip`),
- * are skipped: they contribute no pixels to the capture.
+ * compositor. Videos that a clipping ancestor hides entirely, or that lie above
+ * or below `clip`, are skipped.
  *
  * `pauseMediaElements` seeks videos to currentTime 0, but `paused`/`currentTime
  * === 0` are satisfied even when the engine (notably WebKit) has presented no
@@ -895,41 +838,33 @@ async function swapVideoForStill(
  */
 export async function waitForVideosPainted(
   scope: Page | Locator,
-  captureRect?: Readonly<{ x: number; y: number; width: number; height: number }>,
+  clip?: Readonly<{ y: number; height: number }>,
 ): Promise<void> {
   for (const video of await scope.locator(DECODED_VIDEO_SELECTOR).all()) {
+    const box = clip && (await video.boundingBox())
+    if (box && (box.y >= clip.y + clip.height || box.y + box.height <= clip.y)) continue
     const handle = await video.elementHandle()
     if (!handle) throw new Error("Could not get element handle for video")
     await handle.evaluate(
-      (el, { dataTimeoutMs, rect }) =>
+      (el, dataTimeoutMs) =>
         new Promise<void>((resolve, reject) => {
           const videoEl = el as HTMLVideoElement & {
             requestVideoFrameCallback?: (cb: () => void) => number
           }
-          const videoBox = videoEl.getBoundingClientRect()
-          if (
-            rect &&
-            (videoBox.right <= rect.x ||
-              videoBox.left >= rect.x + rect.width ||
-              videoBox.bottom <= rect.y ||
-              videoBox.top >= rect.y + rect.height)
-          ) {
-            resolve()
-            return
-          }
           // A video that a clipping ancestor (e.g. the scrolled search preview)
           // hides entirely contributes no pixels to the capture, and WebKit
           // may never advance its load while it stays out of view.
+          const videoRect = videoEl.getBoundingClientRect()
           for (let node = videoEl.parentElement; node; node = node.parentElement) {
             const { overflowX, overflowY } = getComputedStyle(node)
             if (overflowX === "visible" && overflowY === "visible") continue
             const clip = node.getBoundingClientRect()
             const clipsX =
               overflowX !== "visible" &&
-              (videoBox.right <= clip.left || videoBox.left >= clip.right)
+              (videoRect.right <= clip.left || videoRect.left >= clip.right)
             const clipsY =
               overflowY !== "visible" &&
-              (videoBox.bottom <= clip.top || videoBox.top >= clip.bottom)
+              (videoRect.bottom <= clip.top || videoRect.top >= clip.bottom)
             if (clipsX || clipsY) {
               resolve()
               return
@@ -1000,7 +935,7 @@ export async function waitForVideosPainted(
             }
           }
         }),
-      { dataTimeoutMs: VIDEO_PAINT_TIMEOUT_MS, rect: captureRect },
+      VIDEO_PAINT_TIMEOUT_MS,
     )
     await handle.dispose()
   }

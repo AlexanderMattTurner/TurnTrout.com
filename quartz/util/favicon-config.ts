@@ -56,9 +56,8 @@ export function normalizeFaviconListEntry(entry: string): string {
 }
 
 /**
- * Allowlist entries match a favicon's domain or any subdomain of it at `_`
- * boundaries (e.g., "apple_com" matches "apple_com" and "support_apple_com",
- * but "x_com" does not match "fox_com"). No PSL normalization needed.
+ * Allowlist entries match a domain and its subdomains, so raw entries work fine
+ * (e.g., "apple_com" matches "support_apple_com"). No PSL normalization needed.
  */
 export const faviconCountAllowlistComputed: readonly string[] = [
   ...Object.values(specialFaviconPaths),

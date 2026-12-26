@@ -314,13 +314,11 @@ PIN_SCREENSHOT_ASSETS=refresh pnpm test:visual              # download every fet
 
 ### Video stills
 
-WebKit on macOS runners can paint the wrong frame of a video, or none, while its media state looks correct. So WebKit screenshots show a committed first frame from `quartz/components/tests/fixtures/video-stills/` instead of the video. A video with a `poster` doesn't need one.
-
-A WebKit screenshot of a video without a still fails with the file name to add. To make one:
+WebKit screenshots show each poster-less video as a committed first frame, because WebKit on macOS runners can paint the wrong frame or none. A missing still fails the capture with its path. To make one:
 
 ```bash
 ffmpeg -i <video URL> -frames:v 1 -vf "scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24" still.png
-uv run --with pillow python -c "from PIL import Image; Image.open('still.png').save('<video name>.avif', quality=90, subsampling='4:4:4')"
+uv run --with pillow python -c "from PIL import Image; Image.open('still.png').save('quartz/components/tests/fixtures/video-stills/<video name>.avif', quality=90, subsampling='4:4:4')"
 ```
 
 ## Commit timestamping (OpenTimestamps, async)

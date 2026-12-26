@@ -6,6 +6,7 @@ import sharp from "sharp"
 import { type Theme } from "../scripts/darkmode"
 import { expect, test } from "./fixtures"
 import {
+  addStillPosters,
   getAllWithWait,
   getNextElementMatchingSelector,
   getScreenshotName,
@@ -16,7 +17,6 @@ import {
   restoreVideoSources,
   setTheme,
   showVideoPosters,
-  showVideoStills,
   takeRegressionScreenshot,
   waitForImagesInElement,
   waitForTransitionEnd,
@@ -819,44 +819,34 @@ test.describe("video poster capture", () => {
   })
 })
 
-test.describe("video still capture", () => {
-  const setVideo = async (page: Page, name: string): Promise<void> => {
-    await page.route("**/*.{mp4,webm}", (route) => route.fulfill({ status: 204, body: "" }))
-    await page.setContent(`
-      <video class="invert" autoplay muted loop>
-        <source src="http://localhost:8080/images/${name}.mp4" type="video/mp4">
-      </video>
-    `)
+test.describe("addStillPosters", () => {
+  const setVideos = async (page: Page, ...names: string[]): Promise<void> => {
+    await page.route("**/*.mp4", (route) => route.fulfill({ status: 204, body: "" }))
+    const video = (name: string) =>
+      `<video class="invert" autoplay muted><source src="http://localhost:8080/${name}.mp4"></video>`
+    await page.setContent(names.map(video).join(""))
   }
 
-  const readVideo = (page: Page) =>
-    page.locator("video").evaluate((el: HTMLVideoElement) => ({
-      autoplay: el.autoplay,
-      className: el.className,
-      hasStill: el.poster.startsWith("data:image/avif;base64,"),
-      sources: el.querySelectorAll("source").length,
-    }))
+  test("replaces every poster-less video with a still copy", async ({ page }) => {
+    await setVideos(page, "prune_still-easy_trajectories", "alignment-agendas")
+    await addStillPosters(page)
+    await showVideoPosters(page)
 
-  test("shows the still without a media resource, then restores the video", async ({ page }) => {
-    await setVideo(page, "alignment-agendas")
-    const original = await readVideo(page)
-    expect(original).toEqual({ autoplay: true, className: "invert", hasStill: false, sources: 1 })
-
-    await showVideoStills(page)
-    expect(await readVideo(page)).toEqual({
-      autoplay: false,
-      className: "invert",
-      hasStill: true,
-      sources: 0,
-    })
-
-    await restoreVideoSources(page)
-    expect(await readVideo(page)).toEqual(original)
+    const videos = await page.locator("video").evaluateAll((els) =>
+      (els as HTMLVideoElement[]).map((el) => ({
+        autoplay: el.autoplay,
+        className: el.className,
+        hasStill: el.poster.startsWith("data:image/avif;base64,"),
+        networkState: el.networkState,
+      })),
+    )
+    const still = { autoplay: false, className: "invert", hasStill: true, networkState: 0 }
+    expect(videos).toEqual([still, still])
   })
 
   test("throws for a video that has no still", async ({ page }) => {
-    await setVideo(page, "unknown-video")
-    await expect(showVideoStills(page)).rejects.toThrow("No first-frame still for")
+    await setVideos(page, "unknown-video")
+    await expect(addStillPosters(page)).rejects.toThrow("unknown-video.avif")
   })
 })
 
@@ -890,9 +880,7 @@ test.describe("waitForVideosPainted", () => {
       { waitUntil: "domcontentloaded" },
     )
 
-    await expect(
-      waitForVideosPainted(page, { x: 0, y: 0, width: 200, height: 50 }),
-    ).resolves.toBeUndefined()
+    await expect(waitForVideosPainted(page, { y: 0, height: 50 })).resolves.toBeUndefined()
   })
 })
 
