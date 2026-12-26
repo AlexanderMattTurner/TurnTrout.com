@@ -1,12 +1,11 @@
 import { normalizeRelativeURLs } from "../../util/path"
 import { CAN_TRIGGER_POPOVER_CLASS, popoverPadding, popoverRemovalDelayMs } from "../constants"
 import { addMissingStylesheets } from "./component_script_utils"
-import { modifyElementIds, renderHTMLContent } from "./content_renderer"
+import { type ContentRenderOptions, modifyElementIds, renderHTMLContent } from "./content_renderer"
 
-/** Footnote forward links, e.g. `#user-content-fn-1` or `#user-content-fn-some-name`. */
+// Regex to detect footnote forward links (not back arrows which use fnref)
+// IDs can be alphanumeric with hyphens (e.g., fn-1, fn-some-name, fn-instr)
 export const footnoteForwardRefRegex = /^#user-content-fn-(?<footnoteId>[\w-]+)$/
-/** Footnote back-arrow links, which never get a popover. */
-const footnoteBackRefRegex = /^#user-content-fnref-\d+$/
 
 /** Navigation helper. Uses a mutable object so tests can spy on it (jsdom locks down window.location). */
 export const navigation = {
@@ -17,14 +16,18 @@ export const navigation = {
 }
 
 export interface PopoverOptions {
+  parentElement: HTMLElement
   targetUrl: URL
   linkElement: HTMLLinkElement
   customFetch?: typeof fetch
 }
 
 /**
- * Clones a footnote's content for a popover: drops its back arrow, normalizes
- * links, suffixes ids with `-popover`, and strips nested popover triggers.
+ * Processes a footnote element for display in a popover
+ * @param footnoteElement - The footnote element to process
+ * @param html - The HTML document (used for creating temporary containers)
+ * @param targetUrl - The URL for normalizing relative links
+ * @returns A document fragment containing the processed footnote content
  */
 function processFootnoteForPopover(
   footnoteElement: HTMLElement,
@@ -33,7 +36,10 @@ function processFootnoteForPopover(
 ): DocumentFragment {
   const clonedFootnote = footnoteElement.cloneNode(true) as HTMLElement
 
-  clonedFootnote.querySelector("[data-footnote-backref]")?.remove()
+  const backArrow = clonedFootnote.querySelector("[data-footnote-backref]")
+  if (backArrow) {
+    backArrow.remove()
+  }
 
   const tempContainer = html.createElement("div")
   tempContainer.appendChild(clonedFootnote)
@@ -62,7 +68,13 @@ function processFootnoteForPopover(
   return fragment
 }
 
-/** Appends footnote `footnoteId` from the fetched page to the popover. */
+/**
+ * Renders footnote content into the popover
+ * @param popoverInner - The popover inner container
+ * @param html - The parsed HTML document
+ * @param targetUrl - The URL for normalizing relative links
+ * @param footnoteId - The ID of the footnote to render
+ */
 function renderFootnoteContent(
   popoverInner: HTMLElement,
   html: Document,
@@ -73,17 +85,36 @@ function renderFootnoteContent(
   if (!footnoteElement) {
     throw new Error(`Footnote element not found: user-content-fn-${footnoteId}`)
   }
-  popoverInner.appendChild(processFootnoteForPopover(footnoteElement, html, targetUrl))
+
+  const processedFootnote = processFootnoteForPopover(footnoteElement, html, targetUrl)
+  popoverInner.appendChild(processedFootnote)
 }
 
 /**
- * Fetches the link target and builds its popover: the footnote alone for
- * footnote links, otherwise the whole page.
+ * Renders full page content into the popover
+ * @param popoverInner - The popover inner container
+ * @param html - The parsed HTML document
+ * @param targetUrl - The URL for normalizing relative links
+ */
+function renderFullPageContent(popoverInner: HTMLElement, html: Document, targetUrl: URL): void {
+  const renderOptions: ContentRenderOptions = {
+    targetUrl,
+    idSuffix: "-popover",
+  }
+  renderHTMLContent(popoverInner, html, renderOptions)
+}
+
+/**
+ * Creates a popover element based on the provided options
+ * @param options - The options for creating the popover
+ * @returns A Promise that resolves to the created popover element
  */
 export async function createPopover(options: PopoverOptions): Promise<HTMLElement> {
   const { targetUrl, linkElement, customFetch = fetch } = options
-  const href = linkElement.getAttribute("href") || ""
-  if (footnoteBackRefRegex.test(href)) {
+
+  // Check if the link is a footnote back arrow
+  const footnoteRefRegex = /^#user-content-fnref-\d+$/
+  if (footnoteRefRegex.test(linkElement.getAttribute("href") || "")) {
     throw new Error("Footnote back arrow links are not supported for popovers")
   }
 
@@ -93,43 +124,47 @@ export async function createPopover(options: PopoverOptions): Promise<HTMLElemen
   popoverInner.classList.add("popover-inner")
   popoverElement.appendChild(popoverInner)
 
+  // Fetch with meta redirect support, then parse
   const response = await fetchWithMetaRedirect(targetUrl, customFetch)
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`)
   }
 
-  const html = new DOMParser().parseFromString(await response.text(), "text/html")
+  const contents = await response.text()
+  const parser = new DOMParser()
+  const html = parser.parseFromString(contents, "text/html")
   addMissingStylesheets(html.head)
 
-  const footnoteId = href.match(footnoteForwardRefRegex)?.groups?.footnoteId
-  if (footnoteId === undefined) {
-    renderHTMLContent(popoverInner, html, { targetUrl, idSuffix: "-popover" })
-    return popoverElement
+  // Check if this is a footnote forward link
+  const href = linkElement.getAttribute("href") || ""
+  const footnoteMatch = href.match(footnoteForwardRefRegex)
+
+  if (footnoteMatch?.groups) {
+    const footnoteId = footnoteMatch.groups.footnoteId
+    renderFootnoteContent(popoverInner, html, targetUrl, footnoteId)
+    popoverElement.classList.add("footnote-popover")
+
+    const closeBtn = document.createElement("button")
+    closeBtn.classList.add("popover-close")
+    closeBtn.setAttribute("aria-label", "Close footnote")
+    closeBtn.setAttribute("type", "button")
+    closeBtn.textContent = "\u00d7" // × multiplication sign
+    // Append to outer .popover so it doesn't scroll with .popover-inner content
+    popoverElement.appendChild(closeBtn)
+  } else {
+    renderFullPageContent(popoverInner, html, targetUrl)
   }
 
-  renderFootnoteContent(popoverInner, html, targetUrl, footnoteId)
-  popoverElement.classList.add("footnote-popover")
-
-  const closeBtn = document.createElement("button")
-  closeBtn.classList.add("popover-close")
-  closeBtn.setAttribute("aria-label", "Close footnote")
-  closeBtn.setAttribute("type", "button")
-  closeBtn.textContent = "\u00d7" // × multiplication sign
-  // Append to outer .popover so it doesn't scroll with .popover-inner content
-  popoverElement.appendChild(closeBtn)
   return popoverElement
 }
 
-/** A fresh response carrying `html`, for a body that has already been read. */
-function rebuildResponse(html: string, response: Response): Response {
-  return new Response(html, {
-    headers: response.headers,
-    status: response.status,
-    statusText: response.statusText,
-  })
-}
-
-/** Fetches `url`, following up to `maxRedirects` same-origin HTML meta refreshes. */
+/**
+ * Fetches content while following HTML meta refresh redirects.
+ * @param url - The URL to fetch
+ * @param customFetch - Optional custom fetch implementation
+ * @param maxRedirects - Maximum number of redirects to follow (default: 3)
+ * @returns The final response after following any meta refreshes
+ */
 export async function fetchWithMetaRedirect(
   url: URL,
   customFetch: typeof fetch = fetch,
@@ -142,6 +177,7 @@ export async function fetchWithMetaRedirect(
   while (redirectCount < maxRedirects) {
     const response = await customFetch(currentUrl.toString())
 
+    // If not HTML or response not OK, return as-is
     const contentType = response.headers.get("Content-Type")
     if (!response.ok || !contentType?.includes("text/html")) {
       return response
@@ -151,7 +187,12 @@ export async function fetchWithMetaRedirect(
     const metaRefresh = html.match(/<meta[^>]*?http-equiv=["']?refresh[^>]*>/i)
 
     if (!metaRefresh) {
-      return rebuildResponse(html, response)
+      // No meta refresh found, return response with the HTML content
+      return new Response(html, {
+        headers: response.headers,
+        status: response.status,
+        statusText: response.statusText,
+      })
     }
 
     // Extract URL from content="[timeout]; url=[url]"
@@ -161,10 +202,15 @@ export async function fetchWithMetaRedirect(
     }
 
     const nextUrl = new URL(urlMatch.groups.url, currentUrl)
-    // The caller injects this HTML into the live page, so never follow a
-    // meta refresh off-origin; return the same-origin page already fetched.
     if (nextUrl.origin !== initialOrigin) {
-      return rebuildResponse(html, response)
+      // The caller injects this HTML into the live page, so a meta-refresh that
+      // leaves the originating site's origin must not be followed and rendered.
+      // Stop here and return the same-origin page we already have.
+      return new Response(html, {
+        headers: response.headers,
+        status: response.status,
+        statusText: response.statusText,
+      })
     }
     currentUrl = nextUrl
     redirectCount++
@@ -173,7 +219,14 @@ export async function fetchWithMetaRedirect(
   throw new Error(`Maximum number of redirects (${maxRedirects}) exceeded`)
 }
 
-/** Left edge placing the popover beside the link, clamped to the viewport. */
+// POSITIONING the popover
+
+/**
+ * Computes the left position of the popover
+ * @param linkRect - The bounding rectangle of the link element
+ * @param popoverWidth - The width of the popover element
+ * @returns The computed left position
+ */
 export function computeLeft(linkRect: DOMRect, popoverWidth: number): number {
   const initialLeft = linkRect.left - popoverWidth - popoverPadding
 
@@ -184,8 +237,14 @@ export function computeLeft(linkRect: DOMRect, popoverWidth: number): number {
   return Math.max(minLeft, Math.min(initialLeft, maxLeft))
 }
 
-/** Top edge centering the popover on the link, clamped to the viewport. */
+/**
+ * Computes the top position of the popover
+ * @param linkRect - The bounding rectangle of the link element
+ * @param popoverHeight - The height of the popover element
+ * @returns The computed top position
+ */
 export function computeTop(linkRect: DOMRect, popoverHeight: number): number {
+  // Calculate top position to be centered vertically with the link
   const initialTop = 0.5 * (linkRect.top + linkRect.bottom) - 0.5 * popoverHeight + window.scrollY
 
   // Ensure the popover doesn't go off the top or bottom of the screen
@@ -195,7 +254,11 @@ export function computeTop(linkRect: DOMRect, popoverHeight: number): number {
   return Math.max(minTop, Math.min(initialTop, maxTop))
 }
 
-/** Absolutely positions the popover beside its link. */
+/**
+ * Sets the position of the popover relative to the link element
+ * @param popoverElement - The popover element to position
+ * @param linkElement - The link element to position relative to
+ */
 export function setPopoverPosition(
   popoverElement: HTMLElement,
   linkElement: HTMLLinkElement,
@@ -215,8 +278,11 @@ export function setPopoverPosition(
 }
 
 /**
- * Wires click navigation and hover-driven dismissal to a popover. `onRemove`
- * runs once the popover leaves the DOM. Returns a cleanup function.
+ * Attaches event listeners to the popover and link elements
+ * @param popoverElement - The popover element
+ * @param linkElement - The link element
+ * @param onRemove - Callback function invoked when the popover is fully removed
+ * @returns A cleanup function to remove the event listeners
  */
 export function attachPopoverEventListeners(
   popoverElement: HTMLElement,
@@ -225,6 +291,29 @@ export function attachPopoverEventListeners(
 ): () => void {
   const isFootnote = popoverElement.classList.contains("footnote-popover")
   const controller = new AbortController()
+  const listenerOpts = { signal: controller.signal }
+
+  let isMouseOverLink = false
+  let isMouseOverPopover = false
+  let pendingRemovalTimer: ReturnType<typeof setTimeout> | null = null
+
+  const cancelPendingRemoval = () => {
+    if (pendingRemovalTimer === null) return
+    clearTimeout(pendingRemovalTimer)
+    pendingRemovalTimer = null
+  }
+
+  const scheduleRemoval = () => {
+    if (popoverElement.dataset.pinned) return
+    cancelPendingRemoval()
+    pendingRemovalTimer = setTimeout(() => {
+      pendingRemovalTimer = null
+      if (isMouseOverLink || isMouseOverPopover) return
+      popoverElement.classList.remove("popover-visible")
+      popoverElement.remove()
+      onRemove()
+    }, popoverRemovalDelayMs)
+  }
 
   popoverElement.addEventListener(
     "click",
@@ -238,87 +327,59 @@ export function attachPopoverEventListeners(
         navigation.goTo(linkElement.href)
       }
     },
-    { signal: controller.signal },
+    listenerOpts,
   )
 
   // Footnote popovers are click-only: opened by clicking the footnote ref,
   // dismissed by clicking outside, pressing Escape, or clicking the close
   // button. They don't need hover tracking.
   if (!isFootnote) {
-    removeWhenHoverLeaves(popoverElement, linkElement, onRemove, controller.signal)
+    linkElement.addEventListener(
+      "mouseenter",
+      () => {
+        isMouseOverLink = true
+        popoverElement.classList.add("popover-visible")
+      },
+      listenerOpts,
+    )
+    linkElement.addEventListener(
+      "mouseleave",
+      () => {
+        isMouseOverLink = false
+        scheduleRemoval()
+      },
+      listenerOpts,
+    )
+    popoverElement.addEventListener(
+      "mouseenter",
+      () => {
+        isMouseOverPopover = true
+      },
+      listenerOpts,
+    )
+    popoverElement.addEventListener(
+      "mouseleave",
+      () => {
+        isMouseOverPopover = false
+        scheduleRemoval()
+      },
+      listenerOpts,
+    )
   }
 
   return () => {
     controller.abort()
+    cancelPendingRemoval()
     popoverElement.remove()
     onRemove()
   }
 }
 
-/** Calls `onEnter` and `onLeave` as the pointer enters and leaves `element`. */
-function onHoverChange(
-  element: HTMLElement,
-  onEnter: () => void,
-  onLeave: () => void,
-  signal: AbortSignal,
-): void {
-  element.addEventListener("mouseenter", onEnter, { signal })
-  element.addEventListener("mouseleave", onLeave, { signal })
-}
-
 /**
- * Shows the popover while the pointer is on its link, and removes it once the
- * pointer has been off both link and popover for `popoverRemovalDelayMs`.
- * Pinned popovers stay. Aborting `signal` detaches everything.
+ * Escapes leading ID numbers in a string
+ * @param text - The text to escape
+ * @returns The escaped text
  */
-function removeWhenHoverLeaves(
-  popoverElement: HTMLElement,
-  linkElement: HTMLLinkElement,
-  onRemove: () => void,
-  signal: AbortSignal,
-): void {
-  let isMouseOverLink = false
-  let isMouseOverPopover = false
-  let pendingRemovalTimer: ReturnType<typeof setTimeout> | undefined
-
-  const scheduleRemoval = () => {
-    if (popoverElement.dataset.pinned) return
-    clearTimeout(pendingRemovalTimer)
-    pendingRemovalTimer = setTimeout(() => {
-      if (isMouseOverLink || isMouseOverPopover) return
-      popoverElement.classList.remove("popover-visible")
-      popoverElement.remove()
-      onRemove()
-    }, popoverRemovalDelayMs)
-  }
-  signal.addEventListener("abort", () => clearTimeout(pendingRemovalTimer), { once: true })
-
-  onHoverChange(
-    linkElement,
-    () => {
-      isMouseOverLink = true
-      popoverElement.classList.add("popover-visible")
-    },
-    () => {
-      isMouseOverLink = false
-      scheduleRemoval()
-    },
-    signal,
-  )
-  onHoverChange(
-    popoverElement,
-    () => {
-      isMouseOverPopover = true
-    },
-    () => {
-      isMouseOverPopover = false
-      scheduleRemoval()
-    },
-    signal,
-  )
-}
-
-/** Prefixes `_` to a `#` id that starts with a digit, making it a valid selector. */
 export function escapeLeadingIdNumber(text: string): string {
   return text.replace(/#(?<id>\d+)/, "#_$<id>")
 }
@@ -353,10 +414,17 @@ export function trapFocusInPopover(popoverElement: HTMLElement): () => void {
     const first = focusableElements[0]
     const last = focusableElements[focusableElements.length - 1]
 
-    const [edge, wrapTo] = e.shiftKey ? [first, last] : [last, first]
-    if (document.activeElement !== edge) return
-    e.preventDefault()
-    wrapTo.focus()
+    if (e.shiftKey) {
+      if (document.activeElement === first) {
+        e.preventDefault()
+        last.focus()
+      }
+    } else {
+      if (document.activeElement === last) {
+        e.preventDefault()
+        first.focus()
+      }
+    }
   }
 
   document.addEventListener("keydown", handleKeydown)

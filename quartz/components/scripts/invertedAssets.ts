@@ -29,11 +29,10 @@ interface UrlParts {
   tail: string
 }
 
-/**
- * Splits a URL into stem, extension (with leading dot), and tail (query
- * string + fragment), so every helper parses dots, missing extensions, and
- * cache-buster query strings the same way.
- */
+/** Split a URL into stem, extension (with leading dot), and tail
+ * (query string + fragment). Centralizes the parsing so every helper
+ * agrees on how to handle dot-positions, missing extensions, and
+ * cache-buster query strings. */
 function partsOf(url: string): UrlParts {
   const tailIdx = url.search(/[?#]/)
   const path = tailIdx < 0 ? url : url.slice(0, tailIdx)
@@ -44,15 +43,13 @@ function partsOf(url: string): UrlParts {
     : { stem: path.slice(0, dot), ext: path.slice(dot), tail }
 }
 
-/** Whether `url` names an image format that has a precomputed inverted variant. */
 export function isInvertibleImage(url: string): boolean {
   return INVERTIBLE_IMAGE_EXTENSIONS.has(partsOf(url).ext.toLowerCase())
 }
 
-/**
- * Inserts `-inverted` before the extension: `foo/bar.avif?v=2` →
- * `foo/bar-inverted.avif?v=2`. URLs without an extension pass through unchanged.
- */
+/** Insert `-inverted` before the extension. `foo/bar.avif?v=2` →
+ * `foo/bar-inverted.avif?v=2`. URLs without an extension pass
+ * through unchanged. */
 export function invertedUrl(url: string): string {
   const { stem, ext, tail } = partsOf(url)
   return ext ? `${stem}${INVERTED_SUFFIX}${ext}${tail}` : url

@@ -32,10 +32,6 @@ function updateAll(entries: readonly ScrollableEntry[]): void {
   entries.forEach(({ wrapper }, i) => applyHorizontalScroll(wrapper, states[i]))
 }
 
-/**
- * Keeps `element`'s can-scroll-up/down classes in step with how far it can
- * still scroll vertically. Returns the resize observer.
- */
 export function attachVerticalScrollIndicator(
   element: HTMLElement,
   signal?: AbortSignal,

@@ -39,9 +39,80 @@ APPROVAL_WORKFLOW_URL = (
     f"{REPO_URL}/actions/workflows/update-visual-baselines.yaml"
 )
 
-_TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
-_CSS = (_TEMPLATES_DIR / "visual_gallery.css").read_text(encoding="utf-8")
-_JS = (_TEMPLATES_DIR / "visual_gallery.js").read_text(encoding="utf-8")
+_CSS = """
+:root { color-scheme: light dark; }
+body { font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; margin: 1.25rem; }
+h1 { margin: 0 0 .25rem; }
+.sub { color: #666; margin: 0 0 1.25rem; }
+.row { margin: 0 0 2.5rem; padding-bottom: 1.5rem;
+       border-bottom: 1px solid rgba(127,127,127,0.25); }
+.row h3 { margin: 0 0 .75rem; font-size: 1rem;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          word-break: break-all; color: #333; }
+.row h3 a { color: inherit; text-decoration: none; }
+.row h3 a:hover { text-decoration: underline; }
+.cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+         gap: 1rem; align-items: start; }
+.cell { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
+.cell figcaption { font-size: .7rem; text-transform: uppercase;
+                   letter-spacing: .05em; color: #888; }
+.cell img { width: 100%; height: auto; display: block; cursor: zoom-in;
+            border: 1px solid rgba(127,127,127,0.3);
+            background: rgba(127,127,127,0.06); }
+.cell.missing .placeholder { display: flex; align-items: center; justify-content: center;
+                             height: 6rem; color: #888; font-size: .8rem;
+                             border: 1px dashed rgba(127,127,127,0.4);
+                             background: rgba(127,127,127,0.05); }
+.empty { color: #888; }
+.approve { margin: 0 0 1.25rem; }
+.approve a { display: inline-block; margin-right: .75rem; padding: .5rem 1rem;
+             border-radius: 6px; background: #1a7f37; color: #fff;
+             font-weight: 600; text-decoration: none; }
+.approve a:hover { background: #116329; }
+.lb { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.92);
+      z-index: 9999; cursor: zoom-out; padding: 1rem; overflow: auto; }
+.lb.show { display: block; }
+.lb img { display: block; margin: 0 auto; max-width: 100%; }
+@media (prefers-color-scheme: dark) {
+  .row h3 { color: #ddd; }
+  .row { border-color: rgba(255,255,255,0.15); }
+}
+"""
+
+_JS = """
+// Sequential row loading: row N's <img> elements only get their src set
+// once every <img> in row N-1 has either finished loading or errored.
+// Keeps fetch parallelism predictable on multi-hundred-row diffs.
+(() => {
+  const rows = Array.from(document.querySelectorAll('.row'));
+  function loadRow(idx) {
+    if (idx >= rows.length) return;
+    const imgs = Array.from(rows[idx].querySelectorAll('img[data-src]'));
+    if (imgs.length === 0) { loadRow(idx + 1); return; }
+    let pending = imgs.length;
+    const done = () => { if (--pending === 0) loadRow(idx + 1); };
+    imgs.forEach(img => {
+      img.addEventListener('load', done, { once: true });
+      img.addEventListener('error', done, { once: true });
+      img.src = img.dataset.src;
+      img.removeAttribute('data-src');
+    });
+  }
+  loadRow(0);
+
+  const lb = document.getElementById('lb'), lbi = document.getElementById('lbi');
+  document.querySelectorAll('.cell a').forEach(a => a.addEventListener('click', e => {
+    const img = a.querySelector('img');
+    if (!img || !img.src) return;
+    e.preventDefault();
+    lbi.src = img.src;
+    lb.scrollTop = 0;
+    lb.classList.add('show');
+  }));
+  lb.addEventListener('click', () => lb.classList.remove('show'));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('show'); });
+})();
+"""
 
 
 @dataclass(frozen=True)
@@ -63,8 +134,7 @@ class ApproveConfig:
 
 
 def _copy_if_exists(src: Path, dest_dir: Path, dest_name: str) -> str | None:
-    """Convert src PNG to AVIF in dest_dir; return the AVIF filename, or None if
-    src is missing."""
+    """Convert src PNG to AVIF in dest_dir; return the AVIF filename."""
     if not src.exists():
         return None
     avif_name = Path(dest_name).with_suffix(".avif").name
@@ -133,7 +203,6 @@ def _figure(images_subdir: str, kind: str, name: str | None) -> str:
 
 
 def _row(t: Tile, images_subdir: str) -> str:
-    """Render one tile's linkable heading and its three image cells."""
     label = html.escape(t.label)
     cells = "".join(
         _figure(images_subdir, kind, name)
@@ -213,7 +282,7 @@ def render_html(
         "<!DOCTYPE html>\n"
         '<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         "<title>Visual diff gallery</title>\n"
-        f"<style>\n{_CSS}</style>\n</head>\n<body>\n"
+        f"<style>{_CSS}</style>\n</head>\n<body>\n"
         "<h1>Visual diff gallery</h1>\n"
         f'<p class="sub">{count} failing screenshot{plural} · '
         f"expected / actual / diff side-by-side · click any image to enlarge"
@@ -222,7 +291,7 @@ def render_html(
         f"{approve_panel}"
         f"{body}\n"
         '<div class="lb" id="lb"><img id="lbi" alt=""></div>\n'
-        f"<script>\n{_JS}</script>\n"
+        f"<script>{_JS}</script>\n"
         "</body>\n</html>\n"
     )
 
@@ -257,7 +326,6 @@ def main(
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
-    """Parse the command-line arguments."""
     parser = argparse.ArgumentParser(
         description="Build a screenshot diff gallery from Playwright traces.",
     )

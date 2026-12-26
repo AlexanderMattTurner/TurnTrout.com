@@ -4,7 +4,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals"
 
-import { handleSmallCapsCopy, initSmallCapsCopy, restoreSmallCapsInHtml } from "./smallcaps-copy"
+import {
+  handleSmallCapsCopy,
+  initSmallCapsCopy,
+  restoreSmallCapsInHtml,
+  restoreSmallCapsInSelection,
+} from "./smallcaps-copy"
 
 interface MockClipboardData {
   data: Record<string, string>
@@ -87,6 +92,36 @@ describe("smallcaps-copy", () => {
       ["no small-caps", "<span>hello world</span>", "<span>hello world</span>"],
     ])("%s", (_, input, expected) => {
       expect(restoreSmallCapsInHtml(input)).toBe(expected)
+    })
+  })
+
+  describe("restoreSmallCapsInSelection", () => {
+    it("returns empty string for empty selection", () => {
+      getSelection().removeAllRanges()
+      expect(restoreSmallCapsInSelection(getSelection())).toBe("")
+    })
+
+    it.each([
+      [
+        "restores original text from data-original-text",
+        '<p>Hello <abbr class="small-caps" data-original-text="API">api</abbr> world</p>',
+        "Hello API world",
+      ],
+      [
+        "restores mixed-case from data-original-text",
+        '<p>Signal: <abbr class="small-caps" data-original-text="50mV">50mv</abbr> measured</p>',
+        "Signal: 50mV measured",
+      ],
+      [
+        "falls back to uppercase without data-original-text",
+        '<p>Hello <abbr class="small-caps">api</abbr> world</p>',
+        "Hello API world",
+      ],
+      ["preserves non-small-caps text", "<p>Normal text here</p>", "Normal text here"],
+    ])("%s", (_, html, expected) => {
+      document.body.innerHTML = html
+      selectContents("body")
+      expect(restoreSmallCapsInSelection(getSelection())).toBe(expected)
     })
   })
 

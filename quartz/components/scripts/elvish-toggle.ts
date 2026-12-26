@@ -1,32 +1,36 @@
-/** Switches Elvish passages between Tengwar and their English translation on click or key press. */
+/**
+ * Elvish toggle functionality - switches between Tengwar and English translation on click.
+ */
 
-/** CSS fallback for readers without JavaScript: shows both Tengwar and translation. */
+/** CSS fallback for users without JavaScript - shows both Tengwar and translation */
 export const ELVISH_NOSCRIPT_CSS = `
   .elvish { cursor: default; text-decoration: none; }
   .elvish .elvish-tengwar::after { content: " — "; }
   .elvish .elvish-translation { display: inline !important; font-family: var(--font-main); }
 `
 
-/** Toggles the show-translation class and syncs aria-pressed. */
+/** Toggle the show-translation class and update aria-pressed */
 export function toggleElvish(this: HTMLElement): void {
-  const isShowing = this.classList.toggle("show-translation")
-  this.setAttribute("aria-pressed", String(isShowing))
+  this.classList.toggle("show-translation")
+  const isShowing = this.classList.contains("show-translation")
+  this.setAttribute("aria-pressed", isShowing ? "true" : "false")
 }
 
-/** Toggles on Enter or Space. */
+/** Handle keydown - toggle on Enter or Space */
 export function handleElvishKeydown(this: HTMLElement, e: KeyboardEvent): void {
-  if (e.key !== "Enter" && e.key !== " ") return
-  e.preventDefault()
-  toggleElvish.call(this)
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault()
+    toggleElvish.call(this)
+  }
 }
 
-/** Toggles on click, unless the click lands on a link inside. */
+/** Handle click - toggle unless clicking a link inside */
 export function handleElvishClick(this: HTMLElement, e: MouseEvent): void {
   if ((e.target as HTMLElement).closest("a")) return
   toggleElvish.call(this)
 }
 
-/** The visually hidden help text that each Elvish element's aria-describedby points to. */
+/** Create the screen reader help text element */
 export function createHelpText(): HTMLSpanElement {
   const helpText = document.createElement("span")
   helpText.id = "elvish-help"
@@ -35,16 +39,17 @@ export function createHelpText(): HTMLSpanElement {
   return helpText
 }
 
-/** Makes each Elvish element on the page a toggle button, once per element. */
+/** Initialize all elvish elements on the page */
 export function initializeElvishElements(): void {
   const elvishElements = document.querySelectorAll(".elvish")
 
   for (const el of elvishElements) {
     const element = el as HTMLElement
-    // Elements morphed in place by SPA navigation already have listeners.
+    // Prevent duplicate listeners on SPA navigation
     if (element.dataset.elvishInitialized) continue
     element.dataset.elvishInitialized = "true"
 
+    // Add keyboard accessibility
     element.setAttribute("tabindex", "0")
     element.setAttribute("role", "button")
     element.setAttribute("aria-pressed", "false")
@@ -54,7 +59,14 @@ export function initializeElvishElements(): void {
     element.addEventListener("keydown", handleElvishKeydown as EventListener)
   }
 
-  if (elvishElements.length === 0 || document.getElementById("elvish-help")) return
-  const main = document.getElementById("center-content") ?? document.body
-  main.appendChild(createHelpText())
+  // Add hidden help text for screen readers (only if elvish elements exist)
+  if (elvishElements.length > 0 && !document.getElementById("elvish-help")) {
+    const main = document.getElementById("center-content")
+    if (main) {
+      main.appendChild(createHelpText())
+    } else {
+      // Fallback to body if main doesn't exist
+      document.body.appendChild(createHelpText())
+    }
+  }
 }

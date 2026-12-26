@@ -15,7 +15,12 @@ export interface ContentRenderOptions {
   idSuffix?: string
 }
 
-/** Fetches and parses the page at `url`, resolving its relative URLs against it. */
+/**
+ * Fetches and parses HTML content from a URL
+ * @param url - The URL to fetch content from
+ * @param customFetch - Optional custom fetch implementation
+ * @returns Parsed HTML document
+ */
 export async function fetchHTMLContent(
   url: URL,
   customFetch: typeof fetch = fetch,
@@ -25,30 +30,50 @@ export async function fetchHTMLContent(
     throw new Error(`HTTP error! status: ${response.status}`)
   }
 
-  const html = new DOMParser().parseFromString(await response.text(), "text/html")
+  const contents = await response.text()
+  const parser = new DOMParser()
+  const html = parser.parseFromString(contents, "text/html")
   normalizeRelativeURLs(html, url)
+
   return html
 }
 
-/** The document's elements marked previewable. */
+/**
+ * Extracts previewable elements from HTML document
+ * @param html - The HTML document to extract from
+ * @returns Array of previewable elements
+ */
 export function extractPreviewables(html: Document): Element[] {
   return Array.from(html.getElementsByClassName(PREVIEWABLE_CLASS))
 }
 
-/** Appends `suffix` to the ids of headings, list items, and links inside `elements`. */
-export function modifyElementIds(elements: readonly Element[], suffix: string): void {
-  for (const elt of elements) {
-    for (const element of elt.querySelectorAll("h1, h2, h3, h4, h5, h6, li, a")) {
-      if (element.id) element.id = `${element.id}${suffix}`
-    }
-  }
+/**
+ * Modifies element IDs by appending a suffix
+ * @param elements - Elements to process
+ * @param suffix - Suffix to append to IDs
+ */
+export function modifyElementIds(elements: Element[], suffix: string): void {
+  elements.forEach((elt) => {
+    const headingsAndLinks = elt.querySelectorAll("h1, h2, h3, h4, h5, h6, li, a")
+    headingsAndLinks.forEach((element) => {
+      if (element.id) {
+        element.id = `${element.id}${suffix}`
+      }
+    })
+  })
 }
 
-/** Restores the saved checked state of each checkbox in `container`, a copy of the page at `targetUrl`. */
+/**
+ * Restores checkbox states from localStorage
+ * @param container - The container element with checkboxes
+ * @param targetUrl - The URL of the page being displayed
+ */
 export function restoreCheckboxStates(container: HTMLElement, targetUrl: URL): void {
   const checkboxes = container.querySelectorAll("input.checkbox-toggle")
   if (checkboxes.length === 0) return
 
+  // Extract the slug from the target URL pathname
+  // Remove leading/trailing slashes and .html extension if present
   const slug = stripSlashes(targetUrl.pathname).replace(/\.html$/, "")
 
   const states = (window as WindowWithCheckboxStates).__quartz_checkbox_states
@@ -65,8 +90,10 @@ export function restoreCheckboxStates(container: HTMLElement, targetUrl: URL): v
 }
 
 /**
- * Copies of the page's previewable elements, without the "Similar posts"
- * block and with saved checkbox states restored.
+ * Extracts and processes previewable elements with checkbox restoration
+ * @param html - The HTML document to extract from
+ * @param targetUrl - The URL of the page (for checkbox state restoration)
+ * @returns Array of processed elements with restored checkbox states
  */
 export function processPreviewables(html: Document, targetUrl: URL): Element[] {
   const previewables = extractPreviewables(html)
@@ -80,9 +107,12 @@ export function processPreviewables(html: Document, targetUrl: URL): Element[] {
 }
 
 /**
- * Moves the page's previewable elements into `container`, resolving relative
- * URLs against `targetUrl`, suffixing ids with `idSuffix` when given, and
- * restoring saved checkbox states. Returns the moved elements.
+ * Renders HTML content into a container with optional modifications
+ * Always normalizes relative URLs and restores checkbox states
+ * @param container - The container to render content into
+ * @param html - The HTML document to render from
+ * @param options - Rendering options
+ * @returns Array of rendered elements
  */
 export function renderHTMLContent(
   container: HTMLElement,
@@ -91,13 +121,19 @@ export function renderHTMLContent(
 ): Element[] {
   const { targetUrl, idSuffix } = options
 
+  // Always normalize URLs so relative links work correctly
   normalizeRelativeURLs(html, targetUrl)
 
   const previewableElements = extractPreviewables(html)
+
+  // Modify IDs if a suffix is provided
   if (idSuffix) {
     modifyElementIds(previewableElements, idSuffix)
   }
-  container.append(...previewableElements)
+
+  previewableElements.forEach((elt) => {
+    container.appendChild(elt)
+  })
 
   restoreCheckboxStates(container, targetUrl)
 

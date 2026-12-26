@@ -1,23 +1,16 @@
 /**
  * Fixes clipboard content for small caps text.
  *
- * Small caps are rendered by lowercasing the text and applying CSS font-variant-caps,
- * so a plain copy yields lowercase text. On copy/cut, this module restores the text of
- * `.small-caps` elements from their `data-original-text` attribute (set by the smallcaps
- * transform), falling back to uppercasing when the attribute is missing.
+ * Small caps are rendered by lowercasing the text and applying CSS font-variant-caps.
+ * When copied, this would result in lowercase text. This module intercepts copy/cut events
+ * and restores text from .small-caps elements using data-original-text attributes (set by
+ * the smallcaps transform) for accurate casing, falling back to uppercasing when unavailable.
  */
 
-/** Uppercases every text node under `element`. */
-function uppercaseAllText(element: Element): void {
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
-  let textNode = walker.nextNode() as Text | null
-  while (textNode) {
-    textNode.textContent = (textNode.textContent as string).toUpperCase()
-    textNode = walker.nextNode() as Text | null
-  }
-}
-
-/** Restores one small-caps element's text from `data-original-text`, else uppercases it. */
+/**
+ * Restores original text in a small-caps element using data-original-text if available,
+ * otherwise falls back to uppercasing all text.
+ */
 function restoreOriginalText(el: Element): void {
   const originalText = el.getAttribute("data-original-text")
   if (originalText) {
@@ -27,44 +20,46 @@ function restoreOriginalText(el: Element): void {
   }
 }
 
-/** Restores every small-caps element under `root`, in place. */
-function restoreAllSmallCaps(root: Document | Element): void {
-  for (const el of root.querySelectorAll(".small-caps")) {
+/** Restores original text within small-caps elements in an HTML string */
+export function restoreSmallCapsInHtml(html: string): string {
+  const parser = new DOMParser()
+  const doc = parser.parseFromString(html, "text/html")
+
+  const smallCapsElements = doc.querySelectorAll(".small-caps")
+  for (const el of smallCapsElements) {
     restoreOriginalText(el)
   }
-}
 
-/** Restores original text within small-caps elements in an HTML string. */
-export function restoreSmallCapsInHtml(html: string): string {
-  const doc = new DOMParser().parseFromString(html, "text/html")
-  restoreAllSmallCaps(doc)
   return doc.body.innerHTML
 }
 
-/**
- * Restores a selection that lies entirely inside one small-caps element, whose
- * cloned contents therefore hold no `.small-caps` element. Maps the selected
- * characters onto `data-original-text` by position, or uppercases them when the
- * attribute is missing.
- */
-function restoreWithinSmallCaps(smallCapsAncestor: Element, selected: HTMLElement): void {
-  const originalText = smallCapsAncestor.getAttribute("data-original-text")
-  if (!originalText) {
-    uppercaseAllText(selected)
-    return
-  }
-
-  // indexOf always succeeds: the selected text was cloned from within the element.
-  const fullText = smallCapsAncestor.textContent
-  const selectedText = selected.textContent
-  /* istanbul ignore next -- requires specific partial DOM selection state */
-  if (fullText && selectedText) {
-    const startIdx = fullText.indexOf(selectedText)
-    selected.textContent = originalText.slice(startIdx, startIdx + selectedText.length)
+function uppercaseAllText(element: Element): void {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
+  let textNode = walker.nextNode() as Text | null
+  while (textNode) {
+    textNode.textContent = (textNode.textContent as string).toUpperCase()
+    textNode = walker.nextNode() as Text | null
   }
 }
 
-/** Handles copy/cut events to fix small caps text. */
+export function restoreSmallCapsInSelection(selection: Selection): string {
+  if (selection.rangeCount === 0) return ""
+
+  const range = selection.getRangeAt(0)
+  const fragment = range.cloneContents()
+
+  const tempDiv = document.createElement("div")
+  tempDiv.appendChild(fragment)
+
+  const smallCapsElements = tempDiv.querySelectorAll(".small-caps")
+  for (const el of smallCapsElements) {
+    restoreOriginalText(el)
+  }
+
+  return tempDiv.textContent as string
+}
+
+/** Handles copy/cut events to fix small caps text */
 export function handleSmallCapsCopy(event: ClipboardEvent): void {
   const selection = window.getSelection()
   if (!selection || selection.isCollapsed) return
@@ -73,27 +68,54 @@ export function handleSmallCapsCopy(event: ClipboardEvent): void {
   const container = range.commonAncestorContainer
   const containerEl =
     container.nodeType === Node.ELEMENT_NODE ? (container as Element) : container.parentElement
+
+  const containsSmallCaps = containerEl?.querySelector(".small-caps") !== null
   const smallCapsAncestor = containerEl?.closest(".small-caps")
+  const isEntirelyInSmallCaps = smallCapsAncestor !== null
 
-  const selected = document.createElement("div")
-  selected.appendChild(range.cloneContents())
+  // Quick check: if no small-caps in the selection area, do nothing
+  if (!containsSmallCaps && !isEntirelyInSmallCaps) return
 
-  let html: string
-  if (smallCapsAncestor) {
-    restoreWithinSmallCaps(smallCapsAncestor, selected)
-    html = selected.innerHTML
-  } else {
-    if (selected.querySelector(".small-caps") === null) return
-    html = restoreSmallCapsInHtml(selected.innerHTML)
-    restoreAllSmallCaps(selected)
+  const tempDiv = document.createElement("div")
+  tempDiv.appendChild(range.cloneContents())
+
+  // Handle case where selection is entirely within small-caps (no .small-caps in cloned content)
+  if (isEntirelyInSmallCaps && smallCapsAncestor) {
+    const originalText = smallCapsAncestor.getAttribute("data-original-text")
+    if (originalText) {
+      // Map partial selections through the original text using character positions.
+      // Elements always have non-null textContent; indexOf always succeeds since
+      // selectedText was cloned from within the element.
+      const fullText = smallCapsAncestor.textContent
+      const selectedText = tempDiv.textContent
+      /* istanbul ignore next -- requires specific partial DOM selection state */
+      if (fullText && selectedText) {
+        const startIdx = fullText.indexOf(selectedText)
+        tempDiv.textContent = originalText.slice(startIdx, startIdx + selectedText.length)
+      }
+    } else {
+      uppercaseAllText(tempDiv)
+    }
+  } else if (tempDiv.querySelector(".small-caps") === null) {
+    // Not in small-caps and no small-caps elements found - nothing to do
+    return
   }
 
   event.preventDefault()
-  event.clipboardData?.setData("text/plain", String(selected.textContent))
-  event.clipboardData?.setData("text/html", html)
+
+  // Elements always have non-null textContent (may be empty string)
+  const fixedHtml = isEntirelyInSmallCaps
+    ? tempDiv.innerHTML
+    : restoreSmallCapsInHtml(tempDiv.innerHTML)
+  const fixedText = isEntirelyInSmallCaps
+    ? String(tempDiv.textContent)
+    : restoreSmallCapsInSelection(selection)
+
+  event.clipboardData?.setData("text/plain", fixedText)
+  event.clipboardData?.setData("text/html", fixedHtml)
 }
 
-/** Initialize copy and cut event listeners. */
+/** Initialize copy and cut event listeners */
 export function initSmallCapsCopy(): void {
   document.addEventListener("copy", handleSmallCapsCopy)
   document.addEventListener("cut", handleSmallCapsCopy)

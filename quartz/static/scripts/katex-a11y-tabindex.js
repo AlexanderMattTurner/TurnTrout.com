@@ -41,29 +41,20 @@ function removeAccessibleName(el) {
 }
 
 function updateTabIndex(el) {
-  if (!(el instanceof HTMLElement)) return
-  if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight) {
-    el.setAttribute("tabindex", "0")
-    ensureAccessibleName(el)
-  } else {
-    el.removeAttribute("tabindex")
-    removeAccessibleName(el)
+  if (el instanceof HTMLElement) {
+    if (el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight) {
+      el.setAttribute("tabindex", "0")
+      ensureAccessibleName(el)
+    } else {
+      el.removeAttribute("tabindex")
+      removeAccessibleName(el)
+    }
   }
 }
 
 function observeKatex(el, resizeObserver) {
   updateTabIndex(el)
   resizeObserver.observe(el)
-}
-
-// Observes `node` if it is a .katex element, else any .katex elements inside it.
-function observeAddedNode(node, resizeObserver) {
-  if (!(node instanceof Element)) return
-  if (node.classList.contains("katex")) {
-    observeKatex(node, resizeObserver)
-    return
-  }
-  node.querySelectorAll(".katex").forEach((el) => observeKatex(el, resizeObserver))
 }
 
 function init() {
@@ -84,7 +75,16 @@ function init() {
     document.querySelector("article") || document.querySelector("#page-columns") || document.body
   new MutationObserver((mutations) => {
     for (const mutation of mutations) {
-      mutation.addedNodes.forEach((node) => observeAddedNode(node, resizeObserver))
+      const nodes = Array.from(mutation.addedNodes)
+      for (const node of nodes) {
+        if (node instanceof Element) {
+          if (node.classList.contains("katex")) {
+            observeKatex(node, resizeObserver)
+          } else {
+            node.querySelectorAll(".katex").forEach((el) => observeKatex(el, resizeObserver))
+          }
+        }
+      }
     }
   }).observe(contentRoot, { childList: true, subtree: true })
 }

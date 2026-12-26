@@ -8,6 +8,7 @@ Expected environment variables:
 """
 
 import argparse
+import os
 import re
 import shutil
 import subprocess
@@ -22,45 +23,34 @@ except ImportError:
 
 R2_BASE_URL: str = script_utils.CDN_BASE_URL
 R2_BUCKET_NAME: str = "turntrout"
-_HOME_DIR = Path.home()
+_HOME_DIR = Path(os.environ.get("HOME", os.path.expanduser("~")))
 R2_MEDIA_DIR: Path = _HOME_DIR / "Downloads" / "website-media-r2"
-
-_RED = "\033[91m"
-_RESET = "\033[0m"
-
-# Content types for extensions rclone may not map correctly.
-_CONTENT_TYPES = {".svg": "image/svg+xml", ".vtt": "text/vtt"}
 
 
 def get_r2_key(filepath: Path) -> str:
-    """Drop everything up to and including 'quartz/', and any leading '/'."""
-    return re.sub(r".*quartz/", "", str(filepath)).removeprefix("/")
-
-
-def _is_missing_target_error(result: subprocess.CompletedProcess) -> bool:
-    """
-    Whether a failed ``rclone lsf`` means only that the target is absent.
-
-    Rclone uses exit code 3 for a missing directory/object, and the message is
-    stable across versions ("directory not found"); either signal is a clean
-    miss.
-    """
-    stderr_lower = result.stderr.lower()
-    return (
-        result.returncode == 3
-        or "not found" in stderr_lower
-        or "no such" in stderr_lower
-    )
+    """Convert Path to string and remove everything up to and including
+    'quartz/'."""
+    key = re.sub(r".*quartz/", "", str(filepath))
+    # Remove leading '/' if present
+    return re.sub(r"^/", "", key)
 
 
 def check_exists_on_r2(upload_target: str, verbose: bool = False) -> bool:
     """
-    Whether ``upload_target`` (``remote:bucket/key``) exists in R2.
+    Check if a file exists in R2 storage.
+
+    Args:
+        upload_target (str): The R2 target path to check.
+        verbose (bool): Whether to print verbose output.
+
+    Returns:
+        bool: True if the file exists, False otherwise.
 
     Raises:
-        RuntimeError: If rclone fails for any reason but a missing target.
+        RuntimeError: If the check operation fails.
     """
     script_utils.check_r2_env()
+    # Extract the bucket and key from the upload_target
     _, _, path = upload_target.partition(":")
     bucket, _, key = path.partition("/")
     rclone_executable = script_utils.find_executable("rclone")
@@ -75,22 +65,35 @@ def check_exists_on_r2(upload_target: str, verbose: bool = False) -> bool:
         check=False,
     )
 
+    key_basename = key.rsplit("/", 1)[-1]
     if result.returncode == 0:
         # Match the basename exactly so a prefix-listing whose entries share
         # our key's leading path doesn't spuriously count as a hit.
-        found = key.rsplit("/", 1)[-1] in result.stdout.splitlines()
-    elif _is_missing_target_error(result):
-        found = False
-    else:
-        raise RuntimeError(
-            f"Failed to check existence of file in R2 "
-            f"(exit {result.returncode}): {result.stderr.strip()[:300]}"
-        )
+        if key_basename in result.stdout.splitlines():
+            if verbose:
+                print(f"File found in R2: {upload_target}")
+            return True
+        if verbose:
+            print(f"No existing file found in R2: {upload_target}")
+        return False
 
-    if verbose:
-        status = "File found" if found else "No existing file found"
-        print(f"{status} in R2: {upload_target}")
-    return found
+    # Distinguish "target absent" from a real subprocess failure. Rclone uses
+    # exit code 3 for a missing directory/object, and the message is stable
+    # across versions ("directory not found") — either signal is a clean miss.
+    stderr_lower = result.stderr.lower()
+    if (
+        result.returncode == 3
+        or "not found" in stderr_lower
+        or "no such" in stderr_lower
+    ):
+        if verbose:
+            print(f"No existing file found in R2: {upload_target}")
+        return False
+
+    raise RuntimeError(
+        f"Failed to check existence of file in R2 "
+        f"(exit {result.returncode}): {result.stderr.strip()[:300]}"
+    )
 
 
 def update_markdown_references(
@@ -134,7 +137,6 @@ def update_markdown_references(
 def _download_from_r2(
     upload_target: str, target: Path
 ) -> None:  # pragma: no cover
-    """Copy an R2 object to a local path."""
     rclone_args = ["rclone", "copyto", upload_target, str(target)]
     subprocess.run(rclone_args, check=True)
 
@@ -150,6 +152,7 @@ def upload_to_r2(
     Args:
         file_path (Path): The file to upload.
         verbose (bool): Whether to print verbose output.
+        references_dir (Path): Dir to search for files to update references.
         overwrite_existing (bool): Whether to overwrite existing files in R2.
 
     Returns:
@@ -182,8 +185,11 @@ def upload_to_r2(
         )
         return f"{R2_BASE_URL}/{r2_key}"
 
-    if file_exists:
-        print(f"{_RED}Overwriting existing file in R2: {r2_key}{_RESET}")
+    if file_exists and overwrite_existing:
+        # ANSI escape code for red text
+        red_start = "\033[91m"
+        red_end = "\033[0m"
+        print(f"{red_start}Overwriting existing file in R2: {r2_key}{red_end}")
 
         temp_file = Path(tempfile.gettempdir()) / file_path.name
         _download_from_r2(upload_target, temp_file)
@@ -193,15 +199,18 @@ def upload_to_r2(
         print(f"Uploading {file_path} to R2 with key: {r2_key}")
 
     rclone_args = ["rclone", "copyto", str(file_path), upload_target]
-    content_type = _CONTENT_TYPES.get(file_path.suffix.lower())
-    if content_type:
-        rclone_args.extend(["--metadata-set", f"content-type={content_type}"])
+    # Set content-type for files whose extension rclone may not map correctly.
+    suffix = file_path.suffix.lower()
+    if suffix == ".svg":
+        rclone_args.extend(["--metadata-set", "content-type=image/svg+xml"])
+    elif suffix == ".vtt":
+        rclone_args.extend(["--metadata-set", "content-type=text/vtt"])
     try:
         subprocess.run(rclone_args, check=True)
     except subprocess.CalledProcessError as e:
         raise RuntimeError(f"Failed to upload file to R2: {e}") from e
 
-    return f"{R2_BASE_URL}/{r2_key}"
+    return f"{R2_BASE_URL}/{r2_key}"  # The r2 address
 
 
 def move_uploaded_file(
@@ -263,16 +272,17 @@ def upload_and_move(
         verbose=verbose,
     )
 
-    if not move_to_dir:
-        return
-    if not move_to_dir.exists():
-        print(f"Warning: Directory does not exist: {move_to_dir}")
-        return
-    move_uploaded_file(file_path, move_to_dir=move_to_dir, verbose=verbose)
+    if move_to_dir:
+        if not move_to_dir.exists():
+            print(f"Warning: Directory does not exist: {move_to_dir}")
+        else:
+            move_uploaded_file(
+                file_path, move_to_dir=move_to_dir, verbose=verbose
+            )
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser."""
+def main() -> None:
+    """Upload files to R2 storage and update references in markdown files."""
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--references-dir",
@@ -315,12 +325,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="List of filenames to ignore (matches by basename)",
     )
     parser.add_argument("file", type=Path, nargs="?", help="File to upload")
-    return parser
-
-
-def main() -> None:
-    """Upload files to R2 storage and update references in markdown files."""
-    parser = _build_parser()
     args = parser.parse_args()
 
     files_to_upload: Sequence[Path] = []
@@ -330,13 +334,14 @@ def main() -> None:
             args.filetypes,
             use_git_ignore=False,  # several image dirs are git ignored
         )
+        # Filter out ignored files
         files_to_upload = [
             f for f in all_files if f.name not in args.ignore_files
         ]
     elif args.file:
         files_to_upload = [args.file]
     else:
-        error_msg = "Either --upload-from-directory or a file must be specified"
+        error_msg = "Either --upload_from_directory or a file must be specified"
         parser.error(error_msg)
 
     for file_to_upload in files_to_upload:
