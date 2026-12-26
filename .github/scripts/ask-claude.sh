@@ -20,7 +20,7 @@ jq -n --arg model "$model" --rawfile prompt "$prompt_file" \
   '{model: $model, max_tokens: 16000, messages: [{role: "user", content: $prompt}]}' >"$payload_file"
 
 # pin-exempt: an API reply has no digest to check
-http_code=$(curl -s --retry 3 --retry-connrefused --retry-delay 5 -o "$response_file" -w "%{http_code}" \
+http_code=$(curl -sS --retry 3 --retry-connrefused --retry-delay 5 -o "$response_file" -w "%{http_code}" \
   https://api.anthropic.com/v1/messages \
   -H "Content-Type: application/json" \
   -H "x-api-key: $ANTHROPIC_API_KEY" \
@@ -29,6 +29,11 @@ http_code=$(curl -s --retry 3 --retry-connrefused --retry-delay 5 -o "$response_
 
 if [ "$http_code" -ge 400 ]; then
   echo "::error::Claude API returned HTTP $http_code: $(cat "$response_file")" >&2
+  exit 1
+fi
+
+if jq -e '.stop_reason == "max_tokens"' "$response_file" >/dev/null; then
+  echo "::error::Claude's reply was cut off at the max_tokens limit" >&2
   exit 1
 fi
 

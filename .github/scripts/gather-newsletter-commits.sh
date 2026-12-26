@@ -24,7 +24,7 @@ if [ "$commit_count" -eq 0 ]; then
 fi
 
 "${git_log[@]}" --name-only --format= -- "website_content/*.md" | sort -u >"$out_dir/content_files.txt"
-awk 'tolower($3) ~ /^(feat|add)/' "$out_dir/commits.txt" >"$out_dir/features.txt"
-awk 'tolower($3) ~ /^fix/' "$out_dir/commits.txt" >"$out_dir/fixes.txt"
+awk 'tolower($3) ~ /^(feat|feature|adds?|added)([^a-z]|$)/' "$out_dir/commits.txt" >"$out_dir/features.txt"
+awk 'tolower($3) ~ /^fix(es|ed)?([^a-z]|$)/' "$out_dir/commits.txt" >"$out_dir/fixes.txt"
 
 echo "Gathered $commit_count commits"

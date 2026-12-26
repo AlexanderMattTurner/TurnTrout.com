@@ -160,11 +160,13 @@ def test_gather_keeps_every_author_but_the_bots(
     _commit(
         repo, "fix(x): c", author="Claude", file="website_content/article.md"
     )
+    _commit(repo, "Address review")
     _commit(repo, "bump", author="dependabot[bot]")
     _commit(repo, "fix: format", author="github-actions[bot]")
 
-    assert _gather(repo, tmp_path, start) == {"commit_count": "3"}
+    assert _gather(repo, tmp_path, start) == {"commit_count": "4"}
     assert _subjects(tmp_path / "commits.txt") == [
+        "Address review",
         "fix(x): c",
         "Add b",
         "feat: a",
@@ -201,6 +203,35 @@ def test_gather_fails_on_a_bad_range(repo: Path, tmp_path: Path) -> None:
     assert result.returncode != 0
 
 
+def _ask(
+    tmp_path: Path, reply_body: dict[str, object]
+) -> subprocess.CompletedProcess[str]:
+    reply = tmp_path / "reply.json"
+    reply.write_text(json.dumps(reply_body), encoding="utf-8")
+    prompt = tmp_path / "prompt.md"
+    prompt.write_text("Hi", encoding="utf-8")
+    stub_dir = tmp_path / "bin"
+    stub_dir.mkdir()
+    curl = stub_dir / "curl"
+    curl.write_text(
+        "#!/usr/bin/env bash\n"
+        'while [ "$1" != "-o" ]; do shift; done\n'
+        f'cp "{reply}" "$2"\n'
+        "printf 200\n",
+        encoding="utf-8",
+    )
+    curl.chmod(0o755)
+
+    return _run(
+        "ask-claude.sh",
+        "some-model",
+        str(prompt),
+        cwd=tmp_path,
+        PATH=f"{stub_dir}:{os.environ['PATH']}",
+        ANTHROPIC_API_KEY="dummy",
+    )
+
+
 @pytest.mark.parametrize(
     ("content", "expected"),
     [
@@ -219,33 +250,22 @@ def test_gather_fails_on_a_bad_range(repo: Path, tmp_path: Path) -> None:
 def test_ask_claude_prints_only_the_reply_text(
     tmp_path: Path, content: list[dict[str, str]], expected: str | None
 ) -> None:
-    reply = tmp_path / "reply.json"
-    reply.write_text(json.dumps({"content": content}), encoding="utf-8")
-    prompt = tmp_path / "prompt.md"
-    prompt.write_text("Hi", encoding="utf-8")
-    stub_dir = tmp_path / "bin"
-    stub_dir.mkdir()
-    curl = stub_dir / "curl"
-    curl.write_text(
-        "#!/usr/bin/env bash\n"
-        'while [ "$1" != "-o" ]; do shift; done\n'
-        f'cp "{reply}" "$2"\n'
-        "printf 200\n",
-        encoding="utf-8",
-    )
-    curl.chmod(0o755)
-
-    result = _run(
-        "ask-claude.sh",
-        "some-model",
-        str(prompt),
-        cwd=tmp_path,
-        PATH=f"{stub_dir}:{os.environ['PATH']}",
-        ANTHROPIC_API_KEY="dummy",
-    )
+    result = _ask(tmp_path, {"stop_reason": "end_turn", "content": content})
 
     if expected is None:
         assert result.returncode == 1
         assert "returned no content" in result.stderr
     else:
         assert (result.returncode, result.stdout) == (0, expected)
+
+
+def test_ask_claude_rejects_a_truncated_reply(tmp_path: Path) -> None:
+    result = _ask(
+        tmp_path,
+        {
+            "stop_reason": "max_tokens",
+            "content": [{"type": "text", "text": "Half a dra"}],
+        },
+    )
+    assert (result.returncode, result.stdout) == (1, "")
+    assert "cut off" in result.stderr
