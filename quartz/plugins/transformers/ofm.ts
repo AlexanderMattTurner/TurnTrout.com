@@ -862,17 +862,12 @@ export const ObsidianFlavoredMarkdown: QuartzTransformerPlugin<Partial<OFMOption
   return {
     name: "ObsidianFlavoredMarkdown",
     textTransform(_ctx, src: string | Buffer) {
-      /* istanbul ignore next -- Buffer input handling edge case */
-      let text = typeof src === "string" ? src : src.toString()
-
       // Reset slugger per file so IDs are unique per page, not globally
       resetSlugger()
 
-      text = stripComments(text, opts.comments)
-      if (opts.wikilinks) {
-        text = escapeTableWikilinks(text).replace(wikilinkRegex, rewriteWikilink)
-      }
-      return text
+      const text = stripComments(src.toString(), opts.comments)
+      if (!opts.wikilinks) return text
+      return escapeTableWikilinks(text).replace(wikilinkRegex, rewriteWikilink)
     },
     // istanbul ignore next -- this is a plugin
     markdownPlugins() {
