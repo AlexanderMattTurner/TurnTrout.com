@@ -87,15 +87,6 @@ async function clickPreviewToNavigate(page: Page): Promise<void> {
   }
 }
 
-test.afterEach(async ({ page, browserName }) => {
-  // Navigate away to flush pending network/script activity, preventing
-  // WebKit from hanging during browserContext.close() teardown. Only WebKit
-  // needs the flush, and Firefox aborts the navigation (NS_BINDING_ABORTED)
-  // when it cancels those same in-flight loads, so scope it to WebKit.
-  if (browserName !== "webkit") return
-  await page.goto("about:blank")
-})
-
 for (const keyName of ["/", "Escape"]) {
   test(`Search closes with ${keyName}`, async ({ page }) => {
     const searchContainer = page.locator("#search-container")
@@ -453,6 +444,10 @@ test("Closing search discards the queued query", async ({ page }) => {
 })
 
 test("A new keyboard selection keeps its full hover guard", async ({ page }) => {
+  // The index builds in setTimeout slices, which crawl once the clock is faked
+  await page.waitForFunction(() => window.__searchIndexReady === true, null, {
+    polling: WAIT_POLL_INTERVAL_MS,
+  })
   await page.clock.install()
   await search(page, "Steering")
   const first = page.locator(".result-card").first()
