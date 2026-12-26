@@ -984,11 +984,15 @@ test.describe("Page-specific stylesheets", () => {
     await triggerAndWaitForSPANav(page, () => page.locator("#math-page-link").click())
 
     await expect(katexCss).toHaveCount(1)
+    // A link has a sheet once its CSS has loaded and applies.
+    await page.waitForFunction(
+      (link) => link instanceof HTMLLinkElement && link.sheet !== null,
+      await katexCss.elementHandle(),
+      { polling: WAIT_POLL_INTERVAL_MS },
+    )
     // katex.min.css clips the MathML copy to a 1px box.
     const mathml = page.locator(".katex .katex-mathml").first()
-    await expect
-      .poll(async () => (await mathml.boundingBox())?.width ?? Infinity)
-      .toBeLessThanOrEqual(1)
+    expect((await mathml.boundingBox())?.width).toBeLessThanOrEqual(1)
   })
 })
 
