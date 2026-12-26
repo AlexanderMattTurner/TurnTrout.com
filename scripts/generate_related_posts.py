@@ -504,7 +504,6 @@ def generate(
 ) -> RunResult:
     """Embed new/changed articles (within budget) and write the neighbor map."""
     articles = gather_articles(config.content_dir)
-
     cache = load_cache(config.cache_path)
     stale = _select_to_embed(articles, cache, config.model)
     to_embed = stale[: config.budget]
@@ -528,15 +527,13 @@ def generate(
     if to_embed:
         _embed_and_cache(to_embed, cache, config, embed)
     neighbors = _write_neighbors(articles, cache, config)
-
-    uncovered = tuple(
-        a.permalink for a in articles if a.permalink not in neighbors
-    )
     return RunResult(
         embedded=len(to_embed),
         reused=reused,
         skipped_over_budget=skipped,
-        uncovered=uncovered,
+        uncovered=tuple(
+            a.permalink for a in articles if a.permalink not in neighbors
+        ),
     )
 
 
@@ -584,6 +581,25 @@ def _run(args: argparse.Namespace, *, read_only: bool) -> RunResult:
     return result
 
 
+def _report_uncovered(uncovered: Sequence[str], *, read_only: bool) -> None:
+    """Log the articles left without a neighbor entry, and how to cover them."""
+    if read_only:
+        logger.warning(
+            "%d content article(s) have no cached embedding and get no "
+            "related-posts block: %s. Set VOYAGE_API_KEY to embed them.",
+            len(uncovered),
+            ", ".join(uncovered),
+        )
+        return
+    logger.error(
+        "%d content article(s) have no neighbor entry: %s\n"
+        "Raise relatedPosts.maxNewEmbeddingsPerRun (or --budget) and "
+        "re-run, or pass --allow-incomplete to bypass.",
+        len(uncovered),
+        ", ".join(uncovered),
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point."""
     args = _parse_args(argv)
@@ -605,24 +621,12 @@ def main(argv: list[str] | None = None) -> int:
         result.skipped_over_budget,
     )
 
-    if read_only and result.uncovered:
-        logger.warning(
-            "%d content article(s) have no cached embedding and get no "
-            "related-posts block: %s. Set VOYAGE_API_KEY to embed them.",
-            len(result.uncovered),
-            ", ".join(result.uncovered),
-        )
+    if not result.uncovered or args.dry_run:
         return 0
-    if not args.dry_run and not args.allow_incomplete and result.uncovered:
-        logger.error(
-            "%d content article(s) have no neighbor entry: %s\n"
-            "Raise relatedPosts.maxNewEmbeddingsPerRun (or --budget) and "
-            "re-run, or pass --allow-incomplete to bypass.",
-            len(result.uncovered),
-            ", ".join(result.uncovered),
-        )
-        return 1
-    return 0
+    if not read_only and args.allow_incomplete:
+        return 0
+    _report_uncovered(result.uncovered, read_only=read_only)
+    return 0 if read_only else 1
 
 
 if __name__ == "__main__":

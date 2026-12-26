@@ -55,7 +55,8 @@ def _rclone_copy(source: str, destination: str) -> None:
 
 
 def _generate_webm(mp4_key: str, webm_key: str) -> None:
-    """Convert an MP4 on R2 to WEBM, storing it on R2 and in ``R2_MEDIA_DIR``."""
+    """Convert an MP4 on R2 to WEBM, storing it on R2 and in
+    ``R2_MEDIA_DIR``."""
     with tempfile.TemporaryDirectory() as temp_dir:
         mp4_path = Path(temp_dir) / "video.mp4"
         webm_path = mp4_path.with_suffix(".webm")

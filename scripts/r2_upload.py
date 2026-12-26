@@ -139,59 +139,16 @@ def _download_from_r2(
     subprocess.run(rclone_args, check=True)
 
 
-def upload_to_r2(
-    file_path: Path,
-    verbose: bool = False,
-    overwrite_existing: bool = False,
-) -> str:
-    """
-    Upload a file to R2 storage and update references.
+def _back_up_from_r2(upload_target: str) -> None:
+    """Save an R2 object to the system temp directory before it is
+    overwritten."""
+    backup = Path(tempfile.gettempdir()) / Path(upload_target).name
+    _download_from_r2(upload_target, backup)
+    print(f"Downloaded backup from R2: {backup}")
 
-    Args:
-        file_path (Path): The file to upload.
-        verbose (bool): Whether to print verbose output.
-        overwrite_existing (bool): Whether to overwrite existing files in R2.
 
-    Returns:
-        str: The R2 URL of the uploaded file.
-
-    Raises:
-        ValueError: If the file path does not contain 'quartz/'.
-        RuntimeError:
-            If the rclone command fails.
-            If the file exists without overwrite.
-        FileNotFoundError: If the file is not found.
-    """
-    if "quartz" not in file_path.resolve().parts:
-        raise ValueError(f"{str(file_path)} does not contain 'quartz/'.")
-
-    if not file_path.is_file():
-        raise FileNotFoundError(f"File not found: {file_path}")
-
-    script_utils.check_r2_env()
-
-    relative_path = script_utils.path_relative_to_quartz_parent(file_path)
-    r2_key: str = get_r2_key(relative_path)
-    upload_target: str = f"r2:{R2_BUCKET_NAME}/{r2_key}"
-
-    file_exists = check_exists_on_r2(upload_target, verbose)
-    if file_exists and not overwrite_existing:
-        print(
-            f"File '{r2_key}' already exists in R2. "
-            "Use '--overwrite-existing' to overwrite."
-        )
-        return f"{R2_BASE_URL}/{r2_key}"
-
-    if file_exists:
-        print(f"{_RED}Overwriting existing file in R2: {r2_key}{_RESET}")
-
-        temp_file = Path(tempfile.gettempdir()) / file_path.name
-        _download_from_r2(upload_target, temp_file)
-        print(f"Downloaded backup from R2: {temp_file}")
-
-    if verbose:
-        print(f"Uploading {file_path} to R2 with key: {r2_key}")
-
+def _copy_to_r2(file_path: Path, upload_target: str) -> None:
+    """Copy a local file to R2 with its content type set."""
     rclone_args = ["rclone", "copyto", str(file_path), upload_target]
     content_type = _CONTENT_TYPES.get(file_path.suffix.lower())
     if content_type:
@@ -201,7 +158,41 @@ def upload_to_r2(
     except subprocess.CalledProcessError as e:
         raise RuntimeError(f"Failed to upload file to R2: {e}") from e
 
-    return f"{R2_BASE_URL}/{r2_key}"
+
+def upload_to_r2(
+    file_path: Path,
+    verbose: bool = False,
+    overwrite_existing: bool = False,
+) -> str:
+    """
+    Upload a file under ``quartz/`` to R2 and return its URL.
+
+    A file already in R2 is left alone unless ``overwrite_existing`` is set.
+    """
+    if "quartz" not in file_path.resolve().parts:
+        raise ValueError(f"{str(file_path)} does not contain 'quartz/'.")
+    if not file_path.is_file():
+        raise FileNotFoundError(f"File not found: {file_path}")
+    script_utils.check_r2_env()
+
+    r2_key = get_r2_key(script_utils.path_relative_to_quartz_parent(file_path))
+    r2_url = f"{R2_BASE_URL}/{r2_key}"
+    upload_target = f"r2:{R2_BUCKET_NAME}/{r2_key}"
+
+    if check_exists_on_r2(upload_target, verbose):
+        if not overwrite_existing:
+            print(
+                f"File '{r2_key}' already exists in R2. "
+                "Use '--overwrite-existing' to overwrite."
+            )
+            return r2_url
+        print(f"{_RED}Overwriting existing file in R2: {r2_key}{_RESET}")
+        _back_up_from_r2(upload_target)
+
+    if verbose:
+        print(f"Uploading {file_path} to R2 with key: {r2_key}")
+    _copy_to_r2(file_path, upload_target)
+    return r2_url
 
 
 def move_uploaded_file(
@@ -277,14 +268,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--references-dir",
         type=Path,
-        default=Path(f"{script_utils.get_git_root()}")
-        / script_utils.CONTENT_DIR_NAME,
+        default=script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME,
         help="Directory to search for files to update references",
     )
     parser.add_argument(
         "--move-to-dir",
         type=Path,
-        default=None,
         help="Move file to directory after upload",
     )
     parser.add_argument(
@@ -293,7 +282,6 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--upload-from-directory",
         type=Path,
-        default=None,
         help="Upload all files of specified types from the given directory",
     )
     parser.add_argument(
@@ -305,7 +293,6 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--overwrite-existing",
         action="store_true",
-        default=False,
         help="Overwrite existing files in R2 if they already exist",
     )
     parser.add_argument(

@@ -28,6 +28,7 @@ import html
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from string import Template
 
 from PIL import Image
 
@@ -42,6 +43,10 @@ APPROVAL_WORKFLOW_URL = (
 _TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 _CSS = (_TEMPLATES_DIR / "visual_gallery.css").read_text(encoding="utf-8")
 _JS = (_TEMPLATES_DIR / "visual_gallery.js").read_text(encoding="utf-8")
+_REPORT_LINK = ' · <a href="report.html">open full Playwright report</a>'
+_PAGE = Template(
+    (_TEMPLATES_DIR / "visual_gallery.html").read_text(encoding="utf-8")
+)
 
 
 @dataclass(frozen=True)
@@ -191,39 +196,20 @@ def render_html(
     rendering environment) shown under the header so a reader can tell
     environment-drift diffs from code-change diffs at a glance.
     """
-    body = "\n".join(_row(t, images_subdir) for t in tiles) or (
-        '<p class="empty">No failing screenshots found.</p>'
-    )
-    count = len(tiles)
-    plural = "" if count == 1 else "s"
-    report_link = (
-        ' · <a href="report.html">open full Playwright report</a>'
-        if has_playwright_report
-        else ""
-    )
-    approve_panel = (
-        _approve_panel(approve) if approve is not None and tiles else ""
-    )
-    environment_note = (
-        f'<p class="sub">{html.escape(environment)}</p>\n'
-        if environment
-        else ""
-    )
-    return (
-        "<!DOCTYPE html>\n"
-        '<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-        "<title>Visual diff gallery</title>\n"
-        f"<style>\n{_CSS}</style>\n</head>\n<body>\n"
-        "<h1>Visual diff gallery</h1>\n"
-        f'<p class="sub">{count} failing screenshot{plural} · '
-        f"expected / actual / diff side-by-side · click any image to enlarge"
-        f"{report_link}</p>\n"
-        f"{environment_note}"
-        f"{approve_panel}"
-        f"{body}\n"
-        '<div class="lb" id="lb"><img id="lbi" alt=""></div>\n'
-        f"<script>\n{_JS}</script>\n"
-        "</body>\n</html>\n"
+    return _PAGE.substitute(
+        css=_CSS,
+        js=_JS,
+        count=len(tiles),
+        plural="" if len(tiles) == 1 else "s",
+        report_link=_REPORT_LINK if has_playwright_report else "",
+        environment_note=(
+            f'<p class="sub">{html.escape(environment)}</p>\n'
+            if environment
+            else ""
+        ),
+        approve_panel=_approve_panel(approve) if approve and tiles else "",
+        body="\n".join(_row(t, images_subdir) for t in tiles)
+        or '<p class="empty">No failing screenshots found.</p>',
     )
 
 

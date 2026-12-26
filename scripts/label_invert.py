@@ -314,20 +314,16 @@ def ensure_luminances(
     reviewed labels (whose ``L = …`` UI hint is no longer actionable).
     """
     cache = load_luminances(cache_path)
-    skip_set = frozenset(skip)
+    skipped = {*cache, *skip}
     missing = [
         u
         for u in candidates
-        if u not in cache
-        and not is_video_url(u)
-        and not is_svg_url(u)
-        and u not in skip_set
+        if u not in skipped and not is_video_url(u) and not is_svg_url(u)
     ]
     if not missing:
         return cache
 
-    fetch_fn: FetchFn = fetch if fetch is not None else _default_fetch
-
+    fetch_fn = fetch or _default_fetch
     logger.info("Computing luminance for %d assets...", len(missing))
     with ThreadPoolExecutor(max_workers=max_workers) as ex:
         futures = [ex.submit(_try_luminance, u, fetch_fn) for u in missing]

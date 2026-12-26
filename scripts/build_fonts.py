@@ -373,14 +373,9 @@ def _outputs_encoded_base(lookup: Any, encoded_bases: set[str]) -> bool:
     return bool(encoded_bases & outputs)
 
 
-def _find_style_decomposition(
-    gsub: Any, tag: str, encoded_bases: set[str]
-) -> tuple[int, int] | None:
-    """Return the indices of a style feature's decomposition lookup and of the
-    single substitution after it, or None if no lookup outputs an encoded base
-    glyph."""
-    lookups = gsub.LookupList.Lookup
-    indices = sorted(
+def _feature_lookup_indices(gsub: Any, tag: str) -> list[int]:
+    """The sorted indices of every lookup that a feature uses."""
+    return sorted(
         {
             index
             for rec in gsub.FeatureList.FeatureRecord
@@ -388,6 +383,16 @@ def _find_style_decomposition(
             for index in rec.Feature.LookupListIndex
         }
     )
+
+
+def _find_style_decomposition(
+    gsub: Any, tag: str, encoded_bases: set[str]
+) -> tuple[int, int] | None:
+    """Return the indices of a style feature's decomposition lookup and of the
+    single substitution after it, or None if no lookup outputs an encoded base
+    glyph."""
+    lookups = gsub.LookupList.Lookup
+    indices = _feature_lookup_indices(gsub, tag)
     decompositions = [
         index
         for index in indices
@@ -433,6 +438,21 @@ def _multiple_subst_lookup(mapping: dict[str, list[str]]) -> Any:
     return _lookup(2, subtable)
 
 
+def _compose_substitutions(
+    decomposition: dict[str, list[str]],
+    single: dict[str, str],
+    encoded_bases: set[str],
+) -> dict[str, list[str]]:
+    """Map each glyph to its result after ``decomposition`` then ``single``,
+    dropping decompositions that still hold an encoded base glyph."""
+    merged = {source: [target] for source, target in single.items()}
+    for source, sequence in decomposition.items():
+        result = [single.get(glyph, glyph) for glyph in sequence]
+        if not encoded_bases & set(result):
+            merged[source] = result
+    return merged
+
+
 def _merge_style_decompositions(font: TTFont) -> None:
     """
     Fold each autohinter style feature's decomposition into its final mapping.
@@ -465,12 +485,11 @@ def _merge_style_decompositions(font: TTFont) -> None:
             continue
         decomposition, single_index = found
 
-        single = _subst_mapping(lookups[single_index])
-        merged = {source: [target] for source, target in single.items()}
-        for source, sequence in _subst_mapping(lookups[decomposition]).items():
-            result = [single.get(glyph, glyph) for glyph in sequence]
-            if not encoded_bases & set(result):
-                merged[source] = result
+        merged = _compose_substitutions(
+            _subst_mapping(lookups[decomposition]),
+            _subst_mapping(lookups[single_index]),
+            encoded_bases,
+        )
         lookups[single_index] = _multiple_subst_lookup(merged)
         _remove_lookup_from_feature(gsub, tag, decomposition)
 
