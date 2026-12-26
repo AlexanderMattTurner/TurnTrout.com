@@ -18,9 +18,9 @@ set -euo pipefail
 if ! PUSH_CHECK=$(curl --proto '=https' -sSf -o /dev/null -u "x-access-token:$TOKEN" \
   "https://github.com/${GITHUB_REPOSITORY}.git/info/refs?service=git-receive-pack" 2>&1); then
   if grep -qE 'error: 40[134]' <<<"$PUSH_CHECK"; then
-    echo "::error::TEMPLATE_SYNC_TOKEN cannot push to ${GITHUB_REPOSITORY} (${PUSH_CHECK}). A fine-grained PAT needs resource owner '${GITHUB_REPOSITORY%%/*}', access to this repository, and 'Contents: Read and write'. Update the TEMPLATE_SYNC_TOKEN repository secret." >&2
+    echo "::error::TEMPLATE_SYNC_TOKEN_ORG cannot push to ${GITHUB_REPOSITORY} (${PUSH_CHECK}). A fine-grained PAT needs resource owner '${GITHUB_REPOSITORY%%/*}', access to this repository, and 'Contents: Read and write'. Update the TEMPLATE_SYNC_TOKEN_ORG repository secret." >&2
   else
-    echo "::error::Could not check whether TEMPLATE_SYNC_TOKEN can push to ${GITHUB_REPOSITORY}: ${PUSH_CHECK}" >&2
+    echo "::error::Could not check whether TEMPLATE_SYNC_TOKEN_ORG can push to ${GITHUB_REPOSITORY}: ${PUSH_CHECK}" >&2
   fi
   exit 1
 fi
@@ -29,7 +29,7 @@ fi
 # an empty $HEADERS (which would misclassify a classic PAT as fine-grained).
 if ! HEADERS=$(curl --proto '=https' -sSf -I -H "Authorization: token $TOKEN" \
   https://api.github.com/user 2>&1); then
-  echo "::error::Could not query GitHub to validate TEMPLATE_SYNC_TOKEN scopes:" >&2
+  echo "::error::Could not query GitHub to validate TEMPLATE_SYNC_TOKEN_ORG scopes:" >&2
   echo "$HEADERS" >&2
   exit 1
 fi
@@ -39,7 +39,7 @@ if grep -qi '^x-oauth-scopes:' <<<"$HEADERS"; then
   if grep -qx 'workflow' <<<"$(tr ',' '\n' <<<"$SCOPES" | sed 's/^ *//')"; then
     echo "Classic PAT has 'workflow' scope."
   else
-    echo "::error::Classic TEMPLATE_SYNC_TOKEN lacks the 'workflow' scope, which GitHub requires to push changes to .github/workflows/ files. Add the 'workflow' scope to your PAT at https://github.com/settings/tokens and update the TEMPLATE_SYNC_TOKEN repository secret."
+    echo "::error::Classic TEMPLATE_SYNC_TOKEN_ORG lacks the 'workflow' scope, which GitHub requires to push changes to .github/workflows/ files. Add the 'workflow' scope to your PAT at https://github.com/settings/tokens and update the TEMPLATE_SYNC_TOKEN_ORG repository secret."
     exit 1
   fi
 else

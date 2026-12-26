@@ -39,7 +39,7 @@ esac
             "curl: (6) Could not resolve host: github.com",
             "",
             1,
-            "Could not check whether TEMPLATE_SYNC_TOKEN can push",
+            "Could not check whether TEMPLATE_SYNC_TOKEN_ORG can push",
         ),
         ("", "HTTP/2 200\\r\\n", 0, "does not expose OAuth scopes"),
         (

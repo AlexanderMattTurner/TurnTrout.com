@@ -280,7 +280,7 @@ main commit or the current head of the open or merged PR before uploading its
 `*-actual.png` artifacts.
 
 The scheduled README refresh and template sync use the repository Actions secret
-`TEMPLATE_SYNC_TOKEN` to push branches and open pull requests. For a GitHub 403
+`TEMPLATE_SYNC_TOKEN_ORG` to push branches and open pull requests. For a GitHub 403
 on the push, verify that the token's owner still has write access and that the
 token is approved for `AlexanderMattTurner/TurnTrout.com`. A fine-grained PAT
 needs `AlexanderMattTurner` as its resource owner, access to `TurnTrout.com` and

@@ -20,6 +20,7 @@ similar_posts:
   - listen-to-ai-warnings
   - killer-robots-takeover
 date_published: 2026-10-21
+date_updated: 2026-12-26
 ---
 
 | Outlet | Appearance |
