@@ -1,9 +1,10 @@
 import type { ElementHandle, Page, Request } from "playwright"
 
 import { expect, type Locator, type TestInfo } from "@playwright/test"
-import { appendFileSync, mkdirSync, readFileSync } from "fs"
+import { appendFileSync, mkdirSync } from "fs"
 import { join, parse } from "path"
 import sanitize from "sanitize-filename"
+import sharp from "sharp"
 
 import { minDesktopWidth } from "../../styles/variables"
 import { findGitRoot } from "../../util/log"
@@ -804,20 +805,31 @@ export async function restoreVideoSources(page: Page): Promise<void> {
  * Gives each poster-less video its committed first frame as a poster, for
  * `showVideoPosters` to capture. WebKit can report a video paused on frame 0
  * while the screen shows a later frame or nothing. Each video is replaced by a
- * copy because WebKit shows no poster on an element that has played.
+ * copy because WebKit shows no poster on an element that has played. The still
+ * is resized to the video's width because WebKit downscales the poster of a
+ * video with controls in one of two ways, at random.
  */
 export async function addStillPosters(scope: Page | Locator): Promise<void> {
   // Resolved up front: a video stops matching the selector once it has a poster.
   for (const handle of await scope.locator(DECODED_VIDEO_SELECTOR).elementHandles()) {
     const video = handle as ElementHandle<HTMLVideoElement>
-    const src = await video.evaluate((el) => el.querySelector("source")?.src ?? el.src)
-    const still = readFileSync(join(VIDEO_STILLS_DIR, `${parse(src).name}.avif`), "base64")
-    await video.evaluate((el, poster) => {
-      const copy = el.cloneNode(true) as HTMLVideoElement
-      copy.autoplay = false
-      copy.poster = poster
-      el.replaceWith(copy)
-    }, `data:image/avif;base64,${still}`)
+    const { src, width } = await video.evaluate((el) => ({
+      src: el.querySelector("source")?.src ?? el.src,
+      width: el.clientWidth,
+    }))
+    const still = await sharp(join(VIDEO_STILLS_DIR, `${parse(src).name}.avif`))
+      .resize(width || null)
+      .avif({ quality: 90, chromaSubsampling: "4:4:4" })
+      .toBuffer()
+    await video.evaluate(
+      (el, poster) => {
+        const copy = el.cloneNode(true) as HTMLVideoElement
+        copy.autoplay = false
+        copy.poster = poster
+        el.replaceWith(copy)
+      },
+      `data:image/avif;base64,${still.toString("base64")}`,
+    )
   }
 }
 
