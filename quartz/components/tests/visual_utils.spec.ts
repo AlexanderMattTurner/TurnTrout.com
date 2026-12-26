@@ -844,6 +844,25 @@ test.describe("addStillPosters", () => {
     expect(videos).toEqual([still, still])
   })
 
+  test("sizes each still to its video", async ({ page }) => {
+    await setVideos(page, "prune_still-easy_trajectories", "alignment-agendas")
+    await page.addStyleTag({ content: "video { width: 100% } video + video { width: 200px }" })
+    const widths = await page.locator("video").evaluateAll((els) => els.map((e) => e.clientWidth))
+    await addStillPosters(page)
+
+    const stillWidths = await page.locator("video").evaluateAll((els) =>
+      Promise.all(
+        (els as HTMLVideoElement[]).map(async (el) => {
+          const still = new Image()
+          still.src = el.poster
+          await still.decode()
+          return still.naturalWidth
+        }),
+      ),
+    )
+    expect(stillWidths).toEqual(widths)
+  })
+
   test("throws for a video that has no still", async ({ page }) => {
     await setVideos(page, "unknown-video")
     await expect(addStillPosters(page)).rejects.toThrow("unknown-video.avif")
