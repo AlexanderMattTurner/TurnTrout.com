@@ -13,9 +13,9 @@ const nestedCheckboxes = (el) =>
 /** Only direct checkbox clicks toggle; clicks elsewhere on the label do not. */
 const ignoreLabelClicks = () => {
   document.querySelectorAll("label:has(> input.checkbox-toggle)").forEach((label) => {
-    label.addEventListener("click", (e) => {
-      if (e.target !== label.querySelector("input.checkbox-toggle")) {
-        e.preventDefault()
+    label.addEventListener("click", (event) => {
+      if (event.target !== label.querySelector("input.checkbox-toggle")) {
+        event.preventDefault()
       }
     })
   })

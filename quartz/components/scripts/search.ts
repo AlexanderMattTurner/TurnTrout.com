@@ -167,8 +167,8 @@ function fetchContentCacheSet(slug: FullSlug, value: Promise<FetchResult>): void
  * tokenizeTerm("hello world") // returns ["hello world", "hello", "world"]
  */
 export const tokenizeTerm = (term: string): string[] => {
-  const words = term.split(/\s+/).filter((t) => t.trim() !== "")
-  const prefixPhrases = words.slice(1).map((_, i) => words.slice(0, i + 2).join(" "))
+  const words = term.split(/\s+/).filter((word) => word.trim() !== "")
+  const prefixPhrases = words.slice(1).map((_, index) => words.slice(0, index + 2).join(" "))
   return [...words, ...prefixPhrases].sort((a, b) => b.length - a.length)
 }
 
@@ -222,7 +222,7 @@ function highlightToken(
  */
 export function match(searchTerm: string, text: string, trim?: boolean) {
   const tokenizedTerms = tokenizeTerm(searchTerm)
-  const allTokens = text.split(/\s+/).filter((t) => t !== "")
+  const allTokens = text.split(/\s+/).filter((token) => token !== "")
 
   let startIndex = 0
   let endIndex = allTokens.length - 1
@@ -955,7 +955,7 @@ function displayPreview(el: HTMLElement | null, keyboardFocus = true) {
 /** IDs FlexSearch returned for `field`, in rank order. */
 /* istanbul ignore next */
 const getByField = (field: string, searchResults: DefaultDocumentSearchResults): number[] => {
-  const fieldResult = searchResults.find((x) => x.field === field)
+  const fieldResult = searchResults.find((candidate) => candidate.field === field)
   return fieldResult ? ([...fieldResult.result] as number[]) : []
 }
 
@@ -1086,8 +1086,8 @@ function addCardListeners(itemTile: HTMLAnchorElement): void {
     }
   })
   itemTile.addEventListener("focus", () => focusCard(itemTile, false))
-  itemTile.addEventListener("click", (e) => {
-    e.preventDefault()
+  itemTile.addEventListener("click", (event) => {
+    event.preventDefault()
     navigateWithSearchTerm(itemTile.href, currentSearchTerm)
   })
 }

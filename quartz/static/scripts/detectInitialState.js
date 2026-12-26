@@ -35,10 +35,10 @@
   }
 
   const srcObs = new MutationObserver((muts) => {
-    for (const n of muts.flatMap((m) => [...m.addedNodes])) {
-      if (n.nodeType !== Node.ELEMENT_NODE) continue
-      fixSource(n)
-      n.querySelectorAll("picture > source[media]").forEach(fixSource)
+    for (const node of muts.flatMap((mutation) => [...mutation.addedNodes])) {
+      if (node.nodeType !== Node.ELEMENT_NODE) continue
+      fixSource(node)
+      node.querySelectorAll("picture > source[media]").forEach(fixSource)
     }
   })
   srcObs.observe(document.documentElement, { childList: true, subtree: true })

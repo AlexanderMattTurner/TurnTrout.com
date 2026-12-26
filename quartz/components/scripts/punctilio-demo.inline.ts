@@ -112,7 +112,7 @@ function persistSelects(selects: Iterable<HTMLSelectElement>, signal: AbortSigna
   for (const select of selects) {
     const key = STORAGE_KEY_OPT_PREFIX + select.id
     const saved = localStorage.getItem(key)
-    if (saved && Array.from(select.options).some((o) => o.value === saved)) {
+    if (saved && Array.from(select.options).some((option) => option.value === saved)) {
       select.value = saved
     }
     select.addEventListener("change", () => localStorage.setItem(key, select.value), { signal })
@@ -136,7 +136,9 @@ function setUpModeButtons(
 ): TransformMode {
   const buttons = container.querySelectorAll<HTMLButtonElement>(".punctilio-mode-btn")
   const markActive = (mode: TransformMode) => {
-    for (const b of buttons) b.classList.toggle("active", b.dataset.mode === mode)
+    for (const button of buttons) {
+      button.classList.toggle("active", button.dataset.mode === mode)
+    }
   }
   for (const button of buttons) {
     const mode = (button.dataset.mode ?? "plaintext") as TransformMode

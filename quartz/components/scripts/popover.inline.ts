@@ -129,8 +129,8 @@ function mountPopover(
   void popoverElement.offsetWidth
   popoverElement.classList.add("popover-visible")
 
-  popoverElement.querySelector(".popover-close")?.addEventListener("click", (e) => {
-    e.stopPropagation()
+  popoverElement.querySelector(".popover-close")?.addEventListener("click", (event) => {
+    event.stopPropagation()
     removeActivePopover()
   })
 
@@ -203,13 +203,13 @@ function attachHoverListeners(link: HTMLLinkElement, signal: AbortSignal): void 
 function attachFootnoteClickToggle(link: HTMLLinkElement, signal: AbortSignal): void {
   link.addEventListener(
     "click",
-    (e: MouseEvent) => {
-      e.preventDefault()
+    (event: MouseEvent) => {
+      event.preventDefault()
       // Keeps the SPA router's document-level click handler from navigating to
       // the hash (which scrolls the page and dispatches a nav event that cleans
       // up the popover), and the click-outside handler from closing the popover
       // immediately.
-      e.stopPropagation()
+      event.stopPropagation()
 
       const wasOpen = isPopoverOpenFor(link)
       removeActivePopover()
@@ -227,8 +227,8 @@ function attachFootnoteClickToggle(link: HTMLLinkElement, signal: AbortSignal): 
 function attachDismissalListeners(signal: AbortSignal): void {
   document.addEventListener(
     "keydown",
-    (e: KeyboardEvent) => {
-      if (e.key === "Escape" && currentPopover()?.dataset.pinned) {
+    (event: KeyboardEvent) => {
+      if (event.key === "Escape" && currentPopover()?.dataset.pinned) {
         removeActivePopover()
       }
     },
@@ -237,9 +237,9 @@ function attachDismissalListeners(signal: AbortSignal): void {
 
   document.addEventListener(
     "click",
-    (e: MouseEvent) => {
+    (event: MouseEvent) => {
       const popover = document.querySelector(".popover.footnote-popover")
-      if (popover && !popover.contains(e.target as Node)) {
+      if (popover && !popover.contains(event.target as Node)) {
         removeActivePopover()
       }
     },
