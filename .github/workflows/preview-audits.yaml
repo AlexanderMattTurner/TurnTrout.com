@@ -178,9 +178,20 @@ jobs:
         timeout-minutes: 5
         with:
           persist-credentials: false
+      # The runner aborts any `uses:` download after 100 seconds, which this
+      # action's bundled node_modules (~35 MB) can exceed when GitHub is slow.
+      # A git checkout retries and has no such cap.
+      - name: Fetch the Lighthouse action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        timeout-minutes: 5
+        with:
+          repository: treosh/lighthouse-ci-action
+          ref: 3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+          path: .lighthouse-ci-action
+          persist-credentials: false
       - name: CLS Check (Desktop)
         id: lighthouse_desktop
-        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+        uses: ./.lighthouse-ci-action
         with:
           urls: |
             ${{ needs.deploy.outputs.deploy_url }}/design
@@ -208,9 +219,17 @@ jobs:
         timeout-minutes: 5
         with:
           persist-credentials: false
+      - name: Fetch the Lighthouse action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        timeout-minutes: 5
+        with:
+          repository: treosh/lighthouse-ci-action
+          ref: 3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+          path: .lighthouse-ci-action
+          persist-credentials: false
       - name: CLS Check (Mobile)
         id: lighthouse_mobile
-        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+        uses: ./.lighthouse-ci-action
         with:
           urls: |
             ${{ needs.deploy.outputs.deploy_url }}/design
@@ -238,9 +257,17 @@ jobs:
         timeout-minutes: 5
         with:
           persist-credentials: false
+      - name: Fetch the Lighthouse action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        timeout-minutes: 5
+        with:
+          repository: treosh/lighthouse-ci-action
+          ref: 3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+          path: .lighthouse-ci-action
+          persist-credentials: false
       - name: Run Lighthouse Full Audit (Performance, Accessibility, Best Practices, SEO)
         id: lighthouse_full
-        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+        uses: ./.lighthouse-ci-action
         with:
           urls: |
             ${{ needs.deploy.outputs.deploy_url }}/
