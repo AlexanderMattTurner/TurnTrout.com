@@ -1,3 +1,4 @@
+/** Storage key for the `index`th checkbox on the current page. */
 const checkboxId = (index) => {
   const slug = window.document.body.dataset.slug
   return `${slug}-checkbox-${index}`
@@ -7,46 +8,43 @@ document.addEventListener("nav", () => {
   const checkboxes = document.querySelectorAll("input.checkbox-toggle")
   const states = window.__quartz_checkbox_states || new Map()
 
-  // Pre-build element→index map for O(1) lookups during cascade
+  const saveState = (id, checked) => {
+    localStorage.setItem(id, checked ? "true" : "false")
+    states.set(id, checked)
+  }
+
+  // Element→index map for O(1) lookups during cascade
   const indexMap = new Map()
   checkboxes.forEach((el, index) => indexMap.set(el, index))
+
+  /** Checks every checkbox nested under `el`'s list item and saves their state. */
+  const checkDescendants = (el) => {
+    const li = el.closest("li")
+    if (!li) return
+    const descendants = li.querySelectorAll(
+      ":scope > ul input.checkbox-toggle, :scope > ol input.checkbox-toggle",
+    )
+    descendants.forEach((descendant) => {
+      descendant.checked = true
+      const descIndex = indexMap.get(descendant)
+      if (descIndex !== undefined) saveState(checkboxId(descIndex), true)
+    })
+  }
 
   checkboxes.forEach((el, index) => {
     const elId = checkboxId(index)
 
-    // Save state when checkbox changes
     el.addEventListener("change", () => {
-      const newCheckboxState = el.checked
-      localStorage.setItem(elId, newCheckboxState ? "true" : "false")
-      states.set(elId, newCheckboxState)
-
-      // Cascade down: when checked, also check all descendant checkboxes
-      if (newCheckboxState) {
-        const li = el.closest("li")
-        if (li) {
-          const descendants = li.querySelectorAll(
-            ":scope > ul input.checkbox-toggle, :scope > ol input.checkbox-toggle",
-          )
-          descendants.forEach((descendant) => {
-            descendant.checked = true
-            const descIndex = indexMap.get(descendant)
-            if (descIndex !== undefined) {
-              const descId = checkboxId(descIndex)
-              localStorage.setItem(descId, "true")
-              states.set(descId, true)
-            }
-          })
-        }
-      }
+      saveState(elId, el.checked)
+      if (el.checked) checkDescendants(el)
     })
 
-    // Restore state from pre-loaded cache
     if (states.has(elId)) {
       el.checked = states.get(elId)
     }
   })
 
-  // Prevent label clicks from toggling checkboxes — only direct checkbox clicks should toggle
+  // Only direct checkbox clicks toggle; clicks elsewhere on the label do not.
   document.querySelectorAll("label:has(> input.checkbox-toggle)").forEach((label) => {
     label.addEventListener("click", (e) => {
       if (e.target !== label.querySelector("input.checkbox-toggle")) {

@@ -37,22 +37,44 @@ interface Item extends DocumentData {
   authors: string // Stored as comma-joined string for search indexing
 }
 
-let currentSearchTerm = ""
-let searchGeneration = 0
-let searchTimer: number | undefined
-let searchLayout: HTMLElement | null = null
-
 const NBSP_REGEX = new RegExp(NBSP, "gu")
+const contextWindowWords = 30
+const numSearchResults = 8
 
 const documentType = FlexSearch.Document<DocumentData>
 let index: InstanceType<typeof documentType> | null = null
+let data: { [key: FullSlug]: ContentDetails } | undefined
 let searchInitialized = false
 let searchInitializing = false
 let initializationPromise: Promise<void> | null = null
 
-/**
- * Creates and configures a new FlexSearch index
- */
+let currentSearchTerm = ""
+let searchGeneration = 0
+let searchTimer: number | undefined
+let currentSlug: FullSlug
+let searchListenerController: AbortController | null = null
+
+let searchLayout: HTMLElement | null = null
+let results: HTMLElement
+let preview: HTMLDivElement | undefined
+let previewManager: PreviewManager | null = null
+
+let currentHover: HTMLElement | null = null
+let ignoreMouseUntil = 0
+// Tracks whether currentHover was set by keyboard navigation. When true,
+// onMouseLeave should not clear currentHover (mobile Safari's .focus() on
+// <a> elements can fire spurious mouseleave events).
+let hoverSetByKeyboard = false
+
+/** Whether the viewport was at mobile/tablet width on the last resize check. */
+let wasMobileWidth = typeof window !== "undefined" && window.innerWidth <= tabletBreakpoint
+/** Last width the card-preview rescroll ran at. */
+let lastRescrollWidth = 0
+
+/** Short metadata fields, which share one lower resolution. */
+const metadataFields = ["tags", "slug", "aliases", "authors"] as const
+
+/** Creates a FlexSearch index that weights titles above content above metadata. */
 function createSearchIndex(): InstanceType<typeof documentType> {
   return new documentType({
     encoder: "LatinAdvanced",
@@ -65,36 +87,11 @@ function createSearchIndex(): InstanceType<typeof documentType> {
     document: {
       id: "id",
       index: [
-        {
-          field: "title",
-          tokenize: "forward",
-          resolution: 7, // Higher resolution for titles (most important field)
-        },
-        {
-          field: "content",
-          tokenize: "strict",
-          resolution: 6, // Balanced resolution for content (largest field)
-        },
-        {
-          field: "tags",
-          tokenize: "strict",
-          resolution: 5, // Lower resolution for short metadata
-        },
-        {
-          field: "slug",
-          tokenize: "strict",
-          resolution: 5, // Lower resolution for short metadata
-        },
-        {
-          field: "aliases",
-          tokenize: "strict",
-          resolution: 5, // Lower resolution for short metadata
-        },
-        {
-          field: "authors",
-          tokenize: "strict",
-          resolution: 5, // Lower resolution for short metadata
-        },
+        // Highest resolution for titles, the most important field
+        { field: "title", tokenize: "forward", resolution: 7 },
+        // Balanced resolution for content, the largest field
+        { field: "content", tokenize: "strict", resolution: 6 },
+        ...metadataFields.map((field) => ({ field, tokenize: "strict" as const, resolution: 5 })),
       ],
     },
   })
@@ -161,99 +158,91 @@ function fetchContentCacheSet(slug: FullSlug, value: Promise<FetchResult>): void
   fetchContentCache.set(slug, value)
 }
 
-const contextWindowWords = 30
-const numSearchResults = 8
-
 /**
- * Tokenizes a search term into individual words and their combinations
- * @param term - The search term to tokenize
- * @returns Array of tokens, sorted by length (longest first)
+ * Tokenizes a search term into individual words and their prefix phrases,
+ * sorted longest first so the longest terms always match first.
  * @example
  * tokenizeTerm("hello world") // returns ["hello world", "hello", "world"]
  */
 export const tokenizeTerm = (term: string): string[] => {
-  const tokens = term.split(/\s+/).filter((t) => t.trim() !== "")
-  const tokenLen = tokens.length
-  if (tokenLen > 1) {
-    for (let i = 1; i < tokenLen; i++) {
-      tokens.push(tokens.slice(0, i + 1).join(" "))
-    }
-  }
-
-  return tokens.sort((a, b) => b.length - a.length) // always match longest terms first
+  const words = term.split(/\s+/).filter((t) => t.trim() !== "")
+  const prefixPhrases = words.slice(1).map((_, i) => words.slice(0, i + 2).join(" "))
+  return [...words, ...prefixPhrases].sort((a, b) => b.length - a.length)
 }
 
 /**
- * Matches search terms within a text string
- * @param searchTerm - Term to match
- * @param text - Text to search within
- * @param trim - If true, returns a window of text around matches
- * @returns HTML string with matched terms wrapped in <span class="match">
+ * Index of the first token of the `contextWindowWords`-wide window holding the
+ * most tokens that start with a search term. Ties go to the later window.
+ */
+function densestWindowStart(tokens: readonly string[], terms: readonly string[]): number {
+  const isHit = tokens.map((tok) =>
+    terms.some((term) => tok.toLowerCase().startsWith(term.toLowerCase())),
+  )
+
+  let bestSum = 0
+  let bestIndex = 0
+  let runningSum = 0
+  for (let i = 0; i < isHit.length; i++) {
+    runningSum += isHit[i] ? 1 : 0
+    if (i >= contextWindowWords) {
+      runningSum -= isHit[i - contextWindowWords] ? 1 : 0
+    }
+    if (runningSum >= bestSum) {
+      bestSum = runningSum
+      bestIndex = Math.max(0, i - contextWindowWords + 1)
+    }
+  }
+  return bestIndex
+}
+
+/** Escapes `tok` and wraps the first search term it contains in a match span. */
+function highlightToken(
+  tok: string,
+  compiledTerms: readonly { lowered: string; regex: RegExp }[],
+): string {
+  const escaped = escapeHTML(tok)
+  const lowerTok = tok.toLowerCase()
+  for (const { lowered, regex } of compiledTerms) {
+    if (lowerTok.includes(lowered)) {
+      return escaped.replace(
+        regex,
+        (match) => `<span class="${SEARCH_MATCH_CLASS}">${match}</span>`,
+      )
+    }
+  }
+  return escaped
+}
+
+/**
+ * Highlights search terms in plain text, returning escaped HTML with matches
+ * wrapped in match spans. With `trim`, keeps only the window of words densest
+ * in matches and marks cut ends with "...".
  */
 export function match(searchTerm: string, text: string, trim?: boolean) {
   const tokenizedTerms = tokenizeTerm(searchTerm)
-  let tokenizedText = text.split(/\s+/).filter((t) => t !== "")
-  const originalTokenLen = tokenizedText.length
+  const allTokens = text.split(/\s+/).filter((t) => t !== "")
 
   let startIndex = 0
-  let endIndex = tokenizedText.length - 1
+  let endIndex = allTokens.length - 1
   if (trim) {
-    // Checks if the token starts with any of the tokenized terms (case-insensitive).
-    const includesCheck = (tok: string) =>
-      tokenizedTerms.some((term) => tok.toLowerCase().startsWith(term.toLowerCase()))
-    const occurrencesIndices = tokenizedText.map(includesCheck)
-
-    let bestSum = 0
-    let bestIndex = 0
-    let runningSum = 0
-    for (let i = 0; i < occurrencesIndices.length; i++) {
-      runningSum += occurrencesIndices[i] ? 1 : 0
-      if (i >= contextWindowWords) {
-        runningSum -= occurrencesIndices[i - contextWindowWords] ? 1 : 0
-      }
-      if (runningSum >= bestSum) {
-        bestSum = runningSum
-        bestIndex = Math.max(0, i - contextWindowWords + 1)
-      }
-    }
-
+    const bestIndex = densestWindowStart(allTokens, tokenizedTerms)
     startIndex = Math.max(bestIndex - contextWindowWords, 0)
-    endIndex = Math.min(startIndex + 2 * contextWindowWords, tokenizedText.length - 1)
-    // Include both startIndex and endIndex tokens in the slice
-    tokenizedText = tokenizedText.slice(startIndex, endIndex + 1)
+    endIndex = Math.min(startIndex + 2 * contextWindowWords, allTokens.length - 1)
   }
 
-  // Compile each term's highlight regex once, rather than per text token in the
-  // map below (which would recompile the same regex for every token).
+  // Compile each term's highlight regex once, rather than once per text token.
   const compiledTerms = tokenizedTerms.map((searchTok) => ({
     lowered: searchTok.toLowerCase(),
     regex: new RegExp(RegExp.escape(escapeHTML(searchTok)), "gi"),
   }))
 
-  const slice = tokenizedText
-    .map((tok: string): string => {
-      const escaped = escapeHTML(tok)
-      const lowerTok = tok.toLowerCase()
-      for (const { lowered, regex } of compiledTerms) {
-        if (lowerTok.includes(lowered)) {
-          return escaped.replace(
-            regex,
-            (match) => `<span class="${SEARCH_MATCH_CLASS}">${match}</span>`,
-          )
-        }
-      }
-      return escaped
-    })
+  const slice = allTokens
+    .slice(startIndex, endIndex + 1)
+    .map((tok) => highlightToken(tok, compiledTerms))
     .join(" ")
 
-  let beginning = ""
-  if (startIndex !== 0) {
-    beginning = "..."
-  }
-  let end = ""
-  if (endIndex < originalTokenLen - 1) {
-    end = "..."
-  }
+  const beginning = startIndex !== 0 ? "..." : ""
+  const end = endIndex < allTokens.length - 1 ? "..." : ""
   return `${beginning}${slice}${end}`
 }
 
@@ -316,6 +305,22 @@ export function findBestMatchToScrollTo(container: HTMLElement): HTMLElement | n
 }
 
 /**
+ * Scroll a container so that a match element is positioned at the given fraction
+ * of the container's visible height. Uses getBoundingClientRect for reliable
+ * positioning with inline elements and intermediate positioned ancestors.
+ */
+export function scrollContainerToMatch(
+  container: HTMLElement,
+  match: HTMLElement,
+  scrollFraction: number,
+): void {
+  const matchRect = match.getBoundingClientRect()
+  const containerRect = container.getBoundingClientRect()
+  const relativeTop = matchRect.top - containerRect.top + container.scrollTop
+  container.scrollTop = Math.max(0, relativeTop - container.clientHeight * scrollFraction)
+}
+
+/**
  * Syncs the display-results class with the actual search bar content
  * This handles cases where JS state is lost but DOM state persists
  */
@@ -338,38 +343,44 @@ export function syncSearchLayoutState() {
  * @param term - Term to match
  */
 export const matchTextNodes = (node: Node, term: string) => {
-  // Skip if node is within table of contents
-  /* istanbul ignore else -- only element and text nodes appear in search results */
-  if (node.nodeType === Node.ELEMENT_NODE) {
-    const element = node as HTMLElement
-    if (element.closest("#toc-content-mobile")) return
-    if (element.classList.contains(SEARCH_MATCH_CLASS)) return
-
-    Array.from(node.childNodes).forEach((child) => matchTextNodes(child, term))
-  } else if (node.nodeType === Node.TEXT_NODE) {
-    /* istanbul ignore next */
-    const nodeText = node.nodeValue ?? ""
-    // Normalize NBSP to regular space so multi-word search terms
-    // match across non-breaking spaces inserted by punctilio
-    const normalizedText = nodeText.replace(NBSP_REGEX, " ")
-    const sanitizedTerm = RegExp.escape(term)
-    const regex = new RegExp(`(${sanitizedTerm})`, "gi")
-
-    // Use a single split operation
-    const parts = normalizedText.split(regex)
-    if (parts.length === 1) return // No matches
-
-    const fragment = document.createDocumentFragment()
-    parts.forEach((part: string): void => {
-      if (part.toLowerCase() === term.toLowerCase()) {
-        fragment.appendChild(createMatchSpan(part))
-      } else if (part) {
-        fragment.appendChild(document.createTextNode(part))
-      }
-    })
-
-    node.parentNode?.replaceChild(fragment, node)
+  if (node.nodeType === Node.TEXT_NODE) {
+    highlightTextNode(node, term)
+    return
   }
+  /* istanbul ignore next -- only element and text nodes appear in search results */
+  if (node.nodeType !== Node.ELEMENT_NODE) return
+
+  const element = node as HTMLElement
+  if (element.closest("#toc-content-mobile")) return
+  if (element.classList.contains(SEARCH_MATCH_CLASS)) return
+
+  Array.from(node.childNodes).forEach((child) => matchTextNodes(child, term))
+}
+
+/** Replaces text node `node` with a fragment whose occurrences of `term` sit in match spans. */
+function highlightTextNode(node: Node, term: string): void {
+  // Punctilio inserts NBSPs; normalizing them lets multi-word terms match across them.
+  /* istanbul ignore next */
+  const text = (node.nodeValue ?? "").replace(NBSP_REGEX, " ")
+  const parts = text.split(new RegExp(`(${RegExp.escape(term)})`, "gi"))
+  if (parts.length === 1) return
+
+  const fragment = document.createDocumentFragment()
+  for (const part of parts) {
+    if (part.toLowerCase() === term.toLowerCase()) {
+      fragment.appendChild(createMatchSpan(part))
+    } else if (part) {
+      fragment.appendChild(document.createTextNode(part))
+    }
+  }
+
+  node.parentNode?.replaceChild(fragment, node)
+}
+
+/** Resolves `slug` to an absolute URL relative to the page at `baseSlug`. */
+/* istanbul ignore next */
+function resolveSlug(slug: FullSlug, baseSlug: FullSlug): URL {
+  return new URL(resolveRelative(baseSlug, slug), location.toString())
 }
 
 /**
@@ -390,15 +401,11 @@ export class PreviewManager {
   }
 
   /**
-   * Update the preview panel to reflect the provided result element.
-   * If no element is provided, the preview is hidden.
-   *
-   * @param el - The result card element corresponding to the hovered/active item
-   * @param currentSearchTerm - The active search term used for matching
-   * @param baseSlug - The current page's slug used to resolve relative links
+   * Shows the preview for result card `el` (or hides the panel when `el` is
+   * null), highlighting `term` and resolving links against `baseSlug`.
    */
   /* istanbul ignore next */
-  public update(el: HTMLElement | null, currentSearchTerm: string, baseSlug: FullSlug) {
+  public update(el: HTMLElement | null, term: string, baseSlug: FullSlug) {
     if (!el) {
       this.hide()
       return
@@ -406,62 +413,31 @@ export class PreviewManager {
 
     const slug = el.id as FullSlug
     this.currentSlug = slug
-
-    // Show container immediately
     this.show()
-
-    // Fetch and render content immediately without waiting for assets
     // skipcq: JS-0098
-    void this.fetchAndUpdateContent(slug, currentSearchTerm, baseSlug)
+    void this.fetchAndUpdateContent(slug, term, baseSlug)
   }
 
+  /** Fetches `slug` and renders it, unless another card became current meanwhile. */
   /* istanbul ignore next */
-  private async fetchAndUpdateContent(
-    slug: FullSlug,
-    currentSearchTerm: string,
-    baseSlug: FullSlug,
-  ) {
-    /**
-     * Fetch the content for a given slug and update the preview if it is still current.
-     *
-     * @private
-     * @param slug - The content slug to fetch and preview
-     * @param currentSearchTerm - The current search term for matching
-     * @param baseSlug - The base slug to resolve relative URLs against
-     */
+  private async fetchAndUpdateContent(slug: FullSlug, term: string, baseSlug: FullSlug) {
     try {
       const { content, frontmatter } = await fetchContent(slug)
+      if (this.currentSlug !== slug) return
 
-      // Only update if this is still the current preview we want
-      if (this.currentSlug !== slug) {
-        return
-      }
-
-      const useDropcap: boolean = shouldUseDropcap(frontmatter)
-      this.inner.setAttribute("data-use-dropcap", useDropcap.toString())
+      this.inner.setAttribute("data-use-dropcap", shouldUseDropcap(frontmatter).toString())
       this.inner.setAttribute("data-no-dropcap-color", noDropcapColor(frontmatter).toString())
 
-      // Create a document fragment to build content off-screen
-      const fragment = document.createDocumentFragment()
-      content.forEach((el) => {
-        const matchedContent = matchHTML(currentSearchTerm, el as HTMLElement)
-        fragment.appendChild(matchedContent)
-      })
-
-      // Clear existing content and append new content
+      const fragment = matchedFragment(content, term)
       this.inner.innerHTML = ""
       this.inner.appendChild(fragment)
-
       // Wrap scrollable tables/equations so they get fade-gradient indicators
       wrapScrollables(this.inner)
 
-      // Set click handler
+      // Always delegate scroll targeting to the SPA using the current search term:
+      // it re-runs the same match logic and scrolls to the first match.
       this.inner.onclick = () => {
-        const targetUrl = resolveSlug(slug, baseSlug)
-
-        // Always delegate scroll targeting to SPA using the current search term.
-        // SPA will re-run the same match logic and scroll to the first match.
-        navigateWithSearchTerm(targetUrl.toString(), currentSearchTerm)
+        navigateWithSearchTerm(resolveSlug(slug, baseSlug).toString(), term)
       }
 
       // Wait for layout before scrolling to first match
@@ -514,14 +490,7 @@ export class PreviewManager {
   }
 }
 
-let previewManager: PreviewManager | null
-
-/**
- * matches search terms within HTML content while preserving HTML structure
- * @param searchTerm - Term to match
- * @param el - HTML element to search within
- * @returns DOM node with matched terms
- */
+/** Returns a clone of `el` with every search term wrapped in a match span. */
 /* istanbul ignore next */
 export function matchHTML(searchTerm: string, el: HTMLElement) {
   const tokenizedTerms = tokenizeTerm(searchTerm)
@@ -535,75 +504,58 @@ export function matchHTML(searchTerm: string, el: HTMLElement) {
   return cloned
 }
 
-/**
- * Updates the search bar placeholder text based on screen width
- */
+/** Builds an off-screen fragment of `content` with `term` highlighted. */
+/* istanbul ignore next */
+function matchedFragment(content: readonly Element[], term: string): DocumentFragment {
+  const fragment = document.createDocumentFragment()
+  for (const el of content) {
+    fragment.appendChild(matchHTML(term, el as HTMLElement))
+  }
+  return fragment
+}
+
+/** Sets the search bar placeholder for the current viewport width. */
 export function updatePlaceholder(searchBar?: HTMLInputElement | null) {
   if (!searchBar) return
-  if (window.innerWidth > tabletBreakpoint) {
-    searchBar?.setAttribute("placeholder", searchPlaceholderDesktop)
-  } else {
-    searchBar?.setAttribute("placeholder", searchPlaceholderMobile)
-  }
+  const placeholder =
+    window.innerWidth > tabletBreakpoint ? searchPlaceholderDesktop : searchPlaceholderMobile
+  searchBar.setAttribute("placeholder", placeholder)
 }
 
-async function maybeInitializeSearch(container: HTMLElement, searchBar: HTMLInputElement) {
-  // Show the UI first for better UX
-  const navbar = document.getElementById("navbar")
-  /* istanbul ignore next -- navbar always present in production DOM */
-  if (navbar) {
-    navbar.style.zIndex = "1"
-  }
-  container.classList.add("active")
-  document.body.classList.add("no-mix-blend-mode")
-  document.body.style.overflow = "hidden"
-  searchBar.focus()
-
-  await initializeSearch()
-
-  updatePlaceholder(searchBar)
-  return
-}
-
-/**
- * Show the search UI and focus the search bar.
- * @param container - The search container element
- * @param searchBar - The input element used for search
- */
+/** Shows the search UI and focuses the search bar, building the index on first open. */
 export async function showSearch(
   container: HTMLElement | null,
   searchBar: HTMLInputElement | null,
-): Promise<undefined> {
+): Promise<void> {
   if (!container || !searchBar) return
 
-  // Initialize search when opening the search UI
-  if (!searchInitialized && !searchInitializing) {
-    await maybeInitializeSearch(container, searchBar)
-    return
-  }
+  // Decided before focusing the bar, whose focus listener starts initialization
+  // itself.
+  const isFirstOpen = !searchInitialized && !searchInitializing
 
+  // Show the UI before waiting on the index
   const navbar = document.getElementById("navbar")
   /* istanbul ignore next -- navbar always present in production DOM */
   if (navbar) {
     navbar.style.zIndex = "1"
   }
-
   container.classList.add("active")
   document.body.classList.add("no-mix-blend-mode")
   document.body.style.overflow = "hidden"
-
   searchBar.focus()
-  searchBar.select() // Needed for firefox
 
+  if (isFirstOpen) {
+    await initializeSearch()
+    updatePlaceholder(searchBar)
+    return
+  }
+
+  searchBar.select() // Needed for firefox
   updatePlaceholder(searchBar)
   syncSearchLayoutState()
-
-  return
 }
 
-/**
- * Hides the search interface and resets its state
- */
+/** Hides the search interface and resets its state. */
 export function hideSearch(previewManagerArg: PreviewManager | null) {
   resetSearchSession()
   const container = document.getElementById("search-container")
@@ -629,60 +581,21 @@ export function hideSearch(previewManagerArg: PreviewManager | null) {
   const layout = document.getElementById("search-layout")
   layout?.classList.remove("display-results")
 
-  // Clean up preview
+  // Ensure no residual information is left in the preview
   if (previewManagerArg) {
     previewManagerArg.hide()
-    // Ensure no residual information is left in the preview
     previewManagerArg.clear()
   }
 }
 
-let data: { [key: FullSlug]: ContentDetails } | undefined
-
-// Test helper to set searchLayout for testing
-export function setSearchLayoutForTesting(layout: HTMLElement | null) {
-  searchLayout = layout
-}
-
-// Test helpers for verifying search initialization retry behavior
-export function getSearchStateForTesting() {
-  return {
-    searchInitialized,
-    hasData: data !== undefined && data !== null,
-    hasIndex: index !== null,
-  }
-}
-
-export function resetSearchStateForTesting() {
-  searchInitialized = false
-  searchInitializing = false
-  initializationPromise = null
-  data = undefined
-  index = null
-}
-
-export function setSearchInitializedForTesting(value: boolean) {
-  searchInitialized = value
-}
-
-export { initializeSearch }
-
-let results: HTMLElement
-let preview: HTMLDivElement | undefined
-let currentHover: HTMLElement | null = null
-let currentSlug: FullSlug
-let ignoreMouseUntil = 0
-// Tracks whether currentHover was set by keyboard navigation. When true,
-// onMouseLeave should not clear currentHover (mobile Safari's .focus() on
-// <a> elements can fire spurious mouseleave events).
-let hoverSetByKeyboard = false
-
+/** Invalidates any debounced or in-flight query. */
 function cancelPendingQuery() {
   searchGeneration++
   window.clearTimeout(searchTimer)
   searchTimer = undefined
 }
 
+/** Cancels pending queries and forgets the term and hovered card. */
 function resetSearchSession() {
   cancelPendingQuery()
   currentSearchTerm = ""
@@ -691,152 +604,201 @@ function resetSearchSession() {
   ignoreMouseUntil = 0
 }
 
+/** Whether the search layout renders a page preview beside the results. */
 /* istanbul ignore next */
-const appendLayout = (el: HTMLElement) => {
-  /**
-   * Append an element to the search layout if it is not already present.
-   *
-   * @param el - The element to append to the layout
-   */
+function isPreviewEnabled(): boolean {
+  return searchLayout?.dataset?.preview === "true"
+}
+
+/** Appends `el` to the search layout unless an element with its id is already there. */
+/* istanbul ignore next */
+function appendLayout(el: HTMLElement): void {
   if (searchLayout?.querySelector(`#${el.id}`) === null) {
-    searchLayout?.appendChild(el)
+    searchLayout.appendChild(el)
   }
 }
 
+/* istanbul ignore next */
+function prevSibling(el: HTMLElement): HTMLElement | null {
+  return el.previousElementSibling as HTMLElement | null
+}
+
+/* istanbul ignore next */
+function nextSibling(el: HTMLElement): HTMLElement | null {
+  return el.nextElementSibling as HTMLElement | null
+}
+
+/** The first result card, if any. */
+/* istanbul ignore next */
+function firstResultCard(): HTMLElement | null {
+  return document.getElementsByClassName("result-card")[0] as HTMLElement | null
+}
+
 /**
- * Perform in-result navigation (arrow keys, Tab, Enter) when the search UI is
- * already open.
+ * Focuses and previews a result card from the keyboard, briefly ignoring mouse
+ * events so a stationary pointer doesn't steal the selection back.
  */
+/* istanbul ignore next */
+function focusAndPreview(target: HTMLElement | null): void {
+  if (!target) return
+  ignoreMouseUntil = performance.now() + mouseFocusDelay
+  hoverSetByKeyboard = true
+  displayPreview(target)
+}
+
+/**
+ * The card `step` reaches from the hovered card, else from the focused card,
+ * else the first result.
+ */
+/* istanbul ignore next */
+function getNavigationTarget(step: (el: HTMLElement) => HTMLElement | null): HTMLElement | null {
+  if (currentHover) {
+    return step(currentHover)
+  }
+  // Keyboard navigation can move focus from the search bar onto a card.
+  if (document.activeElement?.classList.contains("result-card")) {
+    return step(document.activeElement as HTMLElement)
+  }
+  return firstResultCard()
+}
+
+/** Opens the focused, hovered, or first result. */
+/* istanbul ignore next */
+function openSelectedResult(): void {
+  if (document.activeElement?.classList.contains("result-card")) {
+    const active = document.activeElement as HTMLElement
+    if (!active.classList.contains("no-match")) {
+      active.click()
+    }
+    return
+  }
+
+  if (currentHover?.classList.contains("focus")) {
+    currentHover.click()
+    return
+  }
+
+  const first = firstResultCard()
+  if (first && !first.classList.contains("no-match")) {
+    focusAndPreview(first)
+    first.click()
+  }
+}
+
+/** Handles Enter, arrow keys, and Tab while the search UI is open. */
 /* istanbul ignore next */
 function handleResultNavigation(
   e: KeyboardEvent,
   container: HTMLElement | null,
   searchBar: HTMLInputElement | null,
 ): void {
-  // Abort early when search is not active
   if (!container?.classList.contains("active")) return
-
-  /** Returns the previous sibling element of `el`, or null. */
-  const prevSibling = (el: HTMLElement): HTMLElement | null =>
-    el.previousElementSibling ? (el.previousElementSibling as HTMLElement) : null
-
-  /** Returns the next sibling element of `el`, or null. */
-  const nextSibling = (el: HTMLElement): HTMLElement | null =>
-    el.nextElementSibling ? (el.nextElementSibling as HTMLElement) : null
 
   const canNavigate =
     document.activeElement === searchBar ||
     document.activeElement?.classList.contains("result-card") ||
     currentHover !== null
 
-  /**
-   * Focus a target result element and update the preview, if present.
-   * Locks mouse events temporarily to prevent interference.
-   *
-   * @param target - The result card to focus and preview
-   */
-  const focusAndPreview = (target: HTMLElement | null) => {
-    if (!target) return
-
-    // Lock mouse events during keyboard navigation
-    ignoreMouseUntil = performance.now() + mouseFocusDelay
-    hoverSetByKeyboard = true
-
-    displayPreview(target)
-  }
-
-  /**
-   * Get the element to navigate to, handling the case when currentHover is null
-   * by starting from the first result.
-   */
-  const getNavigationTarget = (
-    getTarget: (el: HTMLElement) => HTMLElement | null,
-  ): HTMLElement | null => {
-    if (currentHover) {
-      return getTarget(currentHover)
-    }
-    // If focus is on a result card (e.g., after keyboard navigation moved focus
-    // away from the search bar), use that as the navigation anchor
-    if (document.activeElement?.classList.contains("result-card")) {
-      return getTarget(document.activeElement as HTMLElement)
-    }
-    // If no current hover or focused card, start from the first result
-    return document.getElementsByClassName("result-card")[0] as HTMLElement | null
-  }
-
   switch (e.key) {
-    case "Enter": {
-      if (document.activeElement?.classList.contains("result-card")) {
-        const active = document.activeElement as HTMLElement
-        if (!active.classList.contains("no-match")) {
-          active.click()
-        }
-        break
-      }
-
-      if (currentHover?.classList.contains("focus")) {
-        currentHover.click()
-        break
-      }
-
-      const first = document.getElementsByClassName("result-card")[0] as HTMLElement | null
-      if (first && !first.classList.contains("no-match")) {
-        focusAndPreview(first)
-        first.click()
-      }
+    case "Enter":
+      openSelectedResult()
       break
-    }
-
-    case "ArrowUp": {
+    case "ArrowUp":
       e.preventDefault()
       if (canNavigate && currentHover) {
-        const toShow = prevSibling(currentHover)
-        if (toShow) {
-          focusAndPreview(toShow)
-        }
+        focusAndPreview(prevSibling(currentHover))
       }
       break
-    }
-
-    case "ArrowDown": {
+    case "ArrowDown":
       e.preventDefault()
       if (canNavigate) {
-        const toShow = getNavigationTarget(nextSibling)
-        if (toShow) {
-          focusAndPreview(toShow)
-        }
+        focusAndPreview(getNavigationTarget(nextSibling))
       }
       break
-    }
-
-    case "Tab": {
+    case "Tab":
       e.preventDefault()
-      if (!canNavigate) break
-      const toShow = getNavigationTarget(e.shiftKey ? prevSibling : nextSibling)
-      if (toShow) {
-        focusAndPreview(toShow)
+      if (canNavigate) {
+        focusAndPreview(getNavigationTarget(e.shiftKey ? prevSibling : nextSibling))
       }
       break
-    }
-
     default:
-      // Other keys are ignored by navigation handler
       break
   }
 }
 
-let searchListenerController: AbortController | null = null
+/** Creates the results listbox (and the preview pane, if enabled) inside the search layout. */
+/* istanbul ignore next */
+function mountResultContainers(): void {
+  results = document.createElement("div")
+  results.id = "results-container"
+  results.setAttribute("role", "listbox")
+  results.setAttribute("aria-label", "Search results")
+  appendLayout(results)
 
-/** Last width we ran the card-preview rescroll at — skip if unchanged. */
-let lastRescrollWidth = 0
+  if (isPreviewEnabled()) {
+    preview = document.createElement("div")
+    preview.id = "preview-container"
+    appendLayout(preview)
+  }
+}
+
+/** Debounces typing into queries and starts building the index on first focus. */
+/* istanbul ignore next */
+function registerSearchBarListeners(searchBar: HTMLInputElement, signal: AbortSignal): void {
+  // Debounce typing independently of whether the browser schedules a paint.
+  searchBar.addEventListener(
+    "input",
+    () => {
+      cancelPendingQuery()
+      const term = searchBar.value
+      const generation = searchGeneration
+      searchTimer = window.setTimeout(() => {
+        searchTimer = undefined
+        void onType(term, generation)
+      }, debounceSearchDelay)
+    },
+    { signal },
+  )
+  searchBar.addEventListener(
+    "focus",
+    () => {
+      if (!searchInitialized && !searchInitializing) {
+        initializeSearch().catch((error) => {
+          console.error("Failed to initialize search:", error)
+        })
+      }
+    },
+    { signal },
+  )
+}
+
+/**
+ * On resize, adds card previews when the viewport crosses into tablet width
+ * and re-scrolls previews to their match, since content reflows with width.
+ */
+/* istanbul ignore next */
+function registerResizeHandler(signal: AbortSignal): void {
+  const debouncedResizeHandler = debounce(() => {
+    handleResizeForCardPreviews()
+    // No rAF needed — debounce already fires from within a rAF callback,
+    // and reading offsetTop in scrollToFirstmatch forces a synchronous reflow
+    previewManager?.scrollToFirstmatch()
+    const width = window.innerWidth
+    if (shouldRescrollCardPreviews(width, lastRescrollWidth)) {
+      lastRescrollWidth = width
+      rescrollCardPreviews()
+    }
+  }, 150)
+  window.addEventListener("resize", debouncedResizeHandler, { signal })
+  signal.addEventListener("abort", () => debouncedResizeHandler.cancel(), { once: true })
+}
 
 /**
  * Fetches the content index in the background, so it is cached by the time
  * initializeSearch needs it. The index is about a megabyte, so the fetch waits
  * until the page has loaded, leaving bandwidth for the largest image. Opening
- * search earlier fetches the index right away.
- *
- * @param signal - Cancels a fetch that is still waiting for the page to load
+ * search earlier fetches the index right away. `signal` cancels a fetch that is
+ * still waiting for the page to load.
  */
 export function prefetchContentIndex(signal: AbortSignal): void {
   if (document.readyState === "complete") {
@@ -847,10 +809,7 @@ export function prefetchContentIndex(signal: AbortSignal): void {
   window.addEventListener("load", () => void getContentIndex(), { once: true, signal })
 }
 
-/**
- * Handles navigation events by setting up search functionality
- * @param e - Navigation event
- */
+/** Rebinds every search listener to the page an SPA navigation just loaded. */
 /* istanbul ignore next */
 function onNav(e: CustomEventMap["nav"]) {
   window.__searchHandlersReady = false
@@ -859,10 +818,8 @@ function onNav(e: CustomEventMap["nav"]) {
   const { signal } = searchListenerController
   resetSearchSession()
 
-  if (previewManager) {
-    previewManager.destroy()
-    previewManager = null
-  }
+  previewManager?.destroy()
+  previewManager = null
 
   // Ensure body scroll is restored if search was open during navigation
   document.body.style.overflow = ""
@@ -876,23 +833,11 @@ function onNav(e: CustomEventMap["nav"]) {
 
   prefetchContentIndex(signal)
 
-  results = document.createElement("div")
   const container = document.getElementById("search-container")
   const searchIcon = document.getElementById("search-icon")
   const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
   searchLayout = document.getElementById("search-layout")
-
-  const enablePreview = searchLayout?.dataset?.preview === "true"
-  results.id = "results-container"
-  results.setAttribute("role", "listbox")
-  results.setAttribute("aria-label", "Search results")
-  appendLayout(results)
-
-  if (enablePreview) {
-    preview = document.createElement("div")
-    preview.id = "preview-container"
-    appendLayout(preview)
-  }
+  mountResultContainers()
 
   const openSearch = () => {
     showSearch(container, searchBar).catch((error) => {
@@ -919,74 +864,31 @@ function onNav(e: CustomEventMap["nav"]) {
   )
   searchIcon?.addEventListener("click", openSearch, { signal })
   if (searchBar) {
-    // Debounce typing independently of whether the browser schedules a paint.
-    searchBar.addEventListener(
-      "input",
-      () => {
-        cancelPendingQuery()
-        const term = searchBar.value
-        const generation = searchGeneration
-        searchTimer = window.setTimeout(() => {
-          searchTimer = undefined
-          void onType(term, generation)
-        }, debounceSearchDelay)
-      },
-      { signal },
-    )
-    searchBar.addEventListener(
-      "focus",
-      () => {
-        if (!searchInitialized && !searchInitializing) {
-          initializeSearch().catch((error) => {
-            console.error("Failed to initialize search:", error)
-          })
-        }
-      },
-      { signal },
-    )
+    registerSearchBarListeners(searchBar, signal)
   }
-
   document.addEventListener("visibilitychange", syncSearchLayoutState, { signal })
-
-  // Re-render card previews when viewport crosses the tablet breakpoint,
-  // and re-scroll the preview to the first match (content reflows on width change)
-  const debouncedResizeHandler = debounce(
-    () => {
-      handleResizeForCardPreviews()
-      // No rAF needed — debounce already fires from within a rAF callback,
-      // and reading offsetTop in scrollToFirstmatch forces a synchronous reflow
-      previewManager?.scrollToFirstmatch()
-      const width = window.innerWidth
-      if (shouldRescrollCardPreviews(width, lastRescrollWidth)) {
-        lastRescrollWidth = width
-        rescrollCardPreviews()
-      }
-    },
-    150,
-    false,
-  )
-  window.addEventListener("resize", debouncedResizeHandler, { signal })
+  registerResizeHandler(signal)
 
   const detachEscape = registerEscapeHandler(container, closeSearch)
-  signal.addEventListener(
-    "abort",
-    () => {
-      detachEscape()
-      debouncedResizeHandler.cancel()
-    },
-    { once: true },
-  )
+  signal.addEventListener("abort", detachEscape, { once: true })
 
-  // Signal that search event handlers are fully registered for this page.
   window.__searchHandlersReady = true
 }
 
-/**
- * Fetches and caches content for a given slug
- * Note: This function's correctness depends on the HTML structure of your content
- * and should be verified with your specific setup
- * @param slug - Page slug to fetch
- */
+/** Reads a fetched page's frontmatter from its embedded JSON script. */
+/* istanbul ignore next */
+function parseFrontmatter(html: Document, slug: FullSlug): Frontmatter {
+  const frontmatterScript = html.querySelector('script[type="application/json"]')
+  if (!frontmatterScript) return {}
+  try {
+    return JSON.parse(frontmatterScript.textContent || "{}")
+  } catch {
+    console.error(`Failed to parse frontmatter JSON for ${slug}`)
+    return {}
+  }
+}
+
+/** Fetches a page's previewable content and frontmatter, through the LRU cache. */
 /* istanbul ignore next */
 function fetchContent(slug: FullSlug): Promise<FetchResult> {
   const cached = fetchContentCacheGet(slug)
@@ -994,33 +896,18 @@ function fetchContent(slug: FullSlug): Promise<FetchResult> {
 
   const fetchPromise = (async () => {
     const targetUrl = new URL(resolveSlug(slug, currentSlug).toString())
-
     const html = await fetchHTMLContent(targetUrl)
-
-    const frontmatterScript = html.querySelector('script[type="application/json"]')
-    let frontmatter: Frontmatter = {}
-    if (frontmatterScript) {
-      try {
-        frontmatter = JSON.parse(frontmatterScript.textContent || "{}")
-      } catch {
-        console.error(`Failed to parse frontmatter JSON for ${slug}`)
-      }
+    return {
+      content: processPreviewables(html, targetUrl),
+      frontmatter: parseFrontmatter(html, slug),
     }
-
-    const contentElements = processPreviewables(html, targetUrl)
-
-    return { content: contentElements, frontmatter }
   })()
 
   fetchContentCacheSet(slug, fetchPromise)
   return fetchPromise
 }
-/**
- * Visually and optionally programmatically focus a result card.
- *
- * @param el - The card element to focus
- * @param keyboardFocus - Whether to call focus() on the element
- */
+
+/** Marks `el` as the selected card (or clears the selection) and optionally focuses it. */
 /* istanbul ignore next */
 function focusCard(el: HTMLElement | null, keyboardFocus = true) {
   document.querySelectorAll(".result-card").forEach((card) => {
@@ -1029,93 +916,68 @@ function focusCard(el: HTMLElement | null, keyboardFocus = true) {
   })
 
   const searchBar = document.getElementById("search-bar")
-  if (el) {
-    el.classList.add("focus")
-    el.setAttribute("aria-selected", "true")
-    currentHover = el
-
-    searchBar?.setAttribute("aria-activedescendant", el.id)
-
-    if (keyboardFocus) {
-      el.focus()
-    }
-  } else {
+  if (!el) {
     searchBar?.removeAttribute("aria-activedescendant")
+    return
+  }
+
+  el.classList.add("focus")
+  el.setAttribute("aria-selected", "true")
+  currentHover = el
+  searchBar?.setAttribute("aria-activedescendant", el.id)
+  if (keyboardFocus) {
+    el.focus()
   }
 }
 
-/**
- * Displays a preview of a card element
- * @param el - Card element to display preview for
- * @param keyboardFocus - Whether to focus the element using the keyboard
- */
+/** Selects card `el` and shows its page in the preview pane, when previews are enabled. */
 /* istanbul ignore next */
 function displayPreview(el: HTMLElement | null, keyboardFocus = true) {
-  const enablePreview = searchLayout?.dataset?.preview === "true"
-  if (!searchLayout || !enablePreview || !preview) return
+  if (!isPreviewEnabled() || !preview) return
 
-  // Initialize preview manager if needed
-  if (!previewManager && preview) {
-    previewManager = new PreviewManager(preview)
-  }
-
+  previewManager ??= new PreviewManager(preview)
   focusCard(el, keyboardFocus)
-
-  // Update preview content
-  previewManager?.update(el, currentSearchTerm, currentSlug)
+  previewManager.update(el, currentSearchTerm, currentSlug)
 }
 
-/**
- * Retrieves IDs from search results based on a specific field
- * @param field - Field name to filter by
- * @param searchResults - Search results to filter
- * @returns Array of IDs
- */
+/** IDs FlexSearch returned for `field`, in rank order. */
 /* istanbul ignore next */
 const getByField = (field: string, searchResults: DefaultDocumentSearchResults): number[] => {
-  const results = searchResults.filter((x) => x.field === field)
-  return results.length === 0 ? [] : ([...results[0].result] as number[])
+  const fieldResult = searchResults.find((x) => x.field === field)
+  return fieldResult ? ([...fieldResult.result] as number[]) : []
 }
 
-/**
- * Add an card preview to a result card. Fetches the page content and renders
- * a small preview slice with search matches highlighted.
- * @param card - The result card element
- * @param slug - The slug for the page to preview
- */
+/** Scrolls a card preview so its best match sits a third of the way down. */
+/* istanbul ignore next */
+function scrollCardPreviewToMatch(cardPreview: HTMLElement): void {
+  const target = findBestMatchToScrollTo(cardPreview)
+  if (target) {
+    scrollContainerToMatch(cardPreview, target, 1 / 3)
+  }
+}
+
+/** Appends a small highlighted slice of the page at `slug` to a result card. */
 /* istanbul ignore next */
 function addCardPreview(card: HTMLElement, slug: FullSlug): void {
-  if (card.querySelector(".card-preview")) return // Already has one
+  if (card.querySelector(".card-preview")) return
 
   const cardPreview = document.createElement("div")
   cardPreview.classList.add("card-preview")
   card.appendChild(cardPreview)
 
   // skipcq: JS-0098 -- void marks this fire-and-forget promise as intentionally unhandled
-  void fetchContent(slug).then(({ content: contentElements }) => {
-    if (!contentElements) return
+  void fetchContent(slug).then(({ content }) => {
     const article = document.createElement("article")
     article.classList.add("search-preview")
-    contentElements.forEach((el) => {
-      article.appendChild(matchHTML(currentSearchTerm, el as HTMLElement))
-    })
+    article.appendChild(matchedFragment(content, currentSearchTerm))
     cardPreview.appendChild(article)
-
     // Wrap scrollable tables/equations so they get fade-gradient indicators
     wrapScrollables(cardPreview)
 
     // Wait for layout before scrolling to first match
-    requestAnimationFrame(() => {
-      const target = findBestMatchToScrollTo(cardPreview)
-      if (target) {
-        scrollContainerToMatch(cardPreview, target, 1 / 3)
-      }
-    })
+    requestAnimationFrame(() => scrollCardPreviewToMatch(cardPreview))
   })
 }
-
-/** Track whether the viewport was at mobile/tablet width on last check */
-let wasMobileWidth = typeof window !== "undefined" && window.innerWidth <= tabletBreakpoint
 
 /**
  * Decide whether `rescrollCardPreviews` needs to run for a resize tick.
@@ -1131,9 +993,8 @@ export function shouldRescrollCardPreviews(currentWidth: number, prevWidth: numb
 }
 
 /**
- * Resize handler: when the viewport crosses from desktop to mobile/tablet
- * width, lazily add card previews to result cards that were rendered
- * without them.
+ * When the viewport narrows from desktop to tablet width, adds card previews
+ * to result cards that were rendered without them.
  */
 /* istanbul ignore next */
 function handleResizeForCardPreviews(): void {
@@ -1141,39 +1002,48 @@ function handleResizeForCardPreviews(): void {
   if (isMobileNow === wasMobileWidth) return
   wasMobileWidth = isMobileNow
 
-  if (!isMobileNow) return // Only need to add previews when going to mobile
+  if (!isMobileNow || !isPreviewEnabled()) return
 
-  const enablePreview = searchLayout?.dataset?.preview === "true"
-  if (!enablePreview) return
-
-  // Add card previews to all result cards that don't already have them
   document.querySelectorAll(".result-card:not(.no-match)").forEach((card) => {
     addCardPreview(card as HTMLElement, card.id as FullSlug)
   })
 }
 
-/**
- * Re-scroll all visible card previews to center on the first search match.
- * Called on resize since content reflows can shift match positions.
- */
+/** Re-scrolls every card preview to its match after a reflow. */
 /* istanbul ignore next */
 function rescrollCardPreviews(): void {
-  document.querySelectorAll(".card-preview").forEach((cardPreview) => {
-    const target = findBestMatchToScrollTo(cardPreview as HTMLElement)
-    if (target) {
-      scrollContainerToMatch(cardPreview as HTMLElement, target, 1 / 3)
+  document.querySelectorAll<HTMLElement>(".card-preview").forEach(scrollCardPreviewToMatch)
+}
+
+/** Wires a result card's hover, focus, and click handling. */
+/* istanbul ignore next */
+function addCardListeners(itemTile: HTMLAnchorElement): void {
+  itemTile.addEventListener("mouseenter", (ev) => {
+    if (performance.now() < ignoreMouseUntil) return
+    if (!ev.currentTarget) return
+    hoverSetByKeyboard = false
+    displayPreview(ev.currentTarget as HTMLElement, false)
+  })
+  itemTile.addEventListener("mouseleave", () => {
+    if (performance.now() < ignoreMouseUntil) return
+    // Don't clear currentHover if it was set by keyboard navigation: mobile
+    // browsers (especially Safari) fire spurious mouseleave events when .focus()
+    // is called on an <a> element.
+    if (hoverSetByKeyboard) return
+    if (currentHover === itemTile) {
+      currentHover = null
     }
+  })
+  itemTile.addEventListener("focus", () => focusCard(itemTile, false))
+  itemTile.addEventListener("click", (e) => {
+    e.preventDefault()
+    navigateWithSearchTerm(itemTile.href, currentSearchTerm)
   })
 }
 
 /**
- * Create the DOM element representing a single search result.
- *
- * @param slug - The result slug
- * @param title - The page title (may include match markup)
- * @param content - The content snippet (may include match markup)
- * @param enablePreview - Whether preview mode is enabled (controls snippet rendering)
- * @returns The anchor element for the result card
+ * Builds the result card for one search hit. `content` is already-escaped
+ * snippet HTML with match spans; the title is plain text highlighted here.
  */
 /* istanbul ignore next */
 const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) => {
@@ -1182,8 +1052,6 @@ const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) =>
   itemTile.id = slug
   itemTile.setAttribute("role", "option")
   itemTile.href = resolveSlug(slug, currentSlug).toString()
-
-  content = replaceEmojiConvertArrows(content)
 
   // Build the title using DOM methods + matchTextNodes to avoid innerHTML
   // with raw HTML strings (which can render as visible tags in some cases)
@@ -1198,48 +1066,18 @@ const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) =>
 
   if (!enablePreview) {
     const contentPreview = document.createElement("p")
-    contentPreview.innerHTML = content
+    contentPreview.innerHTML = replaceEmojiConvertArrows(content)
     itemTile.appendChild(contentPreview)
   }
 
-  // On mobile/tablet, embed a small card preview slice in each card.
-  // CSS hides .card-preview above the tablet breakpoint, so we always
-  // attach them when preview is enabled — a resize listener
-  // (handleResizeForCardPreviews) lazily adds them to cards rendered at
-  // desktop width when the viewport narrows.
+  // On mobile/tablet, embed a small card preview slice in each card. CSS hides
+  // .card-preview above the tablet breakpoint; handleResizeForCardPreviews adds
+  // previews to cards rendered at desktop width once the viewport narrows.
   if (enablePreview && window.innerWidth <= tabletBreakpoint) {
-    addCardPreview(itemTile, slug as FullSlug)
+    addCardPreview(itemTile, slug)
   }
 
-  // Handles the mouse enter event by displaying a preview for the hovered element if mouse events are not locked.
-  function onMouseEnter(ev: MouseEvent) {
-    if (performance.now() < ignoreMouseUntil) return
-    if (!ev.currentTarget) return
-    hoverSetByKeyboard = false
-    const target = ev.currentTarget as HTMLElement
-    displayPreview(target, false)
-  }
-
-  // Add mouse leave handler to maintain focus state
-  function onMouseLeave() {
-    if (performance.now() < ignoreMouseUntil) return
-    // Don't clear currentHover if it was set by keyboard navigation.
-    // Mobile browsers (especially Safari) fire spurious mouseleave events
-    // when .focus() is called on an <a> element during keyboard navigation.
-    if (hoverSetByKeyboard) return
-    if (currentHover === itemTile) {
-      currentHover = null
-    }
-  }
-
-  itemTile.addEventListener("mouseenter", onMouseEnter)
-  itemTile.addEventListener("mouseleave", onMouseLeave)
-  itemTile.addEventListener("focus", () => focusCard(itemTile, false))
-  itemTile.addEventListener("click", (e) => {
-    e.preventDefault()
-    navigateWithSearchTerm(itemTile.href, currentSearchTerm)
-  })
-
+  addCardListeners(itemTile)
   return itemTile
 }
 
@@ -1275,19 +1113,12 @@ export type MatchScore = readonly [
   contentSubLen: number,
 ]
 
-/**
- * Returns [wholeWordLen, substringLen] — the length of the longest token
- * that matches the haystack as a whole word, and as any substring.
- * Tokens must be sorted longest-first; the first match in each category
- * wins. Word boundaries respect Unicode letters/digits so "rétable"
- * doesn't count as a whole-word match for "table".
- */
-// Cache the whole-word regex per token. `longestMatchedTokenLengths` runs once
-// per scored document with the same token set, so without this the identical
-// regex would be recompiled for every document. The regex is non-global, so
+// Cache the whole-word regex per token: `longestMatchedTokenLengths` runs for
+// every scored document with the same token set. The regex is non-global, so
 // `.test()` is stateless and safe to reuse.
 const wholeWordRegexCache = new Map<string, RegExp>()
 
+/** Whole-word regex for `token`, with Unicode-aware word boundaries. */
 const getWholeWordRegex = (token: string): RegExp => {
   let regex = wholeWordRegexCache.get(token)
   if (!regex) {
@@ -1297,6 +1128,13 @@ const getWholeWordRegex = (token: string): RegExp => {
   return regex
 }
 
+/**
+ * Returns [wholeWordLen, substringLen] — the length of the longest token
+ * that matches the haystack as a whole word, and as any substring.
+ * Tokens must be sorted longest-first; the first match in each category
+ * wins. Word boundaries respect Unicode letters/digits so "rétable"
+ * doesn't count as a whole-word match for "table".
+ */
 const longestMatchedTokenLengths = (
   lowercasedHaystack: string,
   lowercasedTokens: readonly string[],
@@ -1350,59 +1188,75 @@ export const compareMatchScore = (a: MatchScore, b: MatchScore): number => {
   return 0
 }
 
-/**
- * Formats search result data for display
- * @param term - Search term
- * @param id - Result ID
- * @param data - Content data
- * @param idDataMap - Mapping of IDs to slugs
- */
+/** Renders the result cards and selects the first one. */
 /* istanbul ignore next */
+function displayResults(
+  finalResults: Item[],
+  resultsEl: HTMLElement,
+  enablePreview: boolean,
+): void {
+  if (!resultsEl) return
 
-const formatForDisplay = (term: string, id: number, slug: FullSlug, details: ContentDetails) => ({
-  id,
-  slug,
-  title: details.title,
-  content: match(term, details.content, true),
-  authors: details.authors.join(", "),
-})
-
-/**
- * Displays search results in the UI
- * @param finalResults - Processed search results
- * @param results - Container element for results
- * @param enablePreview - Whether preview is enabled
- */
-/* istanbul ignore next */
-function displayResults(finalResults: Item[], results: HTMLElement, enablePreview: boolean): void {
-  if (!results) return
-
-  removeAllChildren(results)
+  removeAllChildren(resultsEl)
   const searchBar = document.getElementById("search-bar")
   searchBar?.setAttribute("aria-expanded", finalResults.length > 0 ? "true" : "false")
   if (finalResults.length === 0) {
-    results.innerHTML = `<a class="result-card no-match">
+    resultsEl.innerHTML = `<a class="result-card no-match">
         <h3>No results</h3>
         <p>Try another search term?</p>
     </a>`
 
     if (enablePreview && preview) {
-      if (!previewManager) {
-        previewManager = new PreviewManager(preview)
-      }
+      previewManager ??= new PreviewManager(preview)
       previewManager.clear()
     }
-  } else {
-    results.append(...finalResults.map((result) => resultToHTML(result, enablePreview)))
-
-    // Focus on the first result and update preview.
-    // Call focusCard directly to ensure aria-selected is always set,
-    // even when displayPreview returns early (preview disabled).
-    const firstChild = results.firstElementChild as HTMLElement
-    focusCard(firstChild, false)
-
-    displayPreview(firstChild, false)
+    return
   }
+
+  resultsEl.append(...finalResults.map((result) => resultToHTML(result, enablePreview)))
+
+  // focusCard sets aria-selected even when displayPreview returns early (preview disabled).
+  const firstChild = resultsEl.firstElementChild as HTMLElement
+  focusCard(firstChild, false)
+  displayPreview(firstChild, false)
+}
+
+/**
+ * Orders FlexSearch hits by degree of match, tiered by field: title hits
+ * outrank authors hits outrank content hits, and within each tier a longer
+ * matched token (e.g. the full phrase) outranks a shorter one. Array.sort is
+ * stable (ES2019+), so ties keep the slug → title → authors → content order in
+ * which the ids are collected.
+ */
+/* istanbul ignore next */
+function rankResults(
+  term: string,
+  searchResults: DefaultDocumentSearchResults,
+  docData: { [key: FullSlug]: ContentDetails },
+): Item[] {
+  const allIds = new Set([
+    ...getByField("slug", searchResults),
+    ...getByField("title", searchResults),
+    ...getByField("authors", searchResults),
+    ...getByField("content", searchResults),
+  ])
+  const idDataMap = Object.keys(docData) as FullSlug[]
+  const lowercasedTokens = tokenizeTerm(term).map((t) => t.toLowerCase())
+
+  return [...allIds]
+    .map((id) => {
+      const slug = idDataMap[id]
+      const details = docData[slug]
+      if (!details) {
+        throw new Error(`[search] no ContentDetails for slug ${slug} (id ${id})`)
+      }
+      return { id, slug, details, score: scoreDocByMatchDegree(details, lowercasedTokens) }
+    })
+    .sort((a, b) => compareMatchScore(a.score, b.score))
+    .map(({ id, slug, details }) => ({
+      ...toItem(id, slug, details),
+      content: match(term, details.content, true),
+    }))
 }
 
 /** Run a debounced query while its search session and input are still current. */
@@ -1414,72 +1268,26 @@ async function onType(term: string, generation: number): Promise<void> {
 
   if (!index || generation !== searchGeneration) return
 
-  const enablePreview = searchLayout.dataset.preview === "true"
+  const enablePreview = isPreviewEnabled()
   const searchResults = (await index.searchAsync({
     query: term,
     limit: numSearchResults,
     index: ["title", "content", "slug", "authors"],
     suggest: false,
   })) as DefaultDocumentSearchResults
-  if (generation !== searchGeneration) return
+  if (generation !== searchGeneration || !data) return
 
-  // Ordering affects search results, so we need to order them here
-  const allIds: Set<number> = new Set([
-    ...getByField("slug", searchResults),
-    ...getByField("title", searchResults),
-    ...getByField("authors", searchResults),
-    ...getByField("content", searchResults),
-  ])
-  const idDataMap = Object.keys(data ?? {}) as FullSlug[]
-  if (!data) return
-
-  // Re-rank by degree of match, tiered by field: title hits outrank
-  // authors hits outrank content hits, and within each tier a longer
-  // matched token (e.g. the full phrase) outranks a shorter one.
-  // Array.sort is stable (ES2019+), so the slug → title → authors →
-  // content ordering from the Set above is preserved when scores tie.
-  const lowercasedTokens = tokenizeTerm(term).map((t) => t.toLowerCase())
-  const docData = data as { [key: FullSlug]: ContentDetails }
-  const rankedDetails = [...allIds]
-    .map((id: number) => {
-      const slug = idDataMap[id]
-      const details = docData[slug]
-      if (!details) {
-        throw new Error(`[search] no ContentDetails for slug ${slug} (id ${id})`)
-      }
-      return { id, slug, details, score: scoreDocByMatchDegree(details, lowercasedTokens) }
-    })
-    .sort((a, b) => compareMatchScore(a.score, b.score))
-
-  const finalResults = rankedDetails.map(({ id, slug, details }) =>
-    formatForDisplay(term, id, slug, details),
-  )
+  const finalResults = rankResults(term, searchResults, data)
 
   currentSearchTerm = term
   searchLayout.classList.toggle("display-results", term !== "")
   displayResults(finalResults, results, enablePreview)
 
-  // Force a layout recalculation in WebKit after inserting results.
-  // Reading offsetHeight triggers a synchronous reflow so the browser
-  // paints the new content before Playwright polls for visibility.
-  if (results) {
-    // This forces a style recalculation
-    // skipcq: JS-0098
-    void results.offsetHeight
-  }
+  // Reading offsetHeight forces a synchronous reflow so WebKit paints the new
+  // results before Playwright polls for visibility.
+  // skipcq: JS-0098
+  void results.offsetHeight
   ignoreMouseUntil = performance.now() + mouseFocusDelay
-}
-
-/**
- * Resolve a slug to an absolute URL based on the current page slug.
- *
- * @param slug - The target slug to resolve
- * @param currentSlug - The base slug representing the current page
- * @returns The resolved absolute URL
- */
-/* istanbul ignore next */
-function resolveSlug(slug: FullSlug, currentSlug: FullSlug): URL {
-  return new URL(resolveRelative(currentSlug, slug), location.toString())
 }
 
 /** Entry point invoked from page scripts: subscribes search to SPA `nav` events. */
@@ -1488,43 +1296,61 @@ export function setupSearch(): void {
   document.addEventListener("nav", onNav)
 }
 
-/**
- * Fills flexsearch document with data
- * @param index index to fill
- * @param data data to fill index with
- * @returns filled index
- */
+/** The index entry for page `slug`, with its full content. */
 /* istanbul ignore next */
-async function fillDocument(data: { [key: FullSlug]: ContentDetails }): Promise<void> {
-  if (!index) return
-
-  const promises = Object.entries<ContentDetails>(data).map(([slug, fileData], id) => {
-    if (!index) {
-      throw new Error("Search index is not initialized")
-    }
-    const doc: Item = {
-      id,
-      slug: slug as FullSlug,
-      title: fileData.title,
-      content: fileData.content,
-      authors: fileData.authors.join(", "),
-    }
-    return index.addAsync(id, doc)
-  })
-
-  await Promise.all(promises)
+function toItem(id: number, slug: FullSlug, details: ContentDetails): Item {
+  return {
+    id,
+    slug,
+    title: details.title,
+    content: details.content,
+    authors: details.authors.join(", "),
+  }
 }
 
 /**
- * Lazy-initializes the search index on first interaction
- * Shows a loading indicator while initializing
+ * Creates the index and fills it with every page in the content index. When
+ * the content index is unavailable, leaves search uninitialized for a retry.
  */
 /* istanbul ignore next */
-async function initializeSearch(): Promise<void> {
-  // If already initialized, nothing to do
+async function buildIndex(): Promise<void> {
+  const searchIndex = createSearchIndex()
+  index = searchIndex
+
+  // prefetchContentIndex fetches after page load; the loader injected by
+  // renderPage.tsx caches the result and self-heals on tab refocus.
+  // getContentIndex may not exist in unit tests.
+  if (!data && typeof getContentIndex === "function") {
+    data = await getContentIndex()
+  }
+  if (!data) {
+    index = null
+    console.error("Search data fetch returned null — will retry on next attempt")
+    return
+  }
+
+  await Promise.all(
+    Object.entries(data).map(([slug, details], id) =>
+      searchIndex.addAsync(id, toItem(id, slug as FullSlug, details)),
+    ),
+  )
+
+  searchInitialized = true
+  // Signal to tests that the index is ready. Unlike __searchHandlersReady,
+  // this is never reset — the index persists across SPA navigations.
+  window.__searchIndexReady = true
+  document.dispatchEvent(new CustomEvent("search-index-ready", { detail: undefined }))
+}
+
+/**
+ * Builds the search index on first use, showing a loading placeholder
+ * meanwhile. Concurrent callers share one build; a failed build leaves search
+ * uninitialized so the next call retries.
+ */
+/* istanbul ignore next */
+export async function initializeSearch(): Promise<void> {
   if (searchInitialized) return
 
-  // If initialization is in progress, wait for it to complete
   if (searchInitializing && initializationPromise) {
     await initializationPromise
     return
@@ -1532,10 +1358,8 @@ async function initializeSearch(): Promise<void> {
 
   searchInitializing = true
 
-  // Create a promise that other callers can await
   initializationPromise = (async () => {
-    // Show loading indicator
-    const searchBar = document.getElementById("search-bar") as HTMLInputElement
+    const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
     if (!searchBar) {
       console.error("Can't locate the #search-bar element.")
       return
@@ -1544,28 +1368,7 @@ async function initializeSearch(): Promise<void> {
     searchBar.placeholder = "Loading search..."
 
     try {
-      // Create the index
-      index = createSearchIndex()
-
-      // Ensure content index is available (prefetched after page load, cached, and
-      // self-healed on tab refocus by the loader injected in renderPage.tsx).
-      // getContentIndex may not exist in unit tests.
-      if (!data && typeof getContentIndex === "function") {
-        data = await getContentIndex()
-      }
-      if (data) {
-        await fillDocument(data)
-
-        searchInitialized = true
-        // Signal to tests that the index is ready. Unlike __searchHandlersReady,
-        // this is never reset — the index persists across SPA navigations.
-        window.__searchIndexReady = true
-        document.dispatchEvent(new CustomEvent("search-index-ready", { detail: undefined }))
-      } else {
-        // Data fetch failed — don't mark as initialized so retry is possible
-        index = null
-        console.error("Search data fetch returned null — will retry on next attempt")
-      }
+      await buildIndex()
     } catch (error) {
       console.error("Error initializing search:", error)
       searchBar.placeholder = "Search failed to load."
@@ -1573,7 +1376,6 @@ async function initializeSearch(): Promise<void> {
     } finally {
       searchInitializing = false
 
-      // Restore search bar state
       if (originalPlaceholder) {
         searchBar.placeholder = originalPlaceholder
       }
@@ -1587,43 +1389,28 @@ async function initializeSearch(): Promise<void> {
   await initializationPromise
 }
 
-/*
- * Return all descendants with an ID
- */
-export function descendantsWithId(rootNode: Element): HTMLElement[] {
-  const elementsWithId: HTMLElement[] = []
-  const children = rootNode.querySelectorAll<HTMLElement>("*")
+// Test hooks for module state
 
-  children.forEach((child) => {
-    if (child.id && !child.id.startsWith("search-")) {
-      elementsWithId.push(child)
-    }
-  })
-
-  return elementsWithId
+export function setSearchLayoutForTesting(layout: HTMLElement | null) {
+  searchLayout = layout
 }
 
-/*
- * Return all descendants with a same-page-link class
- */
-export function descendantsSamePageLinks(rootNode: Element): HTMLAnchorElement[] {
-  // Select all 'a' elements with 'href' starting with '#'
-  const nodeListElements = rootNode.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')
-  return Array.from(nodeListElements)
+export function getSearchStateForTesting() {
+  return {
+    searchInitialized,
+    hasData: data !== undefined && data !== null,
+    hasIndex: index !== null,
+  }
 }
 
-/**
- * Scroll a container so that a match element is positioned at the given fraction
- * of the container's visible height. Uses getBoundingClientRect for reliable
- * positioning with inline elements and intermediate positioned ancestors.
- */
-export function scrollContainerToMatch(
-  container: HTMLElement,
-  match: HTMLElement,
-  scrollFraction: number,
-): void {
-  const matchRect = match.getBoundingClientRect()
-  const containerRect = container.getBoundingClientRect()
-  const relativeTop = matchRect.top - containerRect.top + container.scrollTop
-  container.scrollTop = Math.max(0, relativeTop - container.clientHeight * scrollFraction)
+export function resetSearchStateForTesting() {
+  searchInitialized = false
+  searchInitializing = false
+  initializationPromise = null
+  data = undefined
+  index = null
+}
+
+export function setSearchInitializedForTesting(value: boolean) {
+  searchInitialized = value
 }

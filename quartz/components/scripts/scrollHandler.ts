@@ -1,5 +1,9 @@
 import { isPrinting } from "./printState"
 
+/**
+ * Hides the navbar while the reader scrolls down and shows it on a scroll up
+ * or near the top; adds its shadow once the page leaves the top.
+ */
 export function setupScrollHandler() {
   let lastScrollY = window.scrollY
   let ticking = false
