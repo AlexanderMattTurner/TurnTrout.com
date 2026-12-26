@@ -1,10 +1,11 @@
 @use "../../styles/variables.scss" as *;
 
-// Two layers of snow, on the page and on previews. Each loops after falling by one tile.
+// Two layers of snow, on the page and on previews. Each repeats one picture of a few
+// flakes. The tile size sets how big they look and how far they fall before looping.
 [data-seasonal-theme="christmas"] {
   &::before,
   &::after {
-    --tile: calc(60 * #{$base-margin});
+    --tile: #{$page-width};
 
     content: "";
     position: fixed;
@@ -16,7 +17,7 @@
   }
 
   &::after {
-    --tile: calc(108 * #{$base-margin});
+    --tile: #{$min-desktop-width};
   }
 
   // On the page itself, snow falls only beside the center column, which the sidebars offset
