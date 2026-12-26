@@ -255,14 +255,20 @@ compare a subset against its full font:
 
 Uses Playwright’s native `toMatchSnapshot`. Baselines live in Cloudflare R2 (`r2:turntrout/visual-baselines/`); `tests/visual-baselines/` is gitignored. CI downloads baselines via `scripts/r2_baselines.py download`. On mismatch, CI uploads a merged HTML diff report as the `visual-diff-report` artifact and surfaces an “Approve baselines” link in the failed run’s step summary (and as a PR comment on PRs).
 
-After reviewing the diff gallery, select **Approve baselines in GitHub** and run
-**Update visual baselines** on `main` with the displayed `run_id` and, for a PR
-gallery, `pr_number`. GitHub requires workflow dispatch access to the repository.
-The workflow checks that the completed Visual Testing run belongs to the current
+After reviewing a PR’s diff gallery, click **Approve baselines** and tick the box
+in the PR’s visual-diff-report comment. Ticking it starts
+`update-visual-baselines.yaml`, which reads the run ID from the comment and checks
+that whoever ticked the box has write access. It runs on `GITHUB_TOKEN`, so no
+PAT is involved. To retry a failed approval, untick the box and tick it again.
+
+A main run has no PR comment, so its button opens
+[Update visual baselines](https://github.com/AlexanderMattTurner/TurnTrout.com/actions/workflows/update-visual-baselines.yaml).
+Run it on `main` with blank fields to approve the newest completed run for the
+current main commit, or enter a `run_id` to approve a specific run.
+
+Both routes check that the completed Visual Testing run belongs to the current
 main commit or the current head of the open or merged PR before uploading its
-`*-actual.png` artifacts. Historical galleries with the old approval button can
-use the [same Actions workflow](https://github.com/AlexanderMattTurner/TurnTrout.com/actions/workflows/update-visual-baselines.yaml)
-with the run ID from the gallery URL or the Actions run.
+`*-actual.png` artifacts.
 
 The scheduled README refresh and template sync use the repository Actions secret
 `TEMPLATE_SYNC_TOKEN` to push branches and open pull requests. For a GitHub 403
