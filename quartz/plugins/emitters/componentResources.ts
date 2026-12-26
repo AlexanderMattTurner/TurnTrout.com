@@ -124,9 +124,7 @@ function addGlobalPageResources(ctx: BuildCtx, componentResources: ComponentReso
 export const ComponentResources: QuartzEmitterPlugin = () => {
   return {
     name: "ComponentResources",
-    getQuartzComponents() {
-      return []
-    },
+    getQuartzComponents: () => [],
     getDependencyGraph() {
       return new DepGraph<FilePath>()
     },

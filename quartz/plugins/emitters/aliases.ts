@@ -2,11 +2,12 @@ import path from "path"
 
 import { locale } from "../../components/constants"
 import DepGraph from "../../depgraph"
+import { type GlobalConfiguration } from "../../util/config"
 import { renderHead } from "../../util/head"
 import { type FilePath, type FullSlug, joinSegments, resolveRelative } from "../../util/path"
 import { isDraftPath } from "../filters/draft"
 import { type QuartzEmitterPlugin } from "../types"
-import { type ProcessedContent } from "../vfile"
+import { type ProcessedContent, type QuartzPluginData } from "../vfile"
 import { write } from "./write"
 
 /**
@@ -61,10 +62,21 @@ function canonicalSlugOf(file: ProcessedContent[1]): FullSlug {
 }
 
 /**
- * A stub page that redirects to the canonical page, carrying its metadata (Open
- * Graph, Twitter Cards) for SEO and social sharing.
+ * A stub page at `slug` that redirects to the canonical page, carrying its
+ * metadata (Open Graph, Twitter Cards) for SEO and social sharing.
  */
-function redirectHtml(headHtml: string, redirectUrl: string): string {
+function redirectHtml(
+  cfg: GlobalConfiguration,
+  fileData: QuartzPluginData,
+  slug: FullSlug,
+  canonicalSlug: FullSlug,
+): string {
+  const headHtml = renderHead({
+    cfg,
+    fileData,
+    slug: canonicalSlug,
+    redirect: { slug, to: canonicalSlug },
+  })
   return `
             <!DOCTYPE html>
             <html lang="${locale}">
@@ -74,7 +86,7 @@ function redirectHtml(headHtml: string, redirectUrl: string): string {
               ${headHtml}
 
               <meta name="robots" content="noindex">
-              <meta http-equiv="refresh" content="0; url=${redirectUrl}">
+              <meta http-equiv="refresh" content="0; url=${resolveRelative(slug, canonicalSlug)}">
               <meta name="viewport" content="width=device-width, initial-scale=1">
             </head>
             </html>
@@ -87,12 +99,10 @@ function redirectHtml(headHtml: string, redirectUrl: string): string {
  */
 export const AliasRedirects: QuartzEmitterPlugin = () => ({
   name: "AliasRedirects",
-  getQuartzComponents() {
-    return []
-  },
+  getQuartzComponents: () => [],
   getDependencyGraph(ctx, content) {
-    const graph = new DepGraph<FilePath>()
     const { argv } = ctx
+    const graph = new DepGraph<FilePath>()
     for (const [, file] of content) {
       for (const slug of redirectSlugs(file, argv.directory, canonicalSlugOf(file))) {
         graph.addEdge(
@@ -117,19 +127,8 @@ export const AliasRedirects: QuartzEmitterPlugin = () => ({
       file.data.slug = canonicalSlug
 
       for (const slug of slugs) {
-        const headHtml = renderHead({
-          cfg: ctx.cfg.configuration,
-          fileData: file.data,
-          slug: canonicalSlug,
-          redirect: { slug, to: canonicalSlug },
-        })
-        const fp = await write({
-          ctx,
-          content: redirectHtml(headHtml, resolveRelative(slug, canonicalSlug)),
-          slug,
-          ext: ".html",
-        })
-        fps.push(fp)
+        const content = redirectHtml(ctx.cfg.configuration, file.data, slug, canonicalSlug)
+        fps.push(await write({ ctx, content, slug, ext: ".html" }))
       }
     }
     return fps

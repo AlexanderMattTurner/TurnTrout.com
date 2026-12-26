@@ -61,6 +61,25 @@ function getSlug(file: VFile): FullSlug {
   ) as FullSlug
 }
 
+/** Links each page's source to its output, and the local files it references to its source. */
+function pageDependencyGraph(argv: Argv, content: readonly ProcessedContent[]): DepGraph<FilePath> {
+  const graph = new DepGraph<FilePath>()
+
+  for (const [tree, file] of content) {
+    // istanbul ignore next
+    if (!file.data.filePath) continue
+    const sourcePath = file.data.filePath
+    const slug = getSlug(file)
+    graph.addEdge(sourcePath, joinSegments(argv.output, `${slug}.html`) as FilePath)
+
+    parseDependencies(argv, tree as Root, file).forEach((dep) => {
+      graph.addEdge(dep as FilePath, sourcePath)
+    })
+  }
+
+  return graph
+}
+
 // istanbul ignore next
 /** Warns when no page is served at the site root; skipped during fast rebuilds. */
 function warnIfNoHomePage(argv: Argv, content: readonly ProcessedContent[]): void {
@@ -95,23 +114,7 @@ export const ContentPage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOp
       return layoutComponents(layout)
     },
 
-    getDependencyGraph(ctx, content) {
-      const graph = new DepGraph<FilePath>()
-
-      for (const [tree, file] of content) {
-        // istanbul ignore next
-        if (!file.data.filePath) continue
-        const sourcePath = file.data.filePath
-        const slug = getSlug(file)
-        graph.addEdge(sourcePath, joinSegments(ctx.argv.output, `${slug}.html`) as FilePath)
-
-        parseDependencies(ctx.argv, tree as Root, file).forEach((dep) => {
-          graph.addEdge(dep as FilePath, sourcePath)
-        })
-      }
-
-      return graph
-    },
+    getDependencyGraph: (ctx, content) => pageDependencyGraph(ctx.argv, content),
 
     async emit(ctx, content, resources): Promise<FilePath[]> {
       const fps: FilePath[] = []

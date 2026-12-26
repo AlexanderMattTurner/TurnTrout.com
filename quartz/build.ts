@@ -57,6 +57,16 @@ function getFilePath(vfile: ProcessedContent[1]): FilePath {
   return vfile.data.filePath
 }
 
+/** Stores parsed files in `contentMap` under their paths, replacing older parses. */
+function storeContent(
+  contentMap: Map<FilePath, ProcessedContent>,
+  parsedFiles: readonly ProcessedContent[],
+): void {
+  for (const content of parsedFiles) {
+    contentMap.set(getFilePath(content[1]), content)
+  }
+}
+
 /** Logs the loaded plugins by stage. */
 function logPlugins(): void {
   const pluginNames = (key: "transformers" | "filters" | "emitters") =>
@@ -101,65 +111,70 @@ async function buildDependencyGraphs(
 }
 
 /**
+ * Writes the site-wide indexes that parsing reads: how often each favicon's links
+ * occur (skipped offline), and every page's title.
+ */
+async function buildSiteIndexes(ctx: BuildCtx, filePaths: FilePath[]): Promise<void> {
+  const perf = new PerfTimer()
+  if (ctx.argv.offline) {
+    console.log(chalk.yellow("Skipping link counting (offline mode)"))
+  } else {
+    await countAllFavicons(ctx, filePaths)
+    console.log(`Counted links in ${perf.timeSince()}`)
+  }
+
+  perf.addEvent("title-index")
+  await buildTitleIndex(ctx, filePaths)
+  resetTitleIndexCache()
+  console.log(`Built title index in ${perf.timeSince("title-index")}`)
+}
+
+/** Everything a dev server needs from the initial build. */
+type InitialBuild = { parsedFiles: ProcessedContent[]; dependencies: Dependencies }
+
+/** Replaces the output directory with a full build of the site. */
+async function buildSite(ctx: BuildCtx): Promise<InitialBuild> {
+  const { argv } = ctx
+  const perf = new PerfTimer()
+
+  await rimraf(path.join(argv.output, "*"), { glob: true })
+  console.log(`Cleaned output directory \`${argv.output}\` in ${perf.timeSince()}`)
+
+  perf.addEvent("glob")
+  const allFiles = await discoverInputFiles(argv)
+  const fps = allFiles.filter((fp) => fp.endsWith(".md")).sort()
+  console.log(
+    `Found ${fps.length} input files from \`${argv.directory}\` in ${perf.timeSince("glob")}`,
+  )
+  const filePaths = fps.map((fp) => joinSegments(argv.directory, fp) as FilePath)
+  ctx.allSlugs = allFiles.map((fp) => slugifyFilePath(fp as FilePath))
+
+  // Parsing reads the indexes, so they must be complete first.
+  await buildSiteIndexes(ctx, filePaths)
+  const parsedFiles = await parseMarkdown(ctx, filePaths)
+  const filteredContent = filterContent(ctx, parsedFiles)
+
+  // Only fast rebuilds use the dependency graphs
+  const dependencies = argv.fastRebuild ? await buildDependencyGraphs(ctx, filteredContent) : {}
+
+  await emitContent(ctx, filteredContent)
+  console.log(chalk.green(`Done processing ${fps.length} files in ${perf.timeSince()} 🔔`))
+  beep.default(1)
+  return { parsedFiles, dependencies }
+}
+
+/**
  * Builds the site while holding `mut`. In serve mode, then watches for changes
  * and returns a function that stops watching.
  */
 async function buildQuartz(argv: Argv, mut: Mutex, clientRefresh: () => void) {
   setLogLevelFromArgv(argv)
   const ctx: BuildCtx = { argv, cfg, allSlugs: [] }
-  const perf = new PerfTimer()
   if (argv.verbose) logPlugins()
 
-  let parsedFiles: ProcessedContent[]
-  let dependencies: Dependencies = {}
-
-  const release = await mut.acquire()
-  try {
-    perf.addEvent("clean")
-    await rimraf(path.join(argv.output, "*"), { glob: true })
-    console.log(`Cleaned output directory \`${argv.output}\` in ${perf.timeSince("clean")}`)
-
-    perf.addEvent("glob")
-    const allFiles = await discoverInputFiles(argv)
-    const fps = allFiles.filter((fp) => fp.endsWith(".md")).sort()
-    console.log(
-      `Found ${fps.length} input files from \`${argv.directory}\` in ${perf.timeSince("glob")}`,
-    )
-
-    const filePaths = fps.map((fp) => joinSegments(argv.directory, fp) as FilePath)
-    ctx.allSlugs = allFiles.map((fp) => slugifyFilePath(fp as FilePath))
-
-    // Count links across all files before any HTML processing (skip if offline)
-    if (argv.offline) {
-      console.log(chalk.yellow("Skipping link counting (offline mode)"))
-    } else {
-      perf.addEvent("count-links")
-      await countAllFavicons(ctx, filePaths)
-      console.log(`Counted links in ${perf.timeSince("count-links")}`)
-    }
-
-    perf.addEvent("title-index")
-    await buildTitleIndex(ctx, filePaths)
-    resetTitleIndexCache()
-    console.log(`Built title index in ${perf.timeSince("title-index")}`)
-
-    parsedFiles = await parseMarkdown(ctx, filePaths)
-    const filteredContent = filterContent(ctx, parsedFiles)
-
-    // Only fast rebuilds use the dependency graphs
-    if (argv.fastRebuild) {
-      dependencies = await buildDependencyGraphs(ctx, filteredContent)
-    }
-
-    await emitContent(ctx, filteredContent)
-    console.log(chalk.green(`Done processing ${fps.length} files in ${perf.timeSince()} 🔔`))
-    beep.default(1)
-  } finally {
-    release()
-  }
-
+  const initialBuild = await mut.runExclusive(() => buildSite(ctx))
   if (argv.serve) {
-    return startServing(ctx, mut, parsedFiles, clientRefresh, dependencies)
+    return startServing(ctx, mut, initialBuild, clientRefresh)
   }
   return () => {
     // No cleanup needed in build-only mode (no resources to clean up)
@@ -168,22 +183,18 @@ async function buildQuartz(argv: Argv, mut: Mutex, clientRefresh: () => void) {
 
 /**
  * Watches the content directory and rebuilds on each change, starting from the
- * already-parsed `initialContent`. Returns a function that closes the watcher.
+ * result of the initial build. Returns a function that closes the watcher.
  */
 async function startServing(
   ctx: BuildCtx,
   mut: Mutex,
-  initialContent: ProcessedContent[],
+  { parsedFiles, dependencies }: InitialBuild,
   clientRefresh: () => void,
-  dependencies: Dependencies,
 ) {
   const { argv } = ctx
 
   const contentMap = new Map<FilePath, ProcessedContent>()
-  for (const content of initialContent) {
-    const [, vfile] = content
-    contentMap.set(getFilePath(vfile), content)
-  }
+  storeContent(contentMap, parsedFiles)
 
   const buildData: BuildData = {
     ctx,
@@ -198,24 +209,19 @@ async function startServing(
     lastBuildMs: 0,
   }
 
-  const watcher = watch(".", {
-    persistent: true,
-    cwd: argv.directory,
-    ignoreInitial: true,
-  })
+  const watcher = watch(".", { persistent: true, cwd: argv.directory, ignoreInitial: true })
 
   const buildFromEntry = argv.fastRebuild ? partialRebuildFromEntrypoint : rebuildFromEntrypoint
-  watcher
+  const rebuildOn = (action: FileEvent) => (fp: string) => {
     // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    .on("add", (fp) => void buildFromEntry(fp, "add", clientRefresh, buildData))
-    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    .on("change", (fp) => void buildFromEntry(fp, "change", clientRefresh, buildData))
-    // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    .on("unlink", (fp) => void buildFromEntry(fp, "delete", clientRefresh, buildData))
-
-  return async () => {
-    await watcher.close()
+    void buildFromEntry(fp, action, clientRefresh, buildData)
   }
+  watcher
+    .on("add", rebuildOn("add"))
+    .on("change", rebuildOn("change"))
+    .on("unlink", rebuildOn("delete"))
+
+  return () => watcher.close()
 }
 
 type StaticResources = ReturnType<typeof getStaticResourcesFromPlugins>
@@ -246,12 +252,9 @@ async function updateDependencyGraphForAction(
     toRemove.add(fp)
     return
   }
-  if (action !== "add" && action !== "change") {
-    throw new Error(`Unknown action: ${action}`)
-  }
 
   const processedFiles = await parseMarkdown(ctx, [fp])
-  processedFiles.forEach(([tree, vfile]) => contentMap.set(getFilePath(vfile), [tree, vfile]))
+  storeContent(contentMap, processedFiles)
 
   // Only content files can gain or lose dependencies (through transclusions).
   if (action === "change" && path.extname(fp) !== ".md") return
@@ -277,6 +280,42 @@ async function updateDependencyGraphForAction(
   }
 }
 
+/** The live files to pass to an emitter when `fp` changes; null if `fp` doesn't affect it. */
+function filesForEmitter(
+  emitterName: string,
+  fp: FilePath,
+  buildData: BuildData,
+): ProcessedContent[] | null {
+  const { ctx, dependencies, contentMap, toRemove } = buildData
+  const depGraph = dependencies[emitterName]
+
+  if (depGraph === null) {
+    // Without a dependency graph, the emitter gets every live file.
+    if (ctx.argv.verbose) {
+      console.log(
+        `Emitter ${emitterName} doesn't define a dependency graph. Calling it with all files...`,
+      )
+    }
+    return [...contentMap.values()].filter(
+      ([, vfile]) => vfile.data.filePath && !toRemove.has(vfile.data.filePath),
+    )
+  }
+  if (!depGraph.hasNode(fp)) return null
+
+  // The emitter needs every live input upstream of the outputs `fp` feeds.
+  // E.g. if a.md and b.md both feed contentIndex.json, a change to a.md
+  // re-emits contentIndex.json from [a.md, b.md].
+  return (
+    [...depGraph.getLeafNodeAncestors(fp)]
+      // Skip deleted files so the emitter doesn't see stale paths
+      .filter((file) => !toRemove.has(file))
+      .flatMap((file) => {
+        const content = contentMap.get(file)
+        return content ? [content] : []
+      })
+  )
+}
+
 /**
  * Re-emits files affected by the changed file `fp` and returns the number emitted.
  */
@@ -285,41 +324,15 @@ async function emitChangedFiles(
   buildData: BuildData,
   staticResources: StaticResources,
 ): Promise<number> {
-  const { ctx, dependencies, contentMap, toRemove } = buildData
-  const { argv, cfg } = ctx
+  const { ctx } = buildData
   let emittedFiles = 0
 
-  for (const emitter of cfg.plugins.emitters) {
-    const depGraph = dependencies[emitter.name]
-    let files: ProcessedContent[]
-
-    if (depGraph === null) {
-      // Without a dependency graph, the emitter gets every live file.
-      if (argv.verbose) {
-        console.log(
-          `Emitter ${emitter.name} doesn't define a dependency graph. Calling it with all files...`,
-        )
-      }
-      files = [...contentMap.values()].filter(
-        ([, vfile]) => vfile.data.filePath && !toRemove.has(vfile.data.filePath),
-      )
-    } else if (depGraph.hasNode(fp)) {
-      // The emitter needs every live input upstream of the outputs `fp` feeds.
-      // E.g. if a.md and b.md both feed contentIndex.json, a change to a.md
-      // re-emits contentIndex.json from [a.md, b.md].
-      files = [...depGraph.getLeafNodeAncestors(fp)]
-        // Skip deleted files so the emitter doesn't see stale paths
-        .filter((file) => !toRemove.has(file as FilePath))
-        .flatMap((file) => {
-          const content = contentMap.get(file as FilePath)
-          return content ? [content] : []
-        })
-    } else {
-      continue
-    }
+  for (const emitter of ctx.cfg.plugins.emitters) {
+    const files = filesForEmitter(emitter.name, fp, buildData)
+    if (files === null) continue
 
     const emittedFps = await emitter.emit(ctx, files, staticResources)
-    if (argv.verbose) {
+    if (ctx.argv.verbose) {
       for (const file of emittedFps) {
         console.log(`[emit:${emitter.name}] ${file}`)
       }
@@ -361,6 +374,28 @@ async function cleanupDeletedFiles(buildData: BuildData): Promise<void> {
   await rimraf([...destinationsToDelete])
 }
 
+/** Re-emits the outputs that depend on `fp` and deletes the outputs it orphaned. */
+async function rebuildAffectedOutputs(
+  fp: FilePath,
+  action: FileEvent,
+  buildData: BuildData,
+): Promise<void> {
+  const { argv } = buildData.ctx
+  const perf = new PerfTimer()
+  const staticResources = getStaticResourcesFromPlugins(buildData.ctx)
+
+  await updateDependencyGraphForAction(action, fp, buildData, staticResources)
+  if (argv.verbose) {
+    console.log(`Updated dependency graphs in ${perf.timeSince()}`)
+  }
+
+  perf.addEvent("rebuild")
+  const emittedFiles = await emitChangedFiles(fp, buildData, staticResources)
+  console.log(`Emitted ${emittedFiles} files to \`${argv.output}\` in ${perf.timeSince("rebuild")}`)
+
+  await cleanupDeletedFiles(buildData)
+}
+
 /**
  * Re-emits only the outputs that depend on the added, changed, or deleted file,
  * using the emitters' dependency graphs. Mutates `buildData`.
@@ -371,44 +406,22 @@ async function partialRebuildFromEntrypoint(
   clientRefresh: () => void,
   buildData: BuildData,
 ) {
-  const { ctx, mut, toRemove } = buildData
-  const { argv } = ctx
-
   if (isIgnoredChange(filepath, buildData)) return
 
   const buildStart = new Date().getTime()
-  const release = await mut.acquire()
-  if (buildData.lastBuildMs > buildStart) {
-    release()
-    return
-  }
-  buildData.lastBuildMs = buildStart
-
-  const perf = new PerfTimer()
-  console.log(chalk.yellow("Detected change, rebuilding..."))
-
+  const release = await buildData.mut.acquire()
   try {
-    const fp = joinSegments(argv.directory, toPosixPath(filepath)) as FilePath
-    const staticResources = getStaticResourcesFromPlugins(ctx)
+    if (buildData.lastBuildMs > buildStart) return
+    buildData.lastBuildMs = buildStart
 
-    await updateDependencyGraphForAction(action, fp, buildData, staticResources)
-
-    if (argv.verbose) {
-      console.log(`Updated dependency graphs in ${perf.timeSince()}`)
-    }
-
-    perf.addEvent("rebuild")
-    const emittedFiles = await emitChangedFiles(fp, buildData, staticResources)
-    console.log(
-      `Emitted ${emittedFiles} files to \`${argv.output}\` in ${perf.timeSince("rebuild")}`,
-    )
-
-    await cleanupDeletedFiles(buildData)
-
+    const perf = new PerfTimer()
+    console.log(chalk.yellow("Detected change, rebuilding..."))
+    const fp = joinSegments(buildData.ctx.argv.directory, toPosixPath(filepath)) as FilePath
+    await rebuildAffectedOutputs(fp, action, buildData)
     console.log(chalk.green(`Done rebuilding in ${perf.timeSince()} 🔔`))
     beep.default(1)
 
-    toRemove.clear()
+    buildData.toRemove.clear()
   } finally {
     release()
   }
@@ -442,9 +455,7 @@ async function rebuildQueuedContent(buildData: BuildData): Promise<void> {
   await buildTitleIndex(ctx, trackedMarkdown)
   resetTitleIndexCache()
 
-  for (const content of await parseMarkdown(ctx, filesToRebuild)) {
-    contentMap.set(getFilePath(content[1]), content)
-  }
+  storeContent(contentMap, await parseMarkdown(ctx, filesToRebuild))
   for (const fp of toRemove) {
     contentMap.delete(fp)
   }
@@ -452,6 +463,49 @@ async function rebuildQueuedContent(buildData: BuildData): Promise<void> {
   const filteredContent = filterContent(ctx, [...contentMap.values()])
   await rimraf(path.join(argv.output, ".*"), { glob: true })
   await emitContent(ctx, filteredContent)
+}
+
+/** Reports a failed rebuild; the server keeps running so the next change can fix it. */
+function logRebuildError(err: unknown, verbose: boolean): void {
+  console.log(chalk.yellow("Rebuild failed. Waiting on a change to fix the error..."))
+  if (err instanceof Error) {
+    console.log(chalk.red(err.message))
+    if (verbose && err.stack) {
+      console.log(chalk.red(err.stack))
+    }
+  } else if (verbose) {
+    console.log(chalk.red(err))
+  }
+}
+
+/** Rebuilds the whole site with every queued change, unless a newer event supersedes this one. */
+async function rebuildUnlessSuperseded(
+  clientRefresh: () => void,
+  buildData: BuildData,
+): Promise<void> {
+  const buildStart = new Date().getTime()
+  buildData.lastBuildMs = buildStart
+  const release = await buildData.mut.acquire()
+
+  // A later event is waiting on the mutex and will rebuild with our queued change.
+  if (buildData.lastBuildMs > buildStart) {
+    release()
+    return
+  }
+
+  const perf = new PerfTimer()
+  console.log(chalk.yellow("Detected change, rebuilding..."))
+  try {
+    await rebuildQueuedContent(buildData)
+    console.log(chalk.green(`Done rebuilding in ${perf.timeSince()}`))
+  } catch (err) {
+    logRebuildError(err, buildData.ctx.argv.verbose)
+  }
+
+  release()
+  clientRefresh()
+  buildData.toRebuild.clear()
+  buildData.toRemove.clear()
 }
 
 /**
@@ -464,12 +518,10 @@ async function rebuildFromEntrypoint(
   clientRefresh: () => void,
   buildData: BuildData,
 ) {
-  const { ctx, mut, toRebuild, toRemove, trackedAssets } = buildData
-  const { argv } = ctx
-
+  const { ctx, toRebuild, toRemove, trackedAssets } = buildData
   if (isIgnoredChange(fp, buildData)) return
 
-  const filePath = joinSegments(argv.directory, toPosixPath(fp)) as FilePath
+  const filePath = joinSegments(ctx.argv.directory, toPosixPath(fp)) as FilePath
   if (path.extname(filePath) !== ".md") {
     if (action === "delete") {
       trackedAssets.delete(filePath)
@@ -485,38 +537,7 @@ async function rebuildFromEntrypoint(
   } else {
     toRebuild.add(filePath)
   }
-
-  const buildStart = new Date().getTime()
-  buildData.lastBuildMs = buildStart
-  const release = await mut.acquire()
-
-  // A later event is waiting on the mutex and will rebuild with our queued change.
-  if (buildData.lastBuildMs > buildStart) {
-    release()
-    return
-  }
-
-  const perf = new PerfTimer()
-  console.log(chalk.yellow("Detected change, rebuilding..."))
-  try {
-    await rebuildQueuedContent(buildData)
-    console.log(chalk.green(`Done rebuilding in ${perf.timeSince()}`))
-  } catch (err) {
-    console.log(chalk.yellow("Rebuild failed. Waiting on a change to fix the error..."))
-    if (err instanceof Error) {
-      console.log(chalk.red(err.message))
-      if (argv.verbose && err.stack) {
-        console.log(chalk.red(err.stack))
-      }
-    } else if (argv.verbose) {
-      console.log(chalk.red(err))
-    }
-  }
-
-  release()
-  clientRefresh()
-  toRebuild.clear()
-  toRemove.clear()
+  await rebuildUnlessSuperseded(clientRefresh, buildData)
 }
 
 export default async (argv: Argv, mut: Mutex, clientRefresh: () => void) => {
