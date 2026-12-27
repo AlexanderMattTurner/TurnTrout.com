@@ -3345,6 +3345,22 @@ def test_check_card_image_url_unreadable(
     assert expected_detail in errors[0]
 
 
+@pytest.mark.parametrize(
+    "filename,is_valid",
+    [
+        ("card.jpg?v=2", True),
+        ("card.png?v=2", True),
+        ("card.avif?v=2", False),
+        ("card.avif?fallback=card.jpg", False),
+    ],
+)
+def test_check_card_image_format_ignores_query(filename: str, is_valid: bool):
+    errors = source_file_checks._check_card_image_format(
+        f"https://assets.turntrout.com/{filename}"
+    )
+    assert (errors == []) is is_valid
+
+
 def test_check_card_image_url_skips_dimensions_after_other_errors():
     with patch.object(source_file_checks._http_session, "get") as mock_get:
         errors = source_file_checks.check_card_image_url(

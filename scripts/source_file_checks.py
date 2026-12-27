@@ -13,6 +13,7 @@ import sys
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Literal, NamedTuple, TypedDict
+from urllib.parse import urlsplit
 
 import requests
 from PIL import Image
@@ -126,8 +127,9 @@ def _check_card_image_domain(card_url: str) -> list[str]:
 
 def _check_card_image_format(card_url: str) -> list[str]:
     """Check if card_image has valid format (JPEG or PNG)."""
-    allowed_extensions = {".jpg", ".jpeg", ".png"}
-    if not any(card_url.endswith(ext) for ext in allowed_extensions):
+    # The path alone, since a query may version the URL (`card.jpg?v=2`).
+    allowed_extensions = (".jpg", ".jpeg", ".png")
+    if not urlsplit(card_url).path.endswith(allowed_extensions):
         return [
             f"card_image should use JPEG (.jpg or .jpeg) or PNG (.png) format, "
             f"but found: {card_url}"
