@@ -202,6 +202,26 @@ test.describe("visual_utils functions", () => {
     )
   })
 
+  test("getNextElementMatchingSelector ignores content shifting down as it measures", async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      const spacer = document.createElement("div")
+      document.body.prepend(spacer)
+      let height = 0
+      const grow = () => {
+        height += 10
+        spacer.style.height = `${height}px`
+        requestAnimationFrame(grow)
+      }
+      grow()
+    })
+
+    await expect(getNextElementMatchingSelector(page.locator("h2").last(), "h2")).rejects.toThrow(
+      "No next element found",
+    )
+  })
+
   test.describe("waitForTransitionEnd", () => {
     test("resolves after transition completes", async ({ page }) => {
       // Create an element with a transition

@@ -490,22 +490,18 @@ export async function getNextElementMatchingSelector(
   element: Locator,
   selector: string,
 ): Promise<Locator> {
-  const box = await element.boundingBox()
-  if (!box) throw new Error("Element not found")
+  // One evaluation measures every element in the same layout, so content that
+  // loads meanwhile can't shift one position relative to another.
+  const nextIndex = await element.evaluate((current, candidateSelector) => {
+    const currentTop = current.getBoundingClientRect().top
+    return [...document.querySelectorAll(candidateSelector)].findIndex(
+      (candidate) =>
+        candidate.getClientRects().length > 0 && candidate.getBoundingClientRect().top > currentTop,
+    )
+  }, selector)
 
-  const page = element.page()
-  const elements = await page.locator(selector).all()
-
-  // Find the first element that appears after our current element
-  for (const element of elements) {
-    const currentBox = await element.boundingBox()
-
-    if (currentBox && currentBox.y > box.y) {
-      return element
-    }
-  }
-
-  throw new Error("No next element found")
+  if (nextIndex === -1) throw new Error("No next element found")
+  return element.page().locator(selector).nth(nextIndex)
 }
 
 /** Return a locator's bounding box, throwing if the element isn't laid out.
