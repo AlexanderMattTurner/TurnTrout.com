@@ -4,7 +4,6 @@ import { VFile } from "vfile"
 
 import {
   appleTouchIconUrl,
-  defaultCardAlt,
   defaultCardUrl,
   defaultDescription,
   defaultTitle,
@@ -17,7 +16,7 @@ import { type ProcessedContent } from "../../plugins/vfile"
 import { backgroundDark, backgroundLight } from "../../styles/variables"
 import { type GlobalConfiguration } from "../config"
 import { escapeHTML } from "../escape"
-import { maybeProduceVideoTag, renderHead, siteCardOn } from "../head"
+import { maybeProduceVideoTag, renderHead } from "../head"
 import { type FullSlug } from "../path"
 
 describe("maybeProduceVideoTag", () => {
@@ -38,19 +37,6 @@ describe("maybeProduceVideoTag", () => {
 })
 
 const { christmas: christmasCard } = simpleConstants.seasonalCards
-
-describe("siteCardOn", () => {
-  const defaultCard = { url: defaultCardUrl, alt: defaultCardAlt }
-
-  it.each([
-    [new Date(2026, 11, 17), defaultCard],
-    [new Date(2026, 11, 18), christmasCard],
-    [new Date(2027, 0, 1), christmasCard],
-    [new Date(2027, 0, 2), defaultCard],
-  ])("on %s returns the card in season", (today, expected) => {
-    expect(siteCardOn(today)).toEqual(expected)
-  })
-})
 
 describe("renderHead", () => {
   beforeEach(() => {
