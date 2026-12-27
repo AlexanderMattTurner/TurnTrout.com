@@ -147,7 +147,14 @@ test("Popover visibility does not depend on its animation advancing", async ({
 test("Multiple popovers don't stack with wait", async ({ page }) => {
   const allLinks = await getAllWithWait(page.locator("#center-content .can-trigger-popover"))
   const firstLinks = allLinks.slice(0, 5)
-  for (const link of firstLinks) {
+  for (const [index, link] of firstLinks.entries()) {
+    // One of these links opens the test page, whose popover takes the WebKit CI
+    // runner several seconds to lay out. A popover replaces another only when
+    // their hrefs differ, so each link gets its own hash.
+    await link.evaluate(
+      (element, href) => element.setAttribute("href", href),
+      `./popover-fixture#link-${index}`,
+    )
     await link.scrollIntoViewIfNeeded()
     await expect(link).toBeVisible()
     await link.hover()
