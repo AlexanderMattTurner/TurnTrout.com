@@ -55,12 +55,14 @@ test("at Christmas, the winter pond has a transparent background", async ({ page
   // A small page, so that the video isn't competing with the test page's load
   await gotoPage(page, "http://localhost:8080/popover-fixture?theme=christmas")
 
-  const video = page.locator("#pond-video")
-  await expect
-    .poll(() => video.evaluate(({ readyState }: HTMLVideoElement) => readyState))
-    .toBeGreaterThanOrEqual(2)
   // The top left corner is empty and the lake fills the middle of the frame
-  const [corner, lake] = await video.evaluate((element: HTMLVideoElement) => {
+  const video = page.locator("#pond-video")
+  const [corner, lake] = await video.evaluate(async (element: HTMLVideoElement) => {
+    if (element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+      await new Promise((resolve) => {
+        element.addEventListener("loadeddata", resolve, { once: true })
+      })
+    }
     const { videoWidth: width, videoHeight: height } = element
     const context = new OffscreenCanvas(width, height).getContext("2d")
     if (!context) throw new Error("No 2D canvas")
