@@ -420,6 +420,9 @@ test("Search renders results when the input event has no animation frame", async
   await expect(preview).toBeVisible()
 })
 
+// Later than any test can run, so `pauseAt` always moves the clock forward
+const CLOCK_PAUSE_TIME_MS = 60 * 60 * 1000
+
 /**
  * Installs the fake clock once the search index is built. FlexSearch paces its
  * indexing with `setTimeout` and `Date.now()`, which run far slower when faked.
@@ -428,13 +431,12 @@ async function installClockAfterIndexing(page: Page): Promise<void> {
   await page.waitForFunction(() => window.__searchIndexReady === true, null, {
     polling: WAIT_POLL_INTERVAL_MS,
   })
-  await page.clock.install()
+  await page.clock.install({ time: 0 })
 }
 
 test("Closing search discards the queued query", async ({ page }) => {
   await installClockAfterIndexing(page)
-  const time = await page.evaluate(() => Date.now())
-  await page.clock.pauseAt(time + 1_000)
+  await page.clock.pauseAt(CLOCK_PAUSE_TIME_MS)
 
   await page.locator("#search-bar").evaluate((element) => {
     const input = element as HTMLInputElement
@@ -457,8 +459,7 @@ test("A new keyboard selection keeps its full hover guard", async ({ page }) => 
   const first = page.locator(".result-card").first()
   await expect(page.locator(".result-card").nth(2)).toBeVisible()
 
-  const time = await page.evaluate(() => Date.now())
-  await page.clock.pauseAt(time + 1_000)
+  await page.clock.pauseAt(CLOCK_PAUSE_TIME_MS)
 
   await page.keyboard.press("ArrowDown")
   await page.clock.runFor(mouseFocusDelay * 0.75)
