@@ -1,6 +1,12 @@
 {
   "defaultCardUrl": "https://assets.turntrout.com/static/images/card_images/fb_preview.jpg?v=2",
   "defaultCardAlt": "A pond with a goose peacefully swimming near a castle.",
+  "seasonalCards": {
+    "christmas": {
+      "url": "https://assets.turntrout.com/static/images/card_images/winter_preview.jpg",
+      "alt": "A goose in a red scarf swimming in a snowy pond, near a castle and a Christmas tree."
+    }
+  },
   "defaultTitle": "The Pond",
   "defaultDescription": "Writings about doing good, thinking well, and living happily.",
   "locale": "en-US",

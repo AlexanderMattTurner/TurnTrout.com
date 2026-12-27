@@ -3382,6 +3382,18 @@ def test_check_default_card_image_checks_configured_url():
     mock_check.assert_called_once_with(default_url)
 
 
+def test_check_seasonal_card_images_checks_every_card():
+    cards = script_utils.load_shared_constants()["seasonalCards"]
+    with patch.object(
+        source_file_checks,
+        "check_card_image_url",
+        side_effect=lambda url: [url],
+    ):
+        assert source_file_checks.check_seasonal_card_images() == [
+            card["url"] for card in cards.values()
+        ]
+
+
 def test_main_fails_on_oversized_default_card(
     git_repo_setup, quartz_project_structure, monkeypatch, capsys
 ):

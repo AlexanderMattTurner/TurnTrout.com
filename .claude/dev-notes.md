@@ -172,10 +172,11 @@ PUPPETEER_EXECUTABLE_PATH=$(find ~/.cache/ms-playwright -name "chrome" -path "*/
 
 ## Seasonal themes
 
-`quartz/components/seasonalThemes.ts` lists themes by pond replacement, optional script, and dates. The browser picks one by the visitor's local date, so no deploy is needed.
+`quartz/components/seasonalThemes.ts` lists themes by pond replacement, optional script, and dates. The browser picks one by the visitor's local date, so no deploy is needed, except for link previews: crawlers don't run scripts, so the build date picks the card.
 
 - **Preview**: add `?theme=christmas` or `?theme=none` to any URL.
 - **Add a theme**: put `pond.mov`, `pond.webm`, and `pond_frame.avif` (frame 0) in `quartz/static/themes/<id>/`, add the theme to the map, and scope any CSS by `[data-seasonal-theme="<id>"]`.
+- **Link-preview card (optional)**: upload a card to R2 (see [Social card images](#social-card-images)), add it to `seasonalCards` in `config/constants.json` under the theme's id, and schedule a rebuild in `deploy.yaml` for the theme's first day and the day after its last.
 - **Tests**: `fixtures.ts` turns themes off. A test that makes its own browser context must call `maybeDisableSeasonalThemes`. Lighthouse audits `?theme=none`.
 - **Encoding**: the pond is 384×384, 10 fps, 84 frames, with transparency. VP9 in WebM: `ffmpeg -framerate 10 -i %03d.png -vf scale=out_color_matrix=bt709:out_range=tv,format=yuva420p -c:v libvpx-vp9 -crf 24 -b:v 0 -auto-alt-ref 0 pond.webm`. Safari needs HEVC, which ffmpeg's packaged x265 can't encode with transparency: build x265 4.1 with `-DENABLE_ALPHA=ON`, encode raw `yuva420p` with `--alpha --bframes 0`, and mux with ffmpeg 8 or later (`-c copy -tag:v hvc1`). The original `pond.mov` also has an `almo` box in its sample description, which the Christmas one copies.
 

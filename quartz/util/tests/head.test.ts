@@ -1,21 +1,23 @@
-import { describe, expect, it } from "@jest/globals"
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals"
 import { type Parent } from "hast"
 import { VFile } from "vfile"
 
 import {
   appleTouchIconUrl,
+  defaultCardAlt,
   defaultCardUrl,
   defaultDescription,
   defaultTitle,
   faviconMimeType,
   faviconUrl,
   normalizeNbsp,
+  simpleConstants,
 } from "../../components/constants"
 import { type ProcessedContent } from "../../plugins/vfile"
 import { backgroundDark, backgroundLight } from "../../styles/variables"
 import { type GlobalConfiguration } from "../config"
 import { escapeHTML } from "../escape"
-import { maybeProduceVideoTag, renderHead } from "../head"
+import { maybeProduceVideoTag, renderHead, siteCardOn } from "../head"
 import { type FullSlug } from "../path"
 
 describe("maybeProduceVideoTag", () => {
@@ -35,7 +37,49 @@ describe("maybeProduceVideoTag", () => {
   )
 })
 
+const { christmas: christmasCard } = simpleConstants.seasonalCards
+
+describe("siteCardOn", () => {
+  const defaultCard = { url: defaultCardUrl, alt: defaultCardAlt }
+
+  it.each([
+    [new Date(2026, 11, 17), defaultCard],
+    [new Date(2026, 11, 18), christmasCard],
+    [new Date(2027, 0, 1), christmasCard],
+    [new Date(2027, 0, 2), defaultCard],
+  ])("on %s returns the card in season", (today, expected) => {
+    expect(siteCardOn(today)).toEqual(expected)
+  })
+})
+
 describe("renderHead", () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 6, 1) })
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  it.each([
+    [{}, christmasCard],
+    [
+      { card_image: "https://example.com/own.png", card_image_alt: "Own" },
+      { url: "https://example.com/own.png", alt: "Own" },
+    ],
+  ])("during the Christmas season, frontmatter %j shows %j", (frontmatter, { url, alt }) => {
+    jest.setSystemTime(new Date(2026, 11, 25))
+    const result = renderHead({
+      cfg: mockConfig,
+      fileData: createMockData(frontmatter),
+      slug: "test" as FullSlug,
+    })
+
+    expect(result).toContain(`<meta property="og:image" content="${url}" />`)
+    expect(result).toContain(`<meta property="og:image:alt" content="${alt}" />`)
+    expect(result).toContain(`<meta name="twitter:image" content="${url}" />`)
+  })
+
   const mockConfig: GlobalConfiguration = {
     baseUrl: "turntrout.com",
   } as GlobalConfiguration

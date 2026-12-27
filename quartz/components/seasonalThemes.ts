@@ -6,7 +6,7 @@ interface SeasonalTheme {
   readonly isInSeason: (today: Date) => boolean
 }
 
-/** December 18 through January 1: a week on either side of Christmas. */
+/** December 18 through January 1: a week on either side of Christmas. `deploy.yaml` rebuilds at both ends. */
 const isChristmasSeason = (today: Date): boolean =>
   (today.getMonth() === 11 && today.getDate() >= 18) ||
   (today.getMonth() === 0 && today.getDate() === 1)

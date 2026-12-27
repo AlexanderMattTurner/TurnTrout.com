@@ -231,11 +231,23 @@ def check_default_card_image() -> list[str]:
     return check_card_image_url(default_url)
 
 
+def check_seasonal_card_images() -> list[str]:
+    """Check each card that replaces the default during a seasonal theme."""
+    cards = script_utils.load_shared_constants()["seasonalCards"]
+    return [
+        error
+        for card in cards.values()
+        for error in check_card_image_url(card["url"])
+    ]
+
+
 def _report_default_card_image_errors() -> bool:
-    """Print default-card errors; return whether there were any."""
-    errors = check_default_card_image()
+    """Print site-wide card errors; return whether there were any."""
+    errors = [*check_default_card_image(), *check_seasonal_card_images()]
     if errors:
-        print("\nDefault card image (config/constants.json defaultCardUrl):")
+        print(
+            "\nSite-wide card images (config/constants.json defaultCardUrl, seasonalCards):"
+        )
         for error in errors:
             print(f"  - {error}")
     return bool(errors)

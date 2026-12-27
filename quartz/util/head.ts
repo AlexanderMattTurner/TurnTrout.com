@@ -1,6 +1,7 @@
 import { formatAuthors } from "../components/Authors"
 import { formatTitle } from "../components/component_utils"
 import { faviconUrl, simpleConstants } from "../components/constants"
+import { seasonalThemes } from "../components/seasonalThemes"
 import { applyTextTransforms } from "../plugins/transformers/formatting_improvement_html"
 import { type QuartzPluginData } from "../plugins/vfile"
 import { backgroundDark, backgroundLight } from "../styles/variables"
@@ -17,6 +18,7 @@ const {
   defaultCardAlt,
   cardImageWidth,
   cardImageHeight,
+  seasonalCards,
 } = simpleConstants
 
 interface HeadProps {
@@ -59,6 +61,22 @@ function renderImageTags(cardImage: string, altText: string): string {
   `
 }
 
+interface Card {
+  readonly url: string
+  readonly alt: string
+}
+
+/**
+ * Card for pages without their own: the in-season theme's, else the site default.
+ * Link-preview crawlers don't run scripts, so the build date decides.
+ */
+export function siteCardOn(today: Date): Card {
+  const seasonal = Object.entries(seasonalCards).find(([themeId]) =>
+    seasonalThemes.get(themeId)?.isInSeason(today),
+  )
+  return seasonal?.[1] ?? { url: defaultCardUrl, alt: defaultCardAlt }
+}
+
 /** Path the page's og:url points at: the canonical page for redirects, else its permalink. */
 function ogUrlPath(
   fileData: QuartzPluginData,
@@ -84,10 +102,11 @@ export function renderHead({ cfg, fileData, slug, redirect }: HeadProps): string
   // og:url must be absolute; frontmatter permalinks are bare slugs like "design".
   const ogUrl = new URL(ogUrlPath(fileData, slug, redirect), url).href
 
+  const siteCard = siteCardOn(new Date())
   const cardImageString = fileData.frontmatter?.card_image as string
-  const cardImageUrl = cardImageString ?? defaultCardUrl
-  const hasCustomCardImage = cardImageUrl !== defaultCardUrl
-  let altCardText = defaultCardAlt
+  const cardImageUrl = cardImageString ?? siteCard.url
+  const hasCustomCardImage = cardImageUrl !== siteCard.url
+  let altCardText = siteCard.alt
   if (hasCustomCardImage) {
     altCardText = (fileData.frontmatter?.card_image_alt as string | undefined) ?? description
   }

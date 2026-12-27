@@ -9,6 +9,12 @@ on:
     branches: ["main", "dev"]
   pull_request:
   workflow_dispatch:
+  # Link previews get the site card that was in season at build time, so rebuild
+  # as the Christmas theme (quartz/components/seasonalThemes.ts) starts and ends:
+  # December 18 and January 2. The cron also matches December 2 and January 18,
+  # when the rebuild changes nothing.
+  schedule:
+    - cron: "7 0 2,18 1,12 *"
 
 # Read-only default; each job below elevates only to the writes it needs
 # (Cloudflare OIDC/Pages deploys, PR preview comments, check-run reads).
@@ -62,6 +68,7 @@ jobs:
     uses: ./.github/workflows/build-site.yaml
     with:
       fetch-depth: 0
+      cache-suffix: ${{ github.event_name == 'schedule' && format('-{0}', github.run_id) || '' }}
     secrets:
       ACCESS_KEY_ID_TURNTROUT_MEDIA: ${{ secrets.ACCESS_KEY_ID_TURNTROUT_MEDIA }}
       SECRET_ACCESS_TURNTROUT_MEDIA: ${{ secrets.SECRET_ACCESS_TURNTROUT_MEDIA }}
@@ -118,7 +125,7 @@ jobs:
       - name: Restore built site from cache
         uses: ./.github/actions/restore-site-cache
         with:
-          key: site-build-${{ github.sha }}-fixtures-false
+          key: site-build-${{ github.sha }}-fixtures-false${{ github.event_name == 'schedule' && format('-{0}', github.run_id) || '' }}
 
       # --- PR preview: deploy immediately without subfont ---
       - name: Deploy PR preview to Cloudflare Pages
@@ -198,18 +205,18 @@ jobs:
       # installed by setup-site's `pnpm install`, so we run it via
       # `pnpm exec` (in scripts/subfont.sh) — no separate global install.
       - name: Make script executable
-        if: github.event_name == 'push'
+        if: contains(fromJSON('["push","schedule"]'), github.event_name)
         run: chmod +x ./scripts/subfont.sh
       - name: Subset fonts
-        if: github.event_name == 'push'
+        if: contains(fromJSON('["push","schedule"]'), github.event_name)
         run: sh ./scripts/subfont.sh
 
       - name: Run site checks
-        if: github.event_name == 'push'
+        if: contains(fromJSON('["push","schedule"]'), github.event_name)
         run: uv run python scripts/built_site_checks.py --check-fonts
 
       - name: Upload prepared site after subfont
-        if: github.event_name == 'push'
+        if: contains(fromJSON('["push","schedule"]'), github.event_name)
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: public-dir
@@ -218,7 +225,7 @@ jobs:
   # Wait for test workflows to pass before deploying to production.
   # Checks visual-testing and playwright-tests results.
   verify-test-results:
-    if: github.event_name == 'push' && github.ref_name == 'main'
+    if: contains(fromJSON('["push","schedule"]'), github.event_name) && github.ref_name == 'main'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     # Reads check-run conclusions on the commit via the GitHub API.
@@ -241,7 +248,7 @@ jobs:
     needs: [prepare-deploy, verify-test-results]
     if: |
       always() &&
-      github.event_name == 'push' && (
+      contains(fromJSON('["push","schedule"]'), github.event_name) && (
         github.ref_name == 'dev' ||
         (github.ref_name == 'main' && needs.verify-test-results.result == 'success')
       )
