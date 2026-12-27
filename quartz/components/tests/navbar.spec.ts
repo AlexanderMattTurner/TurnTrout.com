@@ -144,15 +144,15 @@ const minPreservedTimestamp = 1.5
 async function setupVideoForTimestampTest(videoElements: VideoElements): Promise<number> {
   await ensureVideoPlaying(videoElements)
 
-  const { video, autoplayToggle } = videoElements
+  const { video } = videoElements
 
-  // The video loops every few seconds, so the page pauses it in the same step
-  // that sees it pass the minimum.
+  // The video loops every few seconds, so the page clicks the toggle in the same
+  // step that sees it pass the minimum.
   await video.page().waitForFunction(
     ([id, minTimestamp]) => {
       const videoElement = document.querySelector<HTMLVideoElement>(`#${id}`)
       if (!videoElement || videoElement.currentTime < minTimestamp) return false
-      videoElement.pause()
+      document.getElementById("video-toggle")?.click()
       // Trigger timeupdate to ensure sessionStorage is saved
       videoElement.dispatchEvent(new Event("timeupdate"))
       return true
@@ -160,8 +160,6 @@ async function setupVideoForTimestampTest(videoElements: VideoElements): Promise
     [pondVideoId, minPreservedTimestamp] as const,
     { timeout: VIDEO_PLAYBACK_ATTEMPT_TIMEOUT_MS, polling: WAIT_POLL_INTERVAL_MS },
   )
-
-  await autoplayToggle.click()
   await expect(isPaused(video)).resolves.toBe(true)
 
   const timestamp = await getCurrentTime(video)
@@ -701,6 +699,38 @@ async function getTimestampAfterNavigation(page: Page, expectedTimestamp: number
   )
   return (await handle.jsonValue()) as number
 }
+
+test("Pausing holds the pond video even when the browser ignores the first pause", async ({
+  page,
+}) => {
+  test.skip(!isDesktopViewport(page), "Desktop-only test")
+
+  const videoElements = getVideoElements(page)
+  await ensureVideoPlaying(videoElements)
+
+  // Reproduces WebKit's fault: the element reports itself paused, but plays on
+  // until pause() is called again.
+  const pausedAt = await videoElements.video.evaluate((element) => {
+    const videoElement = element as HTMLVideoElement
+    videoElement.pause = () => {
+      Object.defineProperty(videoElement, "paused", { configurable: true, get: () => true })
+      videoElement.pause = () => {
+        Reflect.deleteProperty(videoElement, "paused")
+        Reflect.deleteProperty(videoElement, "pause")
+        videoElement.pause()
+        videoElement.dataset.secondPause = "true"
+      }
+    }
+    document.getElementById("video-toggle")?.click()
+    return videoElement.currentTime
+  })
+
+  await expect(videoElements.video).toHaveAttribute("data-second-pause", "true")
+  await expect(isPaused(videoElements.video)).resolves.toBe(true)
+  await expect
+    .poll(async () => Math.abs((await getCurrentTime(videoElements.video)) - pausedAt))
+    .toBeLessThan(0.1)
+})
 
 test("Video timestamp is preserved during SPA navigation", async ({ page }) => {
   test.skip(!isDesktopViewport(page), "Desktop-only test")

@@ -28,6 +28,30 @@ function playVideoWithWatchdog(videoElement: HTMLVideoElement): void {
   }, VIDEO_WATCHDOG_INTERVAL_MS)
 }
 
+// How far the picture may run past the pause point, in seconds, before the pause
+// counts as ignored. Wide enough for a frame already in flight, and for the frame
+// that the corrective seek itself presents.
+const PAUSE_DRIFT_TOLERANCE_S = 0.3
+
+// On a busy machine, WebKit can report a video as paused while its media process
+// plays on, looping back to 0. New frames after the pause give that away, so each
+// one past the tolerance repeats the pause and returns to the pause point.
+function pauseVideoFirmly(videoElement: HTMLVideoElement): void {
+  videoElement.pause()
+  if (!("requestVideoFrameCallback" in videoElement)) return
+
+  const pausedAt = videoElement.currentTime
+  const onFrame = (_now: number, { mediaTime }: VideoFrameCallbackMetadata) => {
+    if (!videoElement.paused) return
+    if (Math.abs(mediaTime - pausedAt) > PAUSE_DRIFT_TOLERANCE_S) {
+      videoElement.pause()
+      videoElement.currentTime = pausedAt
+    }
+    videoElement.requestVideoFrameCallback(onFrame)
+  }
+  videoElement.requestVideoFrameCallback(onFrame)
+}
+
 function updatePlayPauseButton(): void {
   const button = document.getElementById("video-toggle") as HTMLButtonElement | null
 
@@ -73,7 +97,7 @@ function handleVideoToggle(): void {
       playVideoWithWatchdog(videoElement)
     } else {
       // If we're disabling autoplay
-      videoElement.pause()
+      pauseVideoFirmly(videoElement)
     }
   }
 }
