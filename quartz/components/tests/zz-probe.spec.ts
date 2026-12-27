@@ -1,146 +1,59 @@
-import { type ChildProcess, spawn } from "child_process"
-
 import { simpleConstants } from "../constants"
 import { expect, test } from "./fixtures"
-import { gotoPage, triggerAndWaitForSPANav } from "./visual_utils"
+import { gotoPage } from "./visual_utils"
 
 const { pondVideoId } = simpleConstants
 test.use({ stubCdnAssets: false })
 test.describe.configure({ mode: "parallel" })
 
-interface ProbeWindow {
-  probe: { log: unknown[][]; frame: number; frames: number }
-}
-
-for (const hogs of [0, 3]) {
-  for (const gated of [false, true]) {
-    test(`pond probe hogs=${hogs} gated=${gated}`, async ({ page }) => {
-      test.setTimeout(Number(process.env.PROBE_TIMEOUT ?? 170_000))
-      const load: ChildProcess[] = Array.from({ length: hogs }, () =>
-        spawn(process.execPath, ["-e", "for(;;);"]),
-      )
-      const result: Record<string, unknown> = { hogs, gated }
-      try {
-        await gotoPage(page, "http://localhost:8080/test-page", "domcontentloaded")
-        await page.evaluate((id) => {
-          const video = document.querySelector<HTMLVideoElement>(`#${id}`)
-          if (!video) throw new Error("no video")
-          const probe = { log: [] as unknown[][], frame: -1, frames: 0 }
-          Object.assign(window, { probe })
-          const onFrame = (_now: number, meta: { mediaTime: number }) => {
-            probe.frame = meta.mediaTime
-            probe.frames += 1
-            video.requestVideoFrameCallback(onFrame)
-          }
+for (const fixed of [false, true]) {
+  test(`pond probe fixed=${fixed}`, async ({ page }) => {
+    const budgetMs = Number(process.env.PROBE_BUDGET ?? 90_000)
+    test.setTimeout(budgetMs + 80_000)
+    await gotoPage(page, "http://localhost:8080/test-page", "domcontentloaded")
+    const result = await page.evaluate(
+      async ({ id, isFixed, budget }) => {
+        const video = document.querySelector<HTMLVideoElement>(`#${id}`)
+        const toggle = document.getElementById("video-toggle")
+        if (!video || !toggle) throw new Error("missing elements")
+        const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+        let frame = -1
+        const onFrame = (_now: number, meta: { mediaTime: number }) => {
+          frame = meta.mediaTime
           video.requestVideoFrameCallback(onFrame)
-          let last = ""
-          const note = (label: string) => {
-            const state = [
-              video.currentTime.toFixed(1),
-              probe.frame.toFixed(1),
-              video.readyState,
-              video.networkState,
-              video.paused ? "P" : "-",
-              video.seeking ? "S" : "",
-            ]
-            if (label === "." && state.join() === last) return
-            last = state.join()
-            probe.log.push([Math.round(performance.now()), label, ...state])
+        }
+        video.requestVideoFrameCallback(onFrame)
+        const deadline = performance.now() + budget
+        const ignored: unknown[] = []
+        let cycles = 0
+        let unheld = 0
+        while (performance.now() < deadline) {
+          if (isFixed) toggle.click()
+          else void video.play().catch(() => undefined)
+          const playedFrom = performance.now()
+          while (video.currentTime === 0 && performance.now() - playedFrom < 10_000) await sleep(50)
+          await sleep(100 + Math.random() * 900)
+          if (isFixed) toggle.click()
+          else video.pause()
+          const pausedAt = video.currentTime
+          let drift = 0
+          for (let i = 0; i < 25; i++) {
+            await sleep(100)
+            drift = Math.max(drift, Math.abs(frame - pausedAt))
           }
-          for (const name of [
-            "play",
-            "playing",
-            "pause",
-            "waiting",
-            "stalled",
-            "suspend",
-            "seeking",
-            "seeked",
-            "emptied",
-            "error",
-            "loadedmetadata",
-            "canplay",
-          ]) {
-            video.addEventListener(name, () => note(name))
-          }
-          document.addEventListener("nav", () => note("nav"))
-          setInterval(() => note("."), 100)
-        }, pondVideoId)
-        await page.locator("#video-toggle").click()
-        const atPause = await page.locator(`#${pondVideoId}`).evaluate(
-          (element, isGated) =>
-            new Promise<unknown>((resolve) => {
-              const video = element as HTMLVideoElement
-              const { probe } = window as unknown as ProbeWindow
-              const started = performance.now()
-              const tried: unknown[] = []
-              const timer = setInterval(() => {
-                const clock = video.currentTime
-                const ready = isGated
-                  ? probe.frame >= 1.5 && Math.abs(clock - probe.frame) < 0.25
-                  : clock >= 1.5
-                const waited = performance.now() - started
-                if (ready || waited > 75_000) {
-                  clearInterval(timer)
-                  video.pause()
-                  resolve({
-                    ready,
-                    waited,
-                    clock,
-                    after: video.currentTime,
-                    frame: probe.frame,
-                    tried,
-                  })
-                  return
-                }
-                const note = (what: string) =>
-                  tried.push([
-                    what,
-                    Math.round(waited),
-                    clock,
-                    probe.frame,
-                    video.readyState,
-                    video.paused,
-                  ])
-                if (waited > 20_000 && tried.length === 0) {
-                  note("play()")
-                  video.play().catch((error: Error) => tried.push(error.message))
-                } else if (waited > 35_000 && tried.length === 1) {
-                  note("pause()+play()")
-                  video.pause()
-                  video.play().catch((error: Error) => tried.push(error.message))
-                } else if (waited > 50_000 && tried.length === 2) {
-                  note("seek")
-                  video.currentTime = clock + 0.1
-                }
-              }, 50)
-            }),
-          gated,
-        )
-        result.atPause = atPause
-        await page.locator("#video-toggle").click()
-        const read = () =>
-          page
-            .locator(`#${pondVideoId}`)
-            .evaluate((element) => (element as HTMLVideoElement).currentTime)
-        const expected = await read()
-        await triggerAndWaitForSPANav(page, () =>
-          page.locator("a:not(.skip-to-content)").first().click(),
-        )
-        await page.waitForTimeout(4000)
-        const after = await read()
-        Object.assign(result, { expected, after, bad: Math.abs(after - expected) >= 0.5 })
-        expect(Math.abs(after - expected)).toBeLessThan(0.5)
-      } finally {
-        load.forEach((child) => child.kill("SIGKILL"))
-        const log = await page
-          .evaluate(() => (window as unknown as ProbeWindow).probe.log)
-          .catch((error: Error) => [[error.message]])
-        const events = log.filter((entry) => entry[1] !== ".")
-        console.log(
-          `[probe] ${JSON.stringify({ ...result, events: events.slice(0, 40), tail: log.slice(-30) })}`,
-        )
-      }
-    })
-  }
+          cycles += 1
+          const frameAtEnd = frame
+          await sleep(700)
+          const stillMoving = Math.abs(frame - frameAtEnd) > 0.15
+          const off = Math.abs(video.currentTime - pausedAt)
+          if (drift > 0.3) ignored.push([pausedAt, drift, frame, video.currentTime, stillMoving])
+          if (stillMoving || off > 0.3) unheld += 1
+        }
+        return { cycles, unheld, ignored }
+      },
+      { id: pondVideoId, isFixed: fixed, budget: budgetMs },
+    )
+    console.log(`[probe] ${JSON.stringify({ fixed, ...result })}`)
+    if (fixed) expect(result.unheld).toBe(0)
+  })
 }
