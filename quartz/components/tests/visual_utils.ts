@@ -800,15 +800,18 @@ export async function waitForAudioAtEnd(
   for (const audio of await (scope ?? page).locator("audio[controls]").all()) {
     if (await isOutsideCapture(audio, clip)) continue
     const isAtEnd = async (): Promise<boolean> => {
-      const fetchFailed = await audio.evaluate((el: HTMLAudioElement) => {
+      const needsSeek = await audio.evaluate((el: HTMLAudioElement) => {
         // Lazy loading may hold back a player that sits below the viewport
         el.setAttribute("loading", "eager")
         const failed = Boolean(el.error) || el.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
+        // A reload puts the playhead back at the start
         if (failed) el.load()
-        return failed
+        // WebKit can drop a seek, which leaves a loaded player idle at the start
+        const isIdleAtStart =
+          el.readyState >= HTMLMediaElement.HAVE_METADATA && !el.seeking && el.currentTime === 0
+        return failed || isIdleAtStart
       })
-      // A reload puts the playhead back at the start
-      if (fetchFailed) await pauseMediaElements(page, scope)
+      if (needsSeek) await pauseMediaElements(page, scope)
       // The end can't be compared with `duration`, which Chromium only estimates
       // until the seek and then corrects by seconds.
       return audio.evaluate((el: HTMLAudioElement) => !el.seeking && el.currentTime > 0)
