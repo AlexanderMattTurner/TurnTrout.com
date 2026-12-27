@@ -23,6 +23,10 @@ date_published: 2026-10-21
 date_updated: 2026-12-26
 ---
 
+<img src="https://assets.turntrout.com/static/images/posts/2026-10-05-new-york-magazine-cover.avif" alt="Cover of New York magazine. Eight black-and-white portraits on employee badges, labeled with first names, surround the headline: What Would You Do If Your Employer Could Destroy the World? Exit interviews with defectors from OpenAI, Anthropic, and DeepMind. The badge labeled Alex is at the bottom center." style="width: 50%;"/>
+
+Figure: The October 5th, 2026 cover of _New York_ magazine.
+
 | Outlet | Appearance |
 | ---: | :--- |
 | CBC News<br/><span class="subtitle">December 21st, 2026</span> | [Television interview with Angie Seth](https://www.cbc.ca/player/play/video/9.7470731) |
