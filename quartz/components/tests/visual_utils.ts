@@ -1189,6 +1189,17 @@ export async function waitForPopoverListeners(page: Page): Promise<void> {
   await expect(page.locator("body")).toHaveAttribute("data-popover-listeners", "attached")
 }
 
+/** Wait until a stylesheet link's CSS has loaded and applies. */
+export async function waitForStylesheet(link: Locator): Promise<void> {
+  await link
+    .page()
+    .waitForFunction(
+      (element) => element instanceof HTMLLinkElement && element.sheet !== null,
+      await link.elementHandle(),
+      { polling: WAIT_POLL_INTERVAL_MS },
+    )
+}
+
 /**
  * Trigger an action and wait for the SPA to complete navigation.
  *

@@ -28,6 +28,7 @@ import {
   reloadPage,
   triggerAndWaitForSPANav,
   WAIT_POLL_INTERVAL_MS,
+  waitForStylesheet,
 } from "../tests/visual_utils"
 
 const { pondVideoId } = simpleConstants
@@ -984,12 +985,7 @@ test.describe("Page-specific stylesheets", () => {
     await triggerAndWaitForSPANav(page, () => page.locator("#math-page-link").click())
 
     await expect(katexCss).toHaveCount(1)
-    // A link has a sheet once its CSS has loaded and applies.
-    await page.waitForFunction(
-      (link) => link instanceof HTMLLinkElement && link.sheet !== null,
-      await katexCss.elementHandle(),
-      { polling: WAIT_POLL_INTERVAL_MS },
-    )
+    await waitForStylesheet(katexCss)
     // katex.min.css clips the MathML copy to a 1px box.
     const mathml = page.locator(".katex .katex-mathml").first()
     expect((await mathml.boundingBox())?.width).toBeLessThanOrEqual(1)
