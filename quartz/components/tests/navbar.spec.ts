@@ -170,8 +170,11 @@ async function setupVideoForTimestampTest(videoElements: VideoElements): Promise
   return timestamp
 }
 
-test.beforeEach(async ({ page }) => {
-  await gotoPage(page, "http://localhost:8080/test-page", "domcontentloaded")
+test.beforeEach(async ({ page }, testInfo) => {
+  // The pond video is on every page. Its tests use a small one, because loading
+  // the test page's media competes with the video for the CI runner's CPU.
+  const slug = testInfo.title.startsWith("Video") ? "popover-fixture" : "test-page"
+  await gotoPage(page, `http://localhost:8080/${slug}`, "domcontentloaded")
 
   await page.evaluate(() => window.scrollTo(0, 0))
 })
