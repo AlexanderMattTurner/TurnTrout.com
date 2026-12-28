@@ -399,6 +399,23 @@ test("Preview element persists after closing and reopening search", async ({ pag
   await expect(preview).toBeVisible()
 })
 
+test("Search still shows results after following an in-page link", async ({ page }) => {
+  await page.keyboard.press("Escape")
+  await expect(page.locator("#search-container")).not.toHaveClass(/active/)
+  await page.evaluate(() =>
+    window.spaNavigate(new URL("#in-page", window.location.href), { fetch: false }),
+  )
+
+  await openSearch(page)
+  await search(page, "Steering")
+
+  await expect(page.locator(".result-card").first()).toBeVisible()
+  await waitForArticlePreview(page)
+  await expect(page.locator("#preview-container article")).toHaveCount(
+    isMobileViewport(page) ? 0 : 1,
+  )
+})
+
 test("Search renders results when the input event has no animation frame", async ({ page }) => {
   await page.waitForFunction(() => window.__searchIndexReady === true, null, {
     polling: WAIT_POLL_INTERVAL_MS,
