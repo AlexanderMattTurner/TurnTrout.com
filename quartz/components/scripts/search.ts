@@ -496,11 +496,10 @@ export class PreviewManager {
     this.inner.innerHTML = ""
   }
 
-  /** Detaches handlers, clears state, and empties the preview. */
+  /** Removes the preview, discarding any fetch still in flight. */
   /* istanbul ignore next */
   public destroy(): void {
-    this.inner.onclick = null
-    this.inner.innerHTML = ""
+    this.inner.remove()
     this.currentSlug = null
   }
 
@@ -694,16 +693,19 @@ function resetSearchSession() {
   ignoreMouseUntil = 0
 }
 
+/**
+ * The element with this `id` in the search layout, created if absent. It is
+ * already there when following an in-page link, which dispatches `nav` without
+ * replacing the page.
+ */
 /* istanbul ignore next */
-const appendLayout = (el: HTMLElement) => {
-  /**
-   * Append an element to the search layout if it is not already present.
-   *
-   * @param el - The element to append to the layout
-   */
-  if (searchLayout?.querySelector(`#${el.id}`) === null) {
-    searchLayout?.appendChild(el)
-  }
+function findOrCreateInLayout(id: string): HTMLDivElement {
+  const existing = searchLayout?.querySelector<HTMLDivElement>(`#${id}`)
+  if (existing) return existing
+  const created = document.createElement("div")
+  created.id = id
+  searchLayout?.appendChild(created)
+  return created
 }
 
 /**
@@ -879,22 +881,18 @@ function onNav(e: CustomEventMap["nav"]) {
 
   prefetchContentIndex(signal)
 
-  results = document.createElement("div")
   const container = document.getElementById("search-container")
   const searchIcon = document.getElementById("search-icon")
   const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
   searchLayout = document.getElementById("search-layout")
 
   const enablePreview = searchLayout?.dataset?.preview === "true"
-  results.id = "results-container"
+  results = findOrCreateInLayout("results-container")
   results.setAttribute("role", "listbox")
   results.setAttribute("aria-label", "Search results")
-  appendLayout(results)
 
   if (enablePreview) {
-    preview = document.createElement("div")
-    preview.id = "preview-container"
-    appendLayout(preview)
+    preview = findOrCreateInLayout("preview-container")
   }
 
   const openSearch = () => {
