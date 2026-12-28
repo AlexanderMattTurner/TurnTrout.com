@@ -29,6 +29,7 @@ on: # zizmor: ignore[dangerous-triggers]
       - "Quarterly Role Freshness"
       - "Quarterly Tag Suggestions"
       - "Refresh README snapshots"
+      - "Refresh site card"
       - "Refresh tweet snapshots"
       - "Sync from Template"
       - "Visual Testing"

@@ -1,6 +1,7 @@
 import { formatAuthors } from "../components/Authors"
 import { formatTitle } from "../components/component_utils"
 import { faviconUrl, simpleConstants } from "../components/constants"
+import { siteCardOn } from "../components/siteCard"
 import { applyTextTransforms } from "../plugins/transformers/formatting_improvement_html"
 import { type QuartzPluginData } from "../plugins/vfile"
 import { backgroundDark, backgroundLight } from "../styles/variables"
@@ -9,12 +10,10 @@ import { escapeHTML } from "./escape"
 import { type FullSlug, simplifySlug } from "./path"
 
 const {
-  defaultCardUrl,
   defaultDescription,
   defaultTitle,
   appleTouchIconUrl,
   faviconMimeType,
-  defaultCardAlt,
   cardImageWidth,
   cardImageHeight,
 } = simpleConstants
@@ -84,10 +83,11 @@ export function renderHead({ cfg, fileData, slug, redirect }: HeadProps): string
   // og:url must be absolute; frontmatter permalinks are bare slugs like "design".
   const ogUrl = new URL(ogUrlPath(fileData, slug, redirect), url).href
 
+  const siteCard = siteCardOn(new Date())
   const cardImageString = fileData.frontmatter?.card_image as string
-  const cardImageUrl = cardImageString ?? defaultCardUrl
-  const hasCustomCardImage = cardImageUrl !== defaultCardUrl
-  let altCardText = defaultCardAlt
+  const cardImageUrl = cardImageString ?? siteCard.url
+  const hasCustomCardImage = cardImageUrl !== siteCard.url
+  let altCardText = siteCard.alt
   if (hasCustomCardImage) {
     altCardText = (fileData.frontmatter?.card_image_alt as string | undefined) ?? description
   }

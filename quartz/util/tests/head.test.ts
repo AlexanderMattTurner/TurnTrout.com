@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@jest/globals"
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals"
 import { type Parent } from "hast"
 import { VFile } from "vfile"
 
@@ -10,6 +10,7 @@ import {
   faviconMimeType,
   faviconUrl,
   normalizeNbsp,
+  simpleConstants,
 } from "../../components/constants"
 import { type ProcessedContent } from "../../plugins/vfile"
 import { backgroundDark, backgroundLight } from "../../styles/variables"
@@ -35,7 +36,36 @@ describe("maybeProduceVideoTag", () => {
   )
 })
 
+const { christmas: christmasCard } = simpleConstants.seasonalCards
+
 describe("renderHead", () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: new Date(2026, 6, 1) })
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  it.each([
+    [{}, christmasCard],
+    [
+      { card_image: "https://example.com/own.png", card_image_alt: "Own" },
+      { url: "https://example.com/own.png", alt: "Own" },
+    ],
+  ])("during the Christmas season, frontmatter %j shows %j", (frontmatter, { url, alt }) => {
+    jest.setSystemTime(new Date(2026, 11, 25))
+    const result = renderHead({
+      cfg: mockConfig,
+      fileData: createMockData(frontmatter),
+      slug: "test" as FullSlug,
+    })
+
+    expect(result).toContain(`<meta property="og:image" content="${url}" />`)
+    expect(result).toContain(`<meta property="og:image:alt" content="${alt}" />`)
+    expect(result).toContain(`<meta name="twitter:image" content="${url}" />`)
+  })
+
   const mockConfig: GlobalConfiguration = {
     baseUrl: "turntrout.com",
   } as GlobalConfiguration
@@ -273,7 +303,7 @@ describe("renderHead", () => {
 
       expect(result).toContain(`<meta property="og:image" content="${defaultCardUrl}" />`)
       expect(result).toContain(
-        '<meta property="og:image:alt" content="A pond containing a trout and a goose peacefully swimming near a castle." />',
+        '<meta property="og:image:alt" content="A pond with a goose peacefully swimming near a castle." />',
       )
       expect(result).toContain(`<meta name="twitter:image" content="${defaultCardUrl}" />`)
     })

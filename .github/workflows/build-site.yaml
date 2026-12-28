@@ -18,6 +18,11 @@ on:
         required: false
         type: boolean
         default: false
+      cache-suffix:
+        description: "Extra cache-key text, for a build whose output depends on more than the commit (such as the date)."
+        required: false
+        type: string
+        default: ""
     secrets:
       # R2 media credentials for uploading any newly referenced tweet's
       # snapshot + media before the build measures them. Optional so callers
@@ -91,7 +96,7 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: public/
-          key: site-build-${{ github.sha }}-fixtures-${{ inputs.include-fixtures }}
+          key: site-build-${{ github.sha }}-fixtures-${{ inputs.include-fixtures }}${{ inputs.cache-suffix }}
 
       - name: Setup Build Environment
         if: steps.cache.outputs.cache-hit != 'true'
@@ -160,4 +165,4 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: public/
-          key: site-build-${{ github.sha }}-fixtures-${{ inputs.include-fixtures }}
+          key: site-build-${{ github.sha }}-fixtures-${{ inputs.include-fixtures }}${{ inputs.cache-suffix }}
