@@ -110,7 +110,7 @@
       "number": 69,
       "title": "`--transform` emits `\"${var[@]}\"` for variables assigned as scalars",
       "url": "https://github.com/anordal/shellharden/issues/69",
-      "status": "open"
+      "status": "fixed"
     },
     {
       "repo": "anthropics/claude-code",
@@ -124,7 +124,7 @@
       "number": 102240,
       "title": "Seeded plugins need a manual /reload-plugins in every fresh session",
       "url": "https://github.com/anthropics/claude-code/issues/102240",
-      "status": "open"
+      "status": "closed"
     },
     {
       "repo": "cloud-hypervisor/cloud-hypervisor",
@@ -272,6 +272,13 @@
       "title": "Can't install extension in Chrome",
       "url": "https://github.com/EFForg/https-everywhere/issues/5718",
       "status": "fixed"
+    },
+    {
+      "repo": "envoyproxy/envoy",
+      "number": 49872,
+      "title": "http: CONNECT terminated in the HCM drops data on TCP half-close",
+      "url": "https://github.com/envoyproxy/envoy/issues/49872",
+      "status": "open"
     },
     {
       "repo": "IlanCosman/tide",
@@ -614,7 +621,7 @@
       "number": 2116,
       "title": "fix(runner): harden task-supplied extraContainers at strict isolation",
       "url": "https://github.com/METR/hawk/pull/2116",
-      "status": "open"
+      "status": "closed"
     },
     {
       "repo": "METR/hawk",
@@ -661,9 +668,9 @@
     {
       "repo": "METR/hawk",
       "number": 3297,
-      "title": "chore(infra): update glovebox to v0.111.0",
+      "title": "chore(infra): update glovebox to v0.116.0",
       "url": "https://github.com/METR/hawk/pull/3297",
-      "status": "open"
+      "status": "closed"
     },
     {
       "repo": "METR/hawk",
@@ -691,6 +698,20 @@
       "number": 3337,
       "title": "fix(infra): deny runner pods the node's credentials and the datastore ports",
       "url": "https://github.com/METR/hawk/pull/3337",
+      "status": "open"
+    },
+    {
+      "repo": "METR/hawk",
+      "number": 3412,
+      "title": "test(smoke): restore the kata network smoke tests",
+      "url": "https://github.com/METR/hawk/pull/3412",
+      "status": "open"
+    },
+    {
+      "repo": "METR/hawk",
+      "number": 3822,
+      "title": "feat(infra)!: move glovebox to v0.123.0, drop glovebox-specific glue",
+      "url": "https://github.com/METR/hawk/pull/3822",
       "status": "open"
     },
     {
@@ -964,7 +985,7 @@
       "number": 5133,
       "title": "Approvers see `bash_session` keystrokes, not the command the shell runs",
       "url": "https://github.com/UKGovernmentBEIS/inspect_ai/issues/5133",
-      "status": "open"
+      "status": "fixed"
     },
     {
       "repo": "UKGovernmentBEIS/inspect_ai",
@@ -1013,7 +1034,7 @@
       "number": 272,
       "title": "fix(helm): show the failed container's log tail in the release error",
       "url": "https://github.com/UKGovernmentBEIS/inspect_k8s_sandbox/pull/272",
-      "status": "open"
+      "status": "merged"
     },
     {
       "repo": "UKGovernmentBEIS/inspect_k8s_sandbox",
@@ -1043,23 +1064,23 @@
       "ownerType": "User"
     },
     "acon96/home-llm": {
-      "stars": 1505,
+      "stars": 1522,
       "ownerType": "User"
     },
     "ankidroid/Anki-Android": {
-      "stars": 12364,
+      "stars": 12562,
       "ownerType": "Organization"
     },
     "anordal/shellharden": {
-      "stars": 4807,
+      "stars": 4815,
       "ownerType": "User"
     },
     "anthropics/claude-code": {
-      "stars": 157478,
+      "stars": 160801,
       "ownerType": "Organization"
     },
     "cloud-hypervisor/cloud-hypervisor": {
-      "stars": 6597,
+      "stars": 6708,
       "ownerType": "Organization"
     },
     "DeepSourceCorp/cli": {
@@ -1067,19 +1088,23 @@
       "ownerType": "Organization"
     },
     "dequelabs/axe-core": {
-      "stars": 7916,
+      "stars": 8093,
       "ownerType": "Organization"
     },
     "docker/sbx-releases": {
-      "stars": 546,
+      "stars": 599,
       "ownerType": "Organization"
     },
     "EFForg/https-everywhere": {
-      "stars": 3347,
+      "stars": 3346,
+      "ownerType": "Organization"
+    },
+    "envoyproxy/envoy": {
+      "stars": 29478,
       "ownerType": "Organization"
     },
     "IlanCosman/tide": {
-      "stars": 4314,
+      "stars": 4328,
       "ownerType": "User"
     },
     "jbloomAus/DecisionTransformerInterpretability": {
@@ -1087,7 +1112,7 @@
       "ownerType": "User"
     },
     "jestjs/jest": {
-      "stars": 45479,
+      "stars": 45474,
       "ownerType": "Organization"
     },
     "JinayJain/gpt-anywhere": {
@@ -1095,11 +1120,11 @@
       "ownerType": "User"
     },
     "kata-containers/kata-containers": {
-      "stars": 9238,
+      "stars": 9415,
       "ownerType": "Organization"
     },
     "KaTeX/KaTeX": {
-      "stars": 20555,
+      "stars": 20642,
       "ownerType": "Organization"
     },
     "linuxarena/auto_workflow": {
@@ -1107,19 +1132,19 @@
       "ownerType": "Organization"
     },
     "linuxarena/control-tower": {
-      "stars": 49,
+      "stars": 53,
       "ownerType": "Organization"
     },
     "meridianlabs-ai/inspect_ranges": {
-      "stars": 0,
+      "stars": 2,
       "ownerType": "Organization"
     },
     "mermaid-js/mermaid": {
-      "stars": 91308,
+      "stars": 91672,
       "ownerType": "Organization"
     },
     "METR/hawk": {
-      "stars": 122,
+      "stars": 178,
       "ownerType": "Organization"
     },
     "METR/inspect_k8s_sandbox": {
@@ -1135,27 +1160,27 @@
       "ownerType": "User"
     },
     "Munter/subfont": {
-      "stars": 1637,
+      "stars": 1638,
       "ownerType": "User"
     },
     "nikitabobko/AeroSpace": {
-      "stars": 23993,
+      "stars": 24224,
       "ownerType": "User"
     },
     "openai/gym": {
-      "stars": 37234,
+      "stars": 37232,
       "ownerType": "Organization"
     },
     "orbstack/orbstack": {
-      "stars": 9632,
+      "stars": 9724,
       "ownerType": "Organization"
     },
     "pa11y/pa11y": {
-      "stars": 4605,
+      "stars": 4619,
       "ownerType": "Organization"
     },
     "parcel-bundler/lightningcss": {
-      "stars": 7739,
+      "stars": 7764,
       "ownerType": "Organization"
     },
     "PyCQA/docformatter": {
@@ -1163,7 +1188,7 @@
       "ownerType": "Organization"
     },
     "remcohaszing/rehype-mermaid": {
-      "stars": 194,
+      "stars": 193,
       "ownerType": "User"
     },
     "Responsible-Dataset-Sharing/easy-dataset-share": {
@@ -1171,31 +1196,31 @@
       "ownerType": "User"
     },
     "rishikanthc/Scriberr": {
-      "stars": 3168,
+      "stars": 3187,
       "ownerType": "User"
     },
     "runelite/runelite": {
-      "stars": 5535,
+      "stars": 5552,
       "ownerType": "Organization"
     },
     "sigstore/cosign": {
-      "stars": 6487,
+      "stars": 6574,
       "ownerType": "Organization"
     },
     "starkdmi/BrightXDR": {
-      "stars": 201,
+      "stars": 203,
       "ownerType": "User"
     },
     "stryker-mutator/stryker-js": {
-      "stars": 3449,
+      "stars": 3555,
       "ownerType": "Organization"
     },
     "stylelint-scss/stylelint-scss": {
-      "stars": 881,
+      "stars": 879,
       "ownerType": "Organization"
     },
     "stylelint/stylelint": {
-      "stars": 11559,
+      "stars": 11582,
       "ownerType": "Organization"
     },
     "syntax-tree/hast-util-to-jsx-runtime": {
@@ -1203,31 +1228,31 @@
       "ownerType": "Organization"
     },
     "tailscale/tailscale": {
-      "stars": 39857,
+      "stars": 41889,
       "ownerType": "Organization"
     },
     "TranslucentTB/TranslucentTB": {
-      "stars": 21029,
+      "stars": 21315,
       "ownerType": "Organization"
     },
     "tree-sitter/tree-sitter-bash": {
-      "stars": 335,
+      "stars": 340,
       "ownerType": "Organization"
     },
     "UKGovernmentBEIS/inspect_ai": {
-      "stars": 3365,
+      "stars": 3695,
       "ownerType": "Organization"
     },
     "UKGovernmentBEIS/inspect_evals": {
-      "stars": 762,
+      "stars": 799,
       "ownerType": "Organization"
     },
     "UKGovernmentBEIS/inspect_k8s_sandbox": {
-      "stars": 42,
+      "stars": 43,
       "ownerType": "Organization"
     },
     "zestedesavoir/zmarkdown": {
-      "stars": 237,
+      "stars": 236,
       "ownerType": "Organization"
     }
   }
