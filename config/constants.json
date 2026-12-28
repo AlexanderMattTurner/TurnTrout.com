@@ -3,7 +3,7 @@
   "defaultCardAlt": "A pond with a goose peacefully swimming near a castle.",
   "seasonalCards": {
     "christmas": {
-      "url": "https://assets.turntrout.com/static/images/card_images/winter_preview.jpg",
+      "url": "https://assets.turntrout.com/static/images/card_images/winter_preview.jpg?v=2",
       "alt": "A goose in a red scarf swimming in a snowy pond, near a castle and a Christmas tree."
     }
   },
