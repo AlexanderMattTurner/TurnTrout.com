@@ -136,6 +136,22 @@ describe("smallcaps-copy", () => {
       expect(event.clipboardData.data["text/plain"]).toBe(expectedText)
     })
 
+    it.each([
+      [
+        "keeps the markup around small-caps",
+        "p",
+        'Hello <abbr class="small-caps" data-original-text="API">API</abbr> <em>world</em>',
+      ],
+      ["is the bare text inside small-caps", "abbr", "API"],
+    ])("copied HTML %s", (_, selector, expectedHtml) => {
+      document.body.innerHTML =
+        '<p>Hello <abbr class="small-caps" data-original-text="API">api</abbr> <em>world</em></p>'
+      selectContents(selector)
+      const event = createClipboardEvent()
+      handleSmallCapsCopy(event as unknown as ClipboardEvent)
+      expect(event.clipboardData.data["text/html"]).toBe(expectedHtml)
+    })
+
     it("uses data-original-text when entirely in small-caps", () => {
       document.body.innerHTML =
         '<p><abbr class="small-caps" data-original-text="NASA">nasa</abbr></p>'
