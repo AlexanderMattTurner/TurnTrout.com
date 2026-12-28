@@ -87,15 +87,6 @@ async function clickPreviewToNavigate(page: Page): Promise<void> {
   }
 }
 
-test.afterEach(async ({ page, browserName }) => {
-  // Navigate away to flush pending network/script activity, preventing
-  // WebKit from hanging during browserContext.close() teardown. Only WebKit
-  // needs the flush, and Firefox aborts the navigation (NS_BINDING_ABORTED)
-  // when it cancels those same in-flight loads, so scope it to WebKit.
-  if (browserName !== "webkit") return
-  await page.goto("about:blank")
-})
-
 for (const keyName of ["/", "Escape"]) {
   test(`Search closes with ${keyName}`, async ({ page }) => {
     const searchContainer = page.locator("#search-container")
@@ -429,13 +420,23 @@ test("Search renders results when the input event has no animation frame", async
   await expect(preview).toBeVisible()
 })
 
-test("Closing search discards the queued query", async ({ page }) => {
+// Later than any test can run, so `pauseAt` always moves the clock forward
+const CLOCK_PAUSE_TIME_MS = 60 * 60 * 1000
+
+/**
+ * Installs the fake clock once the search index is built. FlexSearch paces its
+ * indexing with `setTimeout` and `Date.now()`, which run far slower when faked.
+ */
+async function installClockAfterIndexing(page: Page): Promise<void> {
   await page.waitForFunction(() => window.__searchIndexReady === true, null, {
     polling: WAIT_POLL_INTERVAL_MS,
   })
-  await page.clock.install()
-  const time = await page.evaluate(() => Date.now())
-  await page.clock.pauseAt(time + 1_000)
+  await page.clock.install({ time: 0 })
+}
+
+test("Closing search discards the queued query", async ({ page }) => {
+  await installClockAfterIndexing(page)
+  await page.clock.pauseAt(CLOCK_PAUSE_TIME_MS)
 
   await page.locator("#search-bar").evaluate((element) => {
     const input = element as HTMLInputElement
@@ -453,13 +454,12 @@ test("Closing search discards the queued query", async ({ page }) => {
 })
 
 test("A new keyboard selection keeps its full hover guard", async ({ page }) => {
-  await page.clock.install()
+  await installClockAfterIndexing(page)
   await search(page, "Steering")
   const first = page.locator(".result-card").first()
   await expect(page.locator(".result-card").nth(2)).toBeVisible()
 
-  const time = await page.evaluate(() => Date.now())
-  await page.clock.pauseAt(time + 1_000)
+  await page.clock.pauseAt(CLOCK_PAUSE_TIME_MS)
 
   await page.keyboard.press("ArrowDown")
   await page.clock.runFor(mouseFocusDelay * 0.75)

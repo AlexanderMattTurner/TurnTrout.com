@@ -12,7 +12,8 @@ export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
     "christmas",
     {
       pond: "/static/themes/christmas",
-      season: (year: number) => [new Date(year, 11, 18), new Date(year + 1, 0, 1)] as const,
+      // Day 0 of March is the last day of February
+      season: (year: number) => [new Date(year, 11, 1), new Date(year + 1, 2, 0)] as const,
     },
   ],
   [

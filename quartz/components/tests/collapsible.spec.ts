@@ -50,10 +50,7 @@ async function goBackToTestPage(page: Page): Promise<void> {
 }
 
 // This test builds its own browser context and never touches the shared `page`
-// fixture, so the shared navigation below is pure overhead for it. Loading
-// `/test-page` is the most expensive operation in this file (12-20s on the
-// WebKit CI runner), and this test loads it twice on its own; skip the third,
-// unused load so the test stays within its time budget.
+// fixture, so it skips the shared navigation below.
 const TEST_MANAGES_OWN_CONTEXT = "state is restored before first paint (no layout shift)"
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -414,8 +411,10 @@ test.describe("Collapsible admonition state persistence", () => {
     await routeCdnAssetStubs(context)
     const page = await context.newPage()
 
-    // First, visit the page to get collapsible IDs
-    await gotoPage(page, "http://localhost:8080/test-page")
+    // First, visit the page to get collapsible IDs. The target is the table of
+    // contents, the first collapsible on every page, so a small page serves: the
+    // test page keeps WebKit's main thread busy for over 10s on the CI runner.
+    await gotoPage(page, "http://localhost:8080/popover-fixture")
     await waitForCollapsibleIds(page)
 
     const collapsibleData = await getCollapsibles(page).evaluateAll((els) =>
