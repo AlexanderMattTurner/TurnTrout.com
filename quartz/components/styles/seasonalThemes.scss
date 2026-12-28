@@ -1,0 +1,103 @@
+@use "../../styles/variables.scss" as *;
+
+// Two layers of snow, on the page and on previews. Each repeats one picture of a few
+// flakes. The tile size sets how big they look and how far they fall before looping.
+[data-seasonal-theme="christmas"] {
+  &::before,
+  &::after {
+    --tile: #{$page-width};
+
+    content: "";
+    position: fixed;
+    z-index: $z-below;
+    inset: calc(-1 * var(--tile)) 0 0;
+    background: url("/static/themes/christmas/snow.svg") 0 0 / auto var(--tile);
+    pointer-events: none;
+    animation: snowfall 90s steps(2700) infinite;
+  }
+
+  &::after {
+    --tile: #{$min-desktop-width};
+  }
+
+  // On the page itself, snow falls only beside the center column, which the sidebars offset
+  &:root::before,
+  &:root::after {
+    $edge: calc(($page-width + $right-sidebar-width - $left-sidebar-width) / 2);
+
+    mask: linear-gradient(
+      90deg,
+      #000 calc(50% - $edge - 2 * $base-margin),
+      #0000 calc(50% - $edge) calc(50% + $edge),
+      #000 calc(50% + $edge + 2 * $base-margin)
+    );
+
+    @media print, (prefers-reduced-motion: reduce), (max-width: $tablet-breakpoint) {
+      content: none;
+    }
+  }
+}
+
+// Snow falls behind the page and fades out as it nears the sidebars' text
+@media (min-width: $min-desktop-width) {
+  [data-seasonal-theme="christmas"] {
+    #navbar,
+    #nav-menu,
+    #nav-menu > ul,
+    #left-sidebar {
+      background: none;
+    }
+
+    #navbar-left > :not(#header-video-container),
+    #navbar-right,
+    #toc-title,
+    #toc-content,
+    #content-meta {
+      $glow: drop-shadow(0 0 calc(0.5 * $base-margin) var(--background));
+
+      filter: $glow $glow $glow $glow;
+    }
+
+    // Sidebars clip at their padding, so this makes room for the glow without moving the text
+    .page #page-columns {
+      $room: calc(2 * $base-margin);
+
+      & > .sidebar {
+        top: calc($top-spacing - $room);
+        max-height: calc(100vh - $top-spacing + $room);
+        margin-top: calc($top-spacing - $room);
+        padding-block: $room;
+      }
+
+      & > #left-sidebar {
+        flex-basis: calc($left-sidebar-width + $room);
+        margin-right: calc(-1 * $room);
+        padding-right: $room;
+      }
+    }
+  }
+}
+
+.theme-preview {
+  contain: paint;
+  padding: $base-margin;
+  border: 2px var(--midground) solid;
+  border-radius: 5px;
+  text-align: center;
+  text-shadow:
+    0 0 $base-margin var(--background),
+    0 0 $base-margin var(--background);
+
+  & .pond-preview {
+    display: block;
+    width: $left-sidebar-width;
+    margin: 0 auto;
+    mix-blend-mode: normal !important;
+  }
+}
+
+@keyframes snowfall {
+  to {
+    transform: translateY(var(--tile));
+  }
+}

@@ -12,6 +12,7 @@ import { EXIT, visit } from "unist-util-visit"
 import { Backlinks } from "../../components/Backlinks"
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
 import { renderPostStatistics } from "../../components/ContentMeta"
+import { seasonalThemes } from "../../components/seasonalThemes"
 import { type QuartzComponentProps } from "../../components/types"
 import { createWinstonLogger } from "../../util/log"
 import {
@@ -322,6 +323,28 @@ export const generateBacklinksDemo = (content: ProcessedContent[]): ContentGener
   }
 }
 
+const pondAttributes = {
+  autoplay: true,
+  loop: true,
+  muted: true,
+  playsInline: true,
+  ariaHidden: "true",
+} as const
+
+/** Shows each seasonal theme's pond in simulated light and dark mode. */
+export const generateThemePreviews = (): Element[] =>
+  [...seasonalThemes].flatMap(([id, { pond }]) =>
+    ["Light", "Dark"].map((mode) =>
+      h(`div.theme-preview.${mode.toLowerCase()}-mode`, { dataSeasonalTheme: id }, [
+        `${mode} mode`,
+        h("video.pond-preview.no-vsc", { ...pondAttributes, poster: `${pond}/pond_frame.avif` }, [
+          h("source", { src: `${pond}/pond.mov`, type: "video/mp4; codecs=hvc1" }),
+          h("source", { src: `${pond}/pond.webm`, type: "video/webm" }),
+        ]),
+      ]),
+    ),
+  )
+
 /**
  * Generates favicon elements based on favicon counts from the build process.
  */
@@ -508,6 +531,7 @@ const createPopulatorMap = (
       generateSpecialFaviconContent(specialFaviconPaths.anchor, "A counterclockwise arrow."),
     ],
     // Classes
+    ["populate-theme-previews", generateThemePreviews],
     ["populate-commit-count", generateConstantContent(stats.commitCount.toLocaleString())],
     [
       "populate-human-commit-count",

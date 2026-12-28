@@ -14,24 +14,18 @@ function getAutoplayEnabled(): boolean {
 
 // WebKit's decode pipeline can accept a play() request, report no error, yet
 // never advance past HAVE_METADATA — the playhead stays frozen at 0. Re-issuing
-// play() unsticks it. After requesting playback, poll a few times and retry
-// until the playhead advances, stopping early if the user turns autoplay back
-// off so we never fight a deliberate pause.
+// play() unsticks it. A stall can outlast any fixed number of retries on a busy
+// machine, so they go on until the playhead advances or the video is paused.
 const VIDEO_WATCHDOG_INTERVAL_MS = 500
-const VIDEO_WATCHDOG_MAX_RETRIES = 3
 
 function playVideoWithWatchdog(videoElement: HTMLVideoElement): void {
-  const attempt = (retriesLeft: number): void => {
-    videoElement.play().catch((error: Error) => {
-      console.debug("[playVideoWithWatchdog] Play failed:", error)
-    })
-    if (retriesLeft <= 0) return
-    setTimeout(() => {
-      if (!getAutoplayEnabled() || videoElement.paused || videoElement.currentTime > 0) return
-      attempt(retriesLeft - 1)
-    }, VIDEO_WATCHDOG_INTERVAL_MS)
-  }
-  attempt(VIDEO_WATCHDOG_MAX_RETRIES)
+  videoElement.play().catch((error: Error) => {
+    console.debug("[playVideoWithWatchdog] Play failed:", error)
+  })
+  setTimeout(() => {
+    if (!getAutoplayEnabled() || videoElement.paused || videoElement.currentTime > 0) return
+    playVideoWithWatchdog(videoElement)
+  }, VIDEO_WATCHDOG_INTERVAL_MS)
 }
 
 function updatePlayPauseButton(): void {

@@ -170,6 +170,16 @@ PUPPETEER_EXECUTABLE_PATH=$(find ~/.cache/ms-playwright -name "chrome" -path "*/
   npx tsx quartz/bootstrap-cli.ts build --offline
 ```
 
+## Seasonal themes
+
+`quartz/components/seasonalThemes.ts` lists themes by pond replacement, optional script, and dates. The browser picks one by the visitor's local date, so no deploy is needed, except for link previews: crawlers don't run scripts, so the build date picks the card.
+
+- **Preview**: add `?theme=christmas` or `?theme=none` to any URL.
+- **Add a theme**: put `pond.mov`, `pond.webm`, and `pond_frame.avif` (frame 0) in `quartz/static/themes/<id>/`, add the theme to the map, and scope any CSS by `[data-seasonal-theme="<id>"]`.
+- **Link-preview card (optional)**: upload a card to R2 (see [Social card images](#social-card-images)), add it to `seasonalCards` in `config/constants.json` under the theme's id. `refresh-site-card.yaml` checks the live site daily and redeploys when its card isn't the one in season.
+- **Tests**: `fixtures.ts` turns themes off. A test that makes its own browser context must call `maybeDisableSeasonalThemes`. Lighthouse audits `?theme=none`.
+- **Encoding**: the pond is 384×384, 10 fps, 84 frames, with transparency. VP9 in WebM: `ffmpeg -framerate 10 -i %03d.png -vf scale=out_color_matrix=bt709:out_range=tv,format=yuva420p -c:v libvpx-vp9 -crf 24 -b:v 0 -auto-alt-ref 0 pond.webm`. Safari needs HEVC, which ffmpeg's packaged x265 can't encode with transparency: build x265 4.1 with `-DENABLE_ALPHA=ON`, encode raw `yuva420p` with `--alpha --bframes 0`, and mux with ffmpeg 8 or later (`-c copy -tag:v hvc1`). The original `pond.mov` also has an `almo` box in its sample description, which the Christmas one copies.
+
 ## Related posts (Similar links)
 
 Every content page needs an entry in `quartz/plugins/transformers/related_posts.json` (`built-site-checks` fails with "Missing related-posts block" otherwise). The JSON is gitignored: `pnpm build`/`dev`/`start`/`preview` run `pnpm related:build` first.
@@ -255,21 +265,28 @@ compare a subset against its full font:
 
 Uses Playwright’s native `toMatchSnapshot`. Baselines live in Cloudflare R2 (`r2:turntrout/visual-baselines/`); `tests/visual-baselines/` is gitignored. CI downloads baselines via `scripts/r2_baselines.py download`. On mismatch, CI uploads a merged HTML diff report as the `visual-diff-report` artifact and surfaces an “Approve baselines” link in the failed run’s step summary (and as a PR comment on PRs).
 
-After reviewing the diff gallery, select **Approve baselines in GitHub** and run
-**Update visual baselines** on `main` with the displayed `run_id` and, for a PR
-gallery, `pr_number`. GitHub requires workflow dispatch access to the repository.
-The workflow checks that the completed Visual Testing run belongs to the current
+After reviewing a PR’s diff gallery, click **Approve baselines** and tick the box
+in the PR’s visual-diff-report comment. Ticking it starts
+`update-visual-baselines.yaml`, which reads the run ID from the comment and checks
+that whoever ticked the box has write access. It runs on `GITHUB_TOKEN`, so no
+PAT is involved. To retry a failed approval, untick the box and tick it again.
+
+A main run has no PR comment, so its button opens
+[Update visual baselines](https://github.com/AlexanderMattTurner/TurnTrout.com/actions/workflows/update-visual-baselines.yaml).
+Run it on `main` with blank fields to approve the newest completed run for the
+current main commit, or enter a `run_id` to approve a specific run.
+
+Both routes check that the completed Visual Testing run belongs to the current
 main commit or the current head of the open or merged PR before uploading its
-`*-actual.png` artifacts. Historical galleries with the old approval button can
-use the [same Actions workflow](https://github.com/AlexanderMattTurner/TurnTrout.com/actions/workflows/update-visual-baselines.yaml)
-with the run ID from the gallery URL or the Actions run.
+`*-actual.png` artifacts.
 
 The scheduled README refresh and template sync use the repository Actions secret
-`TEMPLATE_SYNC_TOKEN` to push branches and open pull requests. For a GitHub 403
+`TEMPLATE_SYNC_TOKEN_ORG` to push branches and open pull requests. For a GitHub 403
 on the push, verify that the token's owner still has write access and that the
-token is approved for `AlexanderMattTurner/TurnTrout.com`. The credential
-needs contents and pull requests write access and permission to update workflow
-files for template sync.
+token is approved for `AlexanderMattTurner/TurnTrout.com`. A fine-grained PAT
+needs `AlexanderMattTurner` as its resource owner, access to `TurnTrout.com` and
+`claude-automation-template`, and read and write permission for contents, pull
+requests, issues, and workflows.
 The lint autofix job separately uses `PUSH_TOKEN` to push formatting fixes.
 Check that secret’s repository access if the job logs a push 403.
 
@@ -304,6 +321,15 @@ PIN_SCREENSHOT_ASSETS=refresh pnpm test:visual              # download every fet
 **Nightly drift sentinel.** `visual-testing.yaml` also runs on a `schedule` cron against `main`, re-rendering it against the current baselines; absent a same-day merge that changed pixels, any diff means environment drift (image rotation, font package updates) rather than a code change. The gallery header shows a provenance note (trigger + rendering environment) composed from per-shard `visual-status-*` artifacts; a nightly gallery with diffs usually means the _environment_ moved.
 
 **Superseded waves pass; direct cancels fail.** Each unified status job (`visual-testing`, `playwright-tests`, `site-build-checks`, `a11y`) runs `if: always()` so it can still report when `should-run` gates everything off. `always()` jobs are immune to the cancellation that `cancel-in-progress` sends the rest of a superseded run, so a naive `always()` job would run to completion and report a false failure once a newer push cancels its `needs`. Skipping the job on `contains(needs.*.result, 'cancelled')` would fix that noise but open a hole: branch protection counts a _skipped_ required check as passing, so a directly-cancelled run (e.g. manually cancelling a hung run while auto-merge is armed) would then merge untested. Instead the job stays `always()` and, when any `needs` is cancelled, runs the `classify-cancellation` composite action: it queries the Actions API for a newer run of the same workflow on the same head branch + event (monotonic `run_number` greater than ours). A newer run exists → we were superseded → the classify step passes and the "Check results" step is skipped (green, and harmless because branch protection evaluates the _new_ head SHA anyway). No newer run → this was a direct cancel → classify exits non-zero → the required check goes red and blocks. The API call fails closed (red) after three retries. Needs `actions: read` (already the workflow default) and a checkout so the local action resolves; both are gated on the cancellation to keep normal runs untouched.
+
+### Video stills
+
+WebKit screenshots show each poster-less video as a committed first frame, because WebKit on macOS runners can paint the wrong frame or none. A missing still fails the capture with its path. To make one:
+
+```bash
+ffmpeg -i <video URL> -frames:v 1 -vf "scale=in_color_matrix=bt709:in_range=tv:out_range=pc,format=rgb24" still.png
+uv run --with pillow python -c "from PIL import Image; Image.open('still.png').save('quartz/components/tests/fixtures/video-stills/<video name>.avif', quality=90, subsampling='4:4:4')"
+```
 
 ## Commit timestamping (OpenTimestamps, async)
 

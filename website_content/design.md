@@ -13,7 +13,7 @@ aliases:
   - website-design
   - site-design
 date_published: 2024-10-31
-date_updated: 2026-11-21
+date_updated: 2026-12-26
 no_dropcap: false
 createBibtex: true
 ---
@@ -189,7 +189,7 @@ For images, I pre-compute perfectly inverted variants at build time. The browser
 
 ### Deciding when to invert
 
-<span class="float-right" style="max-width: 40%; margin-top: -0.75rem;"><img class="force-hsl-invert" src="https://assets.turntrout.com/Attachments/Pasted%20image%2020240614164142.avif" alt="A professional photograph of me, but flipped."/>Evidently, the high-luminance rule is not always correct --- counterexamples exist. Scary. </span>
+<span class="float-right" style="max-width: 40%; margin-top: -1rem;"><img class="force-hsl-invert" src="https://assets.turntrout.com/Attachments/Pasted%20image%2020240614164142.avif" alt="A professional photograph of me, but flipped."/>Evidently, the high-luminance rule is not always correct --- counterexamples exist. Scary. </span>
 
 A blanket invert would butcher certain photos. `gwern` trained a [machine learning classifier for exactly this question](https://gwern.net/invertornot). However, his classifier didn't have much better accuracy than a simple rule which says to invert images with average luminance exceeding 0.7 (since they're "mostly white") --- that's the baseline recommendation. I can quickly skim through a webpage showing light-mode vs dark-mode images in a grid, overriding any which the luminance rule misclassifies.
 
@@ -200,6 +200,12 @@ When designing visual content, I consider where the reader's eyes go. People vis
 During the build process, I convert all naive CSS assignments of `color:red` (<span class="ignore-pa11y" style="color:rgb(255,0,0);">imagine if I made you read this</span>) to <span style="color:red">the site's red</span>. Lots of my old equations used raw `red` / `green` / `blue` colors because that's all that my old blog allowed; these colors are converted to the site theme. I even override and standardize the colors used for syntax highlighting in the code blocks.
 
 I color [@title-lower](#inline-favicons) using muted shades from the site's palette. For sites like [YouTube](https://youtube.com) and [Google Drive](https://drive.google.com), colored favicons enhance recognition and orient the reader.
+
+## Seasonal themes
+
+The Pond harbors festivities, from time to time. Apply manually by appending e.g. `?theme=christmas`.
+
+<div class="populate-theme-previews" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1.5rem;"></div>
 
 # Site responsiveness
 

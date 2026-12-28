@@ -37,10 +37,6 @@ function getVideoElements(page: Page): VideoElements {
   }
 }
 
-function getCurrentTime(video: Locator): Promise<number> {
-  return video.evaluate((videoElement: HTMLVideoElement) => videoElement.currentTime)
-}
-
 function isPaused(video: Locator): Promise<boolean> {
   return video.evaluate((videoElement: HTMLVideoElement) => videoElement.paused)
 }
@@ -144,27 +140,25 @@ const minPreservedTimestamp = 1.5
 async function setupVideoForTimestampTest(videoElements: VideoElements): Promise<number> {
   await ensureVideoPlaying(videoElements)
 
-  const { video, autoplayToggle } = videoElements
+  const { video } = videoElements
 
-  await video.page().waitForFunction(
+  // The video loops every few seconds, so the page clicks the toggle in the same
+  // step that sees it pass the minimum, and reports where the pause took effect.
+  const pausedAt = await video.page().waitForFunction(
     ([id, minTimestamp]) => {
       const videoElement = document.querySelector<HTMLVideoElement>(`#${id}`)
-      return videoElement !== null && videoElement.currentTime >= minTimestamp
+      if (!videoElement || videoElement.currentTime < minTimestamp) return false
+      document.getElementById("video-toggle")?.click()
+      // Trigger timeupdate to ensure sessionStorage is saved
+      videoElement.dispatchEvent(new Event("timeupdate"))
+      return videoElement.currentTime
     },
     [pondVideoId, minPreservedTimestamp] as const,
     { timeout: VIDEO_PLAYBACK_ATTEMPT_TIMEOUT_MS, polling: WAIT_POLL_INTERVAL_MS },
   )
-
-  await video.evaluate((videoElement: HTMLVideoElement) => {
-    videoElement.pause()
-    // Trigger timeupdate to ensure sessionStorage is saved
-    videoElement.dispatchEvent(new Event("timeupdate"))
-  })
-
-  await autoplayToggle.click()
   await expect(isPaused(video)).resolves.toBe(true)
 
-  const timestamp = await getCurrentTime(video)
+  const timestamp = Number(await pausedAt.jsonValue())
   expect(timestamp).toBeGreaterThanOrEqual(minPreservedTimestamp)
 
   return timestamp
@@ -616,6 +610,39 @@ test("Video autoplay preference persists across page reloads", async ({ page }) 
     })
   })
   await expect(isPaused(video)).resolves.toBe(false)
+})
+
+test("A stalled video is asked to play until it moves", async ({ page }) => {
+  test.skip(!isDesktopViewport(page), "Desktop-only test")
+
+  const { video, autoplayToggle } = getVideoElements(page)
+  // Playback starts but the playhead stays at 0, as in WebKit's stalls
+  await video.evaluate((videoElement: HTMLVideoElement) => {
+    videoElement.dataset.playCalls = "0"
+    videoElement.play = () => {
+      videoElement.dataset.playCalls = String(Number(videoElement.dataset.playCalls) + 1)
+      return Promise.resolve()
+    }
+    Object.defineProperty(videoElement, "paused", { value: false })
+    Object.defineProperty(videoElement, "currentTime", { value: 0, configurable: true })
+  })
+  const getPlayCalls = async () => Number(await video.getAttribute("data-play-calls"))
+
+  // An installed clock keeps running. Once paused, only runFor() moves it.
+  await page.clock.install({ time: 0 })
+  await page.clock.pauseAt(60 * 60 * 1000)
+  await autoplayToggle.click()
+  await page.clock.runFor(30_000)
+  const callsWhileStalled = await getPlayCalls()
+  await page.clock.runFor(30_000)
+  const callsAfterLongerStall = await getPlayCalls()
+  expect(callsAfterLongerStall).toBeGreaterThan(callsWhileStalled)
+
+  await video.evaluate((videoElement) => {
+    Object.defineProperty(videoElement, "currentTime", { value: 1 })
+  })
+  await page.clock.runFor(30_000)
+  expect(await getPlayCalls()).toBe(callsAfterLongerStall)
 })
 
 test("Video autoplay works correctly after SPA navigation", async ({ page }) => {

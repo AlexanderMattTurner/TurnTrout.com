@@ -894,8 +894,9 @@ test("restores scroll position when returning from external page", async ({ page
   await externalLink.click()
   await page.evaluate(() => window.scrollTo(0, 100))
 
-  // The external scroll should not matter when returning to the SPA
-  await page.goBack()
+  // The external scroll should not matter when returning to the SPA.
+  // WebKit can finish every request on a back navigation without firing "load".
+  await page.goBack({ waitUntil: "domcontentloaded" })
   await waitForScroll(page, 0)
 })
 
@@ -984,11 +985,15 @@ test.describe("Page-specific stylesheets", () => {
     await triggerAndWaitForSPANav(page, () => page.locator("#math-page-link").click())
 
     await expect(katexCss).toHaveCount(1)
+    // A link has a sheet once its CSS has loaded and applies.
+    await page.waitForFunction(
+      (link) => link instanceof HTMLLinkElement && link.sheet !== null,
+      await katexCss.elementHandle(),
+      { polling: WAIT_POLL_INTERVAL_MS },
+    )
     // katex.min.css clips the MathML copy to a 1px box.
     const mathml = page.locator(".katex .katex-mathml").first()
-    await expect
-      .poll(async () => (await mathml.boundingBox())?.width ?? Infinity)
-      .toBeLessThanOrEqual(1)
+    expect((await mathml.boundingBox())?.width).toBeLessThanOrEqual(1)
   })
 })
 
