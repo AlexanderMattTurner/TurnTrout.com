@@ -28,10 +28,9 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
 
-from cyclopts import App, Parameter
+from cyclopts import App
 
 try:
     from . import r2_baselines, r2_sync
@@ -190,47 +189,37 @@ def _cmd_render_paths() -> None:
         print(path)
 
 
-@Parameter(name="*")
-@dataclass(frozen=True)
-class _ChangedPaths:
-    """
-    Which rendering-relevant paths changed.
-
-    Attributes:
-        changed_paths_file: File of newline-separated changed paths (empty file
-            = no rendering-relevant change).
-        changed_unknown: Mark the diff as undeterminable (overrides
-            --changed-paths-file).
-    """
-
-    changed_paths_file: Path | None = None
-    changed_unknown: bool = False
-
-    def read(self) -> list[str] | None:
-        """The changed paths, or ``None`` when they can't be determined."""
-        if self.changed_unknown or self.changed_paths_file is None:
-            return None
-        text = self.changed_paths_file.read_text(encoding="utf-8")
-        return [line for line in text.splitlines() if line]
-
-
+# Each command-line flag is a parameter.
 @app.command(name="compose-note")
-def _cmd_compose_note(
+def _cmd_compose_note(  # pylint: disable=too-many-arguments
     *,
     event_name: str,
     ref_name: str,
     environments: str = "",
     provenance_sha: str = "",
-    changed: _ChangedPaths = _ChangedPaths(),
+    changed_paths_file: Path | None = None,
+    changed_unknown: bool = False,
 ) -> None:
-    """Compose the gallery provenance note."""
+    """
+    Compose the gallery provenance note.
+
+    Args:
+        changed_paths_file: File of newline-separated changed paths (empty file
+            = no rendering-relevant change).
+        changed_unknown: Mark the diff as undeterminable (overrides
+            --changed-paths-file).
+    """
+    changed_paths: list[str] | None = None
+    if changed_paths_file is not None and not changed_unknown:
+        text = changed_paths_file.read_text(encoding="utf-8")
+        changed_paths = [line for line in text.splitlines() if line]
     print(
         compose_note(
             event_name=event_name,
             ref_name=ref_name,
             environments=environments,
             provenance_sha=provenance_sha or None,
-            changed_paths=changed.read(),
+            changed_paths=changed_paths,
         )
     )
 
