@@ -16,7 +16,7 @@ set -euo pipefail
 
 # No package.json at all: nothing is configured — a legitimate skip, not an
 # unreadable one.
-[[ -f package.json ]] || exit 1
+[[ -f package.json ]] || exit 1 # allow-silent-exit: exit 1 is the documented "not configured" answer, not a failure
 
 # Use jq so the script name is never interpolated into an expression string.
 # jq -e exits 1 when the script key is absent (null); any other failure is a

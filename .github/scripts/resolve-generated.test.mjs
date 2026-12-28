@@ -66,7 +66,7 @@ test("an ABSENT config is the same as an empty one, not an error", () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-test("an UNPARSEABLE config fails closed rather than reporting nothing owned", () => {
+test("an UNPARSABLE config fails closed rather than reporting nothing owned", () => {
   // The whole point: a broken oracle answering "nothing is owned" would route a
   // generated artifact to the model, which would hand-edit it.
   const root = repoWith("{ not json");

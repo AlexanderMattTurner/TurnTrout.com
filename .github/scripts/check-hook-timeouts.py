@@ -23,7 +23,11 @@ import json
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+REPO_ROOT = next(
+    parent
+    for parent in Path(__file__).resolve().parents
+    if (parent / ".git").exists()
+)
 DEFAULT_FILES = (".claude/settings.json",)
 
 

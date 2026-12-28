@@ -165,6 +165,7 @@ jobs:
       # simply delete the template's equivalents; the sync declines to re-add a file
       # it delivered before. Use this list for a file the sync has NEVER delivered,
       # or to freeze one the adopter keeps but maintains itself.
+      # allow-workflow-ref: names workflows in the template repo, not this one
       # Common candidates: .github/workflows/node-tests.yaml,
       # .github/workflows/lint.yaml, .github/workflows/format-check.yaml
       #
@@ -178,6 +179,7 @@ jobs:
       # Project-specific (TurnTrout.com): this repo has its own Node, lint,
       # format, pre-commit and dependabot CI, its own setup-base-env and
       # symlink check, and no ruleset-sync token. It is not an npm package, so
+      # allow-workflow-ref: names a workflow in the template repo, not this one
       # the release flow and its canary stay out too. template-sync-reusable.yaml
       # is the template's own sync job, which this file calls cross-repo.
       exclude-paths: >-
@@ -203,6 +205,7 @@ jobs:
         .github/scripts/release-canary.sh
         .github/scripts/npm-max-stable.mjs
         .github/scripts/npm-max-stable.test.mjs
+        .github/scripts/lib/anthropic-ladder.bash
         .github/workflows/sync-required-checks.yaml
         .github/workflows/template-sync-reusable.yaml
       # Files the sync UPDATES but never INTRODUCES. Absent from the child repo they
@@ -210,6 +213,7 @@ jobs:
       # of exclude-paths: opting in is creating the file once, opting out is deleting
       # it (and it stays deleted — no exclude-paths entry needed).
       #
+      # allow-workflow-ref: names a workflow in the template repo, not this one
       # auto-version.yaml is the release flow's entry point: it runs on EVERY push to
       # the default branch and, for a non-private package, decides a
       # Conventional-Commits semver bump and runs `pnpm publish` (OIDC provenance —
@@ -218,6 +222,7 @@ jobs:
       # serialize, so both compute the same version and one loses the race with an
       # unrecognizable `npm error code E404 ... PUT` on an already-published version.
       # Opt in by copying it from the template:
+      # allow-workflow-ref: names a workflow in the template repo, not this one
       #   curl -fsSL https://raw.githubusercontent.com/AlexanderMattTurner/claude-automation-template/main/.github/workflows/auto-version.yaml \
       #     -o .github/workflows/auto-version.yaml
       # CHANGELOG.md lives outside SYNC_PATHS and never syncs, so a versioned

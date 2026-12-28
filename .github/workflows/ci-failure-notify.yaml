@@ -9,8 +9,7 @@ name: CI failure notify
 # workflow in this repo with a `push:` or `schedule:` trigger (matched by the
 # workflow's `name:`). A ci-truth-serum hook (check-failure-notifier-coverage)
 # keeps this list in sync with the tree. Binding is by NAME, not filename: a
-# repo that keeps its own release workflow instead of the template's
-# auto-version.yaml must give it the name listed here or add its own.
+# renamed workflow must be renamed here too.
 # The dangerous-triggers finding targets workflows that check out or execute
 # the triggering ref's code with write credentials; this one checks out only
 # the default branch (credential-less) and gates on default-branch runs.
@@ -18,23 +17,25 @@ on: # zizmor: ignore[dangerous-triggers]
   workflow_run:
     types: [completed]
     workflows:
-      - Auto-resolve merge conflicts
-      - Auto version bump and publish
-      - CI failure-rate report
-      - Claude reviewer-hold sweeper
-      - Format check
-      - Gitleaks Secret Scanning
-      - Hook lifecycle
-      - Lint
-      - Node tests
-      - PR meta (privileged)
-      - pre-commit
-      - Release canary
-      - Weekly Security & Dependency Remediation
-      - Sync required status checks
-      - Sync from Template
-      - Validate config
-      - zizmor
+      - "Auto-resolve merge conflicts"
+      - "CI failure-rate report"
+      - "Claude reviewer-hold sweeper"
+      - "Deploy to Cloudflare"
+      - "Gitleaks Secret Scanning"
+      - "Hook lifecycle"
+      - "Monthly Media Scan"
+      - "Monthly Newsletter Draft"
+      - "Node tests"
+      - "PR meta (privileged)"
+      - "Quarterly Role Freshness"
+      - "Quarterly Tag Suggestions"
+      - "Refresh README snapshots"
+      - "Refresh site card"
+      - "Refresh tweet snapshots"
+      - "Sync from Template"
+      - "Visual Testing"
+      - "Weekly Security & Dependency Remediation"
+      - "zizmor"
     # This notifier only alerts on a push/schedule failure of the default
     # branch (see the job's own `if:` below); narrowing the trigger itself
     # stops a PR-branch completion of a shared workflow (pre-commit, zizmor,

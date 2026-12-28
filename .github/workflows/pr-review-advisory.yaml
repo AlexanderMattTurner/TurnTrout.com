@@ -42,6 +42,7 @@ jobs:
         with:
           # Need both base and head commits present to diff BASE...HEAD.
           fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
       - name: Extract the diff data
         env:

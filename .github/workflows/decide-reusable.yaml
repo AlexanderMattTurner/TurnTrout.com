@@ -115,6 +115,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+          filter: blob:none
       - id: check
         env:
           # Resolve a diffable range for every event that has one: an explicit

@@ -240,7 +240,7 @@ jobs:
     # One review per PR at a time; a newer push supersedes an in-flight run (latest
     # head wins). Keyed by PR number, so it never strands a required check.
     concurrency:
-      group: claude-merge-delta-review-${{ github.event.pull_request.number }}
+      group: claude-merge-delta-review-${{ github.event.pull_request.number }}-${{ github.event.action != 'labeled' && 'shared' || format('inert-{0}', github.run_id) }}
       cancel-in-progress: true
     # READ scopes only: the model below reads deltas an outsider can write, so
     # the write lives on merge_delta_publish, which runs no model.
@@ -265,11 +265,13 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
           fetch-depth: 0
+          filter: blob:none
 
       - name: Install the input sanitizer
         # Self-contained install (into .github/scripts/node_modules) so repos
         # synced from the template need no sanitizer entry in their own
         # package.json. --ignore-scripts keeps the install hermetic.
+        # cache-exempt: a single small npm package, installed with --ignore-scripts; a cache round-trip costs about as much as the fetch
         run: bash .github/scripts/install-input-sanitizer.sh
 
       - name: Render and sanitize the merge-resolution deltas
@@ -382,6 +384,7 @@ jobs:
 
       - name: Install the input sanitizer
         if: steps.current.outputs.current == 'true'
+        # cache-exempt: a single small npm package, installed with --ignore-scripts; a cache round-trip costs about as much as the fetch
         run: bash .github/scripts/install-input-sanitizer.sh
 
       - name: Fetch the staged review

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # kcov-exclude: a behavioral suite runs it as `bash <script>`, so no run is traced.
 # Sync template files into the current repo, producing outputs consumed by
+# allow-workflow-ref: the reusable sync workflow lives in the template repository
 # .github/workflows/template-sync-reusable.yaml.
 #
 # Inputs (env):
@@ -36,6 +37,7 @@ is_excluded() {
   # A consumer's template-sync.yaml runs the TEMPLATE's copy of the reusable sync workflow, so a
   # local copy is a definition nothing in that repo calls. Kept out of EXCLUDE_PATHS, which the
   # inert-entry report reads as the repo's own list.
+  # allow-workflow-ref: the reusable sync workflow lives in the template repository
   # allow-unsynced: .github/workflows/template-sync-reusable.yaml — this line is the skip, not a read.
   [[ "$candidate" = .github/workflows/template-sync-reusable.yaml ]] && return 0
   for exclude in "${EXCLUDE_PATHS[@]}"; do
@@ -171,7 +173,7 @@ count_dropped_lines() {
 }
 
 # A conflict marker committed into a file CI itself loads off the branch. GitHub reads every
-# workflow file to decide what to run, so markers there leave it unparseable: the run GitHub starts
+# workflow file to decide what to run, so markers there leave it unparsable: the run GitHub starts
 # has ZERO jobs, a `failure` conclusion, and a display name that falls back to the file path — a red
 # naming no cause, replacing every check the workflow was to report. A conflict in one of these
 # paths keeps the LOCAL file instead, which is what keeps the branch's workflows parseable.
