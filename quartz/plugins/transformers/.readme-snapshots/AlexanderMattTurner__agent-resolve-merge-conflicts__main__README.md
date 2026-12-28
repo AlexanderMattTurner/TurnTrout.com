@@ -28,7 +28,7 @@ jobs:
       issues: write
       pull-requests: write
       statuses: write
-    uses: AlexanderMattTurner/agent-resolve-merge-conflicts/.github/workflows/auto-resolve.yaml@b14b72c5619a22a74f52a21e9419fe182de5d012 # v1.48.4
+    uses: AlexanderMattTurner/agent-resolve-merge-conflicts/.github/workflows/auto-resolve.yaml@329dd9f14b59370a80348bcb786234f937b84e44 # v1.48.14
     with:
       pr: ${{ matrix.pr.number }}
       resolver-repository: AlexanderMattTurner/agent-resolve-merge-conflicts
@@ -77,7 +77,7 @@ Every input fails closed when empty. The workflow does less, rather than guessin
 - **`after-race`** — `false`. The workflow sets it on the retry it dispatches when a push made its resolution stale. That retry dispatches no further retry. A person never sets it.
 - **`derived-attributes`** — empty declares none. Name the gitattributes your repository sets on a file whose one correct content is what the merged tree fixes, such as a ratchet baseline. The self-review then keeps every hunk of such a file and asks for a check of the whole file.
 - **`max-parallel`** — `16`. This is the most resolution shards that run at once. The fan-out lowers it to what the runner's free memory holds, and says so. Lower it when the fan-out keeps hitting an API rate limit.
-- **`post-merge-check-budget-seconds`** — `600`. This is the most wall clock `post-merge-check-command` may spend in one resolve, over every run of it. The job clamps it to the time it has left.
+- **`post-merge-check-budget-seconds`** — `600`. This is the most wall clock `post-merge-check-command` may spend in one resolve, over every run of it. The job clamps it to the time it has left. Each run finds the seconds it may spend in `POST_MERGE_CHECK_BUDGET_SECONDS`.
 - **`protected-paths-regex`** — empty takes the resolver default, `^(\.github/|\.claude/|\.hooks/)`. A conflict inside a matching path is still resolved, and the comment flags it for a human.
 - **`resolve-job-timeout-minutes`** — `57`, the sum of the `resolve` job's stages. A run killed at this cap pushes nothing, so raise it rather than let a stage stop early.
 - **`resolve-runner`** — `ubuntu-latest`. This is the runner label of the `resolve` job, which makes the model calls and holds no credential that pushes. Name your managed runner's label here to start that job sooner. The `land` job stays on a GitHub-hosted runner whatever you pass, because it holds the credentials that push.
@@ -141,6 +141,10 @@ jobs:
 It never checks out the pull request head. It reads the head's merge commits as git objects against your default branch, renders them, sanitizes the render, and hands the model data — the same posture as the resolver's own `resolve` job, minus the merge.
 
 **It posts no status that blocks a merge.** A gate is your policy, so the verdict comes back as outputs and you decide. `verdict-in-hand` says a read happened; `review-clean` says what it found, and is what rejects a flagged merge. Both answer `false` for a head nothing read, so a gate keyed on either fails closed. Note that GitHub names a called job's check run `<your job name> / Review the PR's merge-resolution deltas`, so match the suffix rather than the whole string.
+
+The reviewer returns its Markdown verdict as structured output. The workflow sanitizes the verdict and writes the file. A missing or blank answer triggers the next configured attempt, as does a run that never successfully reads the rendered delta. If no attempt succeeds, the review fails and the caller still gets the list of merges.
+
+Download `merge-review-attempts-<PR>-<run attempt>` from the Actions run for 14 days. It contains one JSONL trace covering all attempts. Match tool calls to their outcomes by rung and call number. The trace records denials, errors and missing results without publishing prompts, tool payloads or transcripts.
 
 A gate that needs more than the verdict takes it from `head-sha` and `review-artifact`. `head-sha` is the commit the read describes, which is what your own status must name: the sha in the trigger payload froze at dispatch, and the job can finish half an hour later. `review-artifact` names an artifact holding the reviewer's own words (`merge-review.md`) and the merges it covered (`merge-delta.shas.txt`, written by the renderer and never by the model), so a `needs:` job can open a thread that quotes the finding.
 
@@ -232,7 +236,7 @@ A `uses:` ref may be a SHA, a tag or a branch. GitHub calls [the commit SHA the 
 **Pin the SHA and name the version beside it**, the way this repository's own caller does:
 
 ```yaml
-uses: AlexanderMattTurner/agent-resolve-merge-conflicts/.github/workflows/auto-resolve.yaml@b14b72c5619a22a74f52a21e9419fe182de5d012 # v1.48.4
+uses: AlexanderMattTurner/agent-resolve-merge-conflicts/.github/workflows/auto-resolve.yaml@329dd9f14b59370a80348bcb786234f937b84e44 # v1.48.14
 ```
 
 That line reads as a version and resolves as an immutable commit. It names the newest release: `.github/scripts/release-tag.sh` rewrites both copies in this README, and the caller's, in the commit after each release. Copy it as it stands.
