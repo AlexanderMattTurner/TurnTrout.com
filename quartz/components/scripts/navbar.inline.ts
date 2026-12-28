@@ -5,8 +5,6 @@ import { setupRandomPostLink } from "./randomPost"
 import { setupScrollHandler } from "./scrollHandler"
 import { setupSearch } from "./search"
 
-let pondVideoCleanupController: AbortController | null = null
-
 const VIDEO_TOGGLE_ID = "video-toggle"
 const VIDEO_WATCHDOG_INTERVAL_MS = 500
 // How long Firefox gets to finish source selection before a stalled loader is kicked.
@@ -101,25 +99,20 @@ function seekLanded(videoElement: HTMLVideoElement, target: number): boolean {
  * stay stable. Browsers that honor an in-buffer seek land immediately. WebKit
  * instead clamps a seek past the buffered range back to 0 and only applies a
  * paused seek after a play/pause nudge, so this retries as the buffer fills.
- * A dedicated controller stops the retries the moment the playhead lands, so a
- * later autoplay or loop restart can't drag it back to the restored position.
+ * The retries stop the moment the playhead lands, so a later autoplay or loop
+ * restart can't drag it back to the restored position.
  */
-function restorePausedTimestamp(
-  videoElement: HTMLVideoElement,
-  target: number,
-  parentSignal: AbortSignal,
-): void {
+function restorePausedTimestamp(videoElement: HTMLVideoElement, target: number): void {
   videoElement.currentTime = target
   if (seekLanded(videoElement, target)) return
 
-  const controller = new AbortController()
-  const { signal } = controller
-  parentSignal.addEventListener("abort", () => controller.abort(), { once: true, signal })
+  const retries = new AbortController()
+  const { signal } = retries
 
   let attempts = 0
   const applySeek = () => {
     if (seekLanded(videoElement, target) || attempts >= MAX_SEEK_ATTEMPTS) {
-      controller.abort()
+      retries.abort()
       return
     }
     if (!isTimestampBuffered(videoElement, target)) return
@@ -151,14 +144,13 @@ function restorePausedTimestamp(
 /**
  * Runs `onReady` once the video has metadata, which is enough to set
  * `currentTime`. Listens for several events because Safari may not reliably
- * fire the later ones after DOM morphing or a page refresh. With `kickLoader`,
- * also forces loading if the browser hasn't started it.
+ * fire the later ones after a page refresh. With `forceLoading`, also restarts
+ * a loader that has stalled before fetching metadata.
  */
 function whenVideoHasMetadata(
   videoElement: HTMLVideoElement,
   onReady: () => void,
-  kickLoader: boolean,
-  signal: AbortSignal,
+  { forceLoading }: { forceLoading: boolean },
 ): void {
   if (videoElement.readyState >= HTMLMediaElement.HAVE_METADATA) {
     onReady()
@@ -172,7 +164,7 @@ function whenVideoHasMetadata(
     onReady()
   }
   for (const eventName of ["loadedmetadata", "loadeddata", "canplay"]) {
-    videoElement.addEventListener(eventName, readyOnce, { once: true, signal })
+    videoElement.addEventListener(eventName, readyOnce, { once: true })
   }
 
   // Safari/WebKit may not eagerly load video metadata after a full page reload
@@ -180,7 +172,7 @@ function whenVideoHasMetadata(
   // above fire. But load() while Firefox is mid-source-selection (iterating
   // hvc1→webm fallbacks) aborts that chain, so a kick during a load in progress
   // waits for Firefox to finish while still unblocking Safari's stalled loader.
-  if (!kickLoader) return
+  if (!forceLoading) return
   if (videoElement.networkState !== HTMLMediaElement.NETWORK_LOADING) {
     videoElement.load()
     return
@@ -192,15 +184,14 @@ function whenVideoHasMetadata(
   }, VIDEO_LOAD_KICK_DELAY_MS)
 }
 
-/** Restores the pond video's saved position and keeps saving it. */
+/**
+ * Restores the pond video's saved position and keeps saving it. Runs once per
+ * document load: SPA navigation keeps the `<video>` element (see spa.inline.ts),
+ * so these listeners live as long as the document.
+ */
 function setupPondVideo(): void {
-  pondVideoCleanupController?.abort()
-
   const videoElement = document.getElementById(pondVideoId) as HTMLVideoElement | null
   if (!videoElement) return
-
-  pondVideoCleanupController = new AbortController()
-  const { signal } = pondVideoCleanupController
 
   const savedTime = parseFloat(sessionStorage.getItem(sessionStoragePondVideoKey) ?? "")
   const hasSavedTime = !Number.isNaN(savedTime)
@@ -217,20 +208,23 @@ function setupPondVideo(): void {
       // Only non-zero positions are restored: seeking to 0 needs no
       // buffer-aware restore, whose play/pause nudge briefly advances the video
       // (breaking visual tests).
-      restorePausedTimestamp(videoElement, savedTime, signal)
+      restorePausedTimestamp(videoElement, savedTime)
     }
   }
 
-  whenVideoHasMetadata(videoElement, restoreVideoState, hasSavedTime && !autoplayEnabled, signal)
+  whenVideoHasMetadata(videoElement, restoreVideoState, {
+    forceLoading: hasSavedTime && !autoplayEnabled,
+  })
 
   const saveTimestamp = () => {
     sessionStorage.setItem(sessionStoragePondVideoKey, videoElement.currentTime.toString())
   }
-  window.addEventListener("beforeunload", saveTimestamp, { signal })
-  window.addEventListener("pagehide", saveTimestamp, { signal })
-  videoElement.addEventListener("timeupdate", saveTimestamp, { signal })
+  window.addEventListener("beforeunload", saveTimestamp)
+  window.addEventListener("pagehide", saveTimestamp)
+  videoElement.addEventListener("timeupdate", saveTimestamp)
 }
 
+// Once per document load.
 setupDarkMode()
 setupHamburgerMenu()
 setupSearch()
@@ -239,9 +233,7 @@ setupPondVideo()
 setupAutoplayToggle()
 setupRandomPostLink()
 
-// The pond `<video>` and its listeners survive SPA navigation (see
-// isolatePondVideo in spa.inline.ts), so setupPondVideo runs
-// only on initial document load.
+// Again on every page. Each replaces the listeners it attached before.
 document.addEventListener("nav", () => {
   setupHamburgerMenu()
   setupAutoplayToggle()
