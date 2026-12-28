@@ -458,16 +458,10 @@ const massTransformPasses: readonly ProsePass[] = massTransforms.map(([regex, re
 )
 
 /** Applies the site's word and spelling standardizations, then abbreviation normalization. */
-export const massTransformText = sequencePasses([...massTransformPasses, egPass, iePass])
+export const massTransformText = sequencePasses([...massTransformPasses, normalizeAbbreviations])
 
 // Simple find-and-replace transforms local to this site (punctilio handles the rest).
-const checkedTextPasses: readonly ProsePass[] = [
-  ...massTransformPasses,
-  egPass,
-  iePass,
-  plusToAmpersand,
-  timeTransform,
-]
+const checkedTextPasses: readonly ProsePass[] = [massTransformText, plusToAmpersand, timeTransform]
 
 /**
  * Applies the site's prose typography to a plain string (ToC entries,
@@ -573,6 +567,7 @@ export function replaceFractions(
     (node, idx, parent) => fractionToSkip(node, idx, parent, ancestors),
   )
 }
+
 /**
  * Runs the prose passes over each prose unit under `node`. NBSP glue is skipped
  * in display headings, where it blocks natural line breaking; the check runs
