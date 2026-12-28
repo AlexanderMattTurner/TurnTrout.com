@@ -13,6 +13,7 @@ import sys
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Literal, NamedTuple, TypedDict
+from urllib.parse import urlsplit
 
 import requests
 from PIL import Image
@@ -126,8 +127,9 @@ def _check_card_image_domain(card_url: str) -> list[str]:
 
 def _check_card_image_format(card_url: str) -> list[str]:
     """Check if card_image has valid format (JPEG or PNG)."""
-    allowed_extensions = {".jpg", ".jpeg", ".png"}
-    if not any(card_url.endswith(ext) for ext in allowed_extensions):
+    # The path alone, since a query may version the URL (`card.jpg?v=2`).
+    allowed_extensions = (".jpg", ".jpeg", ".png")
+    if not urlsplit(card_url).path.endswith(allowed_extensions):
         return [
             f"card_image should use JPEG (.jpg or .jpeg) or PNG (.png) format, "
             f"but found: {card_url}"
@@ -229,11 +231,23 @@ def check_default_card_image() -> list[str]:
     return check_card_image_url(default_url)
 
 
+def check_seasonal_card_images() -> list[str]:
+    """Check each card that replaces the default during a seasonal theme."""
+    cards = script_utils.load_shared_constants()["seasonalCards"]
+    return [
+        error
+        for card in cards.values()
+        for error in check_card_image_url(card["url"])
+    ]
+
+
 def _report_default_card_image_errors() -> bool:
-    """Print default-card errors; return whether there were any."""
-    errors = check_default_card_image()
+    """Print site-wide card errors; return whether there were any."""
+    errors = [*check_default_card_image(), *check_seasonal_card_images()]
     if errors:
-        print("\nDefault card image (config/constants.json defaultCardUrl):")
+        print(
+            "\nSite-wide card images (config/constants.json defaultCardUrl, seasonalCards):"
+        )
         for error in errors:
             print(f"  - {error}")
     return bool(errors)
@@ -442,46 +456,38 @@ def check_sequence_relationships(
     Check if next-post-slug and prev-post-slug relationships are bidirectional,
     and that {next,prev}-post-title fields match the actual titles.
 
-    For example:
-    - If post A has next-post-slug=B, then post B must have prev-post-slug=A
-    - If post A has next-post-slug=B and next-post-title=X, then
-        post B's title must be X
+    If post A has next-post-slug=B, post B must have prev-post-slug=A.
     """
     if not permalink or permalink not in sequence_data:
         raise ValueError(f"Invalid permalink {permalink}")
 
     errors: list[str] = []
-    current_mapping = sequence_data[permalink]
-    # Compute all valid identifiers (permalink and aliases) for the current post
-    valid_ids = {
-        key for key, value in sequence_data.items() if value is current_mapping
+    current = sequence_data[permalink]
+    # The post may be linked by its permalink or by any of its aliases.
+    valid_slugs = {
+        key for key, post in sequence_data.items() if post is current
     }
 
-    for key, target_field_prefix in _DIRECTION_PAIRS:
-        slug_field = f"{key}-post-slug"
-        if slug_field not in current_mapping:
+    for direction, opposite in _DIRECTION_PAIRS:
+        slug_field = f"{direction}-post-slug"
+        if slug_field not in current:
             continue
-
-        target_slug: str = current_mapping[slug_field]
+        target_slug = current[slug_field]
         if target_slug not in sequence_data:
             errors.append(f"Could not find post with permalink {target_slug}")
             continue
 
-        target_mapping = sequence_data[target_slug]
-        target_slug_field = f"{target_field_prefix}-post-slug"
-        target_slug_value = target_mapping.get(target_slug_field, "")
-
-        if target_slug_value not in valid_ids:
+        target = sequence_data[target_slug]
+        back_field = f"{opposite}-post-slug"
+        back_slug = target.get(back_field, "")
+        if back_slug not in valid_slugs:
             errors.append(
-                f"Post {target_slug} should have "
-                f"{target_slug_field}={permalink}; "
-                f"currently has {target_slug_value}"
+                f"Post {target_slug} should have {back_field}={permalink}; "
+                f"currently has {back_slug}"
             )
-
         errors.extend(
-            check_post_titles(current_mapping, target_mapping, target_slug, key)
+            check_post_titles(current, target, target_slug, direction)
         )
-
     return errors
 
 
@@ -753,6 +759,14 @@ def _is_colon_prefixed_list_continuation(line: str) -> bool:
     return bool(_COLON_PREFIXED_LIST_RE.match(line))
 
 
+def _lines_without_code_and_math(text: str) -> list[str]:
+    """Split ``text`` into lines, replacing inline code and math with a boundary
+    marker and blanking the rest."""
+    return remove_math(
+        remove_code(text, mark_boundaries=True), mark_boundaries=True
+    ).split("\n")
+
+
 def check_description_list_continuations(text: str) -> list[str]:
     """
     Check for improperly formatted description list continuations.
@@ -772,30 +786,26 @@ def check_description_list_continuations(text: str) -> list[str]:
 
     Code and math blocks are ignored during checking.
     """
-    processed_text = remove_math(
-        remove_code(text, mark_boundaries=True), mark_boundaries=True
-    )
-    lines = processed_text.split("\n")
+    lines = _lines_without_code_and_math(text)
 
     errors = []
-    for index, (current, next_line, continuation) in enumerate(
-        zip(lines, lines[1:], lines[2:])
+    for line_num, (current, next_line, continuation) in enumerate(
+        zip(lines, lines[1:], lines[2:]), 3
     ):
-        after_definition = current.startswith(": ") and not next_line.strip()
-        if not after_definition:
+        if not current.startswith(": ") or next_line.strip():
             continue
         if _is_indented_prose_continuation(continuation):
-            errors.append(
-                f"Line {index + 3}: Description list continuation should start "
-                f"with `: `, not be indented. "
-                f"Found: {continuation[:60]}..."
-            )
+            problem = "continuation should start with `: `, not be indented"
         elif _is_colon_prefixed_list_continuation(continuation):
-            errors.append(
-                f"Line {index + 3}: Description list sub-list should be "
-                f"indented (2 spaces), not start with `: `. "
-                f"Found: {continuation[:60]}..."
+            problem = (
+                "sub-list should be indented (2 spaces), not start with `: `"
             )
+        else:
+            continue
+        errors.append(
+            f"Line {line_num}: Description list {problem}. "
+            f"Found: {continuation[:60]}..."
+        )
     return errors
 
 
@@ -1325,6 +1335,17 @@ def _prose_content(line: str) -> str | None:
             return stripped
 
 
+def _sentence_initial_numeral_excerpts(content: str) -> list[str]:
+    """Return the text around each numeral that opens a sentence."""
+    if _SENTENCE_INITIAL_START_RE.match(content):
+        return [content[:60]]
+    return [
+        content[max(0, match.start() - 20) : match.start() + 20]
+        for match in _SENTENCE_INITIAL_MID_RE.finditer(content)
+        if not _ends_with_abbreviation(content[: match.start() + 1])
+    ]
+
+
 def check_sentence_initial_numerals(text: str) -> list[str]:
     """
     Flag Arabic numerals that begin a sentence in prose.
@@ -1346,10 +1367,7 @@ def check_sentence_initial_numerals(text: str) -> list[str]:
     deliberate leading numeral (e.g. one that refers to a literal figure) can be
     kept with a one-line reason.
     """
-    stripped_text = remove_math(
-        remove_code(text, mark_boundaries=True), mark_boundaries=True
-    )
-    lines = stripped_text.split("\n")
+    lines = _lines_without_code_and_math(text)
     _blank_frontmatter_lines(lines)
 
     errors: list[str] = []
@@ -1359,18 +1377,10 @@ def check_sentence_initial_numerals(text: str) -> list[str]:
         content = _prose_content(line)
         if content is None:
             continue
-        if _SENTENCE_INITIAL_START_RE.match(content):
-            errors.append(
-                f"Sentence-initial numeral at line {line_num}: {content[:60]}"
-            )
-            continue
-        for match in _SENTENCE_INITIAL_MID_RE.finditer(content):
-            if _ends_with_abbreviation(content[: match.start() + 1]):
-                continue
-            errors.append(
-                f"Sentence-initial numeral at line {line_num}: "
-                f"{content[max(0, match.start() - 20) : match.start() + 20]}"
-            )
+        errors.extend(
+            f"Sentence-initial numeral at line {line_num}: {excerpt}"
+            for excerpt in _sentence_initial_numeral_excerpts(content)
+        )
     return errors
 
 

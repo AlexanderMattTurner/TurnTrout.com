@@ -894,8 +894,9 @@ test("restores scroll position when returning from external page", async ({ page
   await externalLink.click()
   await page.evaluate(() => window.scrollTo(0, 100))
 
-  // The external scroll should not matter when returning to the SPA
-  await page.goBack()
+  // The external scroll should not matter when returning to the SPA.
+  // WebKit can finish every request on a back navigation without firing "load".
+  await page.goBack({ waitUntil: "domcontentloaded" })
   await waitForScroll(page, 0)
 })
 

@@ -80,7 +80,9 @@ test.describe("Random dropcap color", () => {
     await dropcap.scrollIntoViewIfNeeded()
     const defaultShot = await dropcap.screenshot()
 
-    // Use a fresh page to avoid WebKit crashing on a second navigation to the same URL
+    // Use a fresh page to avoid WebKit crashing on a second navigation to the same
+    // URL. The first closes beforehand so that only one heavy page renders at a time.
+    await page.close()
     const page2 = await context.newPage()
     await page2.addInitScript(mockRandom, [0.01, 0.0])
     await gotoPage(page2, DROPCAP_URL)
