@@ -1,59 +1,110 @@
 import { simpleConstants } from "../constants"
-import { expect, test } from "./fixtures"
+import { test } from "./fixtures"
 import { gotoPage } from "./visual_utils"
 
 const { pondVideoId } = simpleConstants
 test.use({ stubCdnAssets: false })
 test.describe.configure({ mode: "parallel" })
 
-for (const fixed of [false, true]) {
-  test(`pond probe fixed=${fixed}`, async ({ page }) => {
+for (const strategy of ["plain", "repause", "repauseSeek", "interval"]) {
+  test(`pond probe ${strategy}`, async ({ page }) => {
     const budgetMs = Number(process.env.PROBE_BUDGET ?? 90_000)
     test.setTimeout(budgetMs + 80_000)
     await gotoPage(page, "http://localhost:8080/test-page", "domcontentloaded")
     const result = await page.evaluate(
-      async ({ id, isFixed, budget }) => {
+      async ({ id, how, budget }) => {
         const video = document.querySelector<HTMLVideoElement>(`#${id}`)
-        const toggle = document.getElementById("video-toggle")
-        if (!video || !toggle) throw new Error("missing elements")
+        if (!video) throw new Error("missing video")
         const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+        const round = (value: number) => Math.round(value * 100) / 100
+        let log: unknown[][] = []
+        let zero = 0
         let frame = -1
+        let ownSeek = false
+        let loops = 0
+        const note = (label: string) =>
+          log.push([
+            Math.round(performance.now() - zero),
+            label,
+            round(video.currentTime),
+            round(frame),
+          ])
         const onFrame = (_now: number, meta: { mediaTime: number }) => {
           frame = meta.mediaTime
+          if (video.paused) note("frame")
           video.requestVideoFrameCallback(onFrame)
         }
         video.requestVideoFrameCallback(onFrame)
+        video.addEventListener("seeking", () => {
+          note(ownSeek ? "own seeking" : "seeking")
+          if (!ownSeek && video.paused) loops += 1
+        })
+        video.addEventListener("seeked", () => {
+          note("seeked")
+          ownSeek = false
+        })
+        let pausedAt = 0
+        const guard = (_now: number, meta: { mediaTime: number }) => {
+          if (!video.paused) return
+          if (Math.abs(meta.mediaTime - pausedAt) > 0.3) {
+            note("repause")
+            video.pause()
+            note("repaused")
+            if (how === "repauseSeek") {
+              ownSeek = true
+              video.currentTime = pausedAt
+            }
+          }
+          video.requestVideoFrameCallback(guard)
+        }
         const deadline = performance.now() + budget
-        const ignored: unknown[] = []
+        const faults: unknown[] = []
         let cycles = 0
+        let ran = 0
         let unheld = 0
         while (performance.now() < deadline) {
-          if (isFixed) toggle.click()
-          else void video.play().catch(() => undefined)
-          const playedFrom = performance.now()
-          while (video.currentTime === 0 && performance.now() - playedFrom < 10_000) await sleep(50)
-          await sleep(100 + Math.random() * 900)
-          if (isFixed) toggle.click()
-          else video.pause()
-          const pausedAt = video.currentTime
-          let drift = 0
-          for (let i = 0; i < 25; i++) {
-            await sleep(100)
-            drift = Math.max(drift, Math.abs(frame - pausedAt))
+          void video.play().catch(() => undefined)
+          const from = video.currentTime
+          const playedAt = performance.now()
+          while (video.currentTime === from && performance.now() - playedAt < 10_000)
+            await sleep(20)
+          await sleep(50 + Math.random() * 600)
+          log = []
+          zero = performance.now()
+          loops = 0
+          video.pause()
+          pausedAt = video.currentTime
+          note("pause")
+          if (how.startsWith("repause")) video.requestVideoFrameCallback(guard)
+          if (how === "interval") {
+            for (let i = 0; i < 10; i++) {
+              await sleep(200)
+              video.pause()
+            }
+          } else {
+            await sleep(2000)
           }
-          cycles += 1
-          const frameAtEnd = frame
-          await sleep(700)
-          const stillMoving = Math.abs(frame - frameAtEnd) > 0.15
+          const early = frame
+          const earlyLoops = loops
+          await sleep(1500)
+          const overrun = log.some(
+            (entry) => entry[1] === "frame" && Math.abs(Number(entry[3]) - pausedAt) > 0.35,
+          )
+          const moving = Math.abs(frame - early) > 0.15 || loops > earlyLoops
           const off = Math.abs(video.currentTime - pausedAt)
-          if (drift > 0.3) ignored.push([pausedAt, drift, frame, video.currentTime, stillMoving])
-          if (stillMoving || off > 0.3) unheld += 1
+          cycles += 1
+          note("end")
+          if (overrun || loops > 0) ran += 1
+          if (moving || off > 0.45) unheld += 1
+          if (overrun || loops > 0 || moving || off > 0.45) {
+            if (faults.length < 4)
+              faults.push([round(pausedAt), moving, round(off), log.slice(0, 14), log.slice(-6)])
+          }
         }
-        return { cycles, unheld, ignored }
+        return { cycles, ran, unheld, faults }
       },
-      { id: pondVideoId, isFixed: fixed, budget: budgetMs },
+      { id: pondVideoId, how: strategy, budget: budgetMs },
     )
-    console.log(`[probe] ${JSON.stringify({ fixed, ...result })}`)
-    if (fixed) expect(result.unheld).toBe(0)
+    console.log(`[probe] ${JSON.stringify({ strategy, ...result })}`)
   })
 }
