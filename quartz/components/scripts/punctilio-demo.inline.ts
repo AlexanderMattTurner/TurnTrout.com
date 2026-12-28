@@ -12,8 +12,7 @@ const STORAGE_KEY_INPUT = "punctilio-input"
 const STORAGE_KEY_MODE = "punctilio-mode"
 const STORAGE_KEY_OPT_PREFIX = "punctilio-opt-"
 const TRANSFORM_DEBOUNCE_MS = 100
-const OPTION_SELECTS_SELECTOR = ".punctilio-options-list select"
-const OPTION_INPUTS_SELECTOR = `.punctilio-options-list input, ${OPTION_SELECTS_SELECTOR}`
+const OPTION_INPUTS_SELECTOR = ".punctilio-options-list input, .punctilio-options-list select"
 
 type TransformMode = "plaintext" | "markdown" | "html"
 
@@ -22,6 +21,13 @@ const GHOST_INPUTS: Record<TransformMode, string> = {
   plaintext: `She said "I can't believe it --- we got the work done..."`,
   markdown: `She said "I can't *believe* it --- we got the work **done**..."`,
   html: `<p>She said "I can't <em>believe</em> it --- we got the work <b>done</b>..."</p>`,
+}
+
+/** Mode-specific title HTML for the output admonition. */
+const OUTPUT_TITLES: Record<TransformMode, string> = {
+  plaintext: "Text output",
+  markdown: "Markdown source output",
+  html: '<abbr class="small-caps">Html</abbr> source output',
 }
 
 type StyleOption = "american" | "british" | "none"
@@ -81,42 +87,13 @@ function doTransform(text: string, mode: TransformMode, config: TransformOptions
   }
 }
 
-/** Replaces an admonition title's text, keeping its icon in front. */
-function setAdmonitionTitle(titleInner: HTMLElement | null, html: string): void {
-  if (!titleInner) return
-  const icon = titleInner.querySelector(".admonition-icon")
-  titleInner.innerHTML = html
-  if (icon) titleInner.prepend(icon)
-}
-
-/** Retitles the input and output admonitions for `mode`. */
-function updateTitles(
-  mode: TransformMode,
-  inputTitleInner: HTMLElement | null,
-  outputTitleInner: HTMLElement | null,
-): void {
-  const outputTitles: Record<TransformMode, string> = {
-    plaintext: "Text output",
-    markdown: "Markdown source output",
-    html: '<abbr class="small-caps">Html</abbr> source output',
-  }
-  setAdmonitionTitle(outputTitleInner, outputTitles[mode])
-  setAdmonitionTitle(
-    inputTitleInner,
-    mode === "html" ? 'Input your <abbr class="small-caps">html</abbr> code' : "Input",
-  )
-}
-
-/** Restores each option `<select>` to its saved value, if still offered, and saves later changes. */
-function persistSelects(selects: Iterable<HTMLSelectElement>, signal: AbortSignal): void {
-  for (const select of selects) {
-    const key = STORAGE_KEY_OPT_PREFIX + select.id
-    const saved = localStorage.getItem(key)
-    if (saved && Array.from(select.options).some((option) => option.value === saved)) {
-      select.value = saved
-    }
-    select.addEventListener("change", () => localStorage.setItem(key, select.value), { signal })
-  }
+/** Retitles the admonition containing `el`, keeping the title's icon in front. */
+function setAdmonitionTitle(el: Element, html: string): void {
+  const title = el.closest(".admonition")?.querySelector(".admonition-title-inner")
+  if (!title) return
+  const icon = title.querySelector(".admonition-icon")
+  title.innerHTML = html
+  if (icon) title.prepend(icon)
 }
 
 /** The mode in use on the last visit, or plain text. */
@@ -125,66 +102,16 @@ function savedMode(): TransformMode {
   return saved && saved in GHOST_INPUTS ? (saved as TransformMode) : "plaintext"
 }
 
-/**
- * Marks the active mode's button and calls `onSelect` when another is clicked.
- * Returns the initial mode, which is the one saved on the last visit.
- */
-function setUpModeButtons(
-  container: HTMLElement,
-  signal: AbortSignal,
-  onSelect: (mode: TransformMode) => void,
-): TransformMode {
-  const buttons = container.querySelectorAll<HTMLButtonElement>(".punctilio-mode-btn")
-  const markActive = (mode: TransformMode) => {
-    for (const button of buttons) {
-      button.classList.toggle("active", button.dataset.mode === mode)
-    }
+/** Selects the option saved on an earlier visit, if the `<select>` still offers it. */
+function restoreSelect(select: HTMLSelectElement): void {
+  const saved = localStorage.getItem(STORAGE_KEY_OPT_PREFIX + select.id)
+  if (saved && Array.from(select.options).some((option) => option.value === saved)) {
+    select.value = saved
   }
-  for (const button of buttons) {
-    const mode = (button.dataset.mode ?? "plaintext") as TransformMode
-    const select = () => {
-      markActive(mode)
-      onSelect(mode)
-    }
-    button.addEventListener("click", select, { signal })
-  }
-
-  const initialMode = savedMode()
-  markActive(initialMode)
-  return initialMode
 }
 
-/** The title-text element of the admonition containing `el`. */
-function admonitionTitleOf(el: Element): HTMLElement | null {
-  return el.closest(".admonition")?.querySelector<HTMLElement>(".admonition-title-inner") ?? null
-}
-
-/**
- * Shows punctilio's output for the input as a diff, or, when the input is
- * empty, the transformed example text as a ghost placeholder. Returns the
- * text the copy button copies.
- */
-function renderOutput(
-  input: HTMLTextAreaElement,
-  outputContent: HTMLElement,
-  mode: TransformMode,
-): string {
-  const isEmpty = input.value === ""
-  const sourceText = isEmpty ? GHOST_INPUTS[mode] : input.value
-  const result = doTransform(sourceText, mode, getConfig())
-
-  if (isEmpty) {
-    outputContent.textContent = ""
-    outputContent.dataset.placeholder = result
-  } else {
-    delete outputContent.dataset.placeholder
-    outputContent.innerHTML = renderDiffHtml(sourceText, result)
-  }
-  outputContent.classList.toggle("ghost", isEmpty)
-  outputContent.classList.toggle("monospace-output", mode === "markdown" || mode === "html")
-  return isEmpty ? "" : result
-}
-
+// Owns the listeners on the current page's demo. SPA navigation can morph demo
+// elements in place, listeners included, so each `nav` aborts the previous page's.
 let abortController: AbortController | null = null
 
 document.addEventListener("nav", () => {
@@ -195,34 +122,86 @@ document.addEventListener("nav", () => {
   const input = document.getElementById("punctilio-input") as HTMLTextAreaElement | null
   const outputContent = container.querySelector<HTMLElement>(".punctilio-output-content")
   if (!input || !outputContent) return
+  const modeButtons = container.querySelectorAll<HTMLButtonElement>(".punctilio-mode-btn")
+  const optionInputs = container.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+    OPTION_INPUTS_SELECTOR,
+  )
 
   abortController = new AbortController()
   const { signal } = abortController
 
+  let currentMode = savedMode()
+  // What the copy button copies: the output, or nothing while the ghost text shows.
   let lastResult = ""
+
+  const markActiveMode = () => {
+    for (const button of modeButtons) {
+      button.classList.toggle("active", button.dataset.mode === currentMode)
+    }
+  }
+
+  /** Transforms the input, renders the output and mode-specific text, and saves input and mode. */
   const runTransform = () => {
-    lastResult = renderOutput(input, outputContent, currentMode)
+    const isEmpty = input.value === ""
+    const sourceText = isEmpty ? GHOST_INPUTS[currentMode] : input.value
+    const result = doTransform(sourceText, currentMode, getConfig())
+    lastResult = isEmpty ? "" : result
+
+    // An empty input shows the transformed example text as a ghost placeholder.
+    if (isEmpty) {
+      outputContent.textContent = ""
+      outputContent.dataset.placeholder = result
+    } else {
+      delete outputContent.dataset.placeholder
+      outputContent.innerHTML = renderDiffHtml(sourceText, result)
+    }
+    outputContent.classList.toggle("ghost", isEmpty)
+    outputContent.classList.toggle("monospace-output", currentMode !== "plaintext")
+    input.placeholder = GHOST_INPUTS[currentMode]
+    setAdmonitionTitle(outputContent, OUTPUT_TITLES[currentMode])
+    setAdmonitionTitle(
+      input,
+      currentMode === "html" ? 'Input your <abbr class="small-caps">html</abbr> code' : "Input",
+    )
+
     sessionStorage.setItem(STORAGE_KEY_INPUT, input.value)
     localStorage.setItem(STORAGE_KEY_MODE, currentMode)
-    updateTitles(currentMode, admonitionTitleOf(input), admonitionTitleOf(outputContent))
-    input.placeholder = GHOST_INPUTS[currentMode]
   }
-  let currentMode = setUpModeButtons(container, signal, (mode) => {
-    currentMode = mode
-    runTransform()
-  })
 
-  persistSelects(container.querySelectorAll<HTMLSelectElement>(OPTION_SELECTS_SELECTOR), signal)
-  // With no saved input, the empty textarea shows the ghost placeholder.
   input.value = sessionStorage.getItem(STORAGE_KEY_INPUT) ?? ""
-  // Defer initial transform to run after checkbox.inline.js restores checkbox state
-  queueMicrotask(runTransform)
-
   input.addEventListener("input", debounce(runTransform, TRANSFORM_DEBOUNCE_MS), { signal })
-  for (const opt of container.querySelectorAll(OPTION_INPUTS_SELECTOR)) {
-    opt.addEventListener("change", runTransform, { signal })
+
+  markActiveMode()
+  for (const button of modeButtons) {
+    button.addEventListener(
+      "click",
+      () => {
+        currentMode = (button.dataset.mode ?? "plaintext") as TransformMode
+        markActiveMode()
+        runTransform()
+      },
+      { signal },
+    )
+  }
+
+  // Only selects are saved here; checkbox.inline.js saves and restores the checkboxes.
+  for (const option of optionInputs) {
+    if (option instanceof HTMLSelectElement) restoreSelect(option)
+    option.addEventListener(
+      "change",
+      () => {
+        if (option instanceof HTMLSelectElement) {
+          localStorage.setItem(STORAGE_KEY_OPT_PREFIX + option.id, option.value)
+        }
+        runTransform()
+      },
+      { signal },
+    )
   }
 
   const copyBtn = document.getElementById("punctilio-copy-btn") as HTMLButtonElement | null
   if (copyBtn) setupCopyButton(copyBtn, () => lastResult, { signal })
+
+  // Deferred until checkbox.inline.js has restored the checkboxes.
+  queueMicrotask(runTransform)
 })
