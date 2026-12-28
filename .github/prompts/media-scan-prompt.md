@@ -65,3 +65,6 @@ If both sections are empty, write “No new appearances found.”
 ## Never add
 
 <!-- Links the author has rejected, one per line, so that later scans skip them. -->
+
+- <https://www.foxnews.com/video/6405010488112>
+- <https://www.foxnews.com/video/6405010227112>

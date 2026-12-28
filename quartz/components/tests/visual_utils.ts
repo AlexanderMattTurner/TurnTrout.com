@@ -490,22 +490,18 @@ export async function getNextElementMatchingSelector(
   element: Locator,
   selector: string,
 ): Promise<Locator> {
-  const box = await element.boundingBox()
-  if (!box) throw new Error("Element not found")
+  // One evaluation measures every element in the same layout, so content that
+  // loads meanwhile can't shift one position relative to another.
+  const nextIndex = await element.evaluate((current, candidateSelector) => {
+    const currentTop = current.getBoundingClientRect().top
+    return [...document.querySelectorAll(candidateSelector)].findIndex(
+      (candidate) =>
+        candidate.getClientRects().length > 0 && candidate.getBoundingClientRect().top > currentTop,
+    )
+  }, selector)
 
-  const page = element.page()
-  const elements = await page.locator(selector).all()
-
-  // Find the first element that appears after our current element
-  for (const element of elements) {
-    const currentBox = await element.boundingBox()
-
-    if (currentBox && currentBox.y > box.y) {
-      return element
-    }
-  }
-
-  throw new Error("No next element found")
+  if (nextIndex === -1) throw new Error("No next element found")
+  return element.page().locator(selector).nth(nextIndex)
 }
 
 /** Return a locator's bounding box, throwing if the element isn't laid out.
@@ -784,8 +780,8 @@ async function isOutsideCapture(media: Locator, clip?: VerticalClip): Promise<bo
 /**
  * Blocks until every audio player in the capture shows its playhead at the end.
  *
- * `pauseMediaElements` owns the seek, which it runs as soon as the metadata
- * arrives, but it moves on after a second. A player draws its playhead and
+ * `pauseMediaElements` seeks as soon as the metadata arrives, but it moves on
+ * after a second, and WebKit can drop the seek. A player draws its playhead and
  * elapsed time, so audio that never gets to its end throws: a player caught at
  * 00:00 can't become a baseline.
  */
@@ -800,18 +796,27 @@ export async function waitForAudioAtEnd(
   for (const audio of await (scope ?? page).locator("audio[controls]").all()) {
     if (await isOutsideCapture(audio, clip)) continue
     const isAtEnd = async (): Promise<boolean> => {
-      const fetchFailed = await audio.evaluate((el: HTMLAudioElement) => {
+      const needsSeek = await audio.evaluate((el: HTMLAudioElement) => {
         // Lazy loading may hold back a player that sits below the viewport
         el.setAttribute("loading", "eager")
         const failed = Boolean(el.error) || el.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
+        // A reload puts the playhead back at the start
         if (failed) el.load()
-        return failed
+        // WebKit can drop a seek, which leaves a loaded player idle at the start
+        const isIdleAtStart =
+          el.readyState >= HTMLMediaElement.HAVE_METADATA && !el.seeking && el.currentTime === 0
+        return failed || isIdleAtStart
       })
-      // A reload puts the playhead back at the start
-      if (fetchFailed) await pauseMediaElements(page, scope)
+      if (needsSeek) await pauseMediaElements(page, scope)
       // The end can't be compared with `duration`, which Chromium only estimates
       // until the seek and then corrects by seconds.
-      return audio.evaluate((el: HTMLAudioElement) => !el.seeking && el.currentTime > 0)
+      return audio.evaluate((el: HTMLAudioElement) => {
+        if (el.seeking) return false
+        if (el.currentTime > 0) return true
+        // Loaded and idle at the start: the browser dropped the seek
+        if (Number.isFinite(el.duration)) el.currentTime = el.duration
+        return false
+      })
     }
     await expect
       .poll(isAtEnd, { message: "Audio never reached its end", timeout: timeoutMs })

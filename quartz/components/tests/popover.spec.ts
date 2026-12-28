@@ -151,15 +151,15 @@ test("Multiple popovers don't stack with wait", async ({ page }) => {
     // One of these links opens the test page, whose popover takes the WebKit CI
     // runner several seconds to lay out. A popover replaces another only when
     // their hrefs differ, so each link gets its own hash.
-    await link.evaluate(
-      (element, href) => element.setAttribute("href", href),
-      `./popover-fixture#link-${index}`,
-    )
+    const href = `./popover-fixture#link-${index}`
+    await link.evaluate((element, newHref) => element.setAttribute("href", newHref), href)
     await link.scrollIntoViewIfNeeded()
     await expect(link).toBeVisible()
     await link.hover()
 
+    // The one popover on the page belongs to this link, not an earlier one
     const popover = page.locator(".popover")
+    await expect(popover).toHaveAttribute("data-link-href", new URL(href, page.url()).toString())
     await expect(popover).toBeVisible()
   }
 
