@@ -780,8 +780,8 @@ async function isOutsideCapture(media: Locator, clip?: VerticalClip): Promise<bo
 /**
  * Blocks until every audio player in the capture shows its playhead at the end.
  *
- * `pauseMediaElements` owns the seek, which it runs as soon as the metadata
- * arrives, but it moves on after a second. A player draws its playhead and
+ * `pauseMediaElements` seeks as soon as the metadata arrives, but it moves on
+ * after a second, and WebKit can drop the seek. A player draws its playhead and
  * elapsed time, so audio that never gets to its end throws: a player caught at
  * 00:00 can't become a baseline.
  */
@@ -807,7 +807,13 @@ export async function waitForAudioAtEnd(
       if (fetchFailed) await pauseMediaElements(page, scope)
       // The end can't be compared with `duration`, which Chromium only estimates
       // until the seek and then corrects by seconds.
-      return audio.evaluate((el: HTMLAudioElement) => !el.seeking && el.currentTime > 0)
+      return audio.evaluate((el: HTMLAudioElement) => {
+        if (el.seeking) return false
+        if (el.currentTime > 0) return true
+        // Loaded and idle at the start: the browser dropped the seek
+        if (Number.isFinite(el.duration)) el.currentTime = el.duration
+        return false
+      })
     }
     await expect
       .poll(isAtEnd, { message: "Audio never reached its end", timeout: timeoutMs })

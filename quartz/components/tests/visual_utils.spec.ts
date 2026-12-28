@@ -842,6 +842,31 @@ test.describe("waitForAudioAtEnd", () => {
     ).toEqual({ currentTime: maxLength, seeking: false })
   })
 
+  test("seeks again when the browser drops the first seek", async ({ page }) => {
+    await page.setContent("<audio controls></audio>")
+    const audio = page.locator("audio")
+    await audio.evaluate((el: HTMLAudioElement) => {
+      let currentTime = 0
+      let seeks = 0
+      Object.defineProperties(el, {
+        readyState: { get: () => 1 },
+        duration: { get: () => 30 },
+        currentTime: {
+          get: () => currentTime,
+          set: (time: number) => {
+            seeks += 1
+            if (seeks > 1) currentTime = time
+          },
+        },
+      })
+    })
+    await pauseMediaElements(page)
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(0)
+
+    await waitForAudioAtEnd(page)
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(30)
+  })
+
   test("throws when the audio never loads", async ({ page }) => {
     await expect(waitForAudioAtEnd(page, { timeoutMs: 500 })).rejects.toThrow(
       "Audio never reached its end",
