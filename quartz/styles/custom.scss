@@ -940,8 +940,8 @@ img.emoji {
 
 /* Mermaid styles */
 /* stylelint-disable selector-class-pattern */
-.edgeLabel > div,
-.edgeLabel > p {
+.edgeLabel > span {
+  display: block; // Mermaid sets an inline `flex` on labels with math
   align-items: baseline !important;
   background-color: var(--midground-faintest) !important;
   padding: calc(0.5 * $base-margin);
@@ -991,7 +991,6 @@ svg[id*="mermaid"] {
   fill: var(--midground-faint) !important; // Ensure arrowheads are visible
 
   & span,
-  & p,
   & .label,
   & .nodeLabel,
   & .edgeLabel {
@@ -1008,8 +1007,7 @@ foreignObject > div {
   display: block !important; // "table-cell" default is not centered
 }
 
-.edgeLabel > div,
-.flowchart p,
+.edgeLabel > span,
 .flowchart .katex,
 foreignObject {
   overflow: visible !important;
