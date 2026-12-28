@@ -88,36 +88,46 @@ def test_upload(tmp_path: Path):
     video = tmp_path / "talk.mp4"
     video.write_bytes(b"data")
     with mock.patch.object(
-        transcribe_videos._http_session, "post", return_value=_resp({"id": 7})
-    ) as post:
+        transcribe_videos._http_session,
+        "request",
+        return_value=_resp({"id": 7}),
+    ) as send:
         job_id = transcribe_videos._upload(video, "http://s", "key")
     assert job_id == "7"
-    assert (
-        post.call_args.args[0] == "http://s/api/v1/transcription/upload-video"
+    assert send.call_args.args == (
+        "POST",
+        "http://s/api/v1/transcription/upload-video",
     )
-    assert post.call_args.kwargs["headers"] == {"X-API-Key": "key"}
-    assert transcribe_videos._UPLOAD_FIELD in post.call_args.kwargs["files"]
+    assert send.call_args.kwargs["headers"] == {"X-API-Key": "key"}
+    assert transcribe_videos._UPLOAD_FIELD in send.call_args.kwargs["files"]
 
 
 def test_start():
     with mock.patch.object(
-        transcribe_videos._http_session, "post", return_value=_resp({})
-    ) as post:
+        transcribe_videos._http_session, "request", return_value=_resp({})
+    ) as send:
         transcribe_videos._start("7", "http://s", "key")
-    assert post.call_args.args[0].endswith("/api/v1/transcription/7/start")
-    assert post.call_args.kwargs["json"] == {}
+    assert send.call_args.args == (
+        "POST",
+        "http://s/api/v1/transcription/7/start",
+    )
+    assert send.call_args.kwargs["json"] == {}
 
 
 def test_get_status():
     with mock.patch.object(
         transcribe_videos._http_session,
-        "get",
+        "request",
         return_value=_resp({"status": "processing"}),
-    ):
+    ) as send:
         assert (
             transcribe_videos._get_status("7", "http://s", "key")
             == "processing"
         )
+    assert send.call_args.args == (
+        "GET",
+        "http://s/api/v1/transcription/7/status",
+    )
 
 
 def test_poll_until_done_completes_immediately():
@@ -171,20 +181,24 @@ def test_get_transcript_available():
     transcript = {"segments": [{"start": 0, "end": 1, "text": "hi"}]}
     with mock.patch.object(
         transcribe_videos._http_session,
-        "get",
+        "request",
         return_value=_resp({"available": True, "transcript": transcript}),
-    ):
+    ) as send:
         assert (
             transcribe_videos._get_transcript("7", "http://s", "key")
             == transcript
         )
+    assert send.call_args.args == (
+        "GET",
+        "http://s/api/v1/transcription/7/transcript",
+    )
 
 
 def test_get_transcript_unavailable_raises():
     with (
         mock.patch.object(
             transcribe_videos._http_session,
-            "get",
+            "request",
             return_value=_resp({"available": False}),
         ),
         pytest.raises(RuntimeError, match="not available"),

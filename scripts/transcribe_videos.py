@@ -23,7 +23,7 @@ import re
 import subprocess
 import sys
 import time
-from collections.abc import Sequence
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Annotated
 
@@ -131,8 +131,8 @@ def _request(
     method: str, path: str, base_url: str, api_key: str, **kwargs
 ) -> requests.Response:
     """Call a Scriberr transcription endpoint, raising on an HTTP error."""
-    send = getattr(_http_session, method)
-    response = send(
+    response = _http_session.request(
+        method,
         f"{base_url}{_TRANSCRIPTION_PATH}/{path}",
         headers={"X-API-Key": api_key},
         timeout=_REQUEST_TIMEOUT,
@@ -147,7 +147,7 @@ def _upload(video: Path, base_url: str, api_key: str) -> str:
     # skipcq: PTC-W6004 - server-side asset path from get_files, not user-facing
     with open(video, "rb") as handle:
         response = _request(
-            "post",
+            "POST",
             "upload-video",
             base_url,
             api_key,
@@ -158,12 +158,12 @@ def _upload(video: Path, base_url: str, api_key: str) -> str:
 
 def _start(job_id: str, base_url: str, api_key: str) -> None:
     """Enqueue the transcription job, letting Scriberr's default model apply."""
-    _request("post", f"{job_id}/start", base_url, api_key, json={})
+    _request("POST", f"{job_id}/start", base_url, api_key, json={})
 
 
 def _get_status(job_id: str, base_url: str, api_key: str) -> str:
     """Return the current status string for *job_id*."""
-    response = _request("get", f"{job_id}/status", base_url, api_key)
+    response = _request("GET", f"{job_id}/status", base_url, api_key)
     return str(response.json().get("status"))
 
 
@@ -188,7 +188,7 @@ def _poll_until_done(job_id: str, base_url: str, api_key: str) -> None:
 
 def _get_transcript(job_id: str, base_url: str, api_key: str) -> dict:
     """Fetch the finished transcript object for *job_id*."""
-    data = _request("get", f"{job_id}/transcript", base_url, api_key).json()
+    data = _request("GET", f"{job_id}/transcript", base_url, api_key).json()
     if not data.get("available"):
         raise RuntimeError(
             f"Scriberr transcript for job {job_id} is not available"
@@ -362,24 +362,6 @@ def transcribe_video_asset(mp4_path: Path, references_dir: Path) -> bool:
     return True
 
 
-def _videos_to_transcribe(
-    videos: Sequence[Path], asset_directory: Path | None
-) -> Sequence[Path]:
-    """The explicit ``--videos``, else every ``.mp4`` in the asset directory."""
-    if not videos:
-        return list(
-            script_utils.get_files(
-                dir_to_search=asset_directory,
-                filetypes_to_match=(".mp4",),
-                use_git_ignore=False,
-            )
-        )
-    for video in videos:
-        if not video.is_file():
-            raise FileNotFoundError(f"Video not found: {video}")
-    return videos
-
-
 def main(
     *,
     asset_directory: Path | None = None,
@@ -410,13 +392,25 @@ def main(
         )
         return
 
-    if not videos and not asset_directory:
+    video_files: Iterable[Path]
+    if videos:
+        for video in videos:
+            if not video.is_file():
+                raise FileNotFoundError(f"Video not found: {video}")
+        video_files = videos
+    elif asset_directory:
+        video_files = script_utils.get_files(
+            dir_to_search=asset_directory,
+            filetypes_to_match=(".mp4",),
+            use_git_ignore=False,
+        )
+    else:
         sys.exit("Provide --videos or --asset-directory.")
 
     references_dir = references_dir or (
         script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME
     )
-    for video in _videos_to_transcribe(videos, asset_directory):
+    for video in video_files:
         if video.name in ignore_files:
             print(f"Ignoring file: {video}")
             continue

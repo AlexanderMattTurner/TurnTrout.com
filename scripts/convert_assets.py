@@ -43,30 +43,6 @@ def _parse_curly_brace_attributes(attr_string: str) -> str:
     return "".join(f" {attribute}" for attribute in attributes)
 
 
-def _link_group(name: str) -> str:
-    """Named capture group for the directory part of a link to the asset."""
-    return rf"(?P<link_{name}>[^\)\]\"]*)"
-
-
-def _html_tag_pattern(suffix: str, link_pattern: str) -> str:
-    """Match the ``<img>`` (for GIFs) or ``<video>`` tag that shows an asset."""
-    if suffix == ".gif":
-        return (
-            r"<img (?P<earlyTagInfo>[^>]*)"
-            rf"src=\"{link_pattern}\""
-            r"(?P<tagInfo>[^>]*(?<!/))"
-            # Ensure group exists; self-closing optional
-            r"(?P<endVideoTagInfo>)/?>"
-        )
-    return (
-        r"<video (?P<earlyTagInfo>[^>]*)"
-        rf"src=\"{link_pattern}\""
-        rf"(?P<tagInfo>[^>]*)(?:type=\"video/{suffix[1:]}\")?"
-        # NOTE will ignore existing source tags
-        r"(?P<endVideoTagInfo>[^>]*(?<!/))(?:/>|></video>)"
-    )
-
-
 def _video_original_pattern(input_file: Path) -> str:
     """
     Match every reference to a GIF or video: markdown, wiki-link, or HTML tag.
@@ -75,9 +51,10 @@ def _video_original_pattern(input_file: Path) -> str:
     ``_video_replacement_pattern`` reads.
     """
 
-    def link_to_file(group: str) -> str:
+    def link_to_file(tag: str) -> str:
+        """The asset's path, capturing its directory as ``link_<tag>``."""
         return (
-            rf"{ASSET_STAGING_PATTERN}{_link_group(group)}"
+            rf"{ASSET_STAGING_PATTERN}(?P<link_{tag}>[^\)\]\"]*)"
             rf"{input_file.stem}\{input_file.suffix}"
         )
 
@@ -94,7 +71,24 @@ def _video_original_pattern(input_file: Path) -> str:
         rf"\!?\[\[{link_to_file('brackets')}\]\]"
         r"(?P<attributes_brackets>\{[^}]*\})?"
     )
-    tag_pattern = _html_tag_pattern(input_file.suffix, link_to_file("tag"))
+    if input_file.suffix == ".gif":
+        # Pattern for <img> tags (used for GIFs)
+        tag_pattern = (
+            r"<img (?P<earlyTagInfo>[^>]*)"
+            rf"src=\"{link_to_file('tag')}\""
+            r"(?P<tagInfo>[^>]*(?<!/))"
+            # Ensure group exists; self-closing optional
+            r"(?P<endVideoTagInfo>)/?>"
+        )
+    else:
+        # Pattern for <video> tags (used for other video formats)
+        tag_pattern = (
+            r"<video (?P<earlyTagInfo>[^>]*)"
+            rf"src=\"{link_to_file('tag')}\""
+            rf"(?P<tagInfo>[^>]*)(?:type=\"video/{input_file.suffix[1:]}\")?"
+            # NOTE will ignore existing source tags
+            r"(?P<endVideoTagInfo>[^>]*(?<!/))(?:/>|></video>)"
+        )
     return rf"{parens_pattern}|{brackets_pattern}|{tag_pattern}"
 
 
@@ -288,41 +282,44 @@ def _check_convertible(
         )
 
 
-def _compress(input_file: Path) -> tuple[str, ...]:
-    """Convert an image or video, returning the suffixes of the files made."""
-    if input_file.suffix in compress.ALLOWED_IMAGE_EXTENSIONS:
-        compress.image(input_file)
-        return (".avif",)
-    compress.video(input_file)
-    return (".mp4", ".webm")
-
-
-def _reference_patterns(input_file: Path) -> tuple[str, str]:
-    """The pattern matching references to a file, and their replacement."""
-    if input_file.suffix in compress.ALLOWED_IMAGE_EXTENSIONS:
-        return _image_patterns(input_file)
-    if input_file.suffix in compress.ALLOWED_VIDEO_EXTENSIONS:
-        return (
-            _video_original_pattern(input_file),
-            _video_replacement_pattern(input_file),
-        )
-    raise ValueError(f"Error: Unsupported file type '{input_file.suffix}'.")
-
-
 def convert_asset(
     input_file: Path,
     remove_originals: bool = False,
     strip_metadata: bool = False,
     md_references_dir: Path | None = Path(f"{script_utils.CONTENT_DIR_NAME}/"),
 ) -> None:
-    """Convert an image or video under quartz/static to a more efficient format,
-    and point the references in ``md_references_dir``'s markdown files at it."""
+    """
+    Convert an image or video under quartz/static to a more efficient format,
+    and point the references in ``md_references_dir``'s markdown files at it.
+
+    Args:
+        input_file: The path to the file to convert.
+        remove_originals: Whether to remove the original file, unless it is
+            already in one of the output formats.
+        strip_metadata: Whether to strip metadata from the converted files.
+        md_references_dir: The directory to search for markdown files.
+    Errors:
+        - `FileNotFoundError`: If the input file does not exist.
+        - `NotADirectoryError`: If the references directory does not exist.
+        - `ValueError`: If the input file is not an image or video or is not
+          in the quartz/static directory.
+    """
     _check_convertible(input_file, md_references_dir)
 
-    # Get patterns first so that a bad path or file type raises before any
-    # file is converted.
-    patterns = _reference_patterns(input_file)
-    output_suffixes = _compress(input_file)
+    # Each branch builds its patterns before compressing, so that a bad path
+    # raises before any file is written.
+    if input_file.suffix in compress.ALLOWED_IMAGE_EXTENSIONS:
+        original_pattern, replacement_pattern = _image_patterns(input_file)
+        compress.image(input_file)
+        output_suffixes: tuple[str, ...] = (".avif",)
+    elif input_file.suffix in compress.ALLOWED_VIDEO_EXTENSIONS:
+        original_pattern = _video_original_pattern(input_file)
+        replacement_pattern = _video_replacement_pattern(input_file)
+        compress.video(input_file)
+        output_suffixes = (".mp4", ".webm")
+    else:
+        raise ValueError(f"Error: Unsupported file type '{input_file.suffix}'.")
+
     if strip_metadata:
         for suffix in output_suffixes:
             _strip_metadata(input_file.with_suffix(suffix))
@@ -331,7 +328,10 @@ def convert_asset(
         dir_to_search=md_references_dir, filetypes_to_match=(".md",)
     ):
         script_utils.update_markdown_file(
-            md_file, lambda content: _replace_content(content, *patterns)
+            md_file,
+            lambda content: _replace_content(
+                content, original_pattern, replacement_pattern
+            ),
         )
 
     # .mp4/.webm (video) and .avif (image) are the pipeline's own output

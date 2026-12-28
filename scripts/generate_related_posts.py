@@ -38,7 +38,6 @@ from typing import Final, TypedDict
 import cyclopts
 import numpy as np
 import requests
-from cyclopts import Parameter
 
 # Support `uv run python scripts/generate_related_posts.py`: when given a
 # script path, sys.path[0] is `scripts/`, not the project root.
@@ -465,39 +464,6 @@ def _embed_and_cache(
     save_cache(cache, config.cache_path)
 
 
-def _write_neighbors(
-    articles: Sequence[Article],
-    cache: Mapping[str, CacheEntry],
-    config: GenerateConfig,
-) -> dict[str, list[Neighbor]]:
-    """Rank every article's neighbors, apply author overrides, and write the map
-    to ``config.neighbors_path``."""
-    by_permalink = {article.permalink: article for article in articles}
-    embeddings = {
-        permalink: entry["embedding"]
-        for permalink, entry in cache.items()
-        if permalink in by_permalink and entry["model"] == config.model
-    }
-    neighbors = compute_neighbors(
-        embeddings, by_permalink, top_n=config.top_n, min_score=config.min_score
-    )
-    # Author overrides replace the computed neighbors for their permalink. The
-    # assignment is unconditional so an overridden post gets an entry even
-    # without its own embedding (and thus never counts as uncovered).
-    for article in articles:
-        if article.override is not None:
-            neighbors[article.permalink] = resolve_override(
-                article, by_permalink
-            )
-    script_utils.atomic_write_json(
-        neighbors, config.neighbors_path, sort_keys=True
-    )
-    logger.info(
-        "Wrote %d permalinks to %s", len(neighbors), config.neighbors_path
-    )
-    return neighbors
-
-
 def generate(
     config: GenerateConfig,
     *,
@@ -505,6 +471,8 @@ def generate(
 ) -> RunResult:
     """Embed new/changed articles (within budget) and write the neighbor map."""
     articles = gather_articles(config.content_dir)
+    by_permalink = {article.permalink: article for article in articles}
+
     cache = load_cache(config.cache_path)
     stale = _select_to_embed(articles, cache, config.model)
     to_embed = stale[: config.budget]
@@ -527,26 +495,55 @@ def generate(
 
     if to_embed:
         _embed_and_cache(to_embed, cache, config, embed)
-    neighbors = _write_neighbors(articles, cache, config)
+
+    embeddings = {
+        permalink: entry["embedding"]
+        for permalink, entry in cache.items()
+        if permalink in by_permalink and entry["model"] == config.model
+    }
+    neighbors = compute_neighbors(
+        embeddings, by_permalink, top_n=config.top_n, min_score=config.min_score
+    )
+    # Author overrides replace the computed neighbors for their permalink. The
+    # assignment is unconditional so an overridden post gets an entry even
+    # without its own embedding (and thus never counts as uncovered).
+    for article in articles:
+        if article.override is not None:
+            neighbors[article.permalink] = resolve_override(
+                article, by_permalink
+            )
+    script_utils.atomic_write_json(
+        neighbors, config.neighbors_path, sort_keys=True
+    )
+    logger.info(
+        "Wrote %d permalinks to %s", len(neighbors), config.neighbors_path
+    )
+
+    uncovered = tuple(
+        article.permalink
+        for article in articles
+        if article.permalink not in neighbors
+    )
     return RunResult(
         embedded=len(to_embed),
         reused=reused,
         skipped_over_budget=skipped,
-        uncovered=tuple(
-            article.permalink
-            for article in articles
-            if article.permalink not in neighbors
-        ),
+        uncovered=uncovered,
     )
 
 
-@Parameter(name="*")
-@dataclass(frozen=True)
-class _RelatedPostsOptions:
+def main(
+    *,
+    budget: int = DEFAULT_BUDGET,
+    content_dir: Path = CONTENT_DIR,
+    neighbors: Path = NEIGHBORS_JSON,
+    dry_run: bool = False,
+    allow_incomplete: bool = False,
+) -> int:
     """
-    The command-line options.
+    Embed new or changed articles and write the related-posts map.
 
-    Attributes:
+    Args:
         budget: Most articles to embed in one run.
         content_dir: Directory containing the articles.
         neighbors: Where to write the neighbor map.
@@ -555,60 +552,10 @@ class _RelatedPostsOptions:
             article without a neighbor entry. By default an incomplete run
             fails.
     """
-
-    budget: int = DEFAULT_BUDGET
-    content_dir: Path = CONTENT_DIR
-    neighbors: Path = NEIGHBORS_JSON
-    dry_run: bool = False
-    allow_incomplete: bool = False
-
-
-def _run(options: _RelatedPostsOptions, *, read_only: bool) -> RunResult:
-    """Fetch the vector cache, generate, and upload any new vectors."""
-    with tempfile.TemporaryDirectory() as tmp:
-        cache_path = Path(tmp) / "related-posts-voyage.json"
-        if read_only:
-            download_cache_from_cdn(cache_path)
-        elif not options.dry_run:
-            download_cache_from_r2(cache_path)
-        result = generate(
-            GenerateConfig(
-                cache_path=cache_path,
-                content_dir=options.content_dir,
-                neighbors_path=options.neighbors,
-                budget=0 if read_only else options.budget,
-                dry_run=options.dry_run,
-            )
-        )
-        if not options.dry_run and result.embedded:
-            upload_cache_to_r2(cache_path)
-    return result
-
-
-def _report_uncovered(uncovered: Sequence[str], *, read_only: bool) -> None:
-    """Log the articles left without a neighbor entry, and how to cover them."""
-    if read_only:
-        logger.warning(
-            "%d content article(s) have no cached embedding and get no "
-            "related-posts block: %s. Set VOYAGE_API_KEY to embed them.",
-            len(uncovered),
-            ", ".join(uncovered),
-        )
-        return
-    logger.error(
-        "%d content article(s) have no neighbor entry: %s\n"
-        "Raise relatedPosts.maxNewEmbeddingsPerRun (or --budget) and "
-        "re-run, or pass --allow-incomplete to bypass.",
-        len(uncovered),
-        ", ".join(uncovered),
-    )
-
-
-def main(*, options: _RelatedPostsOptions = _RelatedPostsOptions()) -> int:
-    """Embed new or changed articles and write the related-posts map."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
-    read_only = not options.dry_run and not os.environ.get("VOYAGE_API_KEY")
+    can_embed = bool(os.environ.get("VOYAGE_API_KEY"))
+    read_only = not dry_run and not can_embed
     if read_only:
         logger.warning(
             "VOYAGE_API_KEY not set: ranking with the cached embeddings from "
@@ -616,7 +563,24 @@ def main(*, options: _RelatedPostsOptions = _RelatedPostsOptions()) -> int:
             CACHE_CDN_URL,
         )
 
-    result = _run(options, read_only=read_only)
+    with tempfile.TemporaryDirectory() as tmp:
+        cache_path = Path(tmp) / "related-posts-voyage.json"
+        if read_only:
+            download_cache_from_cdn(cache_path)
+        elif not dry_run:
+            download_cache_from_r2(cache_path)
+        result = generate(
+            GenerateConfig(
+                cache_path=cache_path,
+                content_dir=content_dir,
+                neighbors_path=neighbors,
+                budget=0 if read_only else budget,
+                dry_run=dry_run,
+            )
+        )
+        if not dry_run and result.embedded:
+            upload_cache_to_r2(cache_path)
+
     logger.info(
         "Done: embedded=%d reused=%d skipped=%d",
         result.embedded,
@@ -624,12 +588,24 @@ def main(*, options: _RelatedPostsOptions = _RelatedPostsOptions()) -> int:
         result.skipped_over_budget,
     )
 
-    if not result.uncovered or options.dry_run:
+    if read_only and result.uncovered:
+        logger.warning(
+            "%d content article(s) have no cached embedding and get no "
+            "related-posts block: %s. Set VOYAGE_API_KEY to embed them.",
+            len(result.uncovered),
+            ", ".join(result.uncovered),
+        )
         return 0
-    if not read_only and options.allow_incomplete:
-        return 0
-    _report_uncovered(result.uncovered, read_only=read_only)
-    return 0 if read_only else 1
+    if not dry_run and not allow_incomplete and result.uncovered:
+        logger.error(
+            "%d content article(s) have no neighbor entry: %s\n"
+            "Raise relatedPosts.maxNewEmbeddingsPerRun (or --budget) and "
+            "re-run, or pass --allow-incomplete to bypass.",
+            len(result.uncovered),
+            ", ".join(result.uncovered),
+        )
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

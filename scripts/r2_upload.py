@@ -13,7 +13,6 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated
 
@@ -267,28 +266,8 @@ def upload_and_move(
     move_uploaded_file(file_path, move_to_dir=move_to_dir, verbose=verbose)
 
 
-@Parameter(name="*")
-@dataclass(frozen=True)
-class _UploadOptions:
-    """
-    How to upload each file.
-
-    Attributes:
-        references_dir: Directory to search for files to update references
-            (default: the repo's content directory).
-        move_to_dir: Move file to directory after upload.
-        overwrite_existing: Overwrite existing files in R2 if they already
-            exist.
-        verbose: Enable verbose output.
-    """
-
-    references_dir: Path | None = None
-    move_to_dir: Path | None = None
-    overwrite_existing: bool = False
-    verbose: bool = False
-
-
-def main(
+# Each command-line flag is a parameter.
+def main(  # pylint: disable=too-many-arguments
     file: Path | None = None,
     *,
     upload_from_directory: Path | None = None,
@@ -298,7 +277,10 @@ def main(
     ignore_files: Annotated[
         tuple[str, ...], Parameter(consume_multiple=True)
     ] = (),
-    options: _UploadOptions = _UploadOptions(),
+    references_dir: Path | None = None,
+    move_to_dir: Path | None = None,
+    overwrite_existing: bool = False,
+    verbose: bool = False,
 ) -> None:
     """
     Upload files to R2 storage and update references in markdown files.
@@ -309,6 +291,12 @@ def main(
             given directory.
         filetypes: File types to upload when using --upload-from-directory.
         ignore_files: List of filenames to ignore (matches by basename).
+        references_dir: Directory to search for files to update references
+            (default: the repo's content directory).
+        move_to_dir: Move file to directory after upload.
+        overwrite_existing: Overwrite existing files in R2 if they already
+            exist.
+        verbose: Enable verbose output.
     """
     files_to_upload: Sequence[Path] = []
     if upload_from_directory:
@@ -324,16 +312,16 @@ def main(
         error_msg = "Either --upload-from-directory or a file must be specified"
         sys.exit(error_msg)
 
-    references_dir = options.references_dir or (
+    references_dir = references_dir or (
         script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME
     )
     for file_to_upload in files_to_upload:
         upload_and_move(
             file_to_upload,
-            verbose=options.verbose,
+            verbose=verbose,
             references_dir=references_dir,
-            move_to_dir=options.move_to_dir,
-            overwrite_existing=options.overwrite_existing,
+            move_to_dir=move_to_dir,
+            overwrite_existing=overwrite_existing,
         )
 
 

@@ -48,7 +48,6 @@ from typing import Final, TypedDict
 import cyclopts
 import numpy as np
 import requests
-from cyclopts import Parameter
 from flask import Flask, Response, abort, jsonify, render_template, request
 from PIL import Image
 from werkzeug.serving import BaseWSGIServer, make_server
@@ -560,52 +559,21 @@ class DeferredShutdown:
         threading.Thread(target=self._server.shutdown, daemon=True).start()
 
 
-def _load_candidates(dimensions_path: Path) -> tuple[str, ...]:
-    """Labelable asset URLs from the asset-dimensions JSON."""
-    dims = json.loads(dimensions_path.read_text(encoding="utf-8"))
-    return enumerate_candidates(dims)
-
-
-@Parameter(name="*")
-@dataclass(frozen=True)
-class _ServerOptions:
-    """
-    Settings for the labeling server.
-
-    Attributes:
-        host: Host to serve on.
-        port: Port to serve on.
-        browser: Open the labeler in a browser.
-        dimensions: The asset-dimensions JSON that lists the candidates.
-        labels: The labels JSON to read and write.
-        luminance: The cache of computed luminances.
-        skip_luminance: Skip computing luminance + auto-labeling on server
-            start.
-    """
-
-    host: str = "127.0.0.1"
-    port: int = 8765
-    browser: bool = True
-    dimensions: Path = DIMENSIONS_JSON
-    labels: Path = LABELS_JSON
-    luminance: Path = LUMINANCE_JSON
-    skip_luminance: bool = False
-
-
 def _autolabel(
-    options: _ServerOptions, candidates: tuple[str, ...]
+    candidates: tuple[str, ...], labels_path: Path, luminance_path: Path
 ) -> Mapping[str, float]:
-    """Compute luminances and auto-label unlabeled candidates by them."""
+    """Label the unlabeled candidates by luminance, and return the
+    luminances."""
     reviewed_urls = frozenset(
         url
-        for url, label in load_labels(options.labels).items()
+        for url, label in load_labels(labels_path).items()
         if label["reviewed"]
     )
     luminances = ensure_luminances(
-        candidates, cache_path=options.luminance, skip=reviewed_urls
+        candidates, cache_path=luminance_path, skip=reviewed_urls
     )
     new = autolabel_by_luminance(
-        candidates, luminances, labels_path=options.labels
+        candidates, luminances, labels_path=labels_path
     )
     if new:
         inverts = sum(new.values())
@@ -620,54 +588,18 @@ def _autolabel(
     return luminances
 
 
-def _run_server(
-    options: _ServerOptions, *, exit_when_complete: bool = False
-) -> int:
-    """Serve the labeler until interrupted, or until every candidate is reviewed
-    when ``exit_when_complete``."""
-    candidates = _load_candidates(options.dimensions)
-    if not candidates:
-        logger.error("No candidate assets found in %s", options.dimensions)
-        return 1
-
-    luminances = (
-        {} if options.skip_luminance else _autolabel(options, candidates)
-    )
-
-    shutdown = DeferredShutdown()
-    app = create_app(
-        candidates,
-        labels_path=options.labels,
-        luminances=luminances,
-        on_all_reviewed=(
-            shutdown.request_shutdown if exit_when_complete else None
-        ),
-    )
-    server = make_server(options.host, options.port, app)
-    shutdown.bind(server)
-
-    url = f"http://{options.host}:{server.port}/"
-    logger.info("Labeling %d candidates. Open %s", len(candidates), url)
-    if options.browser:
-        open_browser_async(url)
-    try:
-        server.serve_forever()
-    finally:
-        server.server_close()
-    return 0
-
-
-def _run_check_and_launch(options: _ServerOptions) -> int:
-    """Launch the labeler iff any candidate needs review; otherwise exit 0."""
-    candidates = _load_candidates(options.dimensions)
-    labels = load_labels(options.labels)
+def _log_unreviewed(
+    candidates: tuple[str, ...], labels: Mapping[str, Label]
+) -> bool:
+    """Log the candidates that still need a human verdict, and return whether
+    there are any."""
     missing = find_unreviewed(candidates, labels)
     if not missing:
         logger.info(
             "All %d asset candidates have reviewed invert labels.",
             len(candidates),
         )
-        return 0
+        return False
     logger.info(
         "%d/%d asset(s) need invert labels. Launching labeler...",
         len(missing),
@@ -675,7 +607,7 @@ def _run_check_and_launch(options: _ServerOptions) -> int:
     )
     for url in missing:
         logger.info("  needs review: %s", url)
-    return _run_server(options, exit_when_complete=True)
+    return True
 
 
 def _run_apply_annotations(content_dir: Path, labels_path: Path) -> int:
@@ -692,18 +624,24 @@ def _run_apply_annotations(content_dir: Path, labels_path: Path) -> int:
     return 0
 
 
-def main(
+# Each command-line flag is a parameter.
+def main(  # pylint: disable=too-many-arguments,too-many-locals
     *,
-    options: _ServerOptions = _ServerOptions(),
-    content: Path = CONTENT_DIR,
     apply_annotations: bool = False,
     check_and_launch: bool = False,
+    port: int = 8765,
+    host: str = "127.0.0.1",
+    browser: bool = True,
+    dimensions: Path = DIMENSIONS_JSON,
+    labels: Path = LABELS_JSON,
+    luminance: Path = LUMINANCE_JSON,
+    content: Path = CONTENT_DIR,
+    skip_luminance: bool = False,
 ) -> int:
     """
     Label which images to invert in dark mode.
 
     Args:
-        content: Directory containing the markdown to read annotations from.
         apply_annotations: Read {.invert-on-dark}/{.no-invert-on-dark}
             annotations from markdown, persist decisions to the labels JSON,
             and strip the annotations from the markdown. Mutates files in
@@ -711,13 +649,55 @@ def main(
         check_and_launch: Exit 0 silently if every candidate has a reviewed
             label; otherwise launch the Flask labeler. Intended for pre-push
             hooks.
+        port: Port to serve on.
+        host: Host to serve on.
+        browser: Open the labeler in a browser.
+        dimensions: The asset-dimensions JSON that lists the candidates.
+        labels: The labels JSON to read and write.
+        luminance: The cache of computed luminances.
+        content: Directory containing the markdown to read annotations from.
+        skip_luminance: Skip computing luminance + auto-labeling on server
+            start.
     """
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if apply_annotations:
-        return _run_apply_annotations(content, options.labels)
+        return _run_apply_annotations(content, labels)
+
+    candidates = enumerate_candidates(
+        json.loads(dimensions.read_text(encoding="utf-8"))
+    )
     if check_and_launch:
-        return _run_check_and_launch(options)
-    return _run_server(options)
+        if not _log_unreviewed(candidates, load_labels(labels)):
+            return 0
+    elif not candidates:
+        logger.error("No candidate assets found in %s", dimensions)
+        return 1
+
+    luminances: Mapping[str, float] = {}
+    if not skip_luminance:
+        luminances = _autolabel(candidates, labels, luminance)
+
+    shutdown = DeferredShutdown()
+    app = create_app(
+        candidates,
+        labels_path=labels,
+        luminances=luminances,
+        on_all_reviewed=(
+            shutdown.request_shutdown if check_and_launch else None
+        ),
+    )
+    server = make_server(host, port, app)
+    shutdown.bind(server)
+
+    url = f"http://{host}:{server.port}/"
+    logger.info("Labeling %d candidates. Open %s", len(candidates), url)
+    if browser:
+        open_browser_async(url)
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+    return 0
 
 
 if __name__ == "__main__":
