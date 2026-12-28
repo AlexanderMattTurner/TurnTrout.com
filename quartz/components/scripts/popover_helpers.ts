@@ -212,8 +212,8 @@ export function setPopoverPosition(
 }
 
 /**
- * Wires click navigation and hover-driven dismissal to a popover. `onRemove`
- * runs once the popover leaves the DOM. Returns a cleanup function.
+ * Wires click navigation and hover-driven dismissal to a popover. Returns a
+ * function that removes the popover with all its listeners, then runs `onRemove`.
  */
 export function attachPopoverEventListeners(
   popoverElement: HTMLElement,
@@ -222,6 +222,11 @@ export function attachPopoverEventListeners(
 ): () => void {
   const isFootnote = popoverElement.classList.contains("footnote-popover")
   const controller = new AbortController()
+  const remove = () => {
+    controller.abort()
+    popoverElement.remove()
+    onRemove()
+  }
 
   popoverElement.addEventListener(
     "click",
@@ -242,25 +247,21 @@ export function attachPopoverEventListeners(
   // dismissed by clicking outside, pressing Escape, or clicking the close
   // button. They don't need hover tracking.
   if (!isFootnote) {
-    removeWhenHoverLeaves(popoverElement, linkElement, onRemove, controller.signal)
+    removeWhenHoverLeaves(popoverElement, linkElement, remove, controller.signal)
   }
 
-  return () => {
-    controller.abort()
-    popoverElement.remove()
-    onRemove()
-  }
+  return remove
 }
 
 /**
- * Shows the popover while the pointer is on its link, and removes it once the
- * pointer has been off both link and popover for `popoverRemovalDelayMs`.
+ * Shows the popover while the pointer is on its link, and calls `remove` once
+ * the pointer has been off both link and popover for `popoverRemovalDelayMs`.
  * Pinned popovers stay. Aborting `signal` detaches everything.
  */
 function removeWhenHoverLeaves(
   popoverElement: HTMLElement,
   linkElement: HTMLLinkElement,
-  onRemove: () => void,
+  remove: () => void,
   signal: AbortSignal,
 ): void {
   const hovered = new Set<HTMLElement>()
@@ -273,8 +274,7 @@ function removeWhenHoverLeaves(
     pendingRemovalTimer = setTimeout(() => {
       if (hovered.size > 0) return
       popoverElement.classList.remove("popover-visible")
-      popoverElement.remove()
-      onRemove()
+      remove()
     }, popoverRemovalDelayMs)
   }
 

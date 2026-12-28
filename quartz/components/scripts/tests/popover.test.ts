@@ -582,6 +582,21 @@ describe("attachPopoverEventListeners", () => {
     expect(onRemove).toHaveBeenCalledTimes(1)
   })
 
+  it("leaves no listeners on the link once the hover timeout removes the popover", () => {
+    cleanup()
+    const onRemove = jest.fn()
+    cleanup = attachPopoverEventListeners(popoverElement, linkElement, onRemove)
+
+    linkElement.dispatchEvent(new MouseEvent("mouseleave"))
+    jest.advanceTimersByTime(1000)
+    expect(onRemove).toHaveBeenCalledTimes(1)
+
+    linkElement.dispatchEvent(new MouseEvent("mouseenter"))
+    linkElement.dispatchEvent(new MouseEvent("mouseleave"))
+    jest.advanceTimersByTime(1000)
+    expect(onRemove).toHaveBeenCalledTimes(1)
+  })
+
   it("external cleanup cancels the pending removal timer", () => {
     cleanup()
     popoverElement = document.createElement("div")
