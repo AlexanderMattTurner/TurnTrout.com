@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Append the visual-diff report links to the run summary.
-# Env: PR_NUMBER, ARTIFACT_URL, CLOUDFLARE_OK, CLOUDFLARE_URL
+# Env: COMMENT_URL (empty on main), ARTIFACT_URL, CLOUDFLARE_OK, CLOUDFLARE_URL
 set -euo pipefail
 
 {
@@ -15,8 +15,8 @@ set -euo pipefail
   echo ""
   echo "### Approve baselines"
   echo ""
-  if [ -n "$PR_NUMBER" ]; then
-    echo "If the diffs are intended, tick the approval box in the [PR comment](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/pull/${PR_NUMBER}#approve-baselines)."
+  if [ -n "$COMMENT_URL" ]; then
+    echo "If the diffs are intended, tick the approval box in the [PR comment](${COMMENT_URL})."
   else
     echo "If the diffs are intended, run [Update visual baselines](${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/workflows/update-visual-baselines.yaml) on \`main\`. Blank fields approve the newest run on \`main\`; enter \`run_id=${GITHUB_RUN_ID}\` to approve exactly this one."
   fi

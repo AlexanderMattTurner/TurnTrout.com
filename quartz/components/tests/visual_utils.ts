@@ -799,13 +799,7 @@ export async function waitForAudioAtEnd(
       if (needsSeek) await pauseMediaElements(page, scope)
       // The end can't be compared with `duration`, which Chromium only estimates
       // until the seek and then corrects by seconds.
-      return audio.evaluate((el: HTMLAudioElement) => {
-        if (el.seeking) return false
-        if (el.currentTime > 0) return true
-        // Loaded and idle at the start: the browser dropped the seek
-        if (Number.isFinite(el.duration)) el.currentTime = el.duration
-        return false
-      })
+      return audio.evaluate((el: HTMLAudioElement) => !el.seeking && el.currentTime > 0)
     }
     await expect
       .poll(isAtEnd, { message: "Audio never reached its end", timeout: timeoutMs })
