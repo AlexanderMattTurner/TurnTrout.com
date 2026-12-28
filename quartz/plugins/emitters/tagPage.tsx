@@ -45,27 +45,6 @@ function tagPages(
   return pages
 }
 
-/** Links each page's source to the tag pages that list it. */
-function tagDependencyGraph(
-  outputDir: string,
-  content: readonly ProcessedContent[],
-): DepGraph<FilePath> {
-  const graph = new DepGraph<FilePath>()
-  for (const [, file] of content) {
-    const tags = tagsOf(file.data)
-    // Any tagged page appears on the tag index page.
-    if (tags.length > 0) tags.push(TAG_INDEX)
-
-    for (const tag of tags) {
-      graph.addEdge(
-        file.data.filePath || ("" as FilePath),
-        joinSegments(outputDir, "tags", `${tag}.html`) as FilePath,
-      )
-    }
-  }
-  return graph
-}
-
 /** Emits a page for each tag, plus the tag index page. */
 export const TagPage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOpts) => {
   const layout: FullPageLayout = {
@@ -80,7 +59,22 @@ export const TagPage: QuartzEmitterPlugin<Partial<FullPageLayout>> = (userOpts) 
     getQuartzComponents() {
       return layoutComponents(layout)
     },
-    getDependencyGraph: (ctx, content) => tagDependencyGraph(ctx.argv.output, content),
+    getDependencyGraph(ctx, content) {
+      const graph = new DepGraph<FilePath>()
+      for (const [, file] of content) {
+        const tags = tagsOf(file.data)
+        // Any tagged page appears on the tag index page.
+        if (tags.length > 0) tags.push(TAG_INDEX)
+
+        for (const tag of tags) {
+          graph.addEdge(
+            file.data.filePath || ("" as FilePath),
+            joinSegments(ctx.argv.output, "tags", `${tag}.html`) as FilePath,
+          )
+        }
+      }
+      return graph
+    },
     async emit(ctx, content, resources): Promise<FilePath[]> {
       const allFiles = content.map(([, file]) => file.data)
       const tags = new Set([...allFiles.flatMap(tagsOf), TAG_INDEX])

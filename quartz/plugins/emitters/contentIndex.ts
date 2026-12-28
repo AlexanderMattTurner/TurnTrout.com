@@ -157,20 +157,6 @@ function clientIndexJson(index: BuildContentIndex): string {
   return JSON.stringify(clientIndex)
 }
 
-/** A graph in which every output depends on every input file. */
-function dependOnAllFiles(
-  outputs: readonly FilePath[],
-  content: readonly ProcessedContent[],
-): DepGraph<FilePath> {
-  const graph = new DepGraph<FilePath>()
-  for (const [, file] of content) {
-    for (const output of outputs) {
-      graph.addEdge(file.data.filePath as FilePath, output)
-    }
-  }
-  return graph
-}
-
 /**
  * Emits `static/contentIndex.json` (title, links, tags, and text of every page,
  * for search and popovers), plus an optional sitemap and RSS feed.
@@ -185,8 +171,16 @@ export const ContentIndex: QuartzEmitterPlugin<Partial<ContentIndexOptions>> = (
       if (opts.enableRSS) outputs.push("rss.xml")
 
       // Each output lists all pages, so it depends on every input file.
-      const outputPaths = outputs.map((output) => joinSegments(ctx.argv.output, output) as FilePath)
-      return dependOnAllFiles(outputPaths, content)
+      const graph = new DepGraph<FilePath>()
+      for (const [, file] of content) {
+        for (const output of outputs) {
+          graph.addEdge(
+            file.data.filePath as FilePath,
+            joinSegments(ctx.argv.output, output) as FilePath,
+          )
+        }
+      }
+      return graph
     },
     async emit(ctx, content) {
       const cfg = ctx.cfg.configuration
