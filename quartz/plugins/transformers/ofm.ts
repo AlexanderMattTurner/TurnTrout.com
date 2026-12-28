@@ -16,7 +16,7 @@ import type { PluggableList } from "unified"
 
 import fs from "fs"
 import { toHtml } from "hast-util-to-html"
-import { findAndReplace as mdastFindReplace, ReplaceFunction } from "mdast-util-find-and-replace"
+import { findAndReplace as mdastFindReplace } from "mdast-util-find-and-replace"
 import { toHast } from "mdast-util-to-hast"
 import path from "path"
 import rehypeRaw from "rehype-raw"
@@ -342,27 +342,6 @@ function recordAdmonitionIcons(file: VFile, header: AdmonitionHeader): void {
   file.data.usedAdmonitionIcons = [...icons].sort()
 }
 
-/** An opening callout paragraph split into its title and its first body block. */
-interface AdmonitionParagraphSplit {
-  /** The paragraph's opening text node, truncated when the break falls inside it. */
-  head: Text
-  /** Inline nodes after the head that still belong to the title. */
-  titleRest: PhrasingContent[]
-  body: PhrasingContent[]
-}
-
-/** Splits a text node at its first newline; the parts omit empty strings. */
-function splitTextAtNewline(node: Text): { before: Text[]; after: Text[] } | null {
-  const newline = node.value.indexOf("\n")
-  if (newline === -1) return null
-  const before = node.value.slice(0, newline)
-  const after = node.value.slice(newline + 1)
-  return {
-    before: before === "" ? [] : [{ ...node, value: before }],
-    after: after === "" ? [] : [{ ...node, value: after }],
-  }
-}
-
 /**
  * Splits a callout's opening paragraph at its first line break. The title ends
  * there; everything after it is body content the author typed on the next line.
@@ -371,34 +350,25 @@ function splitTextAtNewline(node: Text): { before: Text[]; after: Text[] } | nul
  * a hard one, and it can sit behind any number of inline nodes — a linked title
  * leaves the break in a *later* text node, not the paragraph's first child.
  */
-function splitAdmonitionParagraph(
-  head: Text,
-  rest: readonly PhrasingContent[],
-): AdmonitionParagraphSplit {
-  const headBreak = head.value.indexOf("\n")
-  if (headBreak !== -1) {
-    const after = head.value.slice(headBreak + 1)
-    return {
-      head: { ...head, value: head.value.slice(0, headBreak) },
-      titleRest: [],
-      body: [...(after !== "" ? [{ ...head, value: after }] : []), ...rest],
-    }
-  }
+function splitAtLineBreak(children: readonly PhrasingContent[]): {
+  title: PhrasingContent[]
+  body: PhrasingContent[]
+} {
+  for (const [index, child] of children.entries()) {
+    const title = children.slice(0, index)
+    const body = children.slice(index + 1)
+    if (child.type === "break") return { title, body }
+    if (child.type !== "text") continue
 
-  const titleRest: PhrasingContent[] = []
-  for (const [index, child] of rest.entries()) {
-    if (child.type === "break") {
-      return { head, titleRest, body: rest.slice(index + 1) }
-    }
-    const split = child.type === "text" ? splitTextAtNewline(child) : null
-    if (split) {
-      titleRest.push(...split.before)
-      return { head, titleRest, body: [...split.after, ...rest.slice(index + 1)] }
-    }
-    titleRest.push(child)
+    const newline = child.value.indexOf("\n")
+    if (newline === -1) continue
+    const before = child.value.slice(0, newline)
+    const after = child.value.slice(newline + 1)
+    if (before !== "") title.push({ ...child, value: before })
+    if (after !== "") body.unshift({ ...child, value: after })
+    return { title, body }
   }
-
-  return { head, titleRest, body: [] }
+  return { title: [...children], body: [] }
 }
 
 /** Reports whether inline nodes carry anything beyond whitespace. */
@@ -406,16 +376,20 @@ function hasVisibleContent(nodes: readonly PhrasingContent[]): boolean {
   return nodes.some((node) => node.type !== "text" || node.value.trim() !== "")
 }
 
-/** Builds the title element from an admonition's title nodes. */
-function buildAdmonitionTitle(split: AdmonitionParagraphSplit, header: AdmonitionHeader): Element {
-  // The directive opens the paragraph's first text node; the rest of that node
-  // is the plain-text head of the title.
-  const rawTitle = split.head.value.slice(header.admonitionDirective.length)
+/**
+ * Builds the title element from an admonition's title nodes. `head` is the text
+ * node that opens with the directive; the rest of it is plain title text.
+ */
+function buildAdmonitionTitle(
+  [head, ...titleRest]: readonly [Text, ...PhrasingContent[]],
+  header: AdmonitionHeader,
+): Element {
+  const rawTitle = head.value.slice(header.admonitionDirective.length)
   const titleContent = rawTitle.trim()
   // Keep the source spacing between the plain-text title and a following inline
   // child (e.g. a link), so "remarks ([video])" keeps its "(" against the link.
   const titleSeparator = /\s$/u.test(rawTitle) ? " " : ""
-  const useDefaultTitle = titleContent === "" && split.titleRest.length === 0
+  const useDefaultTitle = titleContent === "" && titleRest.length === 0
   /* istanbul ignore next -- admonition title formatting edge case */
   const titleText = useDefaultTitle
     ? header.typeString.charAt(0).toUpperCase() + header.typeString.slice(1)
@@ -427,7 +401,7 @@ function buildAdmonitionTitle(split: AdmonitionParagraphSplit, header: Admonitio
     [
       hastBox("span", ["admonition-icon"], []),
       { type: "text", value: titleText },
-      ...(split.titleRest as ElementContent[]),
+      ...(titleRest as ElementContent[]),
     ],
   )
   const children = header.collapse ? [inner, hastBox("div", ["fold-admonition-icon"], [])] : [inner]
@@ -478,17 +452,17 @@ function setAdmonitionProperties(node: Blockquote, header: AdmonitionHeader): vo
 function processAdmonitionBlockquote(node: Blockquote, file: VFile): void {
   // A callout always opens with a paragraph whose first child is the plain-text
   // `[!type]` marker. Any other shape is an ordinary blockquote.
-  const firstChild = node.children.at(0)
-  if (firstChild?.type !== "paragraph" || firstChild.children[0]?.type !== "text") return
-  const [head, ...rest] = firstChild.children as [Text, ...PhrasingContent[]]
-
-  const header = parseAdmonitionHeader(head.value)
+  const firstBlock = node.children.at(0)
+  if (firstBlock?.type !== "paragraph" || firstBlock.children[0]?.type !== "text") return
+  const header = parseAdmonitionHeader(firstBlock.children[0].value)
   if (!header) return
 
   recordAdmonitionIcons(file, header)
 
-  const split = splitAdmonitionParagraph(head, rest)
-  const title = buildAdmonitionTitle(split, header)
+  const split = splitAtLineBreak(firstBlock.children)
+  // The directive is non-empty and holds no line break, so the text node it
+  // opens always survives the split as the title's first node.
+  const title = buildAdmonitionTitle(split.title as [Text, ...PhrasingContent[]], header)
   const content = buildAdmonitionContent(node, split.body)
   node.children = (content ? [title, content] : [title]) as unknown as BlockContent[]
 
@@ -538,11 +512,13 @@ export function processWikilink(
   return createTranscludeElement(url, ref, displayAlias)
 }
 
+/** Turns a regex match and its positional capture groups into a node; false declines the match. */
+type MatchReplacer = (match: string, ...groups: string[]) => PhrasingContent | false
+
 /** Creates the replacer that turns `#tag` into a tag link and records it in frontmatter. */
 const createTagProcessor =
-  (file: VFile): ReplaceFunction =>
-  // mdast-util-find-and-replace passes capture groups positionally
-  (_value: string, rawTag: string) => {
+  (file: VFile): MatchReplacer =>
+  (_value, rawTag) => {
     if (/^\d+$/.test(rawTag)) return false
 
     const tag = slugTag(rawTag)
@@ -553,30 +529,21 @@ const createTagProcessor =
     }
 
     return {
-      type: "link" as const,
+      type: "link",
       url: `/tags/${tag}`,
       data: { hProperties: { className: ["tag-link"] } },
-      children: [{ type: "text" as const, value: tag }],
+      children: [{ type: "text", value: tag }],
     }
   }
 
 const mdastToHtml = (ast: PhrasingContent | Paragraph): string =>
   toHtml(toHast(ast, { allowDangerousHtml: true }), { allowDangerousHtml: true })
 
-/** Applies a find-and-replace function to raw HTML, serializing any mdast it returns. */
-function replaceInHtml(value: string, regex: RegExp, replace: ReplaceFunction): string {
-  return value.replace(regex, (substring: string, ...args) => {
-    const replaceValue = replace(substring, ...args)
-    /* istanbul ignore if -- no OFM replacer returns a string */
-    if (typeof replaceValue === "string") return replaceValue
-    /* istanbul ignore if -- no OFM replacer returns an array */
-    if (Array.isArray(replaceValue)) return replaceValue.map(mdastToHtml).join("")
-    /* istanbul ignore else -- a declined match, such as a numeric #tag */
-    if (typeof replaceValue === "object" && replaceValue !== null) {
-      return mdastToHtml(replaceValue)
-    } else {
-      return substring
-    }
+/** Applies a replacer to raw HTML, serializing the nodes it returns. */
+function replaceInHtml(value: string, regex: RegExp, replace: MatchReplacer): string {
+  return value.replace(regex, (match: string, ...groups: string[]) => {
+    const node = replace(match, ...groups)
+    return node ? mdastToHtml(node) : match
   })
 }
 
@@ -607,16 +574,12 @@ function unwrapTranscludeParagraphs(tree: Root): void {
 
 /** Applies the enabled wikilink, highlight and tag replacements to the tree. */
 function applyRegexReplacements(tree: Root, file: VFile, opts: OFMOptions): void {
-  const replacements: [RegExp, ReplaceFunction][] = []
+  const replacements: [RegExp, MatchReplacer][] = []
   if (opts.wikilinks) {
     replacements.push([wikilinkRegex, processWikilink])
   }
   if (opts.highlight) {
-    replacements.push([
-      highlightRegex,
-      // mdast-util-find-and-replace passes capture groups positionally
-      (_value: string, content: string) => createHighlightElement(content),
-    ])
+    replacements.push([highlightRegex, (_value, content) => createHighlightElement(content)])
   }
   if (opts.parseTags) {
     replacements.push([tagRegex, createTagProcessor(file)])
