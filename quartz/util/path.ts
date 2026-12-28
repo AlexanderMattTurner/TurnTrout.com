@@ -173,8 +173,8 @@ function demoteRebasedAnchorLink(el: HastElement): void {
 }
 
 /**
- * Rebases a HAST element's `attr` link from the page at `curBase` so that it
- * works when transcluded into the page at `newBase`.
+ * Rebases the `attr` link of a HAST element that the page at `curBase`
+ * transcludes from the page at `newBase`, so that it works on the former.
  */
 const rebaseHastElement = (
   el: HastElement,
@@ -232,8 +232,8 @@ function rebaseTree(el: HastElement, curBase: FullSlug, newBase: FullSlug, skipH
 }
 
 /**
- * A copy of `rawEl`, from the page at `curBase`, with its links rebased to work
- * when transcluded into the page at `newBase`. The original page is untouched.
+ * A copy of `rawEl`, which the page at `curBase` transcludes from the page at
+ * `newBase`, with its links rebased to work on the former. The original is untouched.
  */
 export function normalizeHastElement(rawEl: HastElement, curBase: FullSlug, newBase: FullSlug) {
   const el = clone(rawEl)
