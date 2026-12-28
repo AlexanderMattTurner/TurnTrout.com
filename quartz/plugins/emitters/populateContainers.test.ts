@@ -22,6 +22,7 @@ import { visit } from "unist-util-visit"
 
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
 import { seasonalThemes } from "../../components/seasonalThemes"
+import { seasonalCards } from "../../components/siteCard"
 import { type BuildCtx } from "../../util/ctx"
 import { type StaticResources } from "../../util/resources"
 
@@ -582,12 +583,22 @@ describe("PopulateContainers", () => {
     it.each([
       "The Christmas theme runs from December 18th to January 1st.",
       "The Birthday theme runs on August 6th.",
+      "The Spring theme runs from March 1st to May 31st.",
+      "The Fall theme runs from September 14th to November 30th.",
     ])("captions a seasonal theme with its dates: %s", (caption) => {
       const html = toHtml(populateModule.generateThemePreviews())
       expect(html.replaceAll(/<\/?span[^>]*>/g, "")).toContain(
         `<figcaption>${caption}</figcaption>`,
       )
       expect(html).toContain('<span class="ordinal-suffix">')
+    })
+
+    it("shows the site card of each theme that has one", () => {
+      const html = toHtml(populateModule.generateThemePreviews())
+      const shown = [...html.matchAll(/<img class="theme-card" src="(?<url>[^"]*)"/g)]
+      expect(shown.map((match) => match.groups?.url)).toEqual(
+        [...seasonalCards.values()].map(({ url }) => url),
+      )
     })
 
     describe("generateBacklinksDemo", () => {

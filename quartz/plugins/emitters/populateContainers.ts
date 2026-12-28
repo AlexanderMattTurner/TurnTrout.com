@@ -14,6 +14,7 @@ import { simpleConstants, specialFaviconPaths } from "../../components/constants
 import { renderPostStatistics } from "../../components/ContentMeta"
 import { formatMonthDay } from "../../components/Date"
 import { seasonalThemes } from "../../components/seasonalThemes"
+import { seasonalCards } from "../../components/siteCard"
 import { type QuartzComponentProps } from "../../components/types"
 import { createWinstonLogger } from "../../util/log"
 import {
@@ -332,7 +333,7 @@ const pondAttributes = {
   ariaHidden: "true",
 } as const
 
-/** Shows each seasonal theme's pond in simulated light and dark mode, captioned with its dates. */
+/** Shows each seasonal theme's pond in simulated light and dark mode, its site card, and its dates. */
 export const generateThemePreviews = (): Element[] =>
   [...seasonalThemes].map(([id, { pond, season }]) => {
     const panes = ["Light", "Dark"].map((mode) =>
@@ -347,8 +348,10 @@ export const generateThemePreviews = (): Element[] =>
     const [first, last] = season(new Date().getFullYear()).map((day) => formatMonthDay(day, "long"))
     const dates = first === last ? `on ${first}` : `from ${first} to ${last}`
     const name = id[0].toUpperCase() + id.slice(1)
+    const card = seasonalCards.get(id)
     return h("figure", [
       h("div.theme-panes", panes),
+      card && h("img.theme-card", { src: card.url, alt: card.alt }),
       h("figcaption", fromHtml(`The ${name} theme runs ${dates}.`, { fragment: true }).children),
     ])
   })

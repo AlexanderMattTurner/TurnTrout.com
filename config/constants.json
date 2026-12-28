@@ -5,6 +5,14 @@
     "christmas": {
       "url": "https://assets.turntrout.com/static/images/card_images/winter_preview.jpg?v=2",
       "alt": "A goose in a red scarf swimming in a snowy pond, near a castle and a Christmas tree."
+    },
+    "spring": {
+      "url": "https://assets.turntrout.com/static/images/card_images/spring_preview.jpg",
+      "alt": "A goose swimming in a pond near a castle and pink blossoming trees. A rabbit and painted eggs sit on the banks."
+    },
+    "fall": {
+      "url": "https://assets.turntrout.com/static/images/card_images/fall_preview.jpg",
+      "alt": "A goose swimming in a pond near a castle. Pumpkins sit on the banks among red and orange trees."
     }
   },
   "defaultTitle": "The Pond",
