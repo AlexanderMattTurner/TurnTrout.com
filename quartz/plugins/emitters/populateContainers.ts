@@ -345,13 +345,11 @@ export const generateThemePreviews = (): Element[] =>
       ]),
     )
     const [first, last] = season(new Date().getFullYear()).map((day) => formatMonthDay(day, "long"))
+    const dates = first === last ? `on ${first}` : `from ${first} to ${last}`
     const name = id[0].toUpperCase() + id.slice(1)
     return h("figure", [
       h("div.theme-panes", panes),
-      h(
-        "figcaption",
-        fromHtml(`The ${name} theme runs from ${first} to ${last}.`, { fragment: true }).children,
-      ),
+      h("figcaption", fromHtml(`The ${name} theme runs ${dates}.`, { fragment: true }).children),
     ])
   })
 

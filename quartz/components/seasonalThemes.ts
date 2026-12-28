@@ -19,7 +19,7 @@ export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
     "birthday",
     {
       pond: "/static/themes/birthday",
-      season: (year: number) => [new Date(year, 7, 3), new Date(year, 7, 9)] as const,
+      season: (year: number) => [new Date(year, 7, 6), new Date(year, 7, 6)] as const,
     },
   ],
 ])

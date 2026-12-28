@@ -581,7 +581,7 @@ describe("PopulateContainers", () => {
 
     it.each([
       "The Christmas theme runs from December 18th to January 1st.",
-      "The Birthday theme runs from August 3rd to August 9th.",
+      "The Birthday theme runs on August 6th.",
     ])("captions a seasonal theme with its dates: %s", (caption) => {
       const html = toHtml(populateModule.generateThemePreviews())
       expect(html.replaceAll(/<\/?span[^>]*>/g, "")).toContain(
