@@ -411,9 +411,7 @@ test("Search still shows results after following an in-page link", async ({ page
 
   await expect(page.locator(".result-card").first()).toBeVisible()
   await waitForArticlePreview(page)
-  await expect(page.locator("#preview-container article.search-preview")).toHaveCount(
-    isMobileViewport(page) ? 0 : 1,
-  )
+  await expect(page.locator("#preview-container article.search-preview")).toHaveCount(1)
 })
 
 test("Search renders results when the input event has no animation frame", async ({ page }) => {
