@@ -38,7 +38,7 @@ const excerptsCiting = (file: QuartzPluginData, target: SimpleSlug) =>
  */
 function renderBacklinkItem(file: QuartzPluginData, currentSlug: FullSlug): JSX.Element | null {
   const title = file.frontmatter?.title
-  if (!title || !file.slug) return null
+  if (!title || file.slug === undefined) return null
 
   const baseHref = resolveRelative(currentSlug, file.slug)
   const contexts = excerptsCiting(file, simplifySlug(currentSlug))
