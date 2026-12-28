@@ -44,34 +44,52 @@ const numSearchResults = 8
 const cardPreviewRootMargin = "50% 0px"
 
 const documentType = FlexSearch.Document<DocumentData>
-let index: InstanceType<typeof documentType> | null = null
-let data: { [key: FullSlug]: ContentDetails } | undefined
-let searchInitialized = false
-let searchInitializing = false
-let initializationPromise: Promise<void> | null = null
 
-let currentSearchTerm = ""
-let searchGeneration = 0
-let searchTimer: number | undefined
+type SearchablePages = Readonly<Record<FullSlug, ContentDetails>>
+
+/** The searchable pages and a full-text index of them, whose ids are positions in `pages`. */
+interface SearchIndex {
+  fullText: InstanceType<typeof documentType>
+  pages: SearchablePages
+}
+
+// Persists across SPA navigations. Null until search is first used, and again
+// after a failed build, so that the next use retries.
+let searchIndex: Promise<SearchIndex | null> | null = null
+
+// These belong to the current page, and onNav replaces them.
 let currentSlug: FullSlug
-let searchListenerController: AbortController | null = null
-
-let searchLayout: HTMLElement | null = null
-let results: HTMLElement
-let preview: HTMLDivElement | undefined
+let pageListeners: AbortController | null = null
 let previewManager: PreviewManager | null = null
 
-let currentHover: HTMLElement | null = null
-let ignoreMouseUntil = 0
-// Tracks whether currentHover was set by keyboard navigation. When true,
-// onMouseLeave should not clear currentHover (mobile Safari's .focus() on
-// <a> elements can fire spurious mouseleave events).
-let hoverSetByKeyboard = false
+/** What the reader has done since opening search; replaced whenever it closes. */
+interface SearchSession {
+  /** The query whose results are showing. */
+  term: string
+  currentHover: HTMLElement | null
+  /**
+   * Whether `currentHover` was set by keyboard navigation. If so, leaving a card
+   * with the mouse doesn't clear it: mobile Safari's .focus() on <a> elements can
+   * fire spurious mouseleave events.
+   */
+  hoverSetByKeyboard: boolean
+  ignoreMouseUntil: number
+  /** Renders each card's preview when the card nears the visible part of the results. */
+  cardPreviewObserver: IntersectionObserver | null
+}
 
-/** Whether the viewport was at mobile/tablet width on the last resize check. */
-let wasMobileWidth = typeof window !== "undefined" && window.innerWidth <= tabletBreakpoint
-/** Last width the card-preview rescroll ran at. */
-let lastRescrollWidth = 0
+const newSession = (): SearchSession => ({
+  term: "",
+  currentHover: null,
+  hoverSetByKeyboard: false,
+  ignoreMouseUntil: 0,
+  cardPreviewObserver: null,
+})
+let session = newSession()
+
+// The latest query, from its keystroke until its results show. Aborted when
+// the reader types again or closes search.
+let latestQuery: AbortController | null = null
 
 /** Short metadata fields, which share one lower resolution. */
 const metadataFields = ["tags", "slug", "aliases", "authors"] as const
@@ -129,36 +147,12 @@ interface FetchResult {
 }
 
 /**
- * LRU cache for fetched content. Bounded to avoid unbounded memory growth
- * during long-lived SPA sessions. The `Map` preserves insertion order, so
- * the "least recently used" entry is always the first key.
+ * LRU cache of the pages fetched for previews, kept across SPA navigations and
+ * bounded to limit memory growth in long sessions. A `Map` iterates in insertion
+ * order, so the least recently used entry comes first.
  */
-const fetchContentCacheMaxEntries = 50
-const fetchContentCache = new Map<FullSlug, Promise<FetchResult>>()
-
-/* istanbul ignore next -- consumer (fetchContent) is browser-only and ignored */
-function fetchContentCacheGet(slug: FullSlug): Promise<FetchResult> | undefined {
-  const value = fetchContentCache.get(slug)
-  if (value !== undefined) {
-    // Refresh recency: delete and re-insert so this becomes the newest key
-    fetchContentCache.delete(slug)
-    fetchContentCache.set(slug, value)
-  }
-  return value
-}
-
-/* istanbul ignore next -- consumer (fetchContent) is browser-only and ignored */
-function fetchContentCacheSet(slug: FullSlug, value: Promise<FetchResult>): void {
-  if (fetchContentCache.has(slug)) {
-    fetchContentCache.delete(slug)
-  } else if (fetchContentCache.size >= fetchContentCacheMaxEntries) {
-    const oldestKey = fetchContentCache.keys().next().value
-    if (oldestKey !== undefined) {
-      fetchContentCache.delete(oldestKey)
-    }
-  }
-  fetchContentCache.set(slug, value)
-}
+const previewPageCacheMaxEntries = 50
+const previewPageCache = new Map<FullSlug, Promise<FetchResult>>()
 
 /**
  * Tokenizes a search term into individual words and their prefix phrases,
@@ -333,6 +327,7 @@ export function syncSearchLayoutState() {
   if (!container?.classList.contains("active")) return
 
   const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
+  const searchLayout = document.getElementById("search-layout")
   if (!searchBar || !searchLayout) return
 
   const hasSearchText = searchBar.value.trim() !== ""
@@ -532,7 +527,7 @@ export async function showSearch(
 
   // Decided before focusing the bar, whose focus listener starts initialization
   // itself.
-  const isFirstOpen = !searchInitialized && !searchInitializing
+  const isFirstOpen = searchIndex === null
 
   // Show the UI before waiting on the index
   const navbar = document.getElementById("navbar")
@@ -547,7 +542,6 @@ export async function showSearch(
 
   if (isFirstOpen) {
     await initializeSearch()
-    updatePlaceholder(searchBar)
     return
   }
 
@@ -589,27 +583,17 @@ export function hideSearch(previewManagerArg: PreviewManager | null) {
   }
 }
 
-/** Invalidates any debounced or in-flight query. */
-function cancelPendingQuery() {
-  searchGeneration++
-  window.clearTimeout(searchTimer)
-  searchTimer = undefined
-}
-
-/** Cancels pending queries and forgets the term and hovered card. */
+/** Cancels the latest query and forgets the results and selection. */
 function resetSearchSession() {
-  disconnectCardPreviews()
-  cancelPendingQuery()
-  currentSearchTerm = ""
-  currentHover = null
-  hoverSetByKeyboard = false
-  ignoreMouseUntil = 0
+  latestQuery?.abort()
+  session.cardPreviewObserver?.disconnect()
+  session = newSession()
 }
 
 /** Whether the search layout renders a page preview beside the results. */
 /* istanbul ignore next */
 function isPreviewEnabled(): boolean {
-  return searchLayout?.dataset?.preview === "true"
+  return document.getElementById("search-layout")?.dataset.preview === "true"
 }
 
 /**
@@ -619,22 +603,13 @@ function isPreviewEnabled(): boolean {
  */
 /* istanbul ignore next */
 function findOrCreateInLayout(id: string): HTMLDivElement {
+  const searchLayout = document.getElementById("search-layout")
   const existing = searchLayout?.querySelector<HTMLDivElement>(`#${id}`)
   if (existing) return existing
   const created = document.createElement("div")
   created.id = id
   searchLayout?.appendChild(created)
   return created
-}
-
-/* istanbul ignore next */
-function prevSibling(el: HTMLElement): HTMLElement | null {
-  return el.previousElementSibling as HTMLElement | null
-}
-
-/* istanbul ignore next */
-function nextSibling(el: HTMLElement): HTMLElement | null {
-  return el.nextElementSibling as HTMLElement | null
 }
 
 /** The first result card, if any. */
@@ -650,25 +625,20 @@ function firstResultCard(): HTMLElement | null {
 /* istanbul ignore next */
 function focusAndPreview(target: HTMLElement | null): void {
   if (!target) return
-  ignoreMouseUntil = performance.now() + mouseFocusDelay
-  hoverSetByKeyboard = true
+  session.ignoreMouseUntil = performance.now() + mouseFocusDelay
+  session.hoverSetByKeyboard = true
   displayPreview(target)
 }
 
-/**
- * The card `step` reaches from the hovered card, else from the focused card,
- * else the first result.
- */
+/** The sibling of the hovered card, else of the focused card, else the first result. */
 /* istanbul ignore next */
-function getNavigationTarget(step: (el: HTMLElement) => HTMLElement | null): HTMLElement | null {
-  if (currentHover) {
-    return step(currentHover)
-  }
+function getNavigationTarget(
+  sibling: "previousElementSibling" | "nextElementSibling",
+): HTMLElement | null {
   // Keyboard navigation can move focus from the search bar onto a card.
-  if (document.activeElement?.classList.contains("result-card")) {
-    return step(document.activeElement as HTMLElement)
-  }
-  return firstResultCard()
+  const focusedCard = document.activeElement?.closest(".result-card")
+  const current = session.currentHover ?? focusedCard
+  return current ? (current[sibling] as HTMLElement | null) : firstResultCard()
 }
 
 /** Opens the focused, hovered, or first result. */
@@ -682,8 +652,8 @@ function openSelectedResult(): void {
     return
   }
 
-  if (currentHover?.classList.contains("focus")) {
-    currentHover.click()
+  if (session.currentHover?.classList.contains("focus")) {
+    session.currentHover.click()
     return
   }
 
@@ -706,7 +676,7 @@ function handleResultNavigation(
   const canNavigate =
     document.activeElement === searchBar ||
     document.activeElement?.classList.contains("result-card") ||
-    currentHover !== null
+    session.currentHover !== null
 
   switch (e.key) {
     case "Enter":
@@ -714,20 +684,22 @@ function handleResultNavigation(
       break
     case "ArrowUp":
       e.preventDefault()
-      if (canNavigate && currentHover) {
-        focusAndPreview(prevSibling(currentHover))
+      if (session.currentHover) {
+        focusAndPreview(session.currentHover.previousElementSibling as HTMLElement | null)
       }
       break
     case "ArrowDown":
       e.preventDefault()
       if (canNavigate) {
-        focusAndPreview(getNavigationTarget(nextSibling))
+        focusAndPreview(getNavigationTarget("nextElementSibling"))
       }
       break
     case "Tab":
       e.preventDefault()
       if (canNavigate) {
-        focusAndPreview(getNavigationTarget(e.shiftKey ? prevSibling : nextSibling))
+        focusAndPreview(
+          getNavigationTarget(e.shiftKey ? "previousElementSibling" : "nextElementSibling"),
+        )
       }
       break
     default:
@@ -738,12 +710,12 @@ function handleResultNavigation(
 /** Creates the results listbox (and the preview pane, if enabled) inside the search layout. */
 /* istanbul ignore next */
 function mountResultContainers(): void {
-  results = findOrCreateInLayout("results-container")
+  const results = findOrCreateInLayout("results-container")
   results.setAttribute("role", "listbox")
   results.setAttribute("aria-label", "Search results")
 
   if (isPreviewEnabled()) {
-    preview = findOrCreateInLayout("preview-container")
+    findOrCreateInLayout("preview-container")
   }
 }
 
@@ -754,27 +726,16 @@ function registerSearchBarListeners(searchBar: HTMLInputElement, signal: AbortSi
   searchBar.addEventListener(
     "input",
     () => {
-      cancelPendingQuery()
+      latestQuery?.abort()
+      latestQuery = new AbortController()
+      const { signal: querySignal } = latestQuery
       const term = searchBar.value
-      const generation = searchGeneration
-      searchTimer = window.setTimeout(() => {
-        searchTimer = undefined
-        void onType(term, generation)
-      }, debounceSearchDelay)
+      const timer = window.setTimeout(() => void onType(term, querySignal), debounceSearchDelay)
+      querySignal.addEventListener("abort", () => window.clearTimeout(timer))
     },
     { signal },
   )
-  searchBar.addEventListener(
-    "focus",
-    () => {
-      if (!searchInitialized && !searchInitializing) {
-        initializeSearch().catch((error) => {
-          console.error("Failed to initialize search:", error)
-        })
-      }
-    },
-    { signal },
-  )
+  searchBar.addEventListener("focus", () => void initializeSearch(), { signal })
 }
 
 /**
@@ -783,16 +744,21 @@ function registerSearchBarListeners(searchBar: HTMLInputElement, signal: AbortSi
  */
 /* istanbul ignore next */
 function registerResizeHandler(signal: AbortSignal): void {
+  let previousWidth = window.innerWidth
   const debouncedResizeHandler = debounce(() => {
-    handleResizeForCardPreviews()
+    const width = window.innerWidth
+    if (previousWidth > tabletBreakpoint && width <= tabletBreakpoint && isPreviewEnabled()) {
+      document
+        .querySelectorAll<HTMLElement>(".result-card:not(.no-match)")
+        .forEach((card) => addCardPreview(card))
+    }
     // No rAF needed — debounce already fires from within a rAF callback,
     // and reading offsetTop in scrollToFirstmatch forces a synchronous reflow
     previewManager?.scrollToFirstmatch()
-    const width = window.innerWidth
-    if (shouldRescrollCardPreviews(width, lastRescrollWidth)) {
-      lastRescrollWidth = width
-      rescrollCardPreviews()
+    if (shouldRescrollCardPreviews(width, previousWidth)) {
+      document.querySelectorAll<HTMLElement>(".card-preview").forEach(scrollCardPreviewToMatch)
     }
+    previousWidth = width
   }, 150)
   window.addEventListener("resize", debouncedResizeHandler, { signal })
   signal.addEventListener("abort", () => debouncedResizeHandler.cancel(), { once: true })
@@ -854,9 +820,9 @@ function registerSearchControls(
 /* istanbul ignore next */
 function onNav(e: CustomEventMap["nav"]) {
   window.__searchHandlersReady = false
-  searchListenerController?.abort()
-  searchListenerController = new AbortController()
-  const { signal } = searchListenerController
+  pageListeners?.abort()
+  pageListeners = new AbortController()
+  const { signal } = pageListeners
   resetSearchSession()
 
   previewManager?.destroy()
@@ -876,7 +842,6 @@ function onNav(e: CustomEventMap["nav"]) {
 
   const container = document.getElementById("search-container")
   const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
-  searchLayout = document.getElementById("search-layout")
   mountResultContainers()
 
   registerSearchControls(container, searchBar, signal)
@@ -902,23 +867,29 @@ function parseFrontmatter(html: Document, slug: FullSlug): Frontmatter {
   }
 }
 
-/** Fetches a page's previewable content and frontmatter, through the LRU cache. */
+/** Fetches a page's previewable content and frontmatter. */
+/* istanbul ignore next */
+async function loadPreviewPage(slug: FullSlug): Promise<FetchResult> {
+  const targetUrl = resolveSlug(slug, currentSlug)
+  const html = await fetchHTMLContent(targetUrl)
+  return {
+    content: processPreviewables(html, targetUrl),
+    frontmatter: parseFrontmatter(html, slug),
+  }
+}
+
+/** Fetches a page to preview, through the LRU cache. */
 /* istanbul ignore next */
 function fetchContent(slug: FullSlug): Promise<FetchResult> {
-  const cached = fetchContentCacheGet(slug)
-  if (cached !== undefined) return cached
-
-  const fetchPromise = (async () => {
-    const targetUrl = new URL(resolveSlug(slug, currentSlug).toString())
-    const html = await fetchHTMLContent(targetUrl)
-    return {
-      content: processPreviewables(html, targetUrl),
-      frontmatter: parseFrontmatter(html, slug),
-    }
-  })()
-
-  fetchContentCacheSet(slug, fetchPromise)
-  return fetchPromise
+  const page = previewPageCache.get(slug) ?? loadPreviewPage(slug)
+  // Re-inserting the page makes it the most recently used
+  previewPageCache.delete(slug)
+  previewPageCache.set(slug, page)
+  if (previewPageCache.size > previewPageCacheMaxEntries) {
+    const [leastRecentlyUsed] = previewPageCache.keys()
+    previewPageCache.delete(leastRecentlyUsed)
+  }
+  return page
 }
 
 /** Marks `el` as the selected card (or clears the selection) and optionally focuses it. */
@@ -937,28 +908,30 @@ function focusCard(el: HTMLElement | null, keyboardFocus = true) {
 
   el.classList.add("focus")
   el.setAttribute("aria-selected", "true")
-  currentHover = el
+  session.currentHover = el
   searchBar?.setAttribute("aria-activedescendant", el.id)
   if (keyboardFocus) {
     el.focus()
   }
 }
 
+/** The page's preview pane, set up on first use, or null when previews are disabled. */
+/* istanbul ignore next */
+function getPreviewManager(): PreviewManager | null {
+  const container = document.querySelector<HTMLDivElement>("#preview-container")
+  if (!container) return null
+  previewManager ??= new PreviewManager(container)
+  return previewManager
+}
+
 /** Selects card `el` and shows its page in the preview pane, when previews are enabled. */
 /* istanbul ignore next */
 function displayPreview(el: HTMLElement | null, keyboardFocus = true) {
-  if (!isPreviewEnabled() || !preview) return
+  const manager = getPreviewManager()
+  if (!manager) return
 
-  previewManager ??= new PreviewManager(preview)
   focusCard(el, keyboardFocus)
-  previewManager.update(el, currentSearchTerm, currentSlug)
-}
-
-/** IDs FlexSearch returned for `field`, in rank order. */
-/* istanbul ignore next */
-const getByField = (field: string, searchResults: DefaultDocumentSearchResults): number[] => {
-  const fieldResult = searchResults.find((candidate) => candidate.field === field)
-  return fieldResult ? ([...fieldResult.result] as number[]) : []
+  manager.update(el, session.term, currentSlug)
 }
 
 /** Scrolls a card preview so its best match sits a third of the way down. */
@@ -970,12 +943,9 @@ function scrollCardPreviewToMatch(cardPreview: HTMLElement): void {
   }
 }
 
-/** Renders each card's preview when the card nears the visible part of the results. */
-let cardPreviewObserver: IntersectionObserver | null = null
-
 /* istanbul ignore next */
 function getCardPreviewObserver(): IntersectionObserver {
-  cardPreviewObserver ??= new IntersectionObserver(
+  session.cardPreviewObserver ??= new IntersectionObserver(
     (entries, observer) => {
       for (const { isIntersecting, target } of entries) {
         if (!isIntersecting) continue
@@ -986,13 +956,7 @@ function getCardPreviewObserver(): IntersectionObserver {
     },
     { root: document.getElementById("results-container"), rootMargin: cardPreviewRootMargin },
   )
-  return cardPreviewObserver
-}
-
-/* istanbul ignore next */
-function disconnectCardPreviews(): void {
-  cardPreviewObserver?.disconnect()
-  cardPreviewObserver = null
+  return session.cardPreviewObserver
 }
 
 /**
@@ -1022,7 +986,7 @@ function renderCardPreview(cardPreview: HTMLElement, slug: FullSlug): void {
   void fetchContent(slug).then(({ content }) => {
     const article = document.createElement("article")
     article.classList.add("search-preview")
-    article.appendChild(matchedFragment(content, currentSearchTerm))
+    article.appendChild(matchedFragment(content, session.term))
     cardPreview.appendChild(article)
     // Wrap scrollable tables/equations so they get fade-gradient indicators
     wrapScrollables(cardPreview)
@@ -1045,52 +1009,29 @@ export function shouldRescrollCardPreviews(currentWidth: number, prevWidth: numb
   return currentWidth !== prevWidth
 }
 
-/**
- * When the viewport narrows from desktop to tablet width, adds card previews
- * to result cards that were rendered without them.
- */
-/* istanbul ignore next */
-function handleResizeForCardPreviews(): void {
-  const isMobileNow = window.innerWidth <= tabletBreakpoint
-  if (isMobileNow === wasMobileWidth) return
-  wasMobileWidth = isMobileNow
-
-  if (!isMobileNow || !isPreviewEnabled()) return
-
-  document.querySelectorAll(".result-card:not(.no-match)").forEach((card) => {
-    addCardPreview(card as HTMLElement)
-  })
-}
-
-/** Re-scrolls every card preview to its match after a reflow. */
-/* istanbul ignore next */
-function rescrollCardPreviews(): void {
-  document.querySelectorAll<HTMLElement>(".card-preview").forEach(scrollCardPreviewToMatch)
-}
-
 /** Wires a result card's hover, focus, and click handling. */
 /* istanbul ignore next */
 function addCardListeners(itemTile: HTMLAnchorElement): void {
   itemTile.addEventListener("mouseenter", (ev) => {
-    if (performance.now() < ignoreMouseUntil) return
+    if (performance.now() < session.ignoreMouseUntil) return
     if (!ev.currentTarget) return
-    hoverSetByKeyboard = false
+    session.hoverSetByKeyboard = false
     displayPreview(ev.currentTarget as HTMLElement, false)
   })
   itemTile.addEventListener("mouseleave", () => {
-    if (performance.now() < ignoreMouseUntil) return
+    if (performance.now() < session.ignoreMouseUntil) return
     // Don't clear currentHover if it was set by keyboard navigation: mobile
     // browsers (especially Safari) fire spurious mouseleave events when .focus()
     // is called on an <a> element.
-    if (hoverSetByKeyboard) return
-    if (currentHover === itemTile) {
-      currentHover = null
+    if (session.hoverSetByKeyboard) return
+    if (session.currentHover === itemTile) {
+      session.currentHover = null
     }
   })
   itemTile.addEventListener("focus", () => focusCard(itemTile, false))
   itemTile.addEventListener("click", (event) => {
     event.preventDefault()
-    navigateWithSearchTerm(itemTile.href, currentSearchTerm)
+    navigateWithSearchTerm(itemTile.href, session.term)
   })
 }
 
@@ -1111,7 +1052,7 @@ const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) =>
   const titleSpan = document.createElement("span")
   titleSpan.className = "h4"
   titleSpan.textContent = title
-  for (const term of tokenizeTerm(currentSearchTerm)) {
+  for (const term of tokenizeTerm(session.term)) {
     matchTextNodes(titleSpan, term)
   }
   itemTile.appendChild(titleSpan)
@@ -1124,7 +1065,7 @@ const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) =>
   }
 
   // On mobile/tablet, embed a small card preview slice in each card. CSS hides
-  // .card-preview above the tablet breakpoint; handleResizeForCardPreviews adds
+  // .card-preview above the tablet breakpoint; registerResizeHandler adds
   // previews to cards rendered at desktop width once the viewport narrows.
   if (enablePreview && window.innerWidth <= tabletBreakpoint) {
     addCardPreview(itemTile)
@@ -1243,14 +1184,8 @@ export const compareMatchScore = (a: MatchScore, b: MatchScore): number => {
 
 /** Renders the result cards and selects the first one. */
 /* istanbul ignore next */
-function displayResults(
-  finalResults: Item[],
-  resultsEl: HTMLElement,
-  enablePreview: boolean,
-): void {
-  if (!resultsEl) return
-
-  disconnectCardPreviews()
+function displayResults(finalResults: readonly Item[], resultsEl: HTMLElement): void {
+  session.cardPreviewObserver?.disconnect()
   removeAllChildren(resultsEl)
   const searchBar = document.getElementById("search-bar")
   searchBar?.setAttribute("aria-expanded", finalResults.length > 0 ? "true" : "false")
@@ -1259,14 +1194,11 @@ function displayResults(
         <h3>No results</h3>
         <p>Try another search term?</p>
     </a>`
-
-    if (enablePreview && preview) {
-      previewManager ??= new PreviewManager(preview)
-      previewManager.clear()
-    }
+    getPreviewManager()?.clear()
     return
   }
 
+  const enablePreview = isPreviewEnabled()
   resultsEl.append(...finalResults.map((result) => resultToHTML(result, enablePreview)))
 
   // focusCard sets aria-selected even when displayPreview returns early (preview disabled).
@@ -1282,25 +1214,23 @@ function displayResults(
  * stable (ES2019+), so ties keep the slug → title → authors → content order in
  * which the ids are collected.
  */
-/* istanbul ignore next */
-function rankResults(
+export function rankResults(
   term: string,
   searchResults: DefaultDocumentSearchResults,
-  docData: { [key: FullSlug]: ContentDetails },
+  pages: SearchablePages,
 ): Item[] {
-  const allIds = new Set([
-    ...getByField("slug", searchResults),
-    ...getByField("title", searchResults),
-    ...getByField("authors", searchResults),
-    ...getByField("content", searchResults),
-  ])
-  const idDataMap = Object.keys(docData) as FullSlug[]
-  const lowercasedTokens = tokenizeTerm(term).map((t) => t.toLowerCase())
+  const allIds = new Set(
+    ["slug", "title", "authors", "content"].flatMap(
+      (field) => searchResults.find((candidate) => candidate.field === field)?.result ?? [],
+    ) as number[],
+  )
+  const slugs = Object.keys(pages) as FullSlug[]
+  const lowercasedTokens = tokenizeTerm(term).map((token) => token.toLowerCase())
 
   return [...allIds]
     .map((id) => {
-      const slug = idDataMap[id]
-      const details = docData[slug]
+      const slug = slugs[id]
+      const details = pages[slug]
       if (!details) {
         throw new Error(`[search] no ContentDetails for slug ${slug} (id ${id})`)
       }
@@ -1313,35 +1243,33 @@ function rankResults(
     }))
 }
 
-/** Run a debounced query while its search session and input are still current. */
+/** Runs a debounced query and shows its results, unless `signal` aborts first. */
 /* istanbul ignore next */
-async function onType(term: string, generation: number): Promise<void> {
-  if (!searchLayout || generation !== searchGeneration) return
+async function onType(term: string, signal: AbortSignal): Promise<void> {
+  const searchable = await initializeSearch()
+  if (!searchable || signal.aborted) return
 
-  await initializeSearch()
-
-  if (!index || generation !== searchGeneration) return
-
-  const enablePreview = isPreviewEnabled()
-  const searchResults = (await index.searchAsync({
+  const searchResults = (await searchable.fullText.searchAsync({
     query: term,
     limit: numSearchResults,
     index: ["title", "content", "slug", "authors"],
     suggest: false,
   })) as DefaultDocumentSearchResults
-  if (generation !== searchGeneration || !data) return
+  if (signal.aborted) return
 
-  const finalResults = rankResults(term, searchResults, data)
+  const searchLayout = document.getElementById("search-layout")
+  const results = document.getElementById("results-container")
+  if (!searchLayout || !results) return
 
-  currentSearchTerm = term
+  session.term = term
   searchLayout.classList.toggle("display-results", term !== "")
-  displayResults(finalResults, results, enablePreview)
+  displayResults(rankResults(term, searchResults, searchable.pages), results)
 
   // Reading offsetHeight forces a synchronous reflow so WebKit paints the new
   // results before Playwright polls for visibility.
   // skipcq: JS-0098
   void results.offsetHeight
-  ignoreMouseUntil = performance.now() + mouseFocusDelay
+  session.ignoreMouseUntil = performance.now() + mouseFocusDelay
 }
 
 /** Entry point invoked from page scripts: subscribes search to SPA `nav` events. */
@@ -1351,7 +1279,6 @@ export function setupSearch(): void {
 }
 
 /** The index entry for page `slug`, with its full content. */
-/* istanbul ignore next */
 function toItem(id: number, slug: FullSlug, details: ContentDetails): Item {
   return {
     id,
@@ -1362,110 +1289,47 @@ function toItem(id: number, slug: FullSlug, details: ContentDetails): Item {
   }
 }
 
-/**
- * Creates the index and fills it with every page in the content index. When
- * the content index is unavailable, leaves search uninitialized for a retry.
- */
-/* istanbul ignore next */
-async function buildIndex(): Promise<void> {
-  const searchIndex = createSearchIndex()
-  index = searchIndex
-
+/** Fetches every page's content and indexes it. */
+async function buildSearchIndex(): Promise<SearchIndex> {
   // prefetchContentIndex fetches after page load; the loader injected by
   // renderPage.tsx caches the result and self-heals on tab refocus.
-  // getContentIndex may not exist in unit tests.
-  if (!data && typeof getContentIndex === "function") {
-    data = await getContentIndex()
-  }
-  if (!data) {
-    index = null
-    console.error("Search data fetch returned null — will retry on next attempt")
-    return
-  }
+  const pages: SearchablePages | null = await getContentIndex()
+  if (!pages) throw new Error("The content index is unavailable")
 
+  const fullText = createSearchIndex()
   await Promise.all(
-    Object.entries(data).map(([slug, details], id) =>
-      searchIndex.addAsync(id, toItem(id, slug as FullSlug, details)),
+    Object.entries(pages).map(([slug, details], id) =>
+      fullText.addAsync(id, toItem(id, slug as FullSlug, details)),
     ),
   )
 
-  searchInitialized = true
   // Signal to tests that the index is ready. Unlike __searchHandlersReady,
   // this is never reset — the index persists across SPA navigations.
   window.__searchIndexReady = true
   document.dispatchEvent(new CustomEvent("search-index-ready", { detail: undefined }))
+  return { fullText, pages }
 }
 
 /**
- * Builds the search index on first use, showing a loading placeholder
- * meanwhile. Concurrent callers share one build; a failed build leaves search
- * uninitialized so the next call retries.
+ * Returns the search index, building it on first use while the search bar shows
+ * a loading message. Every caller shares one build. A failed build logs its
+ * error and resolves to null, and the next call retries.
  */
-/* istanbul ignore next */
-export async function initializeSearch(): Promise<void> {
-  if (searchInitialized) return
-
-  if (searchInitializing && initializationPromise) {
-    await initializationPromise
-    return
-  }
-
-  const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
-  if (!searchBar) {
-    console.error("Can't locate the #search-bar element.")
-    return
-  }
-
-  searchInitializing = true
-
-  initializationPromise = (async () => {
-    const originalPlaceholder = searchBar.placeholder
-    searchBar.placeholder = "Loading search..."
-
+export function initializeSearch(): Promise<SearchIndex | null> {
+  searchIndex ??= (async () => {
+    const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
+    searchBar?.setAttribute("placeholder", "Loading search...")
     try {
-      await buildIndex()
+      return await buildSearchIndex()
     } catch (error) {
       console.error("Error initializing search:", error)
-      searchBar.placeholder = "Search failed to load."
-      index = null
+      searchIndex = null
+      return null
     } finally {
-      searchInitializing = false
-
-      if (originalPlaceholder) {
-        searchBar.placeholder = originalPlaceholder
-      }
       updatePlaceholder(searchBar)
-
       // Ensure focus is maintained (needed for non-Chromium browsers)
-      searchBar.focus()
+      searchBar?.focus()
     }
   })()
-
-  await initializationPromise
-}
-
-// Test hooks for module state
-
-export function setSearchLayoutForTesting(layout: HTMLElement | null) {
-  searchLayout = layout
-}
-
-export function getSearchStateForTesting() {
-  return {
-    searchInitialized,
-    hasData: data !== undefined && data !== null,
-    hasIndex: index !== null,
-  }
-}
-
-export function resetSearchStateForTesting() {
-  searchInitialized = false
-  searchInitializing = false
-  initializationPromise = null
-  data = undefined
-  index = null
-}
-
-export function setSearchInitializedForTesting(value: boolean) {
-  searchInitialized = value
+  return searchIndex
 }

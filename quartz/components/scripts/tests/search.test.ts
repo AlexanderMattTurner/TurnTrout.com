@@ -10,9 +10,7 @@ import {
   compareMatchScore,
   createMatchSpan,
   findBestMatchToScrollTo,
-  getSearchStateForTesting,
   hideSearch,
-  initializeSearch,
   match,
   matchHTML,
   matchTextNodes,
@@ -20,14 +18,11 @@ import {
   noDropcapColor,
   prefetchContentIndex,
   PreviewManager,
-  resetSearchStateForTesting,
+  rankResults,
   scoreDocByMatchDegree,
   scrollContainerToMatch,
-  setSearchInitializedForTesting,
-  setSearchLayoutForTesting,
   shouldRescrollCardPreviews,
   shouldUseDropcap,
-  showSearch,
   syncSearchLayoutState,
   tokenizeTerm,
   updatePlaceholder,
@@ -52,6 +47,21 @@ function removeGetContentIndex(): void {
   // but in tests we need to remove it to avoid leaking between tests.
   // Reflect.deleteProperty works on the global object without a type cast.
   Reflect.deleteProperty(globalThis, "getContentIndex")
+}
+
+const testPages = {
+  "test-slug": {
+    title: "Test Page",
+    content: "Test content",
+    slug: "test-slug",
+    authors: ["Author"],
+  },
+}
+
+/** Loads a copy of the search module that hasn't built its index yet. */
+async function loadSearchModule(): Promise<typeof import("../search")> {
+  jest.resetModules()
+  return import("../search")
 }
 
 describe("match", () => {
@@ -440,8 +450,11 @@ describe("showSearch", () => {
   let container: HTMLElement
   let searchBar: HTMLInputElement
   let navbar: HTMLElement
+  let initializeSearch: typeof import("../search").initializeSearch
+  let showSearch: typeof import("../search").showSearch
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    ;({ initializeSearch, showSearch } = await loadSearchModule())
     document.body.innerHTML = `
       <div id="search-container">
         <input id="search-bar" type="text" />
@@ -452,13 +465,18 @@ describe("showSearch", () => {
     container = document.getElementById("search-container") as HTMLElement
     searchBar = document.getElementById("search-bar") as HTMLInputElement
     navbar = document.getElementById("navbar") as HTMLElement
-    // Simulate already-initialized search so showSearch takes the
-    // reopen path rather than the first-open path.
-    setSearchInitializedForTesting(true)
+    stubGetContentIndex(() => Promise.resolve(testPages))
   })
 
   afterEach(() => {
-    resetSearchStateForTesting()
+    removeGetContentIndex()
+  })
+
+  it("selects the search bar's text when reopened", async () => {
+    await initializeSearch()
+    searchBar.value = "old query"
+    await showSearch(container, searchBar)
+    expect([searchBar.selectionStart, searchBar.selectionEnd]).toEqual([0, "old query".length])
   })
 
   it("should make the search container active and focus the search bar", () => {
@@ -488,19 +506,16 @@ describe("showSearch", () => {
   it("should show UI and trigger initialization when search is not yet initialized", async () => {
     // skipcq: JS-0321 -- intentional no-op: suppress console.error noise in tests
     const spy = jest.spyOn(console, "error").mockImplementation(() => {})
-    resetSearchStateForTesting()
     stubGetContentIndex(() => Promise.resolve(null))
 
     await showSearch(container, searchBar)
 
     expect(container.classList.contains("active")).toBe(true)
     expect(document.body.style.overflow).toBe("hidden")
-    removeGetContentIndex()
     spy.mockRestore()
   })
 
   it("keeps the loading placeholder until a focus-started first initialization finishes", async () => {
-    resetSearchStateForTesting()
     let resolveIndex: (value: Record<string, unknown>) => void = () => undefined
     stubGetContentIndex(
       () =>
@@ -514,12 +529,10 @@ describe("showSearch", () => {
     const shown = showSearch(container, searchBar)
     expect(searchBar.placeholder).toBe("Loading search...")
 
-    resolveIndex({
-      "test-slug": { title: "Test", content: "Body", slug: "test-slug", authors: [] },
-    })
+    resolveIndex(testPages)
     await shown
-    expect(getSearchStateForTesting().searchInitialized).toBe(true)
-    removeGetContentIndex()
+    expect(searchBar.placeholder).not.toBe("Loading search...")
+    await expect(initializeSearch()).resolves.not.toBeNull()
   })
 })
 
@@ -880,11 +893,6 @@ describe("syncSearchLayoutState", () => {
     container = document.getElementById("search-container") as HTMLElement
     searchBar = document.getElementById("search-bar") as HTMLInputElement
     searchLayout = document.getElementById("search-layout") as HTMLElement
-    setSearchLayoutForTesting(searchLayout)
-  })
-
-  afterEach(() => {
-    setSearchLayoutForTesting(null)
   })
 
   it("should add display-results class when search bar has text", () => {
@@ -984,81 +992,94 @@ describe("navigateWithSearchTerm", () => {
   })
 })
 
-describe("initializeSearch retry after failed fetch", () => {
+describe("initializeSearch", () => {
   let consoleErrorSpy: jest.SpiedFunction<typeof console.error>
+  let initializeSearch: typeof import("../search").initializeSearch
 
-  beforeEach(() => {
+  beforeEach(async () => {
     // skipcq: JS-0321 -- intentional no-op: suppress console.error noise in tests
     consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {})
-    resetSearchStateForTesting()
-    document.body.innerHTML = `
-      <div id="search-container">
-        <input id="search-bar" type="text" placeholder="Search" />
-        <div id="search-layout" data-preview="false"></div>
-      </div>
-    `
-    setSearchLayoutForTesting(document.getElementById("search-layout"))
+    ;({ initializeSearch } = await loadSearchModule())
+    window.__searchIndexReady = false
+    document.body.innerHTML = '<input id="search-bar" type="text" placeholder="Search" />'
   })
 
   afterEach(() => {
     consoleErrorSpy.mockRestore()
-    resetSearchStateForTesting()
     removeGetContentIndex()
   })
 
-  it("should not mark search as initialized when data fetch returns null", async () => {
-    // Simulate getContentIndex returning null (fetch failure)
+  it("reports a content index that is unavailable, then retries", async () => {
     stubGetContentIndex(() => Promise.resolve(null))
+    await expect(initializeSearch()).resolves.toBeNull()
+    expect(window.__searchIndexReady).toBe(false)
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(1)
 
-    await initializeSearch()
+    stubGetContentIndex(() => Promise.resolve(testPages))
+    const searchable = await initializeSearch()
+    expect(searchable?.pages).toBe(testPages)
+    expect(window.__searchIndexReady).toBe(true)
+    await expect(searchable?.fullText.searchAsync("content")).resolves.toEqual([
+      { field: "content", result: [0] },
+    ])
+  })
 
-    const state = getSearchStateForTesting()
-    expect(state.searchInitialized).toBe(false)
-    expect(state.hasData).toBe(false)
-    expect(state.hasIndex).toBe(false)
+  it("shares one build between concurrent and later calls", async () => {
+    const getIndex = jest.fn(() => Promise.resolve(testPages))
+    stubGetContentIndex(getIndex)
+
+    const first = initializeSearch()
+    expect(initializeSearch()).toBe(first)
+    await first
+    expect(initializeSearch()).toBe(first)
+    expect(getIndex).toHaveBeenCalledTimes(1)
   })
 
   it("builds the index on a page with a search bar after an attempt without one", async () => {
-    stubGetContentIndex(() =>
-      Promise.resolve({
-        "test-slug": { title: "Test", content: "Body", slug: "test-slug", authors: [] },
-      }),
-    )
+    stubGetContentIndex(() => Promise.resolve(testPages))
     const pageWithSearchBar = document.body.innerHTML
     document.body.innerHTML = ""
     await initializeSearch()
 
     document.body.innerHTML = pageWithSearchBar
-    await initializeSearch()
+    await expect(initializeSearch()).resolves.not.toBeNull()
+  })
+})
 
-    expect(getSearchStateForTesting().hasIndex).toBe(true)
+describe("rankResults", () => {
+  const page = (title: string, content: string, authors: string[] = []) =>
+    ({ title, content, authors }) as unknown as ContentDetails
+  const pages = {
+    comfort: page("A comfortable chair", "Nothing else"),
+    body: page("Furniture", "The table is old"),
+    title: page("Table manners", "How to eat"),
+    author: page("Woodwork", "Joints", ["Ann Table"]),
+  } as Record<string, ContentDetails> as Parameters<typeof rankResults>[2]
+
+  it("orders whole words above substrings, then title, author and content, without repeats", () => {
+    const hits = [
+      { field: "content", result: [1, 0] },
+      { field: "title", result: [0, 2] },
+      { field: "authors", result: [3] },
+    ]
+    const ranked = rankResults("table", hits, pages)
+    expect(ranked.map(({ slug }) => slug)).toEqual(["title", "author", "body", "comfort"])
+    expect(ranked[2].content).toBe('The <span class="search-match">table</span> is old')
   })
 
-  it("should allow retry after a failed initialization", async () => {
-    // First attempt: getContentIndex returns null
-    stubGetContentIndex(() => Promise.resolve(null))
+  it("keeps slug, title, author, content order between equal matches", () => {
+    const hits = [
+      { field: "content", result: [1] },
+      { field: "slug", result: [3] },
+      { field: "title", result: [2] },
+    ]
+    expect(rankResults("absent", hits, pages).map(({ id }) => id)).toEqual([3, 2, 1])
+  })
 
-    await initializeSearch()
-    expect(getSearchStateForTesting().searchInitialized).toBe(false)
-
-    // Second attempt: getContentIndex returns valid data
-    stubGetContentIndex(() =>
-      Promise.resolve({
-        "test-slug": {
-          title: "Test Page",
-          content: "Test content for searching",
-          slug: "test-slug",
-          authors: ["Author"],
-        },
-      }),
+  it("throws on an id with no page", () => {
+    expect(() => rankResults("table", [{ field: "title", result: [9] }], pages)).toThrow(
+      "no ContentDetails",
     )
-
-    await initializeSearch()
-
-    const state = getSearchStateForTesting()
-    expect(state.searchInitialized).toBe(true)
-    expect(state.hasData).toBe(true)
-    expect(state.hasIndex).toBe(true)
   })
 })
 
