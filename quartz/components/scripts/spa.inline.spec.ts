@@ -712,7 +712,7 @@ test.describe("Popstate (Back/Forward) Navigation", () => {
     await fullLoad
 
     await expect(page).toHaveURL(initialUrl)
-    await expect(page.locator("article")).toBeVisible()
+    await expect(page.locator("article#top")).toBeVisible()
   })
 })
 
