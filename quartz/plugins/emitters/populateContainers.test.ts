@@ -595,9 +595,11 @@ describe("PopulateContainers", () => {
 
     it("shows the site card of each theme that has one", () => {
       const html = toHtml(populateModule.generateThemePreviews())
-      const shown = [...html.matchAll(/<img class="theme-card" src="(?<url>[^"]*)"/g)]
-      expect(shown.map((match) => match.groups?.url)).toEqual(
-        [...seasonalCards.values()].map(({ url }) => url),
+      expect(html.match(/<img[^>]*>/g)).toEqual(
+        [...seasonalCards.values()].map(
+          ({ url, alt }) =>
+            `<img class="theme-card" src="${url}" alt="${alt}" width="1200" height="630">`,
+        ),
       )
     })
 

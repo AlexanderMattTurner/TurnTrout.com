@@ -42,6 +42,8 @@ const {
   maxCardImageSizeKb,
   playwrightConfigs,
   colorDropcapProbability,
+  cardImageHeight,
+  cardImageWidth,
 } = simpleConstants
 
 const logger = createWinstonLogger("populateContainers")
@@ -351,7 +353,13 @@ export const generateThemePreviews = (): Element[] =>
     const card = seasonalCards.get(id)
     return h("figure", [
       h("div.theme-panes", panes),
-      card && h("img.theme-card", { src: card.url, alt: card.alt }),
+      card &&
+        h("img.theme-card", {
+          src: card.url,
+          alt: card.alt,
+          width: cardImageWidth,
+          height: cardImageHeight,
+        }),
       h("figcaption", fromHtml(`The ${name} theme runs ${dates}.`, { fragment: true }).children),
     ])
   })
