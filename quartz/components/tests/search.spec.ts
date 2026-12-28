@@ -411,7 +411,7 @@ test("Search still shows results after following an in-page link", async ({ page
 
   await expect(page.locator(".result-card").first()).toBeVisible()
   await waitForArticlePreview(page)
-  await expect(page.locator("#preview-container article")).toHaveCount(
+  await expect(page.locator("#preview-container article.search-preview")).toHaveCount(
     isMobileViewport(page) ? 0 : 1,
   )
 })
