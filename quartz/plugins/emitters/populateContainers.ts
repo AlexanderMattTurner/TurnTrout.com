@@ -399,21 +399,21 @@ const findPopulateTargets = (htmlPath: string): { ids: Set<string>; classes: Set
   return { ids, classes }
 }
 
-/** Pairs each target with its populator, warning about targets that have none. */
+/** Pairs each id or class name with its populator, warning about names that have none. */
 function configsFor(
-  targets: readonly ({ id: string } | { className: string })[],
+  attribute: "id" | "className",
+  names: ReadonlySet<string>,
   populators: ReadonlyMap<string, Populator>,
 ): ElementPopulatorConfig[] {
   const configs: ElementPopulatorConfig[] = []
-  for (const target of targets) {
-    const isId = "id" in target
-    const name = isId ? target.id : target.className
+  for (const name of names) {
     const populator = populators.get(name)
     if (!populator) {
-      logger.warn(`No generator found for populate ${isId ? "ID" : "class"}: ${name}`)
+      const kind = attribute === "id" ? "ID" : "class"
+      logger.warn(`No generator found for populate ${kind}: ${name}`)
       continue
     }
-    configs.push({ ...target, ...populator })
+    configs.push({ [attribute]: name, ...populator })
   }
   return configs
 }
@@ -440,11 +440,10 @@ export const PopulateContainers: QuartzEmitterPlugin = () => {
           `Found ${ids.size} populate IDs and ${classes.size} populate classes in ${htmlFile}`,
         )
 
-        const targets = [
-          ...[...ids].map((id) => ({ id })),
-          ...[...classes].map((className) => ({ className })),
+        const configs = [
+          ...configsFor("id", ids, populators),
+          ...configsFor("className", classes, populators),
         ]
-        const configs = configsFor(targets, populators)
         if (configs.length > 0) {
           modifiedFiles.push(...(await populateElements(htmlPath, configs)))
         }
