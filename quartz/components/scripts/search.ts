@@ -397,17 +397,9 @@ export class PreviewManager {
     this.container.appendChild(this.inner)
   }
 
-  /**
-   * Shows the preview for result card `el` (or hides the panel when `el` is
-   * null), highlighting `term` and resolving links against `baseSlug`.
-   */
+  /** Shows the page of result card `el`, highlighting `term` and resolving links against `baseSlug`. */
   /* istanbul ignore next */
-  public update(el: HTMLElement | null, term: string, baseSlug: FullSlug) {
-    if (!el) {
-      this.hide()
-      return
-    }
-
+  public update(el: HTMLElement, term: string, baseSlug: FullSlug) {
     const slug = el.id as FullSlug
     this.currentSlug = slug
     this.show()
@@ -892,24 +884,18 @@ function fetchContent(slug: FullSlug): Promise<FetchResult> {
   return page
 }
 
-/** Marks `el` as the selected card (or clears the selection) and optionally focuses it. */
+/** Marks `el` as the selected card and optionally focuses it. */
 /* istanbul ignore next */
-function focusCard(el: HTMLElement | null, keyboardFocus = true) {
+function focusCard(el: HTMLElement, keyboardFocus = true) {
   document.querySelectorAll(".result-card").forEach((card) => {
     card.classList.remove("focus")
     card.setAttribute("aria-selected", "false")
   })
 
-  const searchBar = document.getElementById("search-bar")
-  if (!el) {
-    searchBar?.removeAttribute("aria-activedescendant")
-    return
-  }
-
   el.classList.add("focus")
   el.setAttribute("aria-selected", "true")
   session.currentHover = el
-  searchBar?.setAttribute("aria-activedescendant", el.id)
+  document.getElementById("search-bar")?.setAttribute("aria-activedescendant", el.id)
   if (keyboardFocus) {
     el.focus()
   }
@@ -926,7 +912,7 @@ function getPreviewManager(): PreviewManager | null {
 
 /** Selects card `el` and shows its page in the preview pane, when previews are enabled. */
 /* istanbul ignore next */
-function displayPreview(el: HTMLElement | null, keyboardFocus = true) {
+function displayPreview(el: HTMLElement, keyboardFocus = true) {
   const manager = getPreviewManager()
   if (!manager) return
 
@@ -997,7 +983,7 @@ function renderCardPreview(cardPreview: HTMLElement, slug: FullSlug): void {
 }
 
 /**
- * Decide whether `rescrollCardPreviews` needs to run for a resize tick.
+ * Decide whether a resize tick must scroll the card previews to their matches again.
  * Above the tablet breakpoint the previews are `display:none` (pure
  * waste), and on height-only resizes match positions don't shift
  * horizontally so a rescroll would be a no-op. Skipping these cases

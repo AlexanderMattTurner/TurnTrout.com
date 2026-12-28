@@ -136,11 +136,11 @@ async function fetchHtml(url: URL): Promise<string | null> {
     const sanitizedContentType = contentType ? escape(contentType) : "unknown"
     const sanitizedResponseStatus = res.status ? escape(res.status.toString()) : "unknown"
     console.warn(
-      `[fetchContent] Fetch failed or non-HTML. Status: ${sanitizedResponseStatus}, Type: ${sanitizedContentType}. Triggering fallback.`,
+      `[fetchHtml] Fetch failed or non-HTML. Status: ${sanitizedResponseStatus}, Type: ${sanitizedContentType}. Triggering fallback.`,
     )
   } catch (e) {
     clearTimeout(timeoutId)
-    console.error(`[fetchContent] Fetch error for ${url.toString()}:`, e)
+    console.error(`[fetchHtml] Fetch error for ${url.toString()}:`, e)
   }
   window.location.href = url.toString()
   return null
@@ -162,7 +162,7 @@ async function followMetaRefresh(target: string, fromUrl: URL): Promise<FetchedP
     redirectUrl = new URL(target, fromUrl)
   } catch (e) {
     console.error(
-      `[handleRedirect] Error processing meta refresh from ${fromUrl.pathname} to ${target}:`,
+      `[followMetaRefresh] Error processing meta refresh from ${fromUrl.pathname} to ${target}:`,
       e,
     )
     window.location.href = fromUrl.toString()
@@ -177,7 +177,7 @@ async function followMetaRefresh(target: string, fromUrl: URL): Promise<FetchedP
   const content = await fetchHtml(redirectUrl)
   if (content === null) {
     console.warn(
-      `[handleRedirect] Failed to fetch redirect target ${redirectUrl.toString()}. Propagating fallback.`,
+      `[followMetaRefresh] Failed to fetch redirect target ${redirectUrl.toString()}. Propagating fallback.`,
     )
     return null
   }
@@ -199,8 +199,8 @@ async function fetchAndProcessContent(url: URL): Promise<FetchedPage | null> {
 
 /**
  * Fetches `url` and morphs it into the page. Returns the URL the content came
- * from (after any meta refresh). When the page can't be fetched, parsed, or
- * morphed, starts a full load of it instead and returns null.
+ * from (after any meta refresh). When the page can't be fetched or parsed,
+ * starts a full load of it instead and returns null.
  */
 async function loadPage(url: URL): Promise<URL | null> {
   const fetched = await fetchAndProcessContent(url)
