@@ -198,32 +198,22 @@ async function fetchAndProcessContent(url: URL): Promise<FetchedPage | null> {
 }
 
 /**
- * Parses `htmlContent` and morphs it into the page. On failure, falls back to
- * a full load of `originalUrl` and returns false.
- */
-async function updateDOM(htmlContent: string, originalUrl: URL): Promise<boolean> {
-  const html = new DOMParser().parseFromString(htmlContent, "text/html")
-
-  console.debug(`[updateDOM] Calling updatePage for ${originalUrl.pathname}`)
-  try {
-    await updatePage(html, originalUrl)
-    console.debug(`[updateDOM] updatePage finished for ${originalUrl.pathname}`)
-    return true
-  } catch (e) {
-    console.error(`[updateDOM] Error during updatePage for ${originalUrl.pathname}:`, e)
-    window.location.href = originalUrl.toString()
-    return false
-  }
-}
-
-/**
  * Fetches `url` and morphs it into the page. Returns the URL the content came
- * from (after any meta refresh), or null once a fallback full load has begun.
+ * from (after any meta refresh). When the page can't be fetched, parsed, or
+ * morphed, starts a full load of it instead and returns null.
  */
 async function loadPage(url: URL): Promise<URL | null> {
   const fetched = await fetchAndProcessContent(url)
   if (!fetched) return null
-  if (!(await updateDOM(fetched.content, url))) return null
+
+  try {
+    const html = new DOMParser().parseFromString(fetched.content, "text/html")
+    await updatePage(html, url)
+  } catch (error) {
+    console.error(`[loadPage] Error updating the page to ${url.pathname}:`, error)
+    window.location.href = url.toString()
+    return null
+  }
   return fetched.finalUrl
 }
 

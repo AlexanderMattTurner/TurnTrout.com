@@ -694,6 +694,26 @@ test.describe("Popstate (Back/Forward) Navigation", () => {
     await page.goForward()
     await page.waitForURL("**/design")
   })
+
+  test("going back loads the page in full when its HTML can't be parsed", async ({ page }) => {
+    const initialUrl = page.url()
+    await triggerAndWaitForSPANav(page, () =>
+      page.evaluate(() => window.spaNavigate(new URL("/design", window.location.href))),
+    )
+    await page.evaluate(() => {
+      DOMParser.prototype.parseFromString = () => {
+        throw new Error("Unparsable page")
+      }
+    })
+
+    // Only a full load fires `load`; SPA navigations morph the current document
+    const fullLoad = page.waitForEvent("load")
+    await page.evaluate(() => history.back())
+    await fullLoad
+
+    await expect(page).toHaveURL(initialUrl)
+    await expect(page.locator("article")).toBeVisible()
+  })
 })
 
 test.describe("Same-page navigation", () => {
