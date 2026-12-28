@@ -37,10 +37,6 @@ function getVideoElements(page: Page): VideoElements {
   }
 }
 
-function getCurrentTime(video: Locator): Promise<number> {
-  return video.evaluate((videoElement: HTMLVideoElement) => videoElement.currentTime)
-}
-
 function isPaused(video: Locator): Promise<boolean> {
   return video.evaluate((videoElement: HTMLVideoElement) => videoElement.paused)
 }
@@ -144,27 +140,25 @@ const minPreservedTimestamp = 1.5
 async function setupVideoForTimestampTest(videoElements: VideoElements): Promise<number> {
   await ensureVideoPlaying(videoElements)
 
-  const { video, autoplayToggle } = videoElements
+  const { video } = videoElements
 
-  // The video loops every few seconds, so the page pauses it in the same step
-  // that sees it pass the minimum.
-  await video.page().waitForFunction(
+  // The video loops every few seconds, so the page clicks the toggle in the same
+  // step that sees it pass the minimum, and reports where the pause took effect.
+  const pausedAt = await video.page().waitForFunction(
     ([id, minTimestamp]) => {
       const videoElement = document.querySelector<HTMLVideoElement>(`#${id}`)
       if (!videoElement || videoElement.currentTime < minTimestamp) return false
-      videoElement.pause()
+      document.getElementById("video-toggle")?.click()
       // Trigger timeupdate to ensure sessionStorage is saved
       videoElement.dispatchEvent(new Event("timeupdate"))
-      return true
+      return videoElement.currentTime
     },
     [pondVideoId, minPreservedTimestamp] as const,
     { timeout: VIDEO_PLAYBACK_ATTEMPT_TIMEOUT_MS, polling: WAIT_POLL_INTERVAL_MS },
   )
-
-  await autoplayToggle.click()
   await expect(isPaused(video)).resolves.toBe(true)
 
-  const timestamp = await getCurrentTime(video)
+  const timestamp = Number(await pausedAt.jsonValue())
   expect(timestamp).toBeGreaterThanOrEqual(minPreservedTimestamp)
 
   return timestamp
