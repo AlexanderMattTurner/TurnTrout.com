@@ -105,7 +105,7 @@ jobs:
           set -o pipefail
           pnpm exec playwright test \
             --config config/playwright/playwright.config.ts \
-            zz-probe.spec.ts --grep "pond probe" --project "Desktop Safari" --retries 0 --workers 3 \
+            navbar.spec.ts --grep "Paused pond video|Pausing holds|timestamp is preserved" --project "Desktop Safari" --retries 0 --workers 3 \
             --shard ${{ matrix.shard }} \
             --repeat-each "${NEEDS_SETUP_OUTPUTS_REPEAT}" \
             | tee playwright-flake.log
