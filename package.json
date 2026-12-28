@@ -41,7 +41,7 @@
     "*.fish": "fish_indent",
     "{*.sh,.hooks/commit-msg,.hooks/post-commit,.hooks/pre-commit,.hooks/pre-push}": [
       "shfmt -i 2 -w",
-      "shellcheck"
+      "shellcheck -x"
     ],
     "*.py": [
       "ruff check --fix",

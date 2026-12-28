@@ -107,25 +107,11 @@ permissions:
 jobs:
   decide:
     runs-on: ubuntu-24.04
-<<<<<<< local
-    timeout-minutes: 5
-    # On a pull_request, open the gate iff paths-filter reported at least one
-    # matched group (`changes` is the JSON array of matched filter names, `[]`
-    # when none). On any other event the filter step is skipped (its outputs are
-    # empty) and the gate is unconditionally open.
-=======
     timeout-minutes: 10
->>>>>>> template
     outputs:
       run: ${{ steps.check.outputs.run }}
     steps:
-<<<<<<< local
-      - id: filter
-        if: github.event_name == 'pull_request'
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-=======
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
->>>>>>> template
         with:
           persist-credentials: false
           fetch-depth: 0

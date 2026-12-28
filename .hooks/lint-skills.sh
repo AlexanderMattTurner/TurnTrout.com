@@ -37,12 +37,8 @@ for file in "$@"; do
   [[ "$grandparent" != "skills" || "$basename_file" != "SKILL.md" ]] && continue
 
   # Check for YAML frontmatter opening delimiter
-<<<<<<< local
-  if ! grep -q '^---$' <<<"$(head -1 "$file")"; then
-=======
   first_line="$(head -1 "$file")"
   if ! grep -q '^---$' <<<"$first_line"; then
->>>>>>> template
     echo "ERROR: $file missing YAML frontmatter (must start with ---)" >&2
     errors=$((errors + 1))
     continue

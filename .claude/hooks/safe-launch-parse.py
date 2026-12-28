@@ -19,20 +19,8 @@ import os
 import sys
 
 
-<<<<<<< local
-def _extract_path(tool_input: dict, name: str) -> str:
-    path = tool_input.get("file_path") or tool_input.get("notebook_path") or ""
-    if path or name != "MultiEdit":
-        return path
-    # MultiEdit carries an array of edits; use the first entry's file_path.
-    edits = tool_input.get("edits") or []
-    if edits and isinstance(edits, list) and isinstance(edits[0], dict):
-        return edits[0].get("file_path") or ""
-    return ""
-=======
 def _string(value: object) -> str:
     return value if isinstance(value, str) else ""
->>>>>>> template
 
 
 def main() -> int:
@@ -40,14 +28,6 @@ def main() -> int:
         return 0
     project_dir = sys.argv[1]
     try:
-<<<<<<< local
-        data = json.load(sys.stdin)
-    except ValueError:
-        return 0
-    name = data.get("tool_name", "") or ""
-    tool_input = data.get("tool_input", {}) or {}
-    path = _extract_path(tool_input, name)
-=======
         data = json.loads(sys.stdin.read())
     except ValueError:
         return 0
@@ -56,13 +36,14 @@ def main() -> int:
     name = _string(data.get("tool_name"))
     tool_input = data.get("tool_input")
     tool_input = tool_input if isinstance(tool_input, dict) else {}
-    path = _string(tool_input.get("file_path") or tool_input.get("notebook_path"))
+    path = _string(
+        tool_input.get("file_path") or tool_input.get("notebook_path")
+    )
     # MultiEdit carries an array of edits; use the first entry's file_path.
     if not path and name == "MultiEdit":
         edits = tool_input.get("edits")
         if isinstance(edits, list) and edits and isinstance(edits[0], dict):
             path = _string(edits[0].get("file_path"))
->>>>>>> template
     if path and not os.path.isabs(path):
         path = os.path.join(project_dir, path)
     # This refusal is what stops a newline-split path from passing safe-launch's

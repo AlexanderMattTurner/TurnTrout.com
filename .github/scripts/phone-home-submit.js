@@ -65,25 +65,6 @@ module.exports = async ({ github }) => {
     `*Automatically submitted by the phone-home workflow from \`${repo}\`.*`,
   ].join("\n");
 
-<<<<<<< local
-  const [templateOwner, templateRepoName] = templateRepo.split("/");
-  let issue;
-  try {
-    issue = await github.rest.issues.create({
-      owner: templateOwner,
-      repo: templateRepoName,
-      title: `[phone-home] ${prTitle}`,
-      body: issueBody,
-    });
-    console.log(`Created issue on template repo: ${issue.data.html_url}`);
-  } catch (error) {
-    console.log(`Could not create issue on ${templateRepo}: ${error.message}`);
-    console.log("This is expected if TEMPLATE_SYNC_TOKEN_ORG is not configured.");
-    console.log("To enable phone-home, add a TEMPLATE_SYNC_TOKEN_ORG secret with");
-    console.log("permission to create issues on the template repository.");
-    return;
-  }
-=======
   const issue = await github.rest.issues.create({
     owner: templateOwner,
     repo: templateRepoName,
@@ -91,7 +72,6 @@ module.exports = async ({ github }) => {
     body: issueBody,
   });
   console.log(`Created issue on template repo: ${issue.data.html_url}`);
->>>>>>> template
 
   // GitHub creates a label that does not exist yet, so a failure here is real.
   // Without the phone-home label, a re-run's dedup above cannot see this issue.
