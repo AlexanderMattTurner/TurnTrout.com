@@ -23,6 +23,7 @@ import { buildTitleIndex } from "./processors/buildTitleIndex"
 import { emitContent } from "./processors/emit"
 import { filterContent } from "./processors/filter"
 import { parseMarkdown } from "./processors/parse"
+import { type ChangeBatch, createRebuildQueue, type FileEvent } from "./rebuildQueue"
 import { glob, toPosixPath } from "./util/glob"
 import { setLogLevelFromArgv } from "./util/log"
 import { joinSegments, slugifyFilePath } from "./util/path"
@@ -42,13 +43,10 @@ type BuildData = {
   initialSlugs: FullSlug[]
   contentMap: Map<FilePath, ProcessedContent>
   trackedAssets: Set<FilePath>
-  toRebuild: Set<FilePath>
   toRemove: Set<FilePath>
   lastBuildMs: number
   dependencies: Dependencies
 }
-
-type FileEvent = "add" | "change" | "delete"
 
 function getFilePath(vfile: ProcessedContent[1]): FilePath {
   if (!vfile.data.filePath) {
@@ -203,7 +201,6 @@ async function startServing(
     contentMap,
     ignored: await isGitIgnored(),
     initialSlugs: ctx.allSlugs,
-    toRebuild: new Set<FilePath>(),
     toRemove: new Set<FilePath>(),
     trackedAssets: new Set<FilePath>(),
     lastBuildMs: 0,
@@ -211,10 +208,13 @@ async function startServing(
 
   const watcher = watch(".", { persistent: true, cwd: argv.directory, ignoreInitial: true })
 
-  const buildFromEntry = argv.fastRebuild ? partialRebuildFromEntrypoint : rebuildFromEntrypoint
+  const onFileEvent = argv.fastRebuild
+    ? (fp: string, action: FileEvent) =>
+        partialRebuildFromEntrypoint(fp, action, clientRefresh, buildData)
+    : createFullRebuilder(clientRefresh, buildData)
   const rebuildOn = (action: FileEvent) => (fp: string) => {
     // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    void buildFromEntry(fp, action, clientRefresh, buildData)
+    void onFileEvent(fp, action)
   }
   watcher
     .on("add", rebuildOn("add"))
@@ -428,41 +428,34 @@ async function partialRebuildFromEntrypoint(
   clientRefresh()
 }
 
-/** Parsed and queued inputs, plus `extra`, minus those queued for removal. */
-function liveFiles(buildData: BuildData, extra: Iterable<FilePath> = []): FilePath[] {
-  const { contentMap, toRebuild, toRemove } = buildData
-  const files = new Set([...contentMap.keys(), ...toRebuild, ...extra])
-  return [...files].filter((fp) => !toRemove.has(fp))
-}
-
-/** Re-parses queued Markdown, drops removed files, and re-emits the whole site. */
-async function rebuildQueuedContent(buildData: BuildData): Promise<void> {
-  const { ctx, initialSlugs, contentMap, toRebuild, toRemove, trackedAssets } = buildData
+/** Applies a batch of Markdown changes to `buildData`, then re-emits the whole site. */
+async function rebuildSite(batch: ChangeBatch, buildData: BuildData): Promise<void> {
+  const { ctx, initialSlugs, contentMap, trackedAssets } = buildData
   const { argv } = ctx
+  const perf = new PerfTimer()
+  console.log(chalk.yellow("Detected change, rebuilding..."))
 
-  // Watcher events add to `toRebuild` while this function awaits, so the files
-  // to parse are fixed before the first await.
-  const filesToRebuild = [...toRebuild].filter((fp) => !toRemove.has(fp))
+  const filesToParse: FilePath[] = []
+  for (const [fp, event] of batch) {
+    if (event === "delete") contentMap.delete(fp)
+    else filesToParse.push(fp)
+  }
 
-  const trackedSlugs = liveFiles(buildData, trackedAssets).map((fp) =>
+  // Parsing resolves links against every page's slug and current title, so both
+  // must cover the whole site first. Workers cache the titles until told otherwise.
+  const markdownFiles = [...new Set([...contentMap.keys(), ...filesToParse])]
+  const trackedSlugs = [...markdownFiles, ...trackedAssets].map((fp) =>
     slugifyFilePath(path.posix.relative(argv.directory, fp) as FilePath),
   )
   ctx.allSlugs = [...new Set([...initialSlugs, ...trackedSlugs])]
-
-  // Rebuild the title index over all tracked Markdown so `@title` links resolve
-  // against current titles, then drop the cache so workers re-read it.
-  const trackedMarkdown = liveFiles(buildData).filter((fp) => fp.endsWith(".md"))
-  await buildTitleIndex(ctx, trackedMarkdown)
+  await buildTitleIndex(ctx, markdownFiles)
   resetTitleIndexCache()
 
-  storeContent(contentMap, await parseMarkdown(ctx, filesToRebuild))
-  for (const fp of toRemove) {
-    contentMap.delete(fp)
-  }
-
+  storeContent(contentMap, await parseMarkdown(ctx, filesToParse))
   const filteredContent = filterContent(ctx, [...contentMap.values()])
   await rimraf(path.join(argv.output, ".*"), { glob: true })
   await emitContent(ctx, filteredContent)
+  console.log(chalk.green(`Done rebuilding in ${perf.timeSince()}`))
 }
 
 /** Reports a failed rebuild; the server keeps running so the next change can fix it. */
@@ -478,66 +471,33 @@ function logRebuildError(err: unknown, verbose: boolean): void {
   }
 }
 
-/** Rebuilds the whole site with every queued change, unless a newer event supersedes this one. */
-async function rebuildUnlessSuperseded(
-  clientRefresh: () => void,
-  buildData: BuildData,
-): Promise<void> {
-  const buildStart = new Date().getTime()
-  buildData.lastBuildMs = buildStart
-  const release = await buildData.mut.acquire()
-
-  // A later event is waiting on the mutex and will rebuild with our queued change.
-  if (buildData.lastBuildMs > buildStart) {
-    release()
-    return
-  }
-
-  const perf = new PerfTimer()
-  console.log(chalk.yellow("Detected change, rebuilding..."))
-  try {
-    await rebuildQueuedContent(buildData)
-    console.log(chalk.green(`Done rebuilding in ${perf.timeSince()}`))
-  } catch (err) {
-    logRebuildError(err, buildData.ctx.argv.verbose)
-  }
-
-  release()
-  clientRefresh()
-  buildData.toRebuild.clear()
-  buildData.toRemove.clear()
-}
-
 /**
- * Rebuilds the whole site after a Markdown file is added, changed, or deleted.
- * Asset changes are only tracked, then the client is refreshed. Mutates `buildData`.
+ * Returns a file event handler that rebuilds the whole site for Markdown
+ * changes. Asset changes are only tracked, then the client is refreshed.
  */
-async function rebuildFromEntrypoint(
-  fp: string,
-  action: FileEvent,
-  clientRefresh: () => void,
-  buildData: BuildData,
-) {
-  const { ctx, toRebuild, toRemove, trackedAssets } = buildData
-  if (isIgnoredChange(fp, buildData)) return
+function createFullRebuilder(clientRefresh: () => void, buildData: BuildData) {
+  const { ctx, mut, trackedAssets } = buildData
+  const queueChange = createRebuildQueue(mut, (batch) => rebuildSite(batch, buildData))
 
-  const filePath = joinSegments(ctx.argv.directory, toPosixPath(fp)) as FilePath
-  if (path.extname(filePath) !== ".md") {
-    if (action === "delete") {
-      trackedAssets.delete(filePath)
-    } else {
-      trackedAssets.add(filePath)
+  return async (fp: string, action: FileEvent): Promise<void> => {
+    if (isIgnoredChange(fp, buildData)) return
+
+    const filePath = joinSegments(ctx.argv.directory, toPosixPath(fp)) as FilePath
+    if (path.extname(filePath) !== ".md") {
+      if (action === "delete") trackedAssets.delete(filePath)
+      else trackedAssets.add(filePath)
+      clientRefresh()
+      return
+    }
+
+    try {
+      const rebuilt = await queueChange(filePath, action)
+      if (!rebuilt) return
+    } catch (err) {
+      logRebuildError(err, ctx.argv.verbose)
     }
     clientRefresh()
-    return
   }
-
-  if (action === "delete") {
-    toRemove.add(filePath)
-  } else {
-    toRebuild.add(filePath)
-  }
-  await rebuildUnlessSuperseded(clientRefresh, buildData)
 }
 
 export default async (argv: Argv, mut: Mutex, clientRefresh: () => void) => {
