@@ -2160,7 +2160,7 @@ class CheckOptions:
     should_check_fonts: bool = False
     defined_css_variables: set[str] | None = None
     favicon_included_domains: frozenset[str] | None = None
-    # Loaded once in _process_html_files; passed through so each file
+    # Loaded once in _load_check_options; passed through so each file
     # check doesn't have to re-read the JSON.
     invert_labels: Mapping[str, InvertLabel] | None = None
 
@@ -2269,75 +2269,6 @@ def check_toc_ordering(soup: BeautifulSoup) -> list[str]:
     return issues
 
 
-def _soup_issues(soup: BeautifulSoup) -> _IssuesDict:
-    """Run every check that needs only the parsed page."""
-    return {
-        "localhost_links": check_localhost_links(soup),
-        "invalid_internal_links": check_invalid_internal_links(soup),
-        "unrendered_title_sentinel": check_unrendered_title_sentinel(soup),
-        "unrendered_markdown_link_syntax": check_unrendered_markdown_link_syntax(
-            soup
-        ),
-        "malformed_hrefs": check_malformed_hrefs(soup),
-        "problematic_paragraphs": paragraphs_contain_canary_phrases(soup),
-        "trailing_blockquotes": check_blockquote_elements(soup),
-        "problematic_katex": check_katex_elements_for_errors(soup),
-        "unrendered_subtitles": check_unrendered_subtitles(soup),
-        "overlong_admonition_titles": check_overlong_admonition_titles(soup),
-        "unrendered_footnotes": check_unrendered_footnotes(soup),
-        "footnote_ref_not_in_sup": check_footnote_refs_in_sup(soup),
-        "missing_critical_css": not check_critical_css(soup),
-        "empty_body": script_utils.body_is_empty(soup),
-        "duplicate_ids": check_duplicate_ids(soup),
-        "unrendered_spoilers": check_unrendered_spoilers(soup),
-        "unrendered_emphasis": check_unrendered_emphasis(soup),
-        "katex_outside_blockquote": katex_element_surrounded_by_blockquote(
-            soup
-        ),
-        "unprocessed_quotes": check_unprocessed_quotes(soup),
-        "unprocessed_dashes": check_unprocessed_dashes(soup),
-        "unrendered_html": check_unrendered_html(soup),
-        "emphasis_spacing": check_emphasis_spacing(soup),
-        "link_spacing": check_link_spacing(soup),
-        "inline_formatting_spacing": check_inline_formatting_spacing(soup),
-        "inline_code_word_boundaries": check_inline_code_word_boundaries(soup),
-        "inline_boundary_whitespace": check_inline_boundary_whitespace(soup),
-        "long_description": check_description_length(soup),
-        "problematic_iframes": check_iframe_sources(soup),
-        "consecutive_periods": check_consecutive_periods(soup),
-        "consecutive_whitespace": check_consecutive_whitespace(soup),
-        "non_svg_favicons": check_favicons_are_svgs(soup),
-        "missing_favicon_span": check_favicon_span(soup),
-        "katex_span_only_par_child": check_katex_span_only_paragraph_child(
-            soup
-        ),
-        "html_tags_in_text": check_html_tags_in_text(soup),
-        "unrendered_transclusions": check_unrendered_transclusions(soup),
-        "unrendered_emoticons": check_unrendered_emoticons(soup),
-        "invalid_media_asset_sources": check_media_asset_sources(soup),
-        "images_missing_dimensions": check_images_have_dimensions(soup),
-        "lcp_image_not_optimized": check_lcp_image_optimized(soup),
-        "video_source_order_and_match": check_video_source_order_and_match(
-            soup
-        ),
-        "video_missing_captions": check_video_caption_tracks(soup),
-        "problematic_iframe_embeds": check_iframe_embeds(soup),
-        "empty_populate_elements": check_populate_elements_nonempty(soup),
-        "invalid_dropcap_first_letter": check_article_dropcap_first_letter(
-            soup
-        ),
-        "dropcap_leading_nbsp": check_dropcap_no_leading_nbsp(soup),
-        "paragraphs_without_ending_punctuation": check_top_level_paragraphs_end_with_punctuation(
-            soup
-        ),
-        "invalid_tengwar_characters": check_tengwar_characters(soup),
-        "invalid_class_names": check_invalid_class_names(soup),
-        "orphaned_subfigures": check_orphaned_subfigures(soup),
-        "empty_paragraphs": check_empty_paragraphs(soup),
-        "toc_ordering": check_toc_ordering(soup),
-    }
-
-
 def _markdown_issues(soup: BeautifulSoup, md_path: Path | None) -> _IssuesDict:
     """Run the checks that compare the page against its markdown source."""
     md_file = md_path if md_path is not None and md_path.is_file() else None
@@ -2360,6 +2291,112 @@ def _markdown_issues(soup: BeautifulSoup, md_path: Path | None) -> _IssuesDict:
     return issues
 
 
+def _structure_issues(soup: BeautifulSoup) -> _IssuesDict:
+    """Check the page's links, metadata, and document structure."""
+    return {
+        "localhost_links": check_localhost_links(soup),
+        "invalid_internal_links": check_invalid_internal_links(soup),
+        "malformed_hrefs": check_malformed_hrefs(soup),
+        "missing_critical_css": not check_critical_css(soup),
+        "empty_body": script_utils.body_is_empty(soup),
+        "duplicate_ids": check_duplicate_ids(soup),
+        "long_description": check_description_length(soup),
+        "invalid_class_names": check_invalid_class_names(soup),
+        "empty_populate_elements": check_populate_elements_nonempty(soup),
+        "empty_paragraphs": check_empty_paragraphs(soup),
+        "trailing_blockquotes": check_blockquote_elements(soup),
+        "overlong_admonition_titles": check_overlong_admonition_titles(soup),
+        "footnote_ref_not_in_sup": check_footnote_refs_in_sup(soup),
+        "orphaned_subfigures": check_orphaned_subfigures(soup),
+        "toc_ordering": check_toc_ordering(soup),
+    }
+
+
+def _unrendered_issues(soup: BeautifulSoup) -> _IssuesDict:
+    """Find source markup that reached the page unrendered or broken."""
+    return {
+        "unrendered_title_sentinel": check_unrendered_title_sentinel(soup),
+        "unrendered_markdown_link_syntax": check_unrendered_markdown_link_syntax(
+            soup
+        ),
+        "problematic_paragraphs": paragraphs_contain_canary_phrases(soup),
+        "unrendered_subtitles": check_unrendered_subtitles(soup),
+        "unrendered_footnotes": check_unrendered_footnotes(soup),
+        "unrendered_spoilers": check_unrendered_spoilers(soup),
+        "unrendered_emphasis": check_unrendered_emphasis(soup),
+        "unrendered_html": check_unrendered_html(soup),
+        "unrendered_transclusions": check_unrendered_transclusions(soup),
+        "unrendered_emoticons": check_unrendered_emoticons(soup),
+        "html_tags_in_text": check_html_tags_in_text(soup),
+        "problematic_katex": check_katex_elements_for_errors(soup),
+        "katex_outside_blockquote": katex_element_surrounded_by_blockquote(
+            soup
+        ),
+        "katex_span_only_par_child": check_katex_span_only_paragraph_child(
+            soup
+        ),
+    }
+
+
+def _typography_issues(soup: BeautifulSoup) -> _IssuesDict:
+    """Check the page's punctuation, spacing, and dropcaps."""
+    return {
+        "unprocessed_quotes": check_unprocessed_quotes(soup),
+        "unprocessed_dashes": check_unprocessed_dashes(soup),
+        "emphasis_spacing": check_emphasis_spacing(soup),
+        "link_spacing": check_link_spacing(soup),
+        "inline_formatting_spacing": check_inline_formatting_spacing(soup),
+        "inline_code_word_boundaries": check_inline_code_word_boundaries(soup),
+        "inline_boundary_whitespace": check_inline_boundary_whitespace(soup),
+        "consecutive_periods": check_consecutive_periods(soup),
+        "consecutive_whitespace": check_consecutive_whitespace(soup),
+        "paragraphs_without_ending_punctuation": check_top_level_paragraphs_end_with_punctuation(
+            soup
+        ),
+        "invalid_dropcap_first_letter": check_article_dropcap_first_letter(
+            soup
+        ),
+        "dropcap_leading_nbsp": check_dropcap_no_leading_nbsp(soup),
+        "invalid_tengwar_characters": check_tengwar_characters(soup),
+    }
+
+
+def _media_issues(soup: BeautifulSoup) -> _IssuesDict:
+    """Check the page's images, videos, iframes, and favicons."""
+    return {
+        "invalid_media_asset_sources": check_media_asset_sources(soup),
+        "images_missing_dimensions": check_images_have_dimensions(soup),
+        "lcp_image_not_optimized": check_lcp_image_optimized(soup),
+        "video_source_order_and_match": check_video_source_order_and_match(
+            soup
+        ),
+        "video_missing_captions": check_video_caption_tracks(soup),
+        "problematic_iframes": check_iframe_sources(soup),
+        "problematic_iframe_embeds": check_iframe_embeds(soup),
+        "non_svg_favicons": check_favicons_are_svgs(soup),
+        "missing_favicon_span": check_favicon_span(soup),
+    }
+
+
+def _configured_issues(soup: BeautifulSoup, opts: CheckOptions) -> _IssuesDict:
+    """Run the checks that depend on the site-wide configuration."""
+    issues: _IssuesDict = {
+        "invert_label_mismatches": check_invert_labels(
+            soup, opts.invert_labels
+        ),
+        "inline_style_variables": check_inline_style_variables(
+            soup, opts.defined_css_variables
+        ),
+    }
+    if opts.favicon_included_domains is not None:
+        issues["missing_favicons"] = check_external_links_have_favicons(
+            soup, opts.favicon_included_domains
+        )
+    if opts.should_check_fonts:
+        issues["missing_preloaded_font"] = not check_preloaded_fonts(soup)
+    return issues
+
+
 def check_file_for_issues(
     soup: BeautifulSoup,
     file_path: Path,
@@ -2370,37 +2407,25 @@ def check_file_for_issues(
     """
     Run every per-page check on one built HTML file.
 
-    Args:
-        soup: The parsed page; checks must not modify it.
-        file_path: Path to the HTML file.
-        base_dir: The site root (``public/``).
-        md_path: The markdown source of the page, if any.
-        opts: Site-wide check configuration.
+    ``base_dir`` is the site root (``public/``), and ``md_path`` the page's
+    markdown source, if any. Checks must not modify ``soup``.
     """
     if script_utils.is_redirect(soup):
         return {}
     initial_soup_str = str(soup)
 
     issues: _IssuesDict = {
-        **_soup_issues(soup),
+        **_structure_issues(soup),
+        **_unrendered_issues(soup),
+        **_typography_issues(soup),
+        **_media_issues(soup),
         "invalid_anchors": check_invalid_anchors(soup, base_dir),
         "missing_media_files": check_local_media_files(soup, base_dir),
         "missing_assets": check_asset_references(soup, file_path, base_dir),
         "late_header_tags": meta_tags_early(file_path),
-        "invert_label_mismatches": check_invert_labels(
-            soup, opts.invert_labels
-        ),
-        "inline_style_variables": check_inline_style_variables(
-            soup, opts.defined_css_variables
-        ),
+        **_configured_issues(soup, opts),
         **_markdown_issues(soup, md_path),
     }
-    if opts.favicon_included_domains is not None:
-        issues["missing_favicons"] = check_external_links_have_favicons(
-            soup, opts.favicon_included_domains
-        )
-    if opts.should_check_fonts:
-        issues["missing_preloaded_font"] = not check_preloaded_fonts(soup)
     if file_path.name == "about.html":  # Not all pages need to be checked
         issues["missing_favicon"] = check_favicons_missing(soup)
 
@@ -3619,15 +3644,38 @@ def _augmented_wordlist(wordlist: Path) -> Path | None:
         return Path(aug.name)
 
 
+def _run_spellchecker(
+    pnpm: str, text_path: Path, wordlist: Path | None
+) -> subprocess.CompletedProcess[str]:
+    """Run ``spellchecker-cli`` on ``text_path``, accepting ``wordlist``."""
+    dictionary_args = ["--dictionaries", str(wordlist)] if wordlist else []
+    return subprocess.run(  # noqa: S603
+        [
+            pnpm,
+            "exec",
+            "spellchecker",
+            "--no-suggestions",
+            "--quiet",
+            "--files",
+            str(text_path),
+            "--plugins",
+            "spell",
+            *dictionary_args,
+            "--ignore",
+            *_SPELLCHECK_IGNORE_PATTERNS,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        cwd=str(_GIT_ROOT),
+    )
+
+
 def _spellcheck_flattened_paragraphs(
     paragraph_map: dict[str, list[str]],
 ) -> list[str]:
     """
-    Run ``spellchecker-cli`` on flattened paragraph text.
-
-    Writes all paragraphs to a temp ``.txt`` file (one per line) and
-    invokes the same spellchecker used for source markdown.  Returns a
-    list of human-readable issue strings.
+    Spellcheck flattened paragraph text, returning readable issue strings.
 
     The wordlist is expanded at runtime with possessive variants via
     ``_augmented_wordlist`` so ``KaTeX`` alone covers ``KaTeX's``.
@@ -3642,44 +3690,16 @@ def _spellcheck_flattened_paragraphs(
     if pnpm is None:
         return ["pnpm not found — skipping rendered-text spellcheck"]
 
-    wordlist = _GIT_ROOT / "config" / "spellcheck" / ".wordlist.txt"
-    augmented_path = _augmented_wordlist(wordlist)
-    tmp_path, line_to_source = _write_paragraphs_to_tempfile(paragraph_map)
-
-    dict_args = (
-        ["--dictionaries", str(augmented_path)]
-        if augmented_path is not None
-        else []
+    wordlist = _augmented_wordlist(
+        _GIT_ROOT / "config" / "spellcheck" / ".wordlist.txt"
     )
-    ignore_args = (
-        ["--ignore", *_SPELLCHECK_IGNORE_PATTERNS]
-        if _SPELLCHECK_IGNORE_PATTERNS
-        else []
-    )
+    text_path, line_to_source = _write_paragraphs_to_tempfile(paragraph_map)
     try:
-        result = subprocess.run(  # noqa: S603  # pylint: disable=subprocess-run-check
-            [
-                pnpm,
-                "exec",
-                "spellchecker",
-                "--no-suggestions",
-                "--quiet",
-                "--files",
-                str(tmp_path),
-                "--plugins",
-                "spell",
-                *dict_args,
-                *ignore_args,
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-            cwd=str(_GIT_ROOT),
-        )
+        result = _run_spellchecker(pnpm, text_path, wordlist)
     finally:
-        tmp_path.unlink(missing_ok=True)
-        if augmented_path is not None:
-            augmented_path.unlink(missing_ok=True)
+        text_path.unlink(missing_ok=True)
+        if wordlist is not None:
+            wordlist.unlink(missing_ok=True)
 
     if result.returncode == 0 or not result.stdout:
         return []
@@ -3782,6 +3802,43 @@ def _html_files_to_check(
                 yield root_path, file
 
 
+def _report_site_wide_issues(
+    public_dir: Path,
+    citation_to_files: dict[str, list[str]],
+    srcset_to_files: dict[str, list[str]],
+    paragraph_map: dict[str, list[str]],
+) -> bool:
+    """Check what the pages have in common; return whether any issues were
+    found."""
+    issues_by_label = {
+        "duplicate_citations": _find_duplicate_citations(citation_to_files),
+        "unresolvable_srcset_urls": check_srcset_urls(
+            srcset_to_files, public_dir
+        ),
+        "rendered_text_spelling": _spellcheck_flattened_paragraphs(
+            paragraph_map
+        ),
+    }
+    # Print every report; ``any`` alone would stop at the first one with issues.
+    reported = [
+        _report_issues(public_dir, label, issues)
+        for label, issues in issues_by_label.items()
+    ]
+    return any(reported)
+
+
+def _load_check_options(
+    git_root: Path, check_fonts: bool, defined_css_vars: set[str] | None
+) -> CheckOptions:
+    """Gather the configuration that every page's checks share."""
+    return CheckOptions(
+        should_check_fonts=check_fonts,
+        defined_css_variables=defined_css_vars,
+        favicon_included_domains=_build_included_favicon_domains(git_root),
+        invert_labels=_load_invert_labels(git_root),
+    )
+
+
 def _process_html_files(  # pylint: disable=too-many-locals
     public_dir: Path,
     content_dir: Path,
@@ -3792,60 +3849,38 @@ def _process_html_files(  # pylint: disable=too-many-locals
     any issues were found."""
     permalink_to_md_path_map = script_utils.build_html_to_md_map(content_dir)
     files_to_skip = script_utils.collect_aliases(content_dir)
-    check_opts = CheckOptions(
-        should_check_fonts=check_fonts,
-        defined_css_variables=defined_css_vars,
-        favicon_included_domains=_build_included_favicon_domains(
-            public_dir.parent
-        ),
-        invert_labels=_load_invert_labels(public_dir.parent),
+    check_opts = _load_check_options(
+        public_dir.parent, check_fonts, defined_css_vars
     )
-    citation_to_files: dict[str, list[str]] = defaultdict(list)
-    srcset_to_files: dict[str, list[str]] = defaultdict(list)
-    paragraph_map: dict[str, list[str]] = {}
-    issues_found_in_html = False
+    citations: dict[str, list[str]] = defaultdict(list)
+    srcsets: dict[str, list[str]] = defaultdict(list)
+    paragraphs: dict[str, list[str]] = {}
+    found_issues = False
 
-    for root_path, file in _html_files_to_check(public_dir, files_to_skip):
-        file_path = root_path / file
+    for root, file in _html_files_to_check(public_dir, files_to_skip):
+        path = root / file
         md_path = _resolve_md_path(
-            file, root_path, public_dir, file_path, permalink_to_md_path_map
+            file, root, public_dir, path, permalink_to_md_path_map
         )
         # Parse each page once and share the soup across every check.
-        soup = script_utils.parse_html_file(file_path)
-
+        soup = script_utils.parse_html_file(path)
         issues = check_file_for_issues(
-            soup, file_path, public_dir, md_path, check_opts
+            soup, path, public_dir, md_path, check_opts
         )
         if any(issues.values()):
-            _print_issues(file_path, issues)
-            issues_found_in_html = True
+            _print_issues(path, issues)
+            found_issues = True
 
-        _maybe_collect_citation_keys(
-            soup, file_path, public_dir, citation_to_files
-        )
-        collect_srcset_urls(soup, file_path, public_dir, srcset_to_files)
+        _maybe_collect_citation_keys(soup, path, public_dir, citations)
+        collect_srcset_urls(soup, path, public_dir, srcsets)
         _collect_paragraphs_for_spellcheck(
-            soup, file, file_path, public_dir, paragraph_map
+            soup, file, path, public_dir, paragraphs
         )
 
-    site_wide_reports = [
-        _report_issues(
-            public_dir,
-            "duplicate_citations",
-            _find_duplicate_citations(citation_to_files),
-        ),
-        _report_issues(
-            public_dir,
-            "unresolvable_srcset_urls",
-            check_srcset_urls(srcset_to_files, public_dir),
-        ),
-        _report_issues(
-            public_dir,
-            "rendered_text_spelling",
-            _spellcheck_flattened_paragraphs(paragraph_map),
-        ),
-    ]
-    return issues_found_in_html or any(site_wide_reports)
+    return (
+        _report_site_wide_issues(public_dir, citations, srcsets, paragraphs)
+        or found_issues
+    )
 
 
 def main() -> None:

@@ -202,6 +202,26 @@ test.describe("visual_utils functions", () => {
     )
   })
 
+  test("getNextElementMatchingSelector ignores content shifting down as it measures", async ({
+    page,
+  }) => {
+    await page.evaluate(() => {
+      const spacer = document.createElement("div")
+      document.body.prepend(spacer)
+      let height = 0
+      const grow = () => {
+        height += 10
+        spacer.style.height = `${height}px`
+        requestAnimationFrame(grow)
+      }
+      grow()
+    })
+
+    await expect(getNextElementMatchingSelector(page.locator("h2").last(), "h2")).rejects.toThrow(
+      "No next element found",
+    )
+  })
+
   test.describe("waitForTransitionEnd", () => {
     test("resolves after transition completes", async ({ page }) => {
       // Create an element with a transition
@@ -822,6 +842,31 @@ test.describe("waitForAudioAtEnd", () => {
     ).toEqual({ currentTime: maxLength, seeking: false })
   })
 
+  test("seeks again when the browser drops the first seek", async ({ page }) => {
+    await page.setContent("<audio controls></audio>")
+    const audio = page.locator("audio")
+    await audio.evaluate((el: HTMLAudioElement) => {
+      let currentTime = 0
+      let seeks = 0
+      Object.defineProperties(el, {
+        readyState: { get: () => 1 },
+        duration: { get: () => 30 },
+        currentTime: {
+          get: () => currentTime,
+          set: (time: number) => {
+            seeks += 1
+            if (seeks > 1) currentTime = time
+          },
+        },
+      })
+    })
+    await pauseMediaElements(page)
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(0)
+
+    await waitForAudioAtEnd(page)
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(30)
+  })
+
   test("throws when the audio never loads", async ({ page }) => {
     await expect(waitForAudioAtEnd(page, { timeoutMs: 500 })).rejects.toThrow(
       "Audio never reached its end",
@@ -846,6 +891,31 @@ test.describe("waitForAudioAtEnd", () => {
     })
     await pauseMediaElements(page)
     await expect(waitForAudioAtEnd(page)).resolves.toBeUndefined()
+  })
+
+  test("seeks again when the browser drops the first seek", async ({ page }) => {
+    await page.setContent("<audio controls></audio>")
+    const audio = page.locator("audio")
+    await audio.evaluate((el: HTMLAudioElement) => {
+      let currentTime = 0
+      let seekCount = 0
+      Object.defineProperties(el, {
+        readyState: { get: () => 1 },
+        duration: { get: () => 30 },
+        currentTime: {
+          get: () => currentTime,
+          set: (time: number) => {
+            seekCount++
+            if (seekCount > 1) currentTime = time
+          },
+        },
+      })
+    })
+    await pauseMediaElements(page)
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(0)
+
+    await waitForAudioAtEnd(page)
+    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(30)
   })
 
   test("skips audio outside the capture rect", async ({ page }) => {
