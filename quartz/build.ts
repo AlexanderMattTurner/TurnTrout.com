@@ -36,15 +36,18 @@ install(options)
 /** Each emitter's dependency graph, keyed by emitter name; null if it defines none. */
 type Dependencies = Record<string, DepGraph<FilePath> | null>
 
+/** What the dev server keeps between rebuilds. */
 type BuildData = {
   ctx: BuildCtx
   ignored: GlobbyFilterFunction
+  /** Held while the output directory changes, so requests never see a half-written site. */
   mut: Mutex
   initialSlugs: FullSlug[]
+  /** The latest parse of every live Markdown file. */
   contentMap: Map<FilePath, ProcessedContent>
+  /** Assets added or changed since the initial build. */
   trackedAssets: Set<FilePath>
-  toRemove: Set<FilePath>
-  lastBuildMs: number
+  /** Only fast rebuilds use and update these. */
   dependencies: Dependencies
 }
 
@@ -108,25 +111,6 @@ async function buildDependencyGraphs(
   return dependencies
 }
 
-/**
- * Writes the site-wide indexes that parsing reads: how often each favicon's links
- * occur (skipped offline), and every page's title.
- */
-async function buildSiteIndexes(ctx: BuildCtx, filePaths: FilePath[]): Promise<void> {
-  const perf = new PerfTimer()
-  if (ctx.argv.offline) {
-    console.log(chalk.yellow("Skipping link counting (offline mode)"))
-  } else {
-    await countAllFavicons(ctx, filePaths)
-    console.log(`Counted links in ${perf.timeSince()}`)
-  }
-
-  perf.addEvent("title-index")
-  await buildTitleIndex(ctx, filePaths)
-  resetTitleIndexCache()
-  console.log(`Built title index in ${perf.timeSince("title-index")}`)
-}
-
 /** Everything a dev server needs from the initial build. */
 type InitialBuild = { parsedFiles: ProcessedContent[]; dependencies: Dependencies }
 
@@ -147,8 +131,19 @@ async function buildSite(ctx: BuildCtx): Promise<InitialBuild> {
   const filePaths = fps.map((fp) => joinSegments(argv.directory, fp) as FilePath)
   ctx.allSlugs = allFiles.map((fp) => slugifyFilePath(fp as FilePath))
 
-  // Parsing reads the indexes, so they must be complete first.
-  await buildSiteIndexes(ctx, filePaths)
+  // Parsing reads the favicon counts and the title index, so both come first.
+  if (argv.offline) {
+    console.log(chalk.yellow("Skipping link counting (offline mode)"))
+  } else {
+    perf.addEvent("count-links")
+    await countAllFavicons(ctx, filePaths)
+    console.log(`Counted links in ${perf.timeSince("count-links")}`)
+  }
+  perf.addEvent("title-index")
+  await buildTitleIndex(ctx, filePaths)
+  resetTitleIndexCache()
+  console.log(`Built title index in ${perf.timeSince("title-index")}`)
+
   const parsedFiles = await parseMarkdown(ctx, filePaths)
   const filteredContent = filterContent(ctx, parsedFiles)
 
@@ -201,9 +196,7 @@ async function startServing(
     contentMap,
     ignored: await isGitIgnored(),
     initialSlugs: ctx.allSlugs,
-    toRemove: new Set<FilePath>(),
     trackedAssets: new Set<FilePath>(),
-    lastBuildMs: 0,
   }
 
   const watcher = watch(".", { persistent: true, cwd: argv.directory, ignoreInitial: true })
@@ -236,22 +229,16 @@ function isIgnoredChange(filepath: string, buildData: BuildData): boolean {
 }
 
 /**
- * Updates the dependency graphs in `buildData` to reflect a single file change.
- * Mutates `buildData.contentMap`, `buildData.dependencies`, and `buildData.toRemove`.
+ * Re-parses the added or changed file `fp` and updates the emitters' dependency
+ * graphs to match.
  */
-async function updateDependencyGraphForAction(
-  action: FileEvent,
+async function updateDependencyGraphs(
+  action: "add" | "change",
   fp: FilePath,
   buildData: BuildData,
   staticResources: StaticResources,
 ): Promise<void> {
-  const { ctx, dependencies, contentMap, toRemove } = buildData
-  const { cfg } = ctx
-
-  if (action === "delete") {
-    toRemove.add(fp)
-    return
-  }
+  const { ctx, dependencies, contentMap } = buildData
 
   const processedFiles = await parseMarkdown(ctx, [fp])
   storeContent(contentMap, processedFiles)
@@ -259,7 +246,7 @@ async function updateDependencyGraphForAction(
   // Only content files can gain or lose dependencies (through transclusions).
   if (action === "change" && path.extname(fp) !== ".md") return
 
-  for (const emitter of cfg.plugins.emitters) {
+  for (const emitter of ctx.cfg.plugins.emitters) {
     const emitterGraph =
       (await emitter.getDependencyGraph?.(ctx, processedFiles, staticResources)) ?? null
     if (!emitterGraph) continue
@@ -286,7 +273,7 @@ function filesForEmitter(
   fp: FilePath,
   buildData: BuildData,
 ): ProcessedContent[] | null {
-  const { ctx, dependencies, contentMap, toRemove } = buildData
+  const { ctx, dependencies, contentMap } = buildData
   const depGraph = dependencies[emitterName]
 
   if (depGraph === null) {
@@ -296,24 +283,17 @@ function filesForEmitter(
         `Emitter ${emitterName} doesn't define a dependency graph. Calling it with all files...`,
       )
     }
-    return [...contentMap.values()].filter(
-      ([, vfile]) => vfile.data.filePath && !toRemove.has(vfile.data.filePath),
-    )
+    return [...contentMap.values()]
   }
   if (!depGraph.hasNode(fp)) return null
 
   // The emitter needs every live input upstream of the outputs `fp` feeds.
   // E.g. if a.md and b.md both feed contentIndex.json, a change to a.md
   // re-emits contentIndex.json from [a.md, b.md].
-  return (
-    [...depGraph.getLeafNodeAncestors(fp)]
-      // Skip deleted files so the emitter doesn't see stale paths
-      .filter((file) => !toRemove.has(file))
-      .flatMap((file) => {
-        const content = contentMap.get(file)
-        return content ? [content] : []
-      })
-  )
+  return [...depGraph.getLeafNodeAncestors(fp)].flatMap((file) => {
+    const content = contentMap.get(file)
+    return content ? [content] : []
+  })
 }
 
 /**
@@ -343,88 +323,58 @@ async function emitChangedFiles(
   return emittedFiles
 }
 
-/**
- * Removes deleted files from the cache and deletes their orphaned output artifacts.
- */
-async function cleanupDeletedFiles(buildData: BuildData): Promise<void> {
-  const { ctx, dependencies, contentMap, toRemove } = buildData
-  const { argv } = ctx
-
-  const destinationsToDelete = new Set<FilePath>()
-  // remove from cache
-  for (const file of toRemove) {
-    contentMap.delete(file)
-  }
-  // Iterate each dependency graph once, removing every deleted file's node,
-  // then collecting orphans. eg if a.md is deleted, a.html is orphaned and
-  // should be removed.
-  Object.values(dependencies).forEach((depGraph) => {
-    if (!depGraph) return
-    for (const file of toRemove) {
-      depGraph.removeNode(file)
-    }
-    const orphanNodes = depGraph.removeOrphanNodes()
-    orphanNodes.forEach((node) => {
-      // only delete files that are in the output directory
-      if (node.startsWith(argv.output)) {
-        destinationsToDelete.add(node)
-      }
-    })
-  })
-  await rimraf([...destinationsToDelete])
-}
-
-/** Re-emits the outputs that depend on `fp` and deletes the outputs it orphaned. */
-async function rebuildAffectedOutputs(
-  fp: FilePath,
-  action: FileEvent,
-  buildData: BuildData,
-): Promise<void> {
-  const { argv } = buildData.ctx
-  const perf = new PerfTimer()
-  const staticResources = getStaticResourcesFromPlugins(buildData.ctx)
-
-  await updateDependencyGraphForAction(action, fp, buildData, staticResources)
-  if (argv.verbose) {
-    console.log(`Updated dependency graphs in ${perf.timeSince()}`)
-  }
-
-  perf.addEvent("rebuild")
-  const emittedFiles = await emitChangedFiles(fp, buildData, staticResources)
-  console.log(`Emitted ${emittedFiles} files to \`${argv.output}\` in ${perf.timeSince("rebuild")}`)
-
-  await cleanupDeletedFiles(buildData)
+/** Deletes the outputs that no input feeds any more, e.g. a.html once a.md is deleted. */
+async function deleteOrphanedOutputs({ ctx, dependencies }: BuildData): Promise<void> {
+  const orphans = Object.values(dependencies).flatMap((depGraph) =>
+    depGraph ? [...depGraph.removeOrphanNodes()] : [],
+  )
+  await rimraf(orphans.filter((node) => node.startsWith(ctx.argv.output)))
 }
 
 /**
  * Re-emits only the outputs that depend on the added, changed, or deleted file,
- * using the emitters' dependency graphs. Mutates `buildData`.
+ * using the emitters' dependency graphs. Each event gets its own rebuild, in the
+ * order the events arrived.
  */
 async function partialRebuildFromEntrypoint(
   filepath: string,
   action: FileEvent,
   clientRefresh: () => void,
   buildData: BuildData,
-) {
+): Promise<void> {
   if (isIgnoredChange(filepath, buildData)) return
 
-  const buildStart = new Date().getTime()
-  const release = await buildData.mut.acquire()
-  try {
-    if (buildData.lastBuildMs > buildStart) return
-    buildData.lastBuildMs = buildStart
+  const { ctx, contentMap, dependencies } = buildData
+  const { argv } = ctx
+  const fp = joinSegments(argv.directory, toPosixPath(filepath)) as FilePath
 
+  await buildData.mut.runExclusive(async () => {
     const perf = new PerfTimer()
     console.log(chalk.yellow("Detected change, rebuilding..."))
-    const fp = joinSegments(buildData.ctx.argv.directory, toPosixPath(filepath)) as FilePath
-    await rebuildAffectedOutputs(fp, action, buildData)
+    const staticResources = getStaticResourcesFromPlugins(ctx)
+
+    if (action === "delete") {
+      contentMap.delete(fp)
+    } else {
+      await updateDependencyGraphs(action, fp, buildData, staticResources)
+    }
+    if (argv.verbose) console.log(`Updated dependency graphs in ${perf.timeSince()}`)
+
+    perf.addEvent("rebuild")
+    const emittedFiles = await emitChangedFiles(fp, buildData, staticResources)
+    console.log(
+      `Emitted ${emittedFiles} files to \`${argv.output}\` in ${perf.timeSince("rebuild")}`,
+    )
+
+    // A deleted file's node stays until here because emitters look up what it fed.
+    if (action === "delete") {
+      for (const depGraph of Object.values(dependencies)) depGraph?.removeNode(fp)
+    }
+    await deleteOrphanedOutputs(buildData)
+
     console.log(chalk.green(`Done rebuilding in ${perf.timeSince()} 🔔`))
     beep.default(1)
-
-    buildData.toRemove.clear()
-  } finally {
-    release()
-  }
+  })
   clientRefresh()
 }
 
