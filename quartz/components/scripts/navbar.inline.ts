@@ -28,28 +28,42 @@ function playVideoWithWatchdog(videoElement: HTMLVideoElement): void {
   }, VIDEO_WATCHDOG_INTERVAL_MS)
 }
 
-// How far the picture may run past the pause point, in seconds, before the pause
-// counts as ignored. Wide enough for a frame already in flight, and for the frame
-// that the corrective seek itself presents.
+// How far the video may drift from the pause point, in seconds, before it is put
+// back. Wide enough for a frame already in flight, and for the frame that the
+// corrective seek itself presents.
 const PAUSE_DRIFT_TOLERANCE_S = 0.3
 
-// On a busy machine, WebKit can report a video as paused while its media process
-// plays on, looping back to 0. New frames after the pause give that away, so each
-// one past the tolerance repeats the pause and returns to the pause point.
-function pauseVideoFirmly(videoElement: HTMLVideoElement): void {
-  videoElement.pause()
-  if (!("requestVideoFrameCallback" in videoElement)) return
+let pauseHoldController: AbortController | null = null
 
+// On a busy machine, WebKit can report a video as paused while its media process
+// plays on, so the picture keeps moving, the playhead jumps ahead, or the video
+// loops back to 0. Until the reader presses play, any such drift repeats the
+// pause and returns to the pause point.
+function pauseVideoFirmly(videoElement: HTMLVideoElement): void {
+  pauseHoldController?.abort()
+  pauseHoldController = new AbortController()
+  const { signal } = pauseHoldController
+
+  videoElement.pause()
   const pausedAt = videoElement.currentTime
-  const onFrame = (_now: number, { mediaTime }: VideoFrameCallbackMetadata) => {
-    if (!videoElement.paused) return
-    if (Math.abs(mediaTime - pausedAt) > PAUSE_DRIFT_TOLERANCE_S) {
-      videoElement.pause()
-      videoElement.currentTime = pausedAt
-    }
-    videoElement.requestVideoFrameCallback(onFrame)
+  const correctDrift = (time: number) => {
+    if (!videoElement.paused || Math.abs(time - pausedAt) <= PAUSE_DRIFT_TOLERANCE_S) return
+    videoElement.pause()
+    videoElement.currentTime = pausedAt
   }
-  videoElement.requestVideoFrameCallback(onFrame)
+  const checkPlayhead = () => correctDrift(videoElement.currentTime)
+  const checkFrame = (_now: number, { mediaTime }: VideoFrameCallbackMetadata) => {
+    if (signal.aborted) return
+    correctDrift(mediaTime)
+    checkPlayhead()
+    videoElement.requestVideoFrameCallback(checkFrame)
+  }
+
+  videoElement.addEventListener("seeking", checkPlayhead, { signal })
+  videoElement.addEventListener("timeupdate", checkPlayhead, { signal })
+  if ("requestVideoFrameCallback" in videoElement) {
+    videoElement.requestVideoFrameCallback(checkFrame)
+  }
 }
 
 function updatePlayPauseButton(): void {
@@ -94,6 +108,7 @@ function handleVideoToggle(): void {
   if (videoElement) {
     if (!autoplayEnabled) {
       // If we're enabling autoplay
+      pauseHoldController?.abort()
       playVideoWithWatchdog(videoElement)
     } else {
       // If we're disabling autoplay

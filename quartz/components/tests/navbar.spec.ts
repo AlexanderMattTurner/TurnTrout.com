@@ -732,6 +732,28 @@ test("Pausing holds the pond video even when the browser ignores the first pause
     .toBeLessThan(0.1)
 })
 
+for (const [fault, offset] of [
+  ["loops back to the start", -minPreservedTimestamp],
+  ["jumps ahead", 1],
+] as const) {
+  test(`Paused pond video returns to its pause point when it ${fault}`, async ({ page }) => {
+    test.skip(!isDesktopViewport(page), "Desktop-only test")
+
+    const videoElements = getVideoElements(page)
+    const pausedAt = await setupVideoForTimestampTest(videoElements)
+
+    await videoElements.video.evaluate((element, seconds) => {
+      const videoElement = element as HTMLVideoElement
+      videoElement.currentTime += seconds
+    }, offset)
+
+    await expect
+      .poll(async () => Math.abs((await getCurrentTime(videoElements.video)) - pausedAt))
+      .toBeLessThan(0.1)
+    await expect(isPaused(videoElements.video)).resolves.toBe(true)
+  })
+}
+
 test("Video timestamp is preserved during SPA navigation", async ({ page }) => {
   test.skip(!isDesktopViewport(page), "Desktop-only test")
 
