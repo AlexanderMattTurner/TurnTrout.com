@@ -440,7 +440,9 @@ test("Popovers appear for content-meta links", async ({ page, dummyLink }) => {
 test("Popover loads KaTeX CSS when the current page lacks it", async ({ page, dummyLink }) => {
   const katexCss = page.locator('link[rel="stylesheet"][href*="katex"]')
   await katexCss.evaluateAll((links) => links.forEach((link) => link.remove()))
-  await dummyLink.evaluate((el) => el.setAttribute("href", "./test-page"))
+  // A short article with math. The WebKit CI runner takes several seconds to lay
+  // out the test page in a popover.
+  await dummyLink.evaluate((el) => el.setAttribute("href", "./how-to-dissolve-it"))
 
   await dummyLink.hover()
   const popover = page.locator(".popover")
