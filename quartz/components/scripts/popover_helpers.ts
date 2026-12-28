@@ -303,6 +303,13 @@ export function attachPopoverEventListeners(
     pendingRemovalTimer = null
   }
 
+  const remove = () => {
+    controller.abort()
+    cancelPendingRemoval()
+    popoverElement.remove()
+    onRemove()
+  }
+
   const scheduleRemoval = () => {
     if (popoverElement.dataset.pinned) return
     cancelPendingRemoval()
@@ -310,8 +317,7 @@ export function attachPopoverEventListeners(
       pendingRemovalTimer = null
       if (isMouseOverLink || isMouseOverPopover) return
       popoverElement.classList.remove("popover-visible")
-      popoverElement.remove()
-      onRemove()
+      remove()
     }, popoverRemovalDelayMs)
   }
 
@@ -367,12 +373,7 @@ export function attachPopoverEventListeners(
     )
   }
 
-  return () => {
-    controller.abort()
-    cancelPendingRemoval()
-    popoverElement.remove()
-    onRemove()
-  }
+  return remove
 }
 
 /**
