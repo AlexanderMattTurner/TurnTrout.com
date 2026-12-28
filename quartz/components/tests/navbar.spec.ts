@@ -700,36 +700,31 @@ async function getTimestampAfterNavigation(page: Page, expectedTimestamp: number
   return (await handle.jsonValue()) as number
 }
 
-test("Pausing holds the pond video even when the browser ignores the first pause", async ({
-  page,
-}) => {
+test("Paused pond video is paused again when a later frame appears", async ({ page }) => {
   test.skip(!isDesktopViewport(page), "Desktop-only test")
 
-  const videoElements = getVideoElements(page)
-  await ensureVideoPlaying(videoElements)
-
-  // Reproduces WebKit's fault: the element reports itself paused, but plays on
-  // until pause() is called again.
-  const pausedAt = await videoElements.video.evaluate((element) => {
+  // WebKit can report the video as paused while it plays on. The test hands the
+  // page such a frame itself, so nothing here waits for playback.
+  const { video, autoplayToggle } = getVideoElements(page)
+  await autoplayToggle.click()
+  const pauseCalls = await video.evaluate((element) => {
     const videoElement = element as HTMLVideoElement
+    const frameCallbacks: VideoFrameRequestCallback[] = []
+    videoElement.requestVideoFrameCallback = (callback) => frameCallbacks.push(callback)
+    let calls = 0
     videoElement.pause = () => {
-      Object.defineProperty(videoElement, "paused", { configurable: true, get: () => true })
-      videoElement.pause = () => {
-        Reflect.deleteProperty(videoElement, "paused")
-        Reflect.deleteProperty(videoElement, "pause")
-        videoElement.pause()
-        videoElement.dataset.secondPause = "true"
-      }
+      calls += 1
+      HTMLMediaElement.prototype.pause.call(videoElement)
     }
+
     document.getElementById("video-toggle")?.click()
-    return videoElement.currentTime
+    const lateFrame = { mediaTime: videoElement.currentTime + 1 } as VideoFrameCallbackMetadata
+    frameCallbacks[0](performance.now(), lateFrame)
+    return calls
   })
 
-  await expect(videoElements.video).toHaveAttribute("data-second-pause", "true")
-  await expect(isPaused(videoElements.video)).resolves.toBe(true)
-  await expect
-    .poll(async () => Math.abs((await getCurrentTime(videoElements.video)) - pausedAt))
-    .toBeLessThan(0.1)
+  expect(pauseCalls).toBe(2)
+  await expect(isPaused(video)).resolves.toBe(true)
 })
 
 test("Paused pond video returns to its pause point when the playhead jumps", async ({ page }) => {
