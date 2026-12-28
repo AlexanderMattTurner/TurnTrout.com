@@ -24,7 +24,7 @@ const GHOST_INPUTS: Record<TransformMode, string> = {
 }
 
 /** Mode-specific title HTML for the output admonition. */
-const OUTPUT_TITLES: Record<TransformMode, string> = {
+const OUTPUT_TITLES: Readonly<Record<TransformMode, string>> = {
   plaintext: "Text output",
   markdown: "Markdown source output",
   html: '<abbr class="small-caps">Html</abbr> source output',
