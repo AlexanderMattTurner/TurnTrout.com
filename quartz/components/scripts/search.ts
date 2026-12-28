@@ -1568,16 +1568,17 @@ async function initializeSearch(): Promise<void> {
     return
   }
 
+  const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
+  if (!searchBar) {
+    console.error("Can't locate the #search-bar element.")
+    return
+  }
+
   searchInitializing = true
 
   // Create a promise that other callers can await
   initializationPromise = (async () => {
     // Show loading indicator
-    const searchBar = document.getElementById("search-bar") as HTMLInputElement
-    if (!searchBar) {
-      console.error("Can't locate the #search-bar element.")
-      return
-    }
     const originalPlaceholder = searchBar.placeholder
     searchBar.placeholder = "Loading search..."
 
