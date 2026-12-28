@@ -12,19 +12,13 @@ import { htmlToJsx } from "../util/jsx"
 import { type FilePath, FullSlug } from "../util/path"
 import { JSResourceToScriptElement } from "../util/resources"
 import { backlinkExcerptsUseKatex } from "./Backlinks"
-import { cdnBaseUrl } from "./constants"
+import { blockingScripts, cdnBaseUrl } from "./constants"
 import { ELVISH_NOSCRIPT_CSS } from "./scripts/elvish-toggle"
 import {
   type QuartzComponent,
   type QuartzComponentConstructor,
   type QuartzComponentProps,
 } from "./types"
-
-/** Parser-blocking scripts that set theme and scroll state before first paint, preventing FOUC. */
-const BLOCKING_SCRIPTS = [
-  { id: "detect-initial-state", src: "/static/scripts/detectInitialState.js" },
-  { id: "instant-scroll-restoration", src: "/static/scripts/instantScrollRestoration.js" },
-] as const
 
 /** Scripts under /static/scripts/ that run after parsing. */
 const DEFERRED_SCRIPTS = [
@@ -49,18 +43,6 @@ const PRELOADED_FONTS = [
 const NOSCRIPT_CSS = `${ELVISH_NOSCRIPT_CSS}
 img-comparison-slider:not(.rendered) { display: block; }
 img-comparison-slider:not(.rendered) > [slot="first"] { clip-path: none; }`
-
-/** A parser-blocking script tag that survives SPA navigation. */
-function renderBlockingScript(id: string, src: string): JSX.Element {
-  return (
-    <script
-      data-cfasync="false" // Prevent Cloudflare Rocketloader from delaying the script
-      id={id}
-      src={src}
-      data-spa-preserve
-    />
-  )
-}
 
 /** The JSON blob that client scripts read frontmatter flags from. */
 function renderFrontmatterScript(fileData: QuartzPluginData): JSX.Element {
@@ -112,49 +94,6 @@ function renderPreload(href: string, as: string, type: string): JSX.Element {
   )
 }
 
-/** The tags that depend on what this page contains: robots rules, KaTeX styles, and icons. */
-function renderPageSpecificTags(
-  fileData: QuartzPluginData,
-  allFiles: QuartzPluginData[],
-): JSX.Element {
-  return (
-    <>
-      {fileData.frontmatter?.avoidIndexing && (
-        <meta name="robots" content="noindex, noimageindex, nofollow" />
-      )}
-      {(fileData.usesKatex || backlinkExcerptsUseKatex(allFiles, fileData)) && (
-        <link rel="stylesheet" href="/static/styles/katex.min.css" data-spa-preserve />
-      )}
-      {(fileData.usedAdmonitionIcons ?? []).map((icon) =>
-        renderPreload(`${cdnBaseUrl}/static/icons/${icon}.svg`, "image", "image/svg+xml"),
-      )}
-    </>
-  )
-}
-
-/** The site-wide scripts that run after parsing, and the styles that stand in for them. */
-function renderDeferredScripts(): JSX.Element {
-  return (
-    <>
-      {DEFERRED_SCRIPTS.map((name) => (
-        <script key={name} defer src={`/static/scripts/${name}.js`} data-spa-preserve />
-      ))}
-      <noscript>
-        <style
-          // skipcq: JS-0440 - Safe: static CSS string, not user input
-          dangerouslySetInnerHTML={{ __html: NOSCRIPT_CSS }}
-        />
-      </noscript>
-      <script
-        defer
-        src="https://cloud.umami.is/script.js"
-        data-website-id="fa8c3e1c-3a3c-4f6d-a913-6f580765bfae"
-        data-spa-preserve
-      />
-    </>
-  )
-}
-
 export default (() => {
   /** Document `<head>`: meta tags, fonts, analytics, and external JS/CSS resources. */
   const Head: QuartzComponent = ({
@@ -176,14 +115,44 @@ export default (() => {
         {/* First content image preload is handled by optimizeLcpImage() in
             the render pipeline — it post-processes the final HTML to add a
             <link rel="preload"> for the LCP image on every page. */}
-        {BLOCKING_SCRIPTS.map(({ id, src }) => renderBlockingScript(id, src))}
+        {blockingScripts.map(({ id, src }) => (
+          <script
+            key={id}
+            data-cfasync="false" // Prevent Cloudflare Rocketloader from delaying the script
+            id={id}
+            src={src}
+            data-spa-preserve
+          />
+        ))}
         <link rel="stylesheet" href="/index.css" data-spa-preserve />
         {renderMetaJsx(cfg, fileData)}
-        {renderPageSpecificTags(fileData, allFiles)}
+        {fileData.frontmatter?.avoidIndexing && (
+          <meta name="robots" content="noindex, noimageindex, nofollow" />
+        )}
+        {(fileData.usesKatex || backlinkExcerptsUseKatex(allFiles, fileData)) && (
+          <link rel="stylesheet" href="/static/styles/katex.min.css" data-spa-preserve />
+        )}
+        {(fileData.usedAdmonitionIcons ?? []).map((icon) =>
+          renderPreload(`${cdnBaseUrl}/static/icons/${icon}.svg`, "image", "image/svg+xml"),
+        )}
         {PRELOADED_FONTS.map((font) =>
           renderPreload(`/static/styles/fonts/${font}.woff2`, "font", "font/woff2"),
         )}
-        {renderDeferredScripts()}
+        {DEFERRED_SCRIPTS.map((name) => (
+          <script key={name} defer src={`/static/scripts/${name}.js`} data-spa-preserve />
+        ))}
+        <noscript>
+          <style
+            // skipcq: JS-0440 - Safe: static CSS string, not user input
+            dangerouslySetInnerHTML={{ __html: NOSCRIPT_CSS }}
+          />
+        </noscript>
+        <script
+          defer
+          src="https://cloud.umami.is/script.js"
+          data-website-id="fa8c3e1c-3a3c-4f6d-a913-6f580765bfae"
+          data-spa-preserve
+        />
         {externalResources.js
           .filter((resource) => resource.loadTime === "beforeDOMReady")
           .map((res) => JSResourceToScriptElement(res))}
