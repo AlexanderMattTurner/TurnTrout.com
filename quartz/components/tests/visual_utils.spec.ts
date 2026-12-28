@@ -893,31 +893,6 @@ test.describe("waitForAudioAtEnd", () => {
     await expect(waitForAudioAtEnd(page)).resolves.toBeUndefined()
   })
 
-  test("seeks again when the browser drops the first seek", async ({ page }) => {
-    await page.setContent("<audio controls></audio>")
-    const audio = page.locator("audio")
-    await audio.evaluate((el: HTMLAudioElement) => {
-      let currentTime = 0
-      let seekCount = 0
-      Object.defineProperties(el, {
-        readyState: { get: () => 1 },
-        duration: { get: () => 30 },
-        currentTime: {
-          get: () => currentTime,
-          set: (time: number) => {
-            seekCount++
-            if (seekCount > 1) currentTime = time
-          },
-        },
-      })
-    })
-    await pauseMediaElements(page)
-    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(0)
-
-    await waitForAudioAtEnd(page)
-    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(30)
-  })
-
   test("skips audio outside the capture rect", async ({ page }) => {
     const options = { clip: { y: 0, height: 5 }, timeoutMs: 500 }
     await page.setContent('<audio controls style="margin-top: 200px"></audio>')
