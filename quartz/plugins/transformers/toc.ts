@@ -1,8 +1,7 @@
 import type { Node } from "hast"
 import type { Heading, Html, Root } from "mdast"
 
-import { SKIP } from "unist-util-visit"
-import { visitParents } from "unist-util-visit-parents"
+import { SKIP, visit } from "unist-util-visit"
 
 import type { QuartzTransformerPlugin } from "../types"
 import type { TocEntry } from "../vfile"
@@ -86,19 +85,14 @@ function collectHeadings(
   let hasFootnotes = false
   let readmeDivDepth = 0
 
-  visitParents(tree, (node: Node, ancestors: Node[]) => {
+  visit(tree, (node: Node) => {
     if (node.type === "html") {
       readmeDivDepth = readmeDepthAfter((node as Html).value ?? "", readmeDivDepth)
       return undefined
     }
     // README headings are namespaced and belong to third parties.
     if (readmeDivDepth > 0) return undefined
-    if (
-      node.type === "blockquote" ||
-      ancestors.some((ancestor) => ancestor.type === "blockquote")
-    ) {
-      return SKIP
-    }
+    if (node.type === "blockquote") return SKIP
 
     if (node.type === "footnoteDefinition") hasFootnotes = true
     if (node.type !== "heading" || (node as Heading).depth > maxDepth) return undefined
