@@ -197,14 +197,18 @@ export default [
     },
   },
 
-  // .github/scripts holds Node CI automation loaded by actions/github-script:
-  // CommonJS entrypoints (require/module.exports) plus ESM helpers that need
-  // Node globals. These files are synced and linted by the automation template,
+  // .github/scripts and .github/actions hold Node CI automation (actions/github-script
+  // entrypoints plus ESM helpers), and .claude/hooks holds Node hook scripts; all
+  // need Node globals. These files are synced and linted by the automation template,
   // so disable the rules that would otherwise force edits to template-managed
   // code: require() imports, an async entrypoint with no await, and a lookahead
   // the regexp plugin flags as super-linear.
   {
-    files: [".github/scripts/**/*.{js,cjs,mjs}"],
+    files: [
+      ".github/scripts/**/*.{js,cjs,mjs}",
+      ".github/actions/**/*.{js,cjs,mjs}",
+      ".claude/hooks/**/*.{js,cjs,mjs}",
+    ],
     languageOptions: { globals: globals.node },
     rules: {
       "@typescript-eslint/no-require-imports": "off",
