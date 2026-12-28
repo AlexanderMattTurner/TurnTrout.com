@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals"
+import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals"
 import { VFile } from "vfile"
 
 import { normalizeNbsp } from "../../components/constants"
@@ -120,6 +120,12 @@ describe("AliasRedirects", () => {
   // Reset mock before each test
   beforeEach(() => {
     jest.clearAllMocks()
+    // Out of every seasonal theme's dates, so redirects show the default card
+    jest.useFakeTimers({ now: new Date(2026, 6, 1), advanceTimers: true })
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
   })
 
   const testVFile = createTestVFile({
