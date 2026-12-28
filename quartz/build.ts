@@ -40,7 +40,10 @@ type Dependencies = Record<string, DepGraph<FilePath> | null>
 type BuildData = {
   ctx: BuildCtx
   ignored: GlobbyFilterFunction
-  /** Held while the output directory changes, so requests never see a half-written site. */
+  /**
+   * Held during every build, so requests never see a half-written site and only
+   * one build at a time changes the data below.
+   */
   mut: Mutex
   initialSlugs: FullSlug[]
   /** The latest parse of every live Markdown file. */
@@ -228,24 +231,18 @@ function isIgnoredChange(filepath: string, buildData: BuildData): boolean {
   return ignored(filepath) && !(ctx.argv.serve && isDraftPath(toPosixPath(filepath)))
 }
 
-/**
- * Re-parses the added or changed file `fp` and updates the emitters' dependency
- * graphs to match.
- */
+/** Updates the emitters' dependency graphs for the freshly parsed file `fp`. */
 async function updateDependencyGraphs(
   action: "add" | "change",
   fp: FilePath,
+  processedFiles: ProcessedContent[],
   buildData: BuildData,
   staticResources: StaticResources,
 ): Promise<void> {
-  const { ctx, dependencies, contentMap } = buildData
-
-  const processedFiles = await parseMarkdown(ctx, [fp])
-  storeContent(contentMap, processedFiles)
-
   // Only content files can gain or lose dependencies (through transclusions).
   if (action === "change" && path.extname(fp) !== ".md") return
 
+  const { ctx, dependencies } = buildData
   for (const emitter of ctx.cfg.plugins.emitters) {
     const emitterGraph =
       (await emitter.getDependencyGraph?.(ctx, processedFiles, staticResources)) ?? null
@@ -356,7 +353,9 @@ async function partialRebuildFromEntrypoint(
     if (action === "delete") {
       contentMap.delete(fp)
     } else {
-      await updateDependencyGraphs(action, fp, buildData, staticResources)
+      const processedFiles = await parseMarkdown(ctx, [fp])
+      storeContent(contentMap, processedFiles)
+      await updateDependencyGraphs(action, fp, processedFiles, buildData, staticResources)
     }
     if (argv.verbose) console.log(`Updated dependency graphs in ${perf.timeSince()}`)
 
@@ -392,7 +391,8 @@ async function rebuildSite(batch: ChangeBatch, buildData: BuildData): Promise<vo
   }
 
   // Parsing resolves links against every page's slug and current title, so both
-  // must cover the whole site first. Workers cache the titles until told otherwise.
+  // must cover the whole site first. Small batches parse in this process, which
+  // caches the titles, so drop that cache.
   const markdownFiles = [...new Set([...contentMap.keys(), ...filesToParse])]
   const trackedSlugs = [...markdownFiles, ...trackedAssets].map((fp) =>
     slugifyFilePath(path.posix.relative(argv.directory, fp) as FilePath),
@@ -408,7 +408,10 @@ async function rebuildSite(batch: ChangeBatch, buildData: BuildData): Promise<vo
   console.log(chalk.green(`Done rebuilding in ${perf.timeSince()}`))
 }
 
-/** Reports a failed rebuild; the server keeps running so the next change can fix it. */
+/**
+ * Reports a rebuild that threw; the server keeps running so the next change can
+ * fix it. Emitter errors never get here: they go through `trace`, which exits.
+ */
 function logRebuildError(err: unknown, verbose: boolean): void {
   console.log(chalk.yellow("Rebuild failed. Waiting on a change to fix the error..."))
   if (err instanceof Error) {

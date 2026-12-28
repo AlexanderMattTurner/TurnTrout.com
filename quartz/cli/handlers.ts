@@ -225,8 +225,9 @@ function watchSourceChanges(rebuild: () => Promise<void>): void {
 }
 
 /**
- * Returns a function that re-bundles the build script and runs it. Calls hold
- * `buildMutex`; a call superseded by a newer one while waiting returns early.
+ * Returns a function that re-bundles the build script and runs it. It bundles
+ * under `buildMutex`, then releases it; the site build takes it again itself. A
+ * call superseded by a newer one while waiting to bundle returns early.
  */
 function createRebuilder(
   argv: BuildArguments,
