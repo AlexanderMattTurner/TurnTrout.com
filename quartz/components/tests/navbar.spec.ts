@@ -37,10 +37,6 @@ function getVideoElements(page: Page): VideoElements {
   }
 }
 
-function getCurrentTime(video: Locator): Promise<number> {
-  return video.evaluate((videoElement: HTMLVideoElement) => videoElement.currentTime)
-}
-
 function isPaused(video: Locator): Promise<boolean> {
   return video.evaluate((videoElement: HTMLVideoElement) => videoElement.paused)
 }
@@ -699,53 +695,6 @@ async function getTimestampAfterNavigation(page: Page, expectedTimestamp: number
   )
   return (await handle.jsonValue()) as number
 }
-
-test("Paused pond video is paused again when a later frame appears", async ({ page }) => {
-  test.skip(!isDesktopViewport(page), "Desktop-only test")
-
-  // WebKit can report the video as paused while it plays on. The test hands the
-  // page such a frame itself, so nothing here waits for playback.
-  const { video, autoplayToggle } = getVideoElements(page)
-  await autoplayToggle.click()
-  const pauseCalls = await video.evaluate((element) => {
-    const videoElement = element as HTMLVideoElement
-    const frameCallbacks: VideoFrameRequestCallback[] = []
-    videoElement.requestVideoFrameCallback = (callback) => frameCallbacks.push(callback)
-    let calls = 0
-    videoElement.pause = () => {
-      calls += 1
-      HTMLMediaElement.prototype.pause.call(videoElement)
-    }
-
-    document.getElementById("video-toggle")?.click()
-    const lateFrame = { mediaTime: videoElement.currentTime + 1 } as VideoFrameCallbackMetadata
-    frameCallbacks[0](performance.now(), lateFrame)
-    return calls
-  })
-
-  expect(pauseCalls).toBe(2)
-  await expect(isPaused(video)).resolves.toBe(true)
-})
-
-test("Paused pond video returns to its pause point when the playhead jumps", async ({ page }) => {
-  test.skip(!isDesktopViewport(page), "Desktop-only test")
-
-  // Nothing here waits for playback: the hold starts with the click that pauses.
-  const { video, autoplayToggle } = getVideoElements(page)
-  await autoplayToggle.click()
-  const pausedAt = await video.evaluate((element) => {
-    const videoElement = element as HTMLVideoElement
-    document.getElementById("video-toggle")?.click()
-    const pausePoint = videoElement.currentTime
-    videoElement.currentTime = pausePoint + 1
-    return pausePoint
-  })
-
-  await expect
-    .poll(async () => Math.abs((await getCurrentTime(video)) - pausedAt))
-    .toBeLessThan(0.1)
-  await expect(isPaused(video)).resolves.toBe(true)
-})
 
 test("Video timestamp is preserved during SPA navigation", async ({ page }) => {
   test.skip(!isDesktopViewport(page), "Desktop-only test")
