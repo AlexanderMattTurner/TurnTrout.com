@@ -174,8 +174,34 @@ def _write_flags(result: Classification, output_path: Path | None) -> None:
         output_path.write_text(text, encoding="utf-8")
 
 
-def _parse_args(argv: list[str] | None) -> argparse.Namespace:
-    """Parse the command-line arguments."""
+def _classify(
+    blob_reports_dir: Path, playwright_outcome: str | None
+) -> Classification:
+    """
+    Classify the blob reports, accounting for the Playwright step's outcome.
+
+    A failed step that recorded no failures crashed before writing its report,
+    so it counts as one real failure.
+    """
+    if blob_reports_dir.is_dir():
+        result = classify_directory(blob_reports_dir)
+    elif playwright_outcome is not None:
+        result = Classification(snapshot_failures=0, real_failures=0)
+    else:
+        raise NotADirectoryError(blob_reports_dir)
+
+    if playwright_outcome == "failure" and not result.has_any_failures:
+        return Classification(snapshot_failures=0, real_failures=1)
+    return result
+
+
+def main(argv: list[str] | None = None) -> int:
+    """
+    CLI entry point.
+
+    Returns ``1`` iff ``--fail-on-real`` is set and real (non-snapshot)
+    failures exist.
+    """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "blob_reports_dir",
@@ -205,38 +231,8 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         "a 'failure' outcome with no recorded failures is surfaced as a "
         "real failure (crash before the report was written).",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
 
-
-def _classify(
-    blob_reports_dir: Path, playwright_outcome: str | None
-) -> Classification:
-    """
-    Classify the blob reports, accounting for the Playwright step's outcome.
-
-    A failed step that recorded no failures crashed before writing its report,
-    so it counts as one real failure.
-    """
-    if blob_reports_dir.is_dir():
-        result = classify_directory(blob_reports_dir)
-    elif playwright_outcome is not None:
-        result = Classification(snapshot_failures=0, real_failures=0)
-    else:
-        raise NotADirectoryError(blob_reports_dir)
-
-    if playwright_outcome == "failure" and not result.has_any_failures:
-        return Classification(snapshot_failures=0, real_failures=1)
-    return result
-
-
-def main(argv: list[str] | None = None) -> int:
-    """
-    CLI entry point.
-
-    Returns ``1`` iff ``--fail-on-real`` is set and real (non-snapshot)
-    failures exist.
-    """
-    args = _parse_args(argv)
     result = _classify(args.blob_reports_dir, args.playwright_outcome)
     _write_flags(result, args.output)
     return 1 if args.fail_on_real and result.has_real_failures else 0

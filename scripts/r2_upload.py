@@ -262,18 +262,20 @@ def upload_and_move(
     move_uploaded_file(file_path, move_to_dir=move_to_dir, verbose=verbose)
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser."""
+def main() -> None:
+    """Upload files to R2 storage and update references in markdown files."""
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--references-dir",
         type=Path,
-        default=script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME,
+        default=Path(f"{script_utils.get_git_root()}")
+        / script_utils.CONTENT_DIR_NAME,
         help="Directory to search for files to update references",
     )
     parser.add_argument(
         "--move-to-dir",
         type=Path,
+        default=None,
         help="Move file to directory after upload",
     )
     parser.add_argument(
@@ -282,6 +284,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--upload-from-directory",
         type=Path,
+        default=None,
         help="Upload all files of specified types from the given directory",
     )
     parser.add_argument(
@@ -293,6 +296,7 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--overwrite-existing",
         action="store_true",
+        default=False,
         help="Overwrite existing files in R2 if they already exist",
     )
     parser.add_argument(
@@ -302,12 +306,6 @@ def _build_parser() -> argparse.ArgumentParser:
         help="List of filenames to ignore (matches by basename)",
     )
     parser.add_argument("file", type=Path, nargs="?", help="File to upload")
-    return parser
-
-
-def main() -> None:
-    """Upload files to R2 storage and update references in markdown files."""
-    parser = _build_parser()
     args = parser.parse_args()
 
     files_to_upload: Sequence[Path] = []
@@ -317,6 +315,7 @@ def main() -> None:
             args.filetypes,
             use_git_ignore=False,  # several image dirs are git ignored
         )
+        # Filter out ignored files
         files_to_upload = [
             f for f in all_files if f.name not in args.ignore_files
         ]
