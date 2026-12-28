@@ -946,6 +946,11 @@ img.emoji {
   background-color: var(--midground-faintest) !important;
   padding: calc(0.5 * $base-margin);
   border-radius: $border-radius;
+
+  // The faintest gray is nearly invisible on the black page
+  [data-theme="dark"] & {
+    background-color: var(--midground-fainter) !important;
+  }
 }
 
 .flowchart {

@@ -1,16 +1,19 @@
 import { expect, test } from "./fixtures"
 import { gotoPage, setTheme } from "./visual_utils"
 
-const THEMES = ["light", "dark"] as const
+const LABEL_COLORS = [
+  { theme: "light", color: "--midground-faintest" },
+  { theme: "dark", color: "--midground-fainter" },
+] as const
 
-for (const theme of THEMES) {
-  test(`edge labels sit on the site's label color in ${theme} mode`, async ({ page }) => {
+for (const { theme, color } of LABEL_COLORS) {
+  test(`edge labels sit on ${color} in ${theme} mode`, async ({ page }) => {
     await gotoPage(page, "http://localhost:8080/test-page", "domcontentloaded")
     await setTheme(page, theme)
 
-    const { expected, labels } = await page.evaluate(() => {
+    const { expected, labels } = await page.evaluate((colorName) => {
       const probe = document.createElement("div")
-      probe.style.backgroundColor = "var(--midground-faintest)"
+      probe.style.backgroundColor = `var(${colorName})`
       document.body.append(probe)
       const expected = getComputedStyle(probe).backgroundColor
       probe.remove()
@@ -24,7 +27,7 @@ for (const theme of THEMES) {
           return { backgroundColor, isInline: display === "inline" }
         })
       return { expected, labels }
-    })
+    }, color)
 
     expect(labels.length).toBeGreaterThan(0)
     // An inline box would leave Mermaid's own light-gray background showing.
