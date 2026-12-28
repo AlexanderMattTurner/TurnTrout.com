@@ -289,6 +289,22 @@ describe("ContentPage", () => {
       // Restore original value
       mockCtx.argv.fastRebuild = originalFastRebuild
     })
+
+    it.each([
+      { name: "warns on a full build without a home page", slug: "about", fast: false, count: 1 },
+      { name: "is silent on a fast rebuild", slug: "about", fast: true, count: 0 },
+      { name: "is silent when a home page exists", slug: "index", fast: false, count: 0 },
+    ])("$name", async ({ slug, fast, count }) => {
+      const log = jest.spyOn(console, "log").mockImplementation(() => undefined)
+      mockCtx.argv.fastRebuild = fast
+      const vfile = createTestVFile({ path: `content/${slug}.md` })
+
+      await ContentPage().emit(mockCtx, [createMockContent(vfile)], mockStaticResources)
+
+      const warnings = log.mock.calls.filter(([message]) => String(message).includes("index.md"))
+      expect(warnings).toHaveLength(count)
+      log.mockRestore()
+    })
   })
 
   describe("relative URL filtering", () => {

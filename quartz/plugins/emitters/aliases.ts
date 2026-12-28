@@ -127,8 +127,8 @@ export const AliasRedirects: QuartzEmitterPlugin = () => ({
       file.data.slug = canonicalSlug
 
       for (const slug of slugs) {
-        const content = redirectHtml(ctx.cfg.configuration, file.data, slug, canonicalSlug)
-        fps.push(await write({ ctx, content, slug, ext: ".html" }))
+        const html = redirectHtml(ctx.cfg.configuration, file.data, slug, canonicalSlug)
+        fps.push(await write({ ctx, content: html, slug, ext: ".html" }))
       }
     }
     return fps
