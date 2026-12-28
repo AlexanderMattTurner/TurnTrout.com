@@ -228,6 +228,15 @@ export const LINK_TITLE_SENTINEL: string = constantsJson.linkTitleSentinel
 // reads naturally mid-sentence.
 export const LINK_TITLE_LOWER_SENTINEL: string = constantsJson.linkTitleLowerSentinel
 
+/**
+ * Scripts that set theme and scroll state before anything renders. They block the
+ * parser, and the build keeps them ahead of whatever else could delay them.
+ */
+export const blockingScripts = [
+  { id: "detect-initial-state", src: "/static/scripts/detectInitialState.js" },
+  { id: "instant-scroll-restoration", src: "/static/scripts/instantScrollRestoration.js" },
+] as const
+
 // UI strings for various components
 export const uiStrings = {
   propertyDefaults: {

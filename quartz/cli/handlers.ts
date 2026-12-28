@@ -24,6 +24,7 @@ import prettyBytes from "pretty-bytes"
 import serveHandler from "serve-handler"
 import { type WebSocket, WebSocketServer } from "ws"
 
+import { blockingScripts } from "../components/constants"
 import { generateCritical } from "../styles/generate-critical"
 import { generatePalette, generateScss, generateScssRecord } from "../styles/generate-variables"
 import { type FilePath, slugifyFilePath } from "../util/path"
@@ -223,18 +224,6 @@ function watchSourceChanges(rebuild: () => Promise<void>): void {
   })
 }
 
-/** Runs the bundled build script; resolves to a function that cleans up after it. */
-async function runBundledBuild(
-  argv: BuildArguments,
-  buildMutex: Mutex,
-  clientRefresh: () => void,
-): Promise<() => Promise<void>> {
-  // The query string busts Node's module cache so each build loads the fresh bundle
-  const modulePath = `../../${cacheFile}?update=${randomUUID()}`
-  const { default: buildQuartz } = await import(modulePath)
-  return buildQuartz(argv, buildMutex, clientRefresh)
-}
-
 /**
  * Returns a function that re-bundles the build script and runs it. Calls hold
  * `buildMutex`; a call superseded by a newer one while waiting returns early.
@@ -272,7 +261,10 @@ function createRebuilder(
       await logBundleInfo(result.metafile)
     }
 
-    cleanupBuild = await runBundledBuild(argv, buildMutex, clientRefresh)
+    // The query string busts Node's module cache so each build loads the fresh bundle
+    const modulePath = `../../${cacheFile}?update=${randomUUID()}`
+    const { default: buildQuartz } = await import(modulePath)
+    cleanupBuild = await buildQuartz(argv, buildMutex, clientRefresh)
     clientRefresh()
   }
 }
@@ -344,21 +336,6 @@ function handleDevRequest(
   void buildMutex.runExclusive(() => serveFile(req, res, publicDir, argv.baseDir))
 }
 
-/**
- * Tells every connected client to reload. One bad socket must not prevent the
- * broadcast from reaching the others.
- */
-function broadcastRebuild(connections: Set<WebSocket>): void {
-  for (const conn of connections) {
-    try {
-      conn.send("rebuild")
-    } catch (err) {
-      console.warn(chalk.yellow(`Failed to notify a WebSocket client of rebuild: ${err}`))
-      connections.delete(conn)
-    }
-  }
-}
-
 /** Serves the built site, and tracks live-reload clients in `connections`. */
 function startDevServer(
   argv: BuildArguments,
@@ -410,7 +387,19 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
   }
 
   const connections = new Set<WebSocket>()
-  const build = createRebuilder(argv, ctx, buildMutex, () => broadcastRebuild(connections))
+  // Tells every connected client to reload. One bad socket must not prevent the
+  // broadcast from reaching the others.
+  const clientRefresh = (): void => {
+    for (const conn of connections) {
+      try {
+        conn.send("rebuild")
+      } catch (err) {
+        console.warn(chalk.yellow(`Failed to notify a WebSocket client of rebuild: ${err}`))
+        connections.delete(conn)
+      }
+    }
+  }
+  const build = createRebuilder(argv, ctx, buildMutex, clientRefresh)
 
   if (argv.baseDir !== "" && !argv.baseDir.startsWith("/")) {
     argv.baseDir = `/${argv.baseDir}`
@@ -542,63 +531,56 @@ export async function maybeGenerateCriticalCSS(outputDir: string): Promise<void>
   }
 }
 
-/** Scripts that must run before anything renders, to avoid a flash of unstyled content. */
-const TOP_SCRIPT_IDS: readonly string[] = ["detect-initial-state", "instant-scroll-restoration"]
-
-const isTopScript = (el: CheerioElement): boolean =>
-  el.type === "script" && TOP_SCRIPT_IDS.includes(el.attribs.id)
-
-const isMetaOrTitle = (el: CheerioElement): boolean =>
-  el.type === "tag" && (el.tagName === "meta" || el.tagName === "title")
-
-const isCriticalCSS = (el: CheerioElement): boolean =>
-  el.type === "style" && el.attribs.id === "critical-css"
-
-const isLink = (el: CheerioElement): boolean => el.type === "tag" && el.tagName === "link"
-
-const isPreloadOrPreconnect = (el: CheerioElement): boolean =>
-  isLink(el) && (el.attribs.rel === "preload" || el.attribs.rel === "preconnect")
-
-const isFavicon = (el: CheerioElement): boolean =>
-  isLink(el) && (el.attribs.rel === "icon" || el.attribs.rel === "apple-touch-icon")
-
-const isOtherLink = (el: CheerioElement): boolean =>
-  isLink(el) && !isFavicon(el) && !isPreloadOrPreconnect(el)
-
-const isUngrouped = (el: CheerioElement): boolean =>
-  !isTopScript(el) && !isMetaOrTitle(el) && !isCriticalCSS(el) && !isLink(el)
-
 /**
- * `<head>` element groups in the order they are written back. Preloads and
+ * Groups of `<head>` elements, in the order they are written back. Preloads and
  * preconnects precede the parser-blocking scripts so CSS, font, and connection
  * work starts while those scripts run. Links precede the remaining scripts,
  * since links placed after them cause a flash of unstyled content in Firefox.
  */
-const HEAD_ORDER: readonly ((el: CheerioElement) => boolean)[] = [
-  isMetaOrTitle,
-  isPreloadOrPreconnect,
-  isTopScript,
-  isFavicon,
-  isCriticalCSS,
-  isOtherLink,
-  isUngrouped,
-]
+const HEAD_ORDER = [
+  "metadata",
+  "preload",
+  "blocking-script",
+  "favicon",
+  "critical-css",
+  "other-link",
+  "other",
+] as const
+
+/** The one group in `HEAD_ORDER` that a `<head>` element belongs to. */
+function classifyHeadElement({
+  tagName,
+  attribs: { id, rel },
+}: CheerioElement): (typeof HEAD_ORDER)[number] {
+  switch (tagName) {
+    case "meta":
+    case "title":
+      return "metadata"
+    case "link":
+      if (rel === "preload" || rel === "preconnect") return "preload"
+      if (rel === "icon" || rel === "apple-touch-icon") return "favicon"
+      return "other-link"
+    case "script":
+      return blockingScripts.some((script) => script.id === id) ? "blocking-script" : "other"
+    case "style":
+      return id === "critical-css" ? "critical-css" : "other"
+    default:
+      return "other"
+  }
+}
 
 /**
- * Orders `<head>` children for fast first paint: metadata, then preloads and
- * preconnects, the blocking theme scripts, favicons, critical CSS, the other
- * links, and everything else. Throws if any element was gained or lost.
+ * Orders `<head>` children for fast first paint, keeping the order within each
+ * group. Throws if any element was gained or lost.
  */
 export function reorderHead(querier: CheerioAPI): void {
   const head = querier("head")
   const headChildren = head.children()
   const originalChildren = new Set(headChildren)
 
-  const groups = HEAD_ORDER.map((belongs) =>
-    headChildren.filter((_i: number, el: CheerioElement): boolean => belongs(el)),
-  )
-  head.empty()
-  for (const group of groups) head.append(group)
+  const position = (el: CheerioElement) => HEAD_ORDER.indexOf(classifyHeadElement(el))
+  const ordered = headChildren.toArray().sort((left, right) => position(left) - position(right))
+  head.empty().append(ordered)
 
   const finalChildren = new Set(head.children())
   if (!finalChildren.isSubsetOf(originalChildren)) {
