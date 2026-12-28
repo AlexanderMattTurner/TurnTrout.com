@@ -6,11 +6,9 @@ interface SeasonalTheme {
   readonly isInSeason: (today: Date) => boolean
 }
 
-/** December 18 through January 1: a week on either side of Christmas. */
-const isChristmasSeason = (today: Date): boolean =>
-  (today.getMonth() === 11 && today.getDate() >= 18) ||
-  (today.getMonth() === 0 && today.getDate() === 1)
+/** December 1 through the end of February. `getMonth` counts from 0. */
+const isWinter = (today: Date): boolean => [0, 1, 11].includes(today.getMonth())
 
 export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
-  ["christmas", { pond: "/static/themes/christmas", isInSeason: isChristmasSeason }],
+  ["christmas", { pond: "/static/themes/christmas", isInSeason: isWinter }],
 ])
