@@ -113,6 +113,40 @@ test.describe("at Christmas", () => {
     expect(snowyMargin.equals(await page.screenshot({ clip: margin }))).toBe(false)
   })
 
+  test("snow shows around the pond but not over the metadata", async ({ page }) => {
+    test.skip(!isDesktopViewport(page), "Desktop-only test")
+
+    // Solid snow, holding still, shows wherever it isn't covered
+    await page.addStyleTag({
+      content: `#pond-video { visibility: hidden }
+        #table-of-contents { display: none } /* Can push the metadata off screen */
+        html::before, html::after { animation: none !important }
+        html.snowed-in::before { background: red !important }`,
+    })
+    // A small square a quarter of the way down the element, `inset` from its left
+    const getSquare = (selector: string, inset: number) =>
+      page.locator(selector).evaluate((element, left) => {
+        const { x, y, height } = element.getBoundingClientRect()
+        return { x: x + left, y: y + height / 4, width: 10, height: 10 }
+      }, inset)
+    const metadata = await getSquare("#post-statistics", 10)
+    const besidePond = await getSquare("#header-video-container", 0)
+    const clearMetadata = await page.screenshot({ clip: metadata })
+    const clearPond = await page.screenshot({ clip: besidePond })
+
+    await page.evaluate(() => document.documentElement.classList.add("snowed-in"))
+    expect(clearMetadata.equals(await page.screenshot({ clip: metadata }))).toBe(true)
+    expect(clearPond.equals(await page.screenshot({ clip: besidePond }))).toBe(false)
+  })
+
+  test("snow fades out around the sidebars' text", async ({ page }) => {
+    test.skip(!isDesktopViewport(page), "Desktop-only test")
+
+    for (const selector of ["#navbar-left h2", "#navbar-right", "#toc-title", "#toc-content"]) {
+      await expect(page.locator(selector)).toHaveCSS("filter", /drop-shadow/)
+    }
+  })
+
   test("reduced motion turns the snow off", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" })
     expect(await getSnowContent(page)).toBe("none")
