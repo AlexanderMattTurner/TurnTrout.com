@@ -320,25 +320,42 @@ function renderSectionList(name: string, source: SectionListMarkdownSource): str
     .join("\n\n")
 }
 
-/** Key identifying a single-document source in the content cache. */
-function cacheKeyFor(source: GitHubMarkdownSource | LocalMarkdownSource): string {
-  if (isLocalSource(source)) return `local:${source.filePath}:${source.jsonPath}`
+/** How to identify and read a single-document source. */
+interface DocumentReader {
+  cacheKey: string
+  /** Names the source in errors and logs. */
+  label: string
+  read: () => string
+}
+
+function documentReader(source: GitHubMarkdownSource | LocalMarkdownSource): DocumentReader {
+  if (isLocalSource(source)) {
+    return {
+      cacheKey: `local:${source.filePath}:${source.jsonPath}`,
+      label: source.filePath,
+      read: () => fetchLocalContentSync(source),
+    }
+  }
   const { ref, filePath } = resolveGitHubSource(source)
-  return `${source.owner}/${source.repo}/${ref}/${filePath}`
+  const label = `${source.owner}/${source.repo}`
+  return {
+    cacheKey: `${label}/${ref}/${filePath}`,
+    label,
+    read: () => readGitHubSnapshotSync(source),
+  }
 }
 
 /** The transformed markdown a placeholder named `name` expands to, cached per source. */
 function getContent(name: string, source: MarkdownSource): string {
   if (isSectionListSource(source)) return renderSectionList(name, source)
 
-  const cacheKey = cacheKeyFor(source)
+  const { cacheKey, label, read } = documentReader(source)
   const cached = contentCache.get(cacheKey)
   if (cached !== undefined) return cached
 
-  const label = isLocalSource(source) ? source.filePath : `${source.owner}/${source.repo}`
   let content: string
   try {
-    content = isLocalSource(source) ? fetchLocalContentSync(source) : readGitHubSnapshotSync(source)
+    content = read()
   } catch (error) {
     throw new Error(`Failed to load content for placeholder "${name}" from ${label}`, {
       cause: error,

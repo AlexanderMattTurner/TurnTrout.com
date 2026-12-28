@@ -175,7 +175,7 @@ describe("rewriteArchivedLink", () => {
     })
     const node = anchor("https://live.example.com/ok", ["external"])
     rewriteArchivedLink(node, manifest)
-    expect(node.properties.href).toBe("https://live.example.com/ok")
+    expect(node).toEqual(anchor("https://live.example.com/ok", ["external"]))
   })
 
   it.each([
@@ -187,7 +187,7 @@ describe("rewriteArchivedLink", () => {
   ])("leaves %s untouched", (_desc, href) => {
     const node = anchor(href)
     rewriteArchivedLink(node, makeManifest())
-    expect(node.properties.href).toBe(href)
+    expect(node).toEqual(anchor(href))
   })
 
   it("leaves a dead entry with an empty archive_url untouched", () => {
@@ -209,7 +209,7 @@ describe("rewriteArchivedLink", () => {
   it("leaves a malformed http href untouched instead of throwing", () => {
     const node = anchor("http://")
     rewriteArchivedLink(node, makeManifest())
-    expect(node.properties.href).toBe("http://")
+    expect(node).toEqual(anchor("http://"))
   })
 })
 

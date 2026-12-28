@@ -529,6 +529,12 @@ describe("markdownPlugins", () => {
     expect(output).toContain('<a href="/tags/valid-tag"')
   })
 
+  test("leaves a numeric #tag in raw HTML as written", () => {
+    const options = { ...defaultOptions, parseTags: true, enableInHtmlEmbed: true }
+    const output = testMarkdownPlugins("<div>see #123 and #valid-tag</div>", options)
+    expect(output).toContain("<div>see #123 and<a")
+  })
+
   test("should process video embeds when enabled", () => {
     const options = { ...defaultOptions, enableVideoEmbed: true }
     const input = "![](video.mp4)"
