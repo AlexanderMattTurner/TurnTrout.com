@@ -237,6 +237,8 @@ describe("HTMLFormattingImprovement", () => {
       ["<p><code>of '24</code></p>", "<p><code>of '24</code></p>"],
       // A comment sibling contributes no text, so the mark is still found.
       ["<p>of <!-- note -->'24</p>", `<p>o${kernF} <!-- note -->’24</p>`],
+      // The lookahead stops at the paragraph's edge.
+      ["<div><p>part of </p><p>(x</p></div>", "<div><p>part of </p><p>(x</p></div>"],
     ])("handles overhang crowding: %s", (input, expected) => {
       expect(testHtmlFormattingImprovement(input)).toBe(expected)
     })
@@ -302,6 +304,9 @@ describe("HTMLFormattingImprovement", () => {
       ["<p><em>dog/cat</em></p>", `<p><em>dog ${SLASH_GAP_SPAN} cat</em></p>`],
       ["<p><strong>dog/cat</strong></p>", `<p><strong>dog ${SLASH_GAP_SPAN} cat</strong></p>`],
       ["<p><em>dog</em>/cat</p>", `<p><em>dog</em> ${SLASH_GAP_SPAN} cat</p>`],
+      // A slash with a space on only one side is not a separator.
+      ["<p>dog// cat</p>", "<p>dog// cat</p>"],
+      ["<p>dog //cat</p>", "<p>dog //cat</p>"],
       // Code kerning is different
       [
         "<p><code>cat</code> / <code>unknown</code> classifier</p>",
