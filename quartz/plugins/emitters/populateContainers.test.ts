@@ -581,7 +581,7 @@ describe("PopulateContainers", () => {
     })
 
     it.each([
-      "The Christmas theme runs from December 18th to January 1st.",
+      "The Christmas theme runs from December 1st to February 28th.",
       "The Birthday theme runs on August 6th.",
       "The Spring theme runs from March 1st to May 31st.",
       "The Fall theme runs from September 14th to November 30th.",

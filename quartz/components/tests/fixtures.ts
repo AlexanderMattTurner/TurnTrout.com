@@ -250,12 +250,16 @@ export const test = base.extend<SiteTestOptions>({
       )
     }
   },
-  page: async ({ page }, use) => {
+  page: async ({ page, browserName }, use) => {
     await page.addInitScript(() => {
       Math.random = () => 0.5
     })
     // skipcq: JS-0820 -- `use` is Playwright's fixture-yield callback, not a React hook
     await use(page)
+    // Pending network/script activity can hang WebKit's browserContext.close(),
+    // so leave the site before teardown. Only WebKit needs this, and Firefox
+    // aborts the navigation (NS_BINDING_ABORTED) when it cancels in-flight loads.
+    if (browserName === "webkit" && !page.isClosed()) await page.goto("about:blank")
   },
 })
 

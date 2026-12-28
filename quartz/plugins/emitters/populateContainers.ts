@@ -335,6 +335,9 @@ const pondAttributes = {
   ariaHidden: "true",
 } as const
 
+/** Neither it nor the next year is a leap year, so that captions always give February 28 days. */
+const captionYear = 2026
+
 /** Shows each seasonal theme's pond in simulated light and dark mode, its site card, and its dates. */
 export const generateThemePreviews = (): Element[] =>
   [...seasonalThemes].map(([id, { pond, season }]) => {
@@ -347,7 +350,7 @@ export const generateThemePreviews = (): Element[] =>
         ]),
       ]),
     )
-    const [first, last] = season(new Date().getFullYear()).map((day) => formatMonthDay(day, "long"))
+    const [first, last] = season(captionYear).map((day) => formatMonthDay(day, "long"))
     const dates = first === last ? `on ${first}` : `from ${first} to ${last}`
     const name = id[0].toUpperCase() + id.slice(1)
     const card = seasonalCards.get(id)
