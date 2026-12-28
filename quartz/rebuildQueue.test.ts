@@ -107,4 +107,17 @@ describe("createRebuildQueue", () => {
     await next
     expect(batches()[2]).toEqual({ [b]: "change" })
   })
+
+  it("adds a failed batch to events that arrived while it was building", async () => {
+    const failing = queueChange(a, "change")
+    await settle()
+    const waiting = queueChange(b, "change")
+    builds[0].fail(new Error("bad Markdown"))
+    await expect(failing).rejects.toThrow("bad Markdown")
+    await settle()
+    expect(batches()[1]).toEqual({ [a]: "change", [b]: "change" })
+
+    builds[1].finish()
+    await expect(waiting).resolves.toBe(true)
+  })
 })

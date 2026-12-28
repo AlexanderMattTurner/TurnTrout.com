@@ -21,8 +21,6 @@ describe("layoutComponents", () => {
 
     const names = layoutComponents(layout).map((component) => component.name)
 
-    expect(names[0]).toBe("head")
-    expect(names.slice(2)).toEqual(["before", "body", "left", "right"])
-    expect(names).toHaveLength(6)
+    expect(names).toEqual(["head", "PageShell", "before", "body", "left", "right"])
   })
 })
