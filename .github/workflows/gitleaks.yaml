@@ -7,18 +7,24 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
+<<<<<<< local
   # full-blobs-ok: a push to main scans the content of every commit
   gitleaks: # required-check: true
     runs-on: ubuntu-24.04
     # Three 3-minute checkout attempts fit inside this budget with room for
     # the scan itself.
     timeout-minutes: 20
+=======
+  gitleaks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+>>>>>>> template
     env:
       GITLEAKS_VERSION: "8.30.1"
       GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
@@ -36,6 +42,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+<<<<<<< local
       - id: checkout-retry
         if: steps.checkout.outcome == 'failure'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,6 +68,17 @@ jobs:
           key: gitleaks-${{ env.GITLEAKS_VERSION }}
 
       - name: Install pinned gitleaks
+=======
+      - name: Restore cached gitleaks binary
+        id: gitleaks-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: gitleaks
+          key: gitleaks-${{ runner.os }}-${{ env.GITLEAKS_VERSION }}
+
+      - name: Download pinned gitleaks
+        if: steps.gitleaks-cache.outputs.cache-hit != 'true'
+>>>>>>> template
         run: |
           bash .github/scripts/install-release-tool.sh \
             "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
@@ -70,3 +88,24 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: bash .github/scripts/gitleaks-scan.sh
+
+  # Stable Required check: runs even when `gitleaks` is cancelled/skipped, so a
+  # protected branch never gets stuck on a check that never reports.
+  gitleaks-passed: # required-check: true
+    if: always()
+    needs: [gitleaks]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          sparse-checkout: |
+            .github/actions/report-job-result
+          persist-credentials: false
+
+      - name: Report result
+        uses: ./.github/actions/report-job-result
+        with:
+          run: "true"
+          decide-result: "success"
+          result: ${{ needs.gitleaks.result }}

@@ -10,6 +10,11 @@ name: Build/publish failure notify
 # their own publishers; the notify-ntfy composite action they call is shared
 # (synced from the template), so only this list is repo-specific.
 #
+# Binding is by workflow NAME, not filename. A repo that keeps its own release
+# workflow instead of the template's auto-version.yaml must either give it the
+# name below or add its own name here — otherwise its release failures notify
+# nobody, and the silence looks exactly like a healthy pipeline.
+#
 # The notification is a no-op unless the GH_NTFY_SUBJECT secret is set, so a repo
 # that has not opted in is unaffected. Set GH_NTFY_URL to target a self-hosted
 # ntfy server (defaults to https://ntfy.sh).
@@ -20,20 +25,13 @@ name: Build/publish failure notify
 on: # zizmor: ignore[dangerous-triggers]
   workflow_run:
     types: [completed]
-    # Matches the triggering run's head branch: the branches that deploy.
-    branches: [main, dev]
     workflows:
-      - "Deploy to Cloudflare"
-      - "Monthly Media Scan"
-      - "Monthly Newsletter Draft"
-      - "Quarterly Role Freshness"
-      - "Quarterly Tag Suggestions"
-      - "Refresh README snapshots"
-      - "Refresh site card"
-      - "Refresh tweet snapshots"
-      - "Sync from Template"
-      - "Visual Testing"
-      - "Weekly Security & Dependency Remediation"
+      - Auto version bump and publish
+      - Release canary
+    # Both watched workflows run only from the default branch (a push trigger
+    # scoped to it, or a manual dispatch conventionally run from it); narrowing
+    # here stops a completion on any other branch from creating a run at all.
+    branches: [main, master]
 
 concurrency:
   # Keyed per triggering workflow so notifications never queue behind each other;
@@ -56,7 +54,7 @@ jobs:
       # workflow_run workflows always execute from the default branch, so this
       # fetches exactly the vetted action; sparse + credential-less keeps it
       # to the notifier and nothing else.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           sparse-checkout: .github/actions/notify-ntfy
           persist-credentials: false
