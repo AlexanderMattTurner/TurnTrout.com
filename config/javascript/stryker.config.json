@@ -12,7 +12,11 @@
     "quartz/util/path.ts",
     "quartz/plugins/transformers/formatting_improvement_text.ts",
     "quartz/plugins/transformers/formatting_improvement_html.ts",
-    "quartz/plugins/transformers/slashSpacing.ts"
+    "quartz/plugins/transformers/formattingSkip.ts",
+    "quartz/plugins/transformers/arrows.ts",
+    "quartz/plugins/transformers/kerning.ts",
+    "quartz/plugins/transformers/slashSpacing.ts",
+    "quartz/plugins/transformers/utils.ts"
   ],
   "checkers": [],
   "ignorePatterns": [
