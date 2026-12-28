@@ -377,28 +377,6 @@ export function trimWindow(
   return { winStart, winEnd }
 }
 
-/**
- * Splits the excerpt's spare characters between the two sides of the
- * highlight, evenly where both sides have text and otherwise to whichever does.
- */
-function allocateWindow(
-  hlStart: number,
-  hlEnd: number,
-  total: number,
-): { left: number; right: number } {
-  const avail = Math.max(0, BACKLINK_EXCERPT_MAX_CHARS - (hlEnd - hlStart))
-  const half = Math.floor(avail / 2)
-  let left = Math.min(hlStart, half)
-  let right = Math.min(total - hlEnd, half)
-  const leftover = avail - left - right
-  if (leftover > 0) {
-    const addLeft = Math.min(leftover, hlStart - left)
-    left += addLeft
-    right += Math.min(leftover - addLeft, total - hlEnd - right)
-  }
-  return { left, right }
-}
-
 /** Truncates a sanitized fragment to ~{@link BACKLINK_EXCERPT_MAX_CHARS} around the highlight. */
 export function truncateFragment(nodes: readonly ElementContent[]): ElementContent[] {
   const { total, hlStart, hlLen, found } = measureFragment(nodes)
@@ -409,7 +387,13 @@ export function truncateFragment(nodes: readonly ElementContent[]): ElementConte
   if (total <= BACKLINK_EXCERPT_MAX_CHARS) return [...nodes]
 
   const hlEnd = hlStart + hlLen
-  const { left, right } = allocateWindow(hlStart, hlEnd, total)
+  const spare = Math.max(0, BACKLINK_EXCERPT_MAX_CHARS - hlLen)
+  const textBefore = hlStart
+  const textAfter = total - hlEnd
+  // Each side gets half the spare characters, plus whatever the other side is
+  // too short to use.
+  const left = Math.min(textBefore, spare - Math.min(textAfter, Math.floor(spare / 2)))
+  const right = Math.min(textAfter, spare - left)
   const full = fragmentText(nodes)
   const { winStart, winEnd } = trimWindow(full, hlStart, hlEnd, total, left, right)
 

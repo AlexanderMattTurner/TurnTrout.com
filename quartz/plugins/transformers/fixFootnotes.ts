@@ -131,20 +131,6 @@ export function cleanupIframeFootnoteText(tree: Root): void {
   })
 }
 
-/**
- * Repairs the footnotes section when raw HTML (like an iframe) ends a document:
- * wraps the footnote list in `<section data-footnotes>`, gives it an h1 heading
- * (remark-gfm emits h2), and removes footnote text stranded inside iframes.
- */
-export const FixFootnotes: QuartzTransformerPlugin = () => {
-  return {
-    name: "FixFootnotes",
-    htmlPlugins() {
-      return [() => fixFootnotes]
-    },
-  }
-}
-
 /** Repoints `aria-describedby` from upstream's "footnote-label" to our heading id. */
 function renameFootnoteDescribedBy(tree: Root): void {
   visit(tree, "element", (node) => {
@@ -168,4 +154,18 @@ function fixFootnotes(tree: Root): void {
     location.parent.children[location.index] = createFootnoteSection(location.node)
   }
   renameFootnoteDescribedBy(tree)
+}
+
+/**
+ * Repairs the footnotes section when raw HTML (like an iframe) ends a document:
+ * wraps the footnote list in `<section data-footnotes>`, gives it an h1 heading
+ * (remark-gfm emits h2), and removes footnote text stranded inside iframes.
+ */
+export const FixFootnotes: QuartzTransformerPlugin = () => {
+  return {
+    name: "FixFootnotes",
+    htmlPlugins() {
+      return [() => fixFootnotes]
+    },
+  }
 }
