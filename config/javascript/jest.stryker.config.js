@@ -17,6 +17,7 @@ const config = {
     "**/quartz/util/path*.test.ts",
     "**/quartz/plugins/transformers/tests/formatting_improvement_text*.test.ts",
     "**/quartz/plugins/transformers/tests/formatting_improvement_html*.test.ts",
+    "**/quartz/plugins/transformers/tests/utils.test.ts",
   ],
 }
 
