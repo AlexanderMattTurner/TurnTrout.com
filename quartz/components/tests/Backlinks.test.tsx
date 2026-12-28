@@ -205,6 +205,17 @@ describe("Backlinks", () => {
     expect(html.match(/<li/gu)?.length).toBe(2)
   })
 
+  it("links to a page whose slug is empty", () => {
+    const currentFile = createFileData({ slug: "target" as FullSlug })
+    const homePage = createFileData({
+      slug: "" as FullSlug,
+      frontmatter: { title: "Home" },
+      links: ["target" as SimpleSlug],
+    })
+    const html = render(preactH(Backlinks, createProps(currentFile, [homePage])))
+    expect(normalizeNbsp(html)).toContain("Home")
+  })
+
   // Test handling of invalid file data
   it("handles files without required properties", () => {
     const currentFile = createFileData({ slug: "target" as FullSlug })
