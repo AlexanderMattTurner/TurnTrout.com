@@ -148,79 +148,74 @@
   }
 
   /**
-   * Returns a check for whether the user has touched, clicked, wheeled, or typed
-   * since this call. Scroll events don't count, because late layout shifts (e.g.
-   * Safari after images load) also emit them.
-   */
-  function watchForInteraction() {
-    let userInteracted = false
-    const markInteraction = () => {
-      userInteracted = true
-    }
-    for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
-      window.addEventListener(event, markInteraction, { passive: true, once: true })
-    }
-    return () => userInteracted
-  }
-
-  /**
-   * Returns a check, given the frames monitored so far, for whether the user
-   * (rather than layout drift) moved the page away from `targetPos`.
-   */
-  function createUserScrollCheck(targetPos, hasInteracted) {
-    // Safari can briefly jump by a large amount while layout settles after
-    // reload, so one large drift within the first few frames is forgiven. A
-    // repeated or later one counts as user input even with no recorded
-    // interaction.
-    let largeDriftForgiven = false
-    const monitoringStart = performance.now()
-
-    return (frameCount) => {
-      const delta = Math.abs(window.scrollY - targetPos)
-      if (delta <= SMALL_DELTA_THRESHOLD) {
-        largeDriftForgiven = false
-        return false
-      }
-      if (hasInteracted()) return true
-      if (delta <= LARGE_DELTA_THRESHOLD) return false
-      // With a saved scroll and a URL hash, uninitiated large drifts come from
-      // the browser's native hash-scroll, not the user.
-      if (expectHashConflict) return false
-
-      const elapsed = performance.now() - monitoringStart
-      if (largeDriftForgiven || frameCount >= 3 || elapsed >= 150) return true
-      largeDriftForgiven = true
-      return false
-    }
-  }
-
-  /**
    * Re-applies `targetPos` for a few frames to undo late layout drift (Firefox)
    * and late native hash-scrolls (WebKit), stopping as soon as the user scrolls.
    */
   function waitForLayoutStability(targetPos) {
+    const monitoringStart = performance.now()
     let frameCount = 0
-    const hasInteracted = watchForInteraction()
-    const isUserScroll = createUserScrollCheck(targetPos, hasInteracted)
+    let userInteracted = false
+    let largeDriftForgiven = false
 
-    const monitor = new AbortController()
+    // Owns every listener below. Aborted when the frames run out or the user scrolls.
+    const monitoring = new AbortController()
+    const { signal } = monitoring
+
     const stopForUser = () => {
-      monitor.abort()
+      monitoring.abort()
       console.log("[InstantScrollRestoration] Monitoring canceled due to user input")
     }
-    const scrollHandler = () => {
-      if (!programmaticScroll && isUserScroll(frameCount)) stopForUser()
+
+    // Interaction is tracked separately from scroll events, because late layout
+    // shifts (e.g. Safari after images load) also emit those.
+    const markInteraction = () => {
+      userInteracted = true
     }
-    window.addEventListener("scroll", scrollHandler, { passive: true, signal: monitor.signal })
+    for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+      window.addEventListener(event, markInteraction, { passive: true, once: true, signal })
+    }
 
-    const monitorScroll = () => {
-      if (monitor.signal.aborted || programmaticScroll) return
+    /** Decides whether a scroll away from the target came from the user or from the browser. */
+    const handleScroll = () => {
+      if (programmaticScroll) return
 
-      const hasDrifted = !isScrolledTo(targetPos)
-      // Scroll events fire after rAF callbacks, so scrollHandler may not have
-      // seen this drift yet—but the interaction flag is set synchronously.
-      if (hasDrifted && hasInteracted()) return stopForUser()
-      if (hasDrifted) {
+      const delta = Math.abs(window.scrollY - targetPos)
+      if (delta <= SMALL_DELTA_THRESHOLD) {
+        largeDriftForgiven = false
+        return
+      }
+      if (userInteracted) {
+        stopForUser()
+        return
+      }
+      if (delta <= LARGE_DELTA_THRESHOLD) return
+      // With a saved scroll and a URL hash, large drifts without interaction come
+      // from the browser's native hash-scroll, not the user.
+      if (expectHashConflict) return
+
+      // Safari can briefly jump by a large amount while layout settles after
+      // reload, so one large drift within the first few frames is forgiven. A
+      // repeated or later one counts as user input even with no recorded
+      // interaction.
+      const isSettling = frameCount < 3 && performance.now() - monitoringStart < 150
+      if (isSettling && !largeDriftForgiven) {
+        largeDriftForgiven = true
+        return
+      }
+      stopForUser()
+    }
+    window.addEventListener("scroll", handleScroll, { passive: true, signal })
+
+    const correctDrift = () => {
+      if (signal.aborted || programmaticScroll) return
+
+      if (!isScrolledTo(targetPos)) {
+        // Scroll events fire after rAF callbacks, so handleScroll may not have
+        // seen this drift yet—but the interaction flag is set synchronously.
+        if (userInteracted) {
+          stopForUser()
+          return
+        }
         console.debug(
           `[InstantScrollRestoration] Drift detected on frame ${frameCount}, correcting: ${window.scrollY} → ${targetPos}`,
         )
@@ -229,13 +224,13 @@
 
       frameCount++
       if (frameCount < MAX_MONITOR_FRAMES) {
-        requestAnimationFrame(monitorScroll)
+        requestAnimationFrame(correctDrift)
       } else {
-        monitor.abort()
+        monitoring.abort()
         console.debug("[InstantScrollRestoration] Monitoring complete")
       }
     }
-    requestAnimationFrame(monitorScroll)
+    requestAnimationFrame(correctDrift)
   }
 
   // Don't run during SPA navigation - let the SPA router handle scroll restoration
