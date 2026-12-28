@@ -14,11 +14,12 @@ import { markWideInlinesOnResize } from "./wide-inline"
 // Safari fires spurious mouseenter events when SPA navigation morphs the DOM
 // under a stationary cursor, so hover popovers wait for a real mousemove.
 let mouseMovedSinceNav = true
-let activePopoverRemover: (() => void) | null = null
-let pendingPopoverTimer: number | null = null
+// Holds the current page's listeners; aborted on each navigation.
 let linkListenerController: AbortController | null = null
-// When true, the next popover shown is pinned: it persists until closed via X or Escape.
-let nextPopoverPinned = false
+// Closes the open popover, if there is one.
+let activePopoverRemover: (() => void) | null = null
+// Runs from hovering a link until its popover starts loading.
+let pendingPopoverTimer: number | null = null
 // Aborted to cancel in-flight async popover creation. A fresh controller is
 // installed synchronously at the start of each showPopover call, so a stale
 // call's signal is already aborted by the time its fetch resolves and it
@@ -34,6 +35,12 @@ function clearPendingPopoverTimer(): void {
     clearTimeout(pendingPopoverTimer)
     pendingPopoverTimer = null
   }
+}
+
+/** Abandons a popover that is waiting out its hover delay or still loading. */
+function cancelPendingPopover(): void {
+  clearPendingPopoverTimer()
+  popoverFetchController?.abort()
 }
 
 function currentPopover(): HTMLElement | null {
@@ -137,14 +144,15 @@ function mountPopover(
   if (pinned) removeFocusTrap = focusPinnedPopover(popoverElement)
 }
 
-/** Fetches and shows the popover for a link, unless a newer request supersedes this one. */
-async function showPopover(link: HTMLLinkElement): Promise<void> {
+/**
+ * Fetches and shows the popover for a link, unless a newer request supersedes
+ * this one. A pinned popover persists until closed via X, Escape, or a click;
+ * others follow the pointer.
+ */
+async function showPopover(link: HTMLLinkElement, { pinned }: { pinned: boolean }): Promise<void> {
   const parentOfPopover = document.getElementById("site-root")
   if (!parentOfPopover || link.dataset.noPopover === "true") return
 
-  // Captured before the await so concurrent calls don't share the pinned flag.
-  const shouldPin = nextPopoverPinned
-  nextPopoverPinned = false
   popoverFetchController?.abort()
   popoverFetchController = new AbortController()
   const { signal } = popoverFetchController
@@ -160,9 +168,9 @@ async function showPopover(link: HTMLLinkElement): Promise<void> {
   // Hover popovers are dismissed by mouseleave on the link or the popover, so
   // they must only attach while the pointer is still over the link; otherwise
   // they have no dismissal path.
-  if (!shouldPin && !link.matches(":hover")) return
+  if (!pinned && !link.matches(":hover")) return
 
-  mountPopover(popoverElement, link, parentOfPopover, shouldPin)
+  mountPopover(popoverElement, link, parentOfPopover, pinned)
   scrollPopoverToHash(popoverElement, hash)
 }
 
@@ -177,7 +185,7 @@ function attachHoverListeners(link: HTMLLinkElement, signal: AbortSignal): void 
 
     removeActivePopover()
     // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    void showPopover(link)
+    void showPopover(link, { pinned: false })
   }
 
   const handleMouseEnter = () => {
@@ -187,16 +195,11 @@ function attachHoverListeners(link: HTMLLinkElement, signal: AbortSignal): void 
     pendingPopoverTimer = window.setTimeout(showAfterDelay, popoverRemovalDelayMs)
   }
 
+  link.addEventListener("mouseenter", handleMouseEnter, { signal })
   // The post-await `:hover` check in showPopover can read stale hover state when
   // the fetch resolves in the same frame as the leave, so leaving also aborts any
   // in-flight creation.
-  const handleMouseLeave = () => {
-    popoverFetchController?.abort()
-    clearPendingPopoverTimer()
-  }
-
-  link.addEventListener("mouseenter", handleMouseEnter, { signal })
-  link.addEventListener("mouseleave", handleMouseLeave, { signal })
+  link.addEventListener("mouseleave", cancelPendingPopover, { signal })
 }
 
 /** Clicking a footnote reference toggles a pinned popover for it. */
@@ -215,9 +218,8 @@ function attachFootnoteClickToggle(link: HTMLLinkElement, signal: AbortSignal): 
       removeActivePopover()
       if (wasOpen) return
 
-      nextPopoverPinned = true
       // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-      void showPopover(link)
+      void showPopover(link, { pinned: true })
     },
     { signal },
   )
@@ -248,11 +250,9 @@ function attachDismissalListeners(signal: AbortSignal): void {
 }
 
 document.addEventListener("nav", () => {
+  // A popover still loading would otherwise attach to the new page, orphaned.
   removeActivePopover()
-  clearPendingPopoverTimer()
-  // Makes in-flight showPopover calls discard their result, so none leaves an
-  // orphaned popover on the new page.
-  popoverFetchController?.abort()
+  cancelPendingPopover()
 
   mouseMovedSinceNav = false
   document.addEventListener(
