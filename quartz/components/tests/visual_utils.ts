@@ -859,11 +859,12 @@ export async function showVideoPosters(scope: Page | Locator): Promise<void> {
       stash.content.append(...videoEl.querySelectorAll(":scope > source"))
       videoEl.append(stash)
       videoEl.removeAttribute("src")
-      videoEl.replaceWith(videoEl.cloneNode(true))
 
+      // WebKit never paints the poster of a clone made while that poster is still loading
       const poster = new Image()
       poster.src = videoEl.poster
       await poster.decode()
+      videoEl.replaceWith(videoEl.cloneNode(true))
     }, POSTER_STASH_ATTR)
     await handle.dispose()
   }
