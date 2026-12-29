@@ -1,67 +1,58 @@
-// TEMPORARY diagnostic: which styles make macOS WebKit drop a video's poster?
+// TEMPORARY diagnostic: on the deployed page, what makes macOS WebKit drop the dark previews' posters?
 const { webkit } = require("@playwright/test")
-const { mkdirSync, readFileSync } = require("node:fs")
+const { mkdirSync } = require("node:fs")
 
-const themes = "quartz/static/themes/valentine"
-const files = { "p.avif": ["pond_frame.avif", "image/avif"], "v.mov": ["pond.mov", "video/mp4"], "v.webm": ["pond.webm", "video/webm"] }
-const video = (attrs = "", poster = "p.avif") =>
-  `<video ${attrs} autoplay loop muted playsinline poster="${poster}"><source src="v.mov" type="video/mp4; codecs=hvc1"><source src="v.webm" type="video/webm"></video>`
-const cells = [
-  ["1 plain", video()],
-  ["2 plain again", video()],
-  ["3 filter video", video('class="g"')],
-  ["4 filter frame", `<div class="g">${video()}</div>`],
-  ["5 frame contain", `<div class="g">${video()}</div>`, "contain:paint"],
-  ["6 frame dark", `<div class="g">${video()}</div>`, "background:#000;color:#fff"],
-  ["7 plain dark", video(), "background:#000;color:#fff"],
-  ["8 plain dark contain", video(), "background:#000;color:#fff;contain:paint"],
-  ["9 blend normal!", `<div class="g">${video('style="mix-blend-mode:normal!important"')}</div>`],
-  ["10 blend screen", video('style="mix-blend-mode:screen"'), "background:#000;color:#fff"],
-  ["11 frame isolate", `<div class="g" style="isolation:isolate">${video()}</div>`],
-  ["12 frame opacity .99", `<div style="opacity:.99">${video()}</div>`],
-  ["13 frame composited", `<div class="g" style="will-change:transform">${video()}</div>`],
-  ["14 video composited", `<div class="g">${video('style="will-change:transform"')}</div>`],
-  ["15 saturate video", video('style="filter:saturate(85%)"')],
-  ["16 css background", `<div class="g">${video('style="background:url(p.avif) 0 0/100% 100%"')}</div>`],
-  ["17 filter cell", video(), "filter:grayscale(50%)"],
-  ["18 img", `<img class="g" src="p.avif">`],
-  ["19 no attrs", `<video class="g" poster="p.avif"></video>`],
-  ["20 backdrop", `<div style="position:relative">${video()}<div style="position:absolute;inset:0;backdrop-filter:grayscale(50%)"></div></div>`],
-]
-const html = (sources) => `<!DOCTYPE html><style>body{margin:0;font:13px sans-serif}.c{display:inline-block;width:200px;height:230px;vertical-align:top;background:#ccc;margin:4px}video,img{display:block;width:190px;height:auto}.g{filter:grayscale(50%)}</style>${cells
-  .map(([name, body, style = ""]) => `<div class="c" style="${style}">${name}${sources ? body : body.replace(/<source[^>]*>/g, "")}</div>`)
-  .join("")}`
-
+const URL_ = "https://pr-1985.turntrout.pages.dev/test-page"
+const css = (text) => (page) => page.addStyleTag({ content: text })
+const swap = (noAutoplay) => (page) =>
+  page.evaluate(async (off) => {
+    for (const v of document.querySelectorAll("video.pond-preview")) {
+      v.querySelectorAll("source").forEach((s) => s.remove())
+      if (off) v.removeAttribute("autoplay")
+      const clone = v.cloneNode(true)
+      v.replaceWith(clone)
+      const poster = new Image()
+      poster.src = clone.poster
+      await poster.decode()
+    }
+  }, noAutoplay)
+const variants = {
+  "00-live": [],
+  "01-swap": [swap(false)],
+  "02-no-frame-filter": [css(".pond-frame{filter:none!important}"), swap(false)],
+  "03-no-contain": [css(".theme-preview{contain:none!important}"), swap(false)],
+  "04-frame-static": [css(".pond-frame{position:static!important}"), swap(false)],
+  "05-no-links": [css(".pond-frame>:not(video){display:none!important}"), swap(false)],
+  "06-no-text-shadow": [css(".theme-preview{text-shadow:none!important}"), swap(false)],
+  "07-no-autoplay": [swap(true)],
+  "08-no-filter-no-contain": [css(".pond-frame{filter:none!important}.theme-preview{contain:none!important}"), swap(false)],
+  "09-video-composited": [css(".pond-preview{will-change:transform}"), swap(false)],
+  "10-poster-only-reload": [swap(false), (page) => page.evaluate(() => document.querySelectorAll("video.pond-preview").forEach((v) => (v.poster += "?again")))],
+  "11-reflow": [swap(false), (page) => page.setViewportSize({ width: 1390, height: 1200 })],
+}
+const only = process.argv.slice(2)
 ;(async () => {
   mkdirSync("diag-out", { recursive: true })
   const browser = await webkit.launch()
-  for (const mode of ["poster-only", "playing", "swapped"]) {
-    const page = await browser.newPage({ viewport: { width: 1060, height: 1000 } })
-    await page.route("http://localhost/**", (route) => {
-      const name = new URL(route.request().url()).pathname.slice(1)
-      if (!files[name]) return route.fulfill({ contentType: "text/html", body: html(mode !== "poster-only") })
-      const [file, contentType] = files[name]
-      const body = readFileSync(`${themes}/${file}`)
-      const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range ?? "")
-      if (!range) return route.fulfill({ body, contentType })
-      const end = Math.min(Number(range[2] || Infinity), body.length - 1)
-      return route.fulfill({ status: 206, contentType, body: body.subarray(+range[1], end + 1), headers: { "Accept-Ranges": "bytes", "Content-Range": `bytes ${range[1]}-${end}/${body.length}` } })
-    })
-    await page.goto("http://localhost/", { waitUntil: "domcontentloaded" })
-    await page.waitForTimeout(4000)
-    console.log(mode, await page.evaluate(() => [...document.querySelectorAll("video")].map((v) => `${v.readyState}@${v.currentTime.toFixed(1)}`).join(" ")))
-    if (mode === "swapped") {
-      await page.evaluate(() => {
-        for (const v of document.querySelectorAll("video")) {
-          v.querySelectorAll("source").forEach((s) => s.remove())
-          v.replaceWith(v.cloneNode(true))
-        }
-      })
-      await page.waitForTimeout(1500)
-    }
-    await page.screenshot({ path: `diag-out/${mode}.png` })
-    await page.waitForTimeout(500)
-    await page.screenshot({ path: `diag-out/${mode}-again.png` })
+  for (const [name, steps] of Object.entries(variants)) {
+    if (only.length && !only.includes(name)) continue
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1200 } })
+    await page.goto(URL_, { waitUntil: "load" })
+    const panes = page.locator(".theme-panes")
+    await panes.first().scrollIntoViewIfNeeded()
+    await page.waitForTimeout(1500)
+    for (const step of steps) await step(page)
+    await page.waitForTimeout(1500)
+    await panes.first().screenshot({ path: `diag-out/${name}.png` })
+    const state = await page.evaluate(() =>
+      [...document.querySelectorAll("video.pond-preview")].slice(0, 2).map((v) => {
+        const s = getComputedStyle(v)
+        const f = getComputedStyle(v.parentElement)
+        const r = v.getBoundingClientRect()
+        return `${v.readyState}/${v.networkState} ${s.filter} ${s.mixBlendMode} ${s.opacity} ${s.visibility} ${r.width}x${r.height} frame:${f.filter}`
+      }),
+    )
+    console.log("STATE", name, await panes.count(), state.join(" | "))
     await page.close()
   }
   await browser.close()
