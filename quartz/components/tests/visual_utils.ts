@@ -827,7 +827,8 @@ export async function waitForAudioAtEnd(
  * Detaching the resource makes the capture independent of the media engine.
  * The `<source>` children are parked in an inert `<template>` (resource
  * selection reads only `<source>` children) so `restoreVideoSources` can put
- * them back after the capture.
+ * them back after the capture. Each video is replaced by a copy because WebKit
+ * shows no poster on an element that has played.
  */
 export async function showVideoPosters(scope: Page | Locator): Promise<void> {
   for (const video of await scope.locator("video[poster]").all()) {
@@ -842,7 +843,7 @@ export async function showVideoPosters(scope: Page | Locator): Promise<void> {
       stash.content.append(...videoEl.querySelectorAll(":scope > source"))
       videoEl.append(stash)
       videoEl.removeAttribute("src")
-      videoEl.load()
+      videoEl.replaceWith(videoEl.cloneNode(true))
 
       const poster = new Image()
       poster.src = videoEl.poster
@@ -870,10 +871,9 @@ export async function restoreVideoSources(page: Page): Promise<void> {
 /**
  * Gives each poster-less video its committed first frame as a poster, for
  * `showVideoPosters` to capture. WebKit can report a video paused on frame 0
- * while the screen shows a later frame or nothing. Each video is replaced by a
- * copy because WebKit shows no poster on an element that has played. The still
- * is resized to the video's width because WebKit downscales the poster of a
- * video with controls in one of two ways, at random.
+ * while the screen shows a later frame or nothing. The still is resized to the
+ * video's width because WebKit downscales the poster of a video with controls in
+ * one of two ways, at random.
  */
 export async function addStillPosters(scope: Page | Locator): Promise<void> {
   // Resolved up front: a video stops matching the selector once it has a poster.
@@ -889,10 +889,8 @@ export async function addStillPosters(scope: Page | Locator): Promise<void> {
       .toBuffer()
     await video.evaluate(
       (el, poster) => {
-        const copy = el.cloneNode(true) as HTMLVideoElement
-        copy.autoplay = false
-        copy.poster = poster
-        el.replaceWith(copy)
+        el.autoplay = false
+        el.poster = poster
       },
       `data:image/avif;base64,${still.toString("base64")}`,
     )
