@@ -93,32 +93,6 @@ That took a few months.
 > [!info]- Details on exporting my content
 > I exported my content using [this query](https://assets.turntrout.com/import-scripts/graphiql.txt). After downloading the JSON, I ran [`process_json.cjs`](https://assets.turntrout.com/import-scripts/process_json.cjs) to use [`turndown`](https://github.com/mixmark-io/turndown) to convert the raw HTML to (properly processed) Markdown. Finally, I [preprocessed the Markdown files](https://assets.turntrout.com/import-scripts/md_processing_single.py).
 
-# Archiving and dependencies
-
-[Cloudflare](https://www.cloudflare.com/) hosts `turntrout.com`. Overall, the site has few external dependencies. In nearly all cases, I host scripts, stylesheets, and media assets on my CDN. If the rest of the Web went down (besides Cloudflare), `turntrout.com` would look nearly the same.[^archive] Furthermore, minimizing embeds (e.g. `<iframe>`s) will minimize the number of invasive tracking cookies.[^video]
-
-[^video]: To avoid YouTube tracking cookies, I even self-host [@title](/alignment-tier-list).
-
-[^archive]: Examples of content which is not hosted on my website: There are several `<iframe>` embeds (e.g. interactive forms and such). I also use the privacy-friendlier [`umami.is`](https://umami.is/) analytics service and load the script from their site.
-
-My CDN brings me comfort - about 3% of my older image links had already died on LessWrong (e.g. `imgur` links expired). I think LessWrong now hosts assets on their own CDN. However, I do not want my site's content to be tied to their engineering and organizational decisions. I want my content to be timeless.
-
-I wrote [a script](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/scripts/r2_upload.py) which uploads and backs up relevant media files. Before pushing new assets to my `main` branch, the script:
-
-1. Uploads the assets to my CDN (`assets.turntrout.com`);
-2. Copies the assets to my local mirror of the CDN content;
-3. Removes the assets so they aren't tracked by my `git` repo.
-
-I later describe my [@title-lower](#deployment-pipeline) in more detail.
-
-## Embedding tweets
-
-I enable tracking-free embeds of tweets, rendered in my site's style. Each card renders from a tweet-info JSON which I host on my own CDN, so it leaks nothing to X and still displays even if the original tweet is deleted.
-
-```tweet
-https://x.com/Turn_Trout/status/2064426233769742627
-```
-
 # Color scheme
 
 <figure>
@@ -175,6 +149,14 @@ To determine the text colors (including grayscale gradations), I just determine 
 <figcaption>Simulated ctrl-F find results for “trout” in light and dark mode in Chromium browsers. The second match is the current one. (Firefox and Safari don't yet let sites restyle these matches.)</figcaption>
 </figure>
 
+## Color should accent content
+
+When designing visual content, I consider where the reader's eyes go. People visit my site to read my content, and so _the content should catch their eyes first_. The desktop pond scene (with the goose) is the only exception to this rule. I decided that on the desktop, I want a reader to load the page, marvel, and smile at the scenic pond, and then bring their eyes to the main text (which has high contrast and is the obvious next visual attractor).
+
+During the build process, I convert all naive CSS assignments of `color:red` (<span class="ignore-pa11y" style="color:rgb(255,0,0);">imagine if I made you read this</span>) to <span style="color:red">the site's red</span>. Lots of my old equations used raw `red` / `green` / `blue` colors because that's all that my old blog allowed; these colors are converted to the site theme. I even override and standardize the colors used for syntax highlighting in the code blocks.
+
+I color [@title-lower](#inline-favicons) using muted shades from the site's palette. For sites like [YouTube](https://youtube.com) and [Google Drive](https://drive.google.com), colored favicons enhance recognition and orient the reader.
+
 ## Inverting assets in dark mode
 
 In light mode, images with light backgrounds blend into the background via `mix-blend-mode: multiply`. These blended images achieve the illusion of transparency -- a classy touch, in my view. Similarly, dark-background images blend via `mix-blend-mode: screen`. In dark mode, I also decrease the saturation of media assets using `filter: grayscale(50%)`.
@@ -192,181 +174,6 @@ For images, I pre-compute perfectly inverted variants at build time. The browser
 <span class="float-right" style="max-width: 40%; margin-top: -1rem;"><img class="force-hsl-invert" src="https://assets.turntrout.com/Attachments/Pasted%20image%2020240614164142.avif" alt="A professional photograph of me, but flipped."/>Evidently, the high-luminance rule is not always correct --- counterexamples exist. Scary. </span>
 
 A blanket invert would butcher certain photos. `gwern` trained a [machine learning classifier for exactly this question](https://gwern.net/invertornot). However, his classifier didn't have much better accuracy than a simple rule which says to invert images with average luminance exceeding 0.7 (since they're "mostly white") --- that's the baseline recommendation. I can quickly skim through a webpage showing light-mode vs dark-mode images in a grid, overriding any which the luminance rule misclassifies.
-
-## Color should accent content
-
-When designing visual content, I consider where the reader's eyes go. People visit my site to read my content, and so _the content should catch their eyes first_. The desktop pond scene (with the goose) is the only exception to this rule. I decided that on the desktop, I want a reader to load the page, marvel, and smile at the scenic pond, and then bring their eyes to the main text (which has high contrast and is the obvious next visual attractor).
-
-During the build process, I convert all naive CSS assignments of `color:red` (<span class="ignore-pa11y" style="color:rgb(255,0,0);">imagine if I made you read this</span>) to <span style="color:red">the site's red</span>. Lots of my old equations used raw `red` / `green` / `blue` colors because that's all that my old blog allowed; these colors are converted to the site theme. I even override and standardize the colors used for syntax highlighting in the code blocks.
-
-I color [@title-lower](#inline-favicons) using muted shades from the site's palette. For sites like [YouTube](https://youtube.com) and [Google Drive](https://drive.google.com), colored favicons enhance recognition and orient the reader.
-
-## Seasonal themes
-
-The Pond harbors festivities, from time to time. Stop the snowfall by appending `?snowfall=none` to any URL.
-
-<span class="populate-markdown-seasonal-themes"></span>
-
-# Site responsiveness
-
-As I maintain a static website, my life is much simpler than the lives of most web developers. However, by default, users would have to wait a few seconds for each page to load, which I consider unacceptable. I want my site to be responsive even on mobile on slow connections.
-
-Quartz offers basic optimizations, such as [lazy loading](https://developer.mozilla.org/en-US/docs/Web/Performance/Lazy_loading) of assets and [minifying](<https://en.wikipedia.org/wiki/Minification_(programming)>) JavaScript and CSS files. I further marked the core CSS files for preloading. However, there are a range of more interesting optimizations which Quartz and I implement.
-
-## Asset compression
-
-### Fonts
-
-EB Garamond Regular 8pt takes 260KB as an `otf` file but compresses to 80KB under [the newer `woff2` format.](https://www.w3.org/TR/WOFF2/) In all, the font footprint shrinks from 1.5MB to about 609KB for most pages. I toyed around with manual [font subsetting](https://fonts.google.com/knowledge/glossary/subsetting) but it seemed too hard to predict which characters my site _never_ uses.
-
-Therefore, I use [my optimized fork of `subfont`](/open-source#faster-font-subsetting) to subset each font across my entire website, dropping unused OpenType tables and font features the CSS never references.
-
-<span class="populate-markdown-font-stats"></span>
-
-Eventually, the ultimate solution will be [progressive font enrichment](https://www.w3.org/TR/PFE-evaluation/), which will load just those glyphs needed for a webpage, and then cache those glyphs so that they aren't reloaded during future calls. Its successor standard, [Incremental Font Transfer](https://www.w3.org/TR/IFT/), has begun shipping in Chromium but isn't yet broadly available.
-
-### Images
-
-Among lossy compression formats, there are two kings: AVIF and WEBP. Under my tests, they achieved similar (amazing) compression ratios of about 10x over PNG. I chose AVIF. The upshot is that _images are nearly costless in terms of responsiveness_, which is liberating.
-
-To demonstrate this liberty, I perform a statistical analysis of the 941 AVIF files hosted on my CDN as of November 9th, 2024.[^colab] I downloaded each AVIF file and used `magick` to convert it back to a PNG, measuring the size before and after.
-
-<img alt="Compression ratios: (PNG size) / (AVIF size). A left-skew histogram with tails reaching out to 75x." src="https://assets.turntrout.com/static/images/posts/compression_ratio.svg" class="compression-ratio-graph"/>
-
-Figure: At first blush, most of the compression ratios seem unimpressive. However, back when I made this graph, the vast majority of the "images" were [favicons](#inline-favicons) which show up next to URLs. These images were already tiny as PNGs (e.g. 2KB), so AVIF could only compress them so much.
-
-<figure><img src="https://assets.turntrout.com/static/images/posts/goose-majestic.avif" alt="A majestic painting of a white goose soaring through a bright blue sky with warm, sunlit clouds. Pink petals float around the goose." style="max-width: 85%;"> <figcaption>This friendly <abbr class="small-caps">avif</abbr> goose clocks in below <abbr class="small-caps">45kb</abbr>, while its <abbr class="small-caps">png</abbr> equivalent weighs <abbr class="small-caps">450kb</abbr>—a 10× increase!</figcaption></figure>
-
-![A scatterplot showing dramatic decreases in filesize from PNG to AVIF.](https://assets.turntrout.com/static/images/posts/avif_png_scatter.svg)
-Figure: Now the huge savings of AVIF are clearer. The site-wide image volume drops from 280MB (PNG) to 25MB (AVIF) -- 91% savings.
-
-[^colab]: I used a [publicly accessible Colab](https://colab.research.google.com/drive/1XScXuubpzcyhjU6uYRN0ikHVzLFmJj6X?usp=sharing) to generate the AVIF -> PNG compression graphs.
-
-### Videos
-
-Among modern formats, there appear to be two serious contenders: h265 MP4 ("HEVC") and WEBM (via the VP9 codec). [Reportedly,](https://bitmovin.com/blog/vp9-vs-hevc-h265/) HEVC has better compression than VP9 WEBM. In practice, I've found the opposite.
-
-|                 Metric                  | Value  |
-| :-------------------------------------: | :----- |
-|             Total MP4 size              | 76MB   |
-|             Total WEBM size             |  61MB  |
-| Overall space savings from MP4 -> WEBM  | 20%    |
-
-Both of these formats are good compared to GIFs. My WEBM files were 10x lighter than my GIFs! For example: [the "goose in a pond" video](https://assets.turntrout.com/static/pond.webm) weighed 561KB in GIF format. The MP4 weighs 260KB while the WEBM weighs 58KB.
-
-So why not just always use WEBM? While [Safari technically "supports" WEBM](https://caniuse.com/webm), _Safari refuses to autoplay & loop WEBMs, or to render transparency_. After reading [an article on how to stably display transparent videos across browsers](https://rotato.app/blog/transparent-videos-for-the-web), I implemented the following scheme:
-
-```html
-<video [attributes]>
-  <!-- Only Safari should support hvc1 -->
-  <source src="video.mp4" type="video/mp4; codecs=hvc1" />
-
-  <!-- All other browsers skip the MP4 and use the second source -->
-  <source src="video.webm" type="video/webm" />
-</video>
-```
-
-However, it was quite difficult to produce a transparent MP4 (as required by Safari). I eventually used `ffmpeg` to convert a non-transparent MP4 into a ProRes 444 file. I then used my Mac Finder's built-in encoding tool to convert the ProRes 444 to a MOV with transparency... Phew.
-
-#### Website video looping
-
-I love the desktop website's pond video. However, some find it distracting. Therefore, I pause the video by default but provide a play button for those who want it on loop.
-
-<figure class="float-right">
-<video aria-label="A demonstration of the play and pause controls for the website's animated pond scene. A cursor clicks the pause icon to stop the animation and then clicks the play icon to resume it." autoplay="" loop="" muted="" playsinline="" style="margin: 0;"><source src="https://assets.turntrout.com/static/images/posts/design-20250914111611.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/design-20250914111611.webm" type="video/webm"/></video>
-</figure>
-
-By using [`micromorph`](https://github.com/natemoo-re/micromorph) to preserve the video element, the video doesn't even unload as you navigate through the site. Therefore, the current video state remains stable, giving the appearance of a persistent pond scene which unfolds throughout your time on my site.
-
-Previously, I followed `gwern`'s suggestion and arranged the video to only play on hover. However, that prevented looping the video throughout the reading experience—a feature which several others missed.
-
-> [!quote]- [`gwern`](https://www.lesswrong.com/posts/Nq2BtFidsnhfLuNAx/announcing-turntrout-com-my-new-digital-home?commentId=vJAsuKGLMmuWCb45h) advocated for "loop on hover"
->
-> In fact, why not make 'fun on hover' a core design principle? "If not friend, why friend-shaped?" Make everything on the site a little friend you can play with. (This would be a good time to try to write down a few catchphrases or design principles to sum up your goals here. Why dropcaps or the animated pond logo? etc) When I look at your pond, I feel like it would be wonderful if the pond was animated on hover - if when I hovered, _then_ it was animated.
->
-> \[...\]
->
-> I also still think that the logo should probably not play by default, and for animations like this, it's better to take an Apple-like attitude about them being enhancements, opted into by user actions, to 'spark joy', but not to be used by default. What do the worst websites do? They animate tons of stuff gratuitously. How much more delightful it is to discover a website with taste & restraint, where there are easter eggs and features to discover as you surf, where, say, the animated logo plays only when you hover over it... Truly an oasis or quiet little pond amidst the howling desert of the contemporary Internet.
->
-> I'm reminded of a _Family Guy_ meme I re-ran into recently: why does Peter Griffin dislike _The Godfather_? Because ["It insists upon itself."](https://x.com/SethMacFarlane/status/1881825910040702979) A website animating the logo unasked for insists upon itself. And this helps instill a design feature: you the reader are in control, and you express this control in part because you can hover over _everything_ to learn more or focus on some things.
-
-### Caching improves load times
-
-I always revalidate content which I change often (like the webpages themselves). However, I cache media assets for a long time. (I also enjoyed learning about [the considerations which](https://hacks.mozilla.org/2017/01/using-immutable-caching-to-speed-up-the-web/) [go into caching](https://jakearchibald.com/2016/caching-best-practices/).)
-
-## Preventing layout shift
-
-When loading webpages with media assets, the browser knows there's an asset present but doesn't know how much space the asset will take. Specifically, my images and videos tend to fill (some fixed fraction of) the available width. The browser knows the width. However, the browser doesn't know how much _height_ the asset will require.
-
-The browser assumes the assets have zero height until the assets load, at which point they take up the right amount of vertical space. That expansion will [_shift_ the visible layout.](https://web.dev/articles/cls) If you were reading that text, that'd be disorienting and annoying.
-
-<figure>
-  <div class="subfigure">
-    <figcaption>Layout shift during a hard refresh:</figcaption>
- <video aria-label="On turntrout.com's design page, the user refreshes without layout shift." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/cls_5_99s.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/cls_5_99s.webm" type="video/webm"/></video>
-  </div>
-  
-  <div class="subfigure">
-    <figcaption>No layout shift:</figcaption>
- <video aria-label="A screen recording demonstrates cumulative layout shift. As a webpage is scrolled, an image loads, abruptly pushing the text below it further down the page and creating a jarring reading experience." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/no-cls_5_99.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/no-cls_5_99.webm" type="video/webm"/></video>
-  </div>
-</figure>
-
-Therefore, I wrote a plugin which fetches the width and height of each linked asset and stores them as attributes on the e.g. `<img>` tag. Then, the browser automatically computes the intended `aspect-ratio`. Given the browser already knows the intended width, it derives the height without needing to load the asset itself. The browser allocates space in advance. Voila - no layout shift!
-
-## Inlining critical CSS
-
-Before the client to loads the main CSS stylesheet, the site looks like garbage. One solution is to manually include the most crucial styles in the `<head>` element, but that's brittle.
-
-Instead, I hooked [the `critical` package](https://github.com/addyosmani/critical) into the end of the production build process. After emitting the webpages, the process computes which "critical" styles are necessary to display the first glimpse of the page. These critical styles are inlined so that they load immediately, without waiting for the entire stylesheet to load. When the page loads, it quickly notes the status of light vs dark mode and immediately applies the relevant theme. Once the main stylesheet loads, I delete the inlined styles (as they are superfluous at best).
-
-## Non-blocking CSS loading
-
-Since $\KaTeX$ math is rendered server-side, the client only needs the stylesheet for styling. I load `katex.min.css` with `media="print"` and swap it to `media="all"` on load, keeping it off the critical rendering path. The same technique applies to any stylesheet that isn't needed for the initial paint.
-
-## Preloading the first image
-
-The first content image on each page is typically the [Largest Contentful Paint](https://web.dev/articles/lcp) element. By default, Quartz lazy-loads all images, which delays LCP because the browser won't fetch the image until it scrolls into view. I override this for the first `<img>`: it gets `loading="eager"` and `fetchpriority="high"`, while all subsequent images remain lazy.
-
-## Deduplicating HTML requests
-
-When loading a new page, the [`micromorph` package](https://github.com/natemoo-re/micromorph) selectively loads the new elements in the page. The shared elements are not updated, cutting load times.
-
-## Seamless scroll restoration
-
-Picture this: you're reading an article, click a link, hit the back button, and the browser dumps you at the top of the page. You have to scroll back down to find where you were. Or perhaps you reload a page mid-article and watch it jump around chaotically as images load -- never quite settling where you left off. I refuse to subject my readers to this nonsense.
-
-### The core challenge
-
-Browsers provide [native scroll restoration](https://developer.mozilla.org/en-US/docs/Web/API/History/scrollRestoration), but it's unreliable.
-
-0. The browser briefly shows the top of the page before restoring the correct position. Disorienting.
-1. Also, the browser restores position before layout shifts complete. Despite my [significant efforts](#preventing-layout-shift), a few layout shifts still pollute the user experience. Late-loading media cause the page to jump around.
-
-### Solution: Preempt the page paint
-
-Subtitle: Implemented by [`instantScrollRestoration.js`](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/quartz/static/scripts/instantScrollRestoration.js).
-
-To avoid disorienting the reader, I need to move _fast_ -- before the browser has painted the page even a single time!
-
-This inline script executes immediately, checking multiple possible storage locations for the user's last position. To accommodate late-loading content, the script then uses `requestAnimationFrame` to adjust the position over the next 3 seconds -- all without the user noticing!
-
-A complication: how does the script know whether a scroll event came from the user or from a late-loading image shifting the layout? Get this wrong, and the page annoyingly fights the user. I decided to cancel the adjustment period given user movement indicated by certain events:
-
-```javascript
-let userInteracted = false
-const markInteraction = () => {
-  userInteracted = true
-}
-for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
-  window.addEventListener(event, markInteraction, {
-    passive: true,
-    once: true,
-  })
-}
-```
-
-As a result of this finagling, while you're hanging out by The Pond, you never lose your place.
 
 # Text presentation
 
@@ -454,6 +261,31 @@ My site contains a range of fun fonts which I rarely use. For example, the _Lord
 >
 > <br>
 > <span class="elvish"><span class="elvish-tengwar" lang="qya">  : </span><span class="elvish-translation">Maybe even thou shalt find it. Farewell!</span></span>
+
+### I paid someone to tweak EB Garamond
+
+While EB Garamond is a nice font, it has a few problems. As of April 2024, EB Garamond did not support slashed zeroes (the `zero` feature). The result: zero looked too similar to "o." Here's a number rendered in the original font: <span style="font-family: 'EBGaramondOriginal'">"100"</span>; in my tweaked font it shows as "100." Furthermore, the italicized font did not support the `cv11` OpenType feature for oldstyle numerals. This meant that the italicized 1 looked like a slanted "<span style="font-family: var(--font-main); font-feature-settings: normal;">1</span>" - too similar to the smallcaps capital I ("<span class="small-caps">I</span>").
+
+Therefore, I paid [Hisham Karim](https://www.fiverr.com/hishamhkarim) \$121 to add these features. I have also notified the maintainer of the EB Garamond font.
+
+### Upright punctuation in italic text
+
+> [!quote] [Bringhurst’s rule 5.3.2](https://typographyforlawyers.com/a-brief-guide-to-bringhursts-elements.html)
+>
+> Use upright (roman) rather than sloped parentheses, brackets and braces, even if the context is italic.
+
+I modified the italic fonts to replace sloped punctuation glyphs with their upright counterparts. Over 3,000 kerning pairs per font compensate the resulting spacing, with special handling for f-ligatures and descender glyphs. A contextual glyph rule slopes apostrophes in contractions but keeps them upright as single closing quotes.
+
+|     Character |                     Original                      | With upright punctuation |
+| ------------: | :-----------------------------------------------: | :----------------------: |
+|   Parentheses |  <span class="italic-old">_(Hello world)_</span>  |     _(Hello world)_      |
+|      Brackets |  <span class="italic-old">_[Hello world]_</span>  |     _[Hello world]_      |
+|        Braces | <span class="italic-old">_\{Hello world\}_</span> |    _\{Hello world\}_     |
+| Double quotes |  <span class="italic-old">_“Hello world”_</span>  |     _“Hello world”_      |
+| Single quotes |  <span class="italic-old">_‘Hello world’_</span>  |     _‘Hello world’_      |
+|    Apostrophe |      <span class="italic-old">_don’t_</span>      |         _don’t_          |
+
+I also equalized the heights of parentheses, brackets, and braces. As time folded forward, my fonts became quite customized. I built a reproducible font patching pipeline which starts with [Harish's EB Garamond](#i-paid-someone-to-tweak-eb-garamond) and iteratively modifies the font. %%TODO: check the name. This says Harish, but the section above credits Hisham Karim, whose Fiverr username is hishamhkarim.%%
 
 <figure class="float-right" style="margin-top: 2rem; ">
 <div class="dropcap" data-first-letter="A" style="font-size: 4rem; color: var(--foreground);--before-color:var(--foreground);">A</div>
@@ -581,34 +413,37 @@ Mathematical definitions
 Superscripting ordinal suffixes
 : By default, ordinal numbers look a bit strange: <span class="no-formatting">1st</span>. This HTML transformation allows me to write about what happened on e.g. August 8th.
 
-### I paid someone to tweak EB Garamond
-
-While EB Garamond is a nice font, it has a few problems. As of April 2024, EB Garamond did not support slashed zeroes (the `zero` feature). The result: zero looked too similar to "o." Here's a number rendered in the original font: <span style="font-family: 'EBGaramondOriginal'">"100"</span>; in my tweaked font it shows as "100." Furthermore, the italicized font did not support the `cv11` OpenType feature for oldstyle numerals. This meant that the italicized 1 looked like a slanted "<span style="font-family: var(--font-main); font-feature-settings: normal;">1</span>" - too similar to the smallcaps capital I ("<span class="small-caps">I</span>").
-
-Therefore, I paid [Hisham Karim](https://www.fiverr.com/hishamhkarim) \$121 to add these features. I have also notified the maintainer of the EB Garamond font.
-
-### Upright punctuation in italic text
-
-> [!quote] [Bringhurst’s rule 5.3.2](https://typographyforlawyers.com/a-brief-guide-to-bringhursts-elements.html)
->
-> Use upright (roman) rather than sloped parentheses, brackets and braces, even if the context is italic.
-
-I modified the italic fonts to replace sloped punctuation glyphs with their upright counterparts. Over 3,000 kerning pairs per font compensate the resulting spacing, with special handling for f-ligatures and descender glyphs. A contextual glyph rule slopes apostrophes in contractions but keeps them upright as single closing quotes.
-
-|     Character |                     Original                      | With upright punctuation |
-| ------------: | :-----------------------------------------------: | :----------------------: |
-|   Parentheses |  <span class="italic-old">_(Hello world)_</span>  |     _(Hello world)_      |
-|      Brackets |  <span class="italic-old">_[Hello world]_</span>  |     _[Hello world]_      |
-|        Braces | <span class="italic-old">_\{Hello world\}_</span> |    _\{Hello world\}_     |
-| Double quotes |  <span class="italic-old">_“Hello world”_</span>  |     _“Hello world”_      |
-| Single quotes |  <span class="italic-old">_‘Hello world’_</span>  |     _‘Hello world’_      |
-|    Apostrophe |      <span class="italic-old">_don’t_</span>      |         _don’t_          |
-
-I also equalized the heights of parentheses, brackets, and braces. As time folded forward, my fonts became quite customized. I built a reproducible font patching pipeline which starts with [Harish's EB Garamond](#i-paid-someone-to-tweak-eb-garamond) and iteratively modifies the font.
-
 # Website features
 
 Subtitle: This list is not exhaustive.
+
+## Website video looping
+
+I love the desktop website's pond video. However, some find it distracting. Therefore, I pause the video by default but provide a play button for those who want it on loop.
+
+<figure class="float-right">
+<video aria-label="A demonstration of the play and pause controls for the website's animated pond scene. A cursor clicks the pause icon to stop the animation and then clicks the play icon to resume it." autoplay="" loop="" muted="" playsinline="" style="margin: 0;"><source src="https://assets.turntrout.com/static/images/posts/design-20250914111611.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/design-20250914111611.webm" type="video/webm"/></video>
+</figure>
+
+By using [`micromorph`](https://github.com/natemoo-re/micromorph) to preserve the video element, the video doesn't even unload as you navigate through the site. Therefore, the current video state remains stable, giving the appearance of a persistent pond scene which unfolds throughout your time on my site.
+
+Previously, I followed `gwern`'s suggestion and arranged the video to only play on hover. However, that prevented looping the video throughout the reading experience—a feature which several others missed.
+
+> [!quote]- [`gwern`](https://www.lesswrong.com/posts/Nq2BtFidsnhfLuNAx/announcing-turntrout-com-my-new-digital-home?commentId=vJAsuKGLMmuWCb45h) advocated for "loop on hover"
+>
+> In fact, why not make 'fun on hover' a core design principle? "If not friend, why friend-shaped?" Make everything on the site a little friend you can play with. (This would be a good time to try to write down a few catchphrases or design principles to sum up your goals here. Why dropcaps or the animated pond logo? etc) When I look at your pond, I feel like it would be wonderful if the pond was animated on hover - if when I hovered, _then_ it was animated.
+>
+> \[...\]
+>
+> I also still think that the logo should probably not play by default, and for animations like this, it's better to take an Apple-like attitude about them being enhancements, opted into by user actions, to 'spark joy', but not to be used by default. What do the worst websites do? They animate tons of stuff gratuitously. How much more delightful it is to discover a website with taste & restraint, where there are easter eggs and features to discover as you surf, where, say, the animated logo plays only when you hover over it... Truly an oasis or quiet little pond amidst the howling desert of the contemporary Internet.
+>
+> I'm reminded of a _Family Guy_ meme I re-ran into recently: why does Peter Griffin dislike _The Godfather_? Because ["It insists upon itself."](https://x.com/SethMacFarlane/status/1881825910040702979) A website animating the logo unasked for insists upon itself. And this helps instill a design feature: you the reader are in control, and you express this control in part because you can hover over _everything_ to learn more or focus on some things.
+
+## Seasonal themes
+
+The Pond harbors festivities, from time to time. Stop the snowfall by appending `?snowfall=none` to any URL.
+
+<span class="populate-markdown-seasonal-themes"></span>
 
 ## Emoji styling
 
@@ -796,27 +631,6 @@ Scrollable content regions
 Miscellaneous improvements
 : Every interactive element is keyboard-navigable. Spoiler blocks, footnote popovers, and the mobile site menu all manage focus properly. I took extra care to ensure that screen readers do not blurt out unrevealed spoiler text. A route announcer announces new pages for screen readers, even though my site is a single-page application. Decorative elements are hidden from assistive technology; meaningful ones carry appropriate labels. A `prefers-reduced-motion` media query disables animations site-wide. I worked hard to ensure my HTML is [semantically correct.](https://developer.mozilla.org/en-US/docs/Glossary/Semantics#semantics_in_html)
 
-## Lighthouse
-
-I run [Lighthouse](https://developer.chrome.com/docs/lighthouse/overview/) against six representative pages, demanding a perfect 100 in accessibility, best practices, _and_ SEO, plus at least 90 in performance.[^lighthouse-perf] [A perfect 100 is rare in every category](https://www.tunetheweb.com/blog/what-do-lighthouse-scores-look-like-across-the-web/): across 6.8 million sites surveyed by the HTTP Archive, only about 1% score 100 in accessibility, 1% in best practices, and 1% in SEO. The median best practices score is just 71.
-
-[^lighthouse-perf]: The performance threshold is 90 rather than 100 because Lighthouse performance scores exhibit 5–10 points of run-to-run variance from network timing, server response jitter, and JavaScript execution variability. For a static site that renders KaTeX math, Mermaid diagrams, inline favicons, and popovers, a consistent 90+ is about as high as the score can be pinned without chasing noise.
-
-Furthermore, I run dedicated layout-shift-only Lighthouse checks on both desktop and mobile, requiring cumulative layout shift below 0.05 across several content-heavy pages. I verify the absence of browser console warnings or errors.
-
-## Auto-generated repository statistics
-
-To keep documentation up-to-date, the build process computes e.g. the number of commits I've made. The number is injected into special `<span>` elements with a `class` or `id` like `populate-commit-count`. The build process validates that all `populate-*` spans are properly filled, failing the build if any are left empty.
-
-|                       Metric | Count                                                |
-| ---------------------------: | :--------------------------------------------------- |
-|                Total commits | <span class="populate-commit-count"></span>          |
-|       Human-authored commits | <span class="populate-human-commit-count"></span>    |
-|        TypeScript unit tests | <span class="populate-js-test-count"></span>         |
-|            Python unit tests | <span class="populate-pytest-count"></span>          |
-| Playwright integration tests | <span class="populate-playwright-test-count"></span> |
-|                Lines of code | <span class="populate-lines-of-code"></span>         |
-
 ## Smaller features
 
 Popovers
@@ -837,8 +651,20 @@ Metadata
 
   <figure><div class="sequence-links" style="border: 2px var(--midground-faint) solid; padding-right: .5rem; padding-top: 1rem; border-radius: 5px;"><div class="sequence-title" style="text-align:center;"><div class="admonition-title-inner"><b>Sequence:</b> <a href="/posts#shard-theory" class="internal">Shard Theory</a></div></div><div class="sequence-nav" style="display:flex;justify-content:center;"><div class="prev-post sequence-links-postNavigation" style="text-align:right;"><p><b>Previous</b><br><a href="/reward-is-not-the-optimization-target" class="internal">Reward Is Not the Optimization Target</a></p></div><div class="sequence-links-divider"></div><div class="next-post sequence-links-postNavigation" style="text-align:left;"><p><b>Next</b><br><a href="/understanding-and-avoiding-value-drift" class="internal">Understanding and Avoiding Value Drift</a></p></div></div></div> <figcaption>The sequence metadata for my post on <a href="./shard-theory" class="internal alias" data-slug="shard-theory">shard theory.</a></figcaption></figure>
 
-Code blocks soft-wrap long lines
-: Long lines in fenced code blocks used to scroll off the right edge. That suits real source code but punishes transcript dumps - LLM completions and chat logs vanish after a few words. Now every code block wraps long lines, with hanging indents that align the wrapped text under the line-number gutter so it stays readable.
+Automatic BibTeX citations
+: I want to make it easy for people to cite my work in scientific contexts. Thanks to my BibTeX citation feature, all I have to do is tick a checkbox in the frontmatter of an article. The citation then shows up at the end of the post.
+
+Print mode
+
+: Print mode whittles away distractions like navbars and footnote "return" icons; displays URL sources next to `<video>` and `<audio>` elements and next to links (as paper does not permit clicking); renders in light mode with a white background (to reduce ink usage); and props open all collapsible admonitions.
+
+  <figure>
+  <img-comparison-slider>
+    <img slot="first" src="https://assets.turntrout.com/static/images/posts/design-03252026-1.avif" alt="A cluttered print preview for the article 'Humans Provide an Untapped Wealth of Evidence About Alignment.'"/>
+    <img slot="second" src="https://assets.turntrout.com/static/images/posts/design-03252026-2.avif" alt="A print preview for the same article, without clutter."/>
+  </img-comparison-slider>
+  <figcaption>Drag to compare: before vs. after print mode.</figcaption>
+  </figure>
 
 Spoilers hide text until clicked
 
@@ -846,18 +672,11 @@ Spoilers hide text until clicked
 
   > ! Have you heard? Snape kills Dumbledore.
 
-Server-side math rendering via $\KaTeX$
-: I render server-side so all the client has to do is download `katex.min.css` (27KB). Easy.
+Before/after image sliders
+: Drag-to-compare, powered by [`img-comparison-slider`](https://www.npmjs.com/package/img-comparison-slider).
 
-Scroll indicators for overflowing content
-
-: When a table or equation is too wide for its container, fade gradients appear at the scrollable edges. The gradients signal that the reader can scroll horizontally. The right sidebar uses the same gradient hinting vertically.
-
-: For example:
-
-  $$
-  e^x = 1 + x + \frac{x^2}{2!} + \frac{x^3}{3!} + \frac{x^4}{4!} + \frac{x^5}{5!} + \frac{x^6}{6!} + \frac{x^7}{7!} + \frac{x^8}{8!} + \frac{x^9}{9!} + \frac{x^{10}}{10!} + \frac{x^{11}}{11!} + \frac{x^{12}}{12!} + \frac{x^{13}}{13!} + \frac{x^{14}}{14!} + \frac{x^{15}}{15!} + \cdots
-  $$
+Video speed limits
+: I prefer to speed up videos using the [video speed controller](https://chromewebstore.google.com/detail/video-speed-controller/nffaoalbilbmmfgbnbgppjihopabppdk?hl=en) plugin. However, by default, video speed controller will also speed up inline looping videos, which looks silly. For videos only intended for 1.0x speed, I dynamically prevent changes to their `playbackRate` attribute.
 
 Markdown element styling
 
@@ -877,26 +696,189 @@ Markdown element styling
 
   Table: A rebalanced table which pleases the eyes.
 
-Print mode
+Scroll indicators for overflowing content
 
-: Print mode whittles away distractions like navbars and footnote "return" icons; displays URL sources next to `<video>` and `<audio>` elements and next to links (as paper does not permit clicking); renders in light mode with a white background (to reduce ink usage); and props open all collapsible admonitions.
+: When a table or equation is too wide for its container, fade gradients appear at the scrollable edges. The gradients signal that the reader can scroll horizontally. The right sidebar uses the same gradient hinting vertically.
 
-  <figure>
-  <img-comparison-slider>
-    <img slot="first" src="https://assets.turntrout.com/static/images/posts/design-03252026-1.avif" alt="A cluttered print preview for the article 'Humans Provide an Untapped Wealth of Evidence About Alignment.'"/>
-    <img slot="second" src="https://assets.turntrout.com/static/images/posts/design-03252026-2.avif" alt="A print preview for the same article, without clutter."/>
-  </img-comparison-slider>
-  <figcaption>Drag to compare: before vs. after print mode.</figcaption>
-  </figure>
+: For example:
 
-Before/after image sliders
-: Drag-to-compare, powered by [`img-comparison-slider`](https://www.npmjs.com/package/img-comparison-slider).
+  $$
+  e^x = 1 + x + \frac{x^2}{2!} + \frac{x^3}{3!} + \frac{x^4}{4!} + \frac{x^5}{5!} + \frac{x^6}{6!} + \frac{x^7}{7!} + \frac{x^8}{8!} + \frac{x^9}{9!} + \frac{x^{10}}{10!} + \frac{x^{11}}{11!} + \frac{x^{12}}{12!} + \frac{x^{13}}{13!} + \frac{x^{14}}{14!} + \frac{x^{15}}{15!} + \cdots
+  $$
 
-Video speed limits
-: I prefer to speed up videos using the [video speed controller](https://chromewebstore.google.com/detail/video-speed-controller/nffaoalbilbmmfgbnbgppjihopabppdk?hl=en) plugin. However, by default, video speed controller will also speed up inline looping videos, which looks silly. For videos only intended for 1.0x speed, I dynamically prevent changes to their `playbackRate` attribute.
+Code blocks soft-wrap long lines
+: Long lines in fenced code blocks used to scroll off the right edge. That suits real source code but punishes transcript dumps - LLM completions and chat logs vanish after a few words. Now every code block wraps long lines, with hanging indents that align the wrapped text under the line-number gutter so it stays readable.
 
-Automatic BibTeX citations
-: I want to make it easy for people to cite my work in scientific contexts. Thanks to my BibTeX citation feature, all I have to do is tick a checkbox in the frontmatter of an article. The citation then shows up at the end of the post.
+> [!thanks]
+> [Boyd Kane](https://github.com/beyarkay) made [a pull request](https://github.com/AlexanderMattTurner/TurnTrout.com/pull/1404) to wrap long lines in `pre` blocks.
+
+# Site responsiveness
+
+As I maintain a static website, my life is much simpler than the lives of most web developers. However, by default, users would have to wait a few seconds for each page to load, which I consider unacceptable. I want my site to be responsive even on mobile on slow connections.
+
+Quartz offers basic optimizations, such as [lazy loading](https://developer.mozilla.org/en-US/docs/Web/Performance/Lazy_loading) of assets and [minifying](<https://en.wikipedia.org/wiki/Minification_(programming)>) JavaScript and CSS files. I further marked the core CSS files for preloading. However, there are a range of more interesting optimizations which Quartz and I implement.
+
+## Asset compression
+
+### Fonts
+
+EB Garamond Regular 8pt takes 260KB as an `otf` file but compresses to 80KB under [the newer `woff2` format.](https://www.w3.org/TR/WOFF2/) In all, the font footprint shrinks from 1.5MB to about 609KB for most pages. I toyed around with manual [font subsetting](https://fonts.google.com/knowledge/glossary/subsetting) but it seemed too hard to predict which characters my site _never_ uses.
+
+Therefore, I use [my optimized fork of `subfont`](/open-source#faster-font-subsetting) to subset each font across my entire website, dropping unused OpenType tables and font features the CSS never references.
+
+<span class="populate-markdown-font-stats"></span>
+
+Eventually, the ultimate solution will be [progressive font enrichment](https://www.w3.org/TR/PFE-evaluation/), which will load just those glyphs needed for a webpage, and then cache those glyphs so that they aren't reloaded during future calls. Its successor standard, [Incremental Font Transfer](https://www.w3.org/TR/IFT/), has begun shipping in Chromium but isn't yet broadly available.
+
+### Images
+
+Among lossy compression formats, there are two kings: AVIF and WEBP. Under my tests, they achieved similar (amazing) compression ratios of about 10x over PNG. I chose AVIF. The upshot is that _images are nearly costless in terms of responsiveness_, which is liberating.
+
+To demonstrate this liberty, I perform a statistical analysis of the 941 AVIF files hosted on my CDN as of November 9th, 2024.[^colab] I downloaded each AVIF file and used `magick` to convert it back to a PNG, measuring the size before and after.
+
+<img alt="Compression ratios: (PNG size) / (AVIF size). A left-skew histogram with tails reaching out to 75x." src="https://assets.turntrout.com/static/images/posts/compression_ratio.svg" class="compression-ratio-graph"/>
+
+Figure: At first blush, most of the compression ratios seem unimpressive. However, back when I made this graph, the vast majority of the "images" were [favicons](#inline-favicons) which show up next to URLs. These images were already tiny as PNGs (e.g. 2KB), so AVIF could only compress them so much.
+
+<figure><img src="https://assets.turntrout.com/static/images/posts/goose-majestic.avif" alt="A majestic painting of a white goose soaring through a bright blue sky with warm, sunlit clouds. Pink petals float around the goose." style="max-width: 85%;"> <figcaption>This friendly <abbr class="small-caps">avif</abbr> goose clocks in below <abbr class="small-caps">45kb</abbr>, while its <abbr class="small-caps">png</abbr> equivalent weighs <abbr class="small-caps">450kb</abbr>—a 10× increase!</figcaption></figure>
+
+![A scatterplot showing dramatic decreases in filesize from PNG to AVIF.](https://assets.turntrout.com/static/images/posts/avif_png_scatter.svg)
+Figure: Now the huge savings of AVIF are clearer. The site-wide image volume drops from 280MB (PNG) to 25MB (AVIF) -- 91% savings.
+
+[^colab]: I used a [publicly accessible Colab](https://colab.research.google.com/drive/1XScXuubpzcyhjU6uYRN0ikHVzLFmJj6X?usp=sharing) to generate the AVIF -> PNG compression graphs.
+
+### Videos
+
+Among modern formats, there appear to be two serious contenders: h265 MP4 ("HEVC") and WEBM (via the VP9 codec). [Reportedly,](https://bitmovin.com/blog/vp9-vs-hevc-h265/) HEVC has better compression than VP9 WEBM. In practice, I've found the opposite.
+
+|                 Metric                  | Value  |
+| :-------------------------------------: | :----- |
+|             Total MP4 size              | 76MB   |
+|             Total WEBM size             |  61MB  |
+| Overall space savings from MP4 -> WEBM  | 20%    |
+
+Both of these formats are good compared to GIFs. My WEBM files were 10x lighter than my GIFs! For example: [the "goose in a pond" video](https://assets.turntrout.com/static/pond.webm) weighed 561KB in GIF format. The MP4 weighs 260KB while the WEBM weighs 58KB.
+
+So why not just always use WEBM? While [Safari technically "supports" WEBM](https://caniuse.com/webm), _Safari refuses to autoplay & loop WEBMs, or to render transparency_. After reading [an article on how to stably display transparent videos across browsers](https://rotato.app/blog/transparent-videos-for-the-web), I implemented the following scheme:
+
+```html
+<video [attributes]>
+  <!-- Only Safari should support hvc1 -->
+  <source src="video.mp4" type="video/mp4; codecs=hvc1" />
+
+  <!-- All other browsers skip the MP4 and use the second source -->
+  <source src="video.webm" type="video/webm" />
+</video>
+```
+
+However, it was quite difficult to produce a transparent MP4 (as required by Safari). I eventually used `ffmpeg` to convert a non-transparent MP4 into a ProRes 444 file. I then used my Mac Finder's built-in encoding tool to convert the ProRes 444 to a MOV with transparency... Phew.
+
+## Caching improves load times
+
+I always revalidate content which I change often (like the webpages themselves). However, I cache media assets for a long time. (I also enjoyed learning about [the considerations which](https://hacks.mozilla.org/2017/01/using-immutable-caching-to-speed-up-the-web/) [go into caching](https://jakearchibald.com/2016/caching-best-practices/).)
+
+## Preventing layout shift
+
+When loading webpages with media assets, the browser knows there's an asset present but doesn't know how much space the asset will take. Specifically, my images and videos tend to fill (some fixed fraction of) the available width. The browser knows the width. However, the browser doesn't know how much _height_ the asset will require.
+
+The browser assumes the assets have zero height until the assets load, at which point they take up the right amount of vertical space. That expansion will [_shift_ the visible layout.](https://web.dev/articles/cls) If you were reading that text, that'd be disorienting and annoying.
+
+<figure>
+  <div class="subfigure">
+    <figcaption>Layout shift during a hard refresh:</figcaption>
+ <video aria-label="On turntrout.com's design page, the user refreshes without layout shift." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/cls_5_99s.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/cls_5_99s.webm" type="video/webm"/></video>
+  </div>
+  
+  <div class="subfigure">
+    <figcaption>No layout shift:</figcaption>
+ <video aria-label="A screen recording demonstrates cumulative layout shift. As a webpage is scrolled, an image loads, abruptly pushing the text below it further down the page and creating a jarring reading experience." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/no-cls_5_99.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/no-cls_5_99.webm" type="video/webm"/></video>
+  </div>
+</figure>
+
+Therefore, I wrote a plugin which fetches the width and height of each linked asset and stores them as attributes on the e.g. `<img>` tag. Then, the browser automatically computes the intended `aspect-ratio`. Given the browser already knows the intended width, it derives the height without needing to load the asset itself. The browser allocates space in advance. Voila - no layout shift!
+
+## Inlining critical CSS
+
+Before the client to loads the main CSS stylesheet, the site looks like garbage. One solution is to manually include the most crucial styles in the `<head>` element, but that's brittle.
+
+Instead, I hooked [the `critical` package](https://github.com/addyosmani/critical) into the end of the production build process. After emitting the webpages, the process computes which "critical" styles are necessary to display the first glimpse of the page. These critical styles are inlined so that they load immediately, without waiting for the entire stylesheet to load. When the page loads, it quickly notes the status of light vs dark mode and immediately applies the relevant theme. Once the main stylesheet loads, I delete the inlined styles (as they are superfluous at best).
+
+## Non-blocking CSS loading
+
+Server-side math rendering via $\KaTeX$
+: I render server-side so all the client has to do is download `katex.min.css` (27KB). Easy.
+
+Since $\KaTeX$ math is rendered server-side, the client only needs the stylesheet for styling. I load `katex.min.css` with `media="print"` and swap it to `media="all"` on load, keeping it off the critical rendering path. The same technique applies to any stylesheet that isn't needed for the initial paint.
+
+## Preloading the first image
+
+The first content image on each page is typically the [Largest Contentful Paint](https://web.dev/articles/lcp) element. By default, Quartz lazy-loads all images, which delays LCP because the browser won't fetch the image until it scrolls into view. I override this for the first `<img>`: it gets `loading="eager"` and `fetchpriority="high"`, while all subsequent images remain lazy.
+
+## Deduplicating HTML requests
+
+When loading a new page, the [`micromorph` package](https://github.com/natemoo-re/micromorph) selectively loads the new elements in the page. The shared elements are not updated, cutting load times.
+
+## Seamless scroll restoration
+
+Picture this: you're reading an article, click a link, hit the back button, and the browser dumps you at the top of the page. You have to scroll back down to find where you were. Or perhaps you reload a page mid-article and watch it jump around chaotically as images load -- never quite settling where you left off. I refuse to subject my readers to this nonsense.
+
+### The core challenge
+
+Browsers provide [native scroll restoration](https://developer.mozilla.org/en-US/docs/Web/API/History/scrollRestoration), but it's unreliable.
+
+0. The browser briefly shows the top of the page before restoring the correct position. Disorienting.
+1. Also, the browser restores position before layout shifts complete. Despite my [significant efforts](#preventing-layout-shift), a few layout shifts still pollute the user experience. Late-loading media cause the page to jump around.
+
+### Solution: Preempt the page paint
+
+Subtitle: Implemented by [`instantScrollRestoration.js`](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/quartz/static/scripts/instantScrollRestoration.js).
+
+To avoid disorienting the reader, I need to move _fast_ -- before the browser has painted the page even a single time!
+
+This inline script executes immediately, checking multiple possible storage locations for the user's last position. To accommodate late-loading content, the script then uses `requestAnimationFrame` to adjust the position over the next 3 seconds -- all without the user noticing!
+
+A complication: how does the script know whether a scroll event came from the user or from a late-loading image shifting the layout? Get this wrong, and the page annoyingly fights the user. I decided to cancel the adjustment period given user movement indicated by certain events:
+
+```javascript
+let userInteracted = false
+const markInteraction = () => {
+  userInteracted = true
+}
+for (const event of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+  window.addEventListener(event, markInteraction, {
+    passive: true,
+    once: true,
+  })
+}
+```
+
+As a result of this finagling, while you're hanging out by The Pond, you never lose your place.
+
+# Archiving and dependencies
+
+[Cloudflare](https://www.cloudflare.com/) hosts `turntrout.com`. Overall, the site has few external dependencies. In nearly all cases, I host scripts, stylesheets, and media assets on my CDN. If the rest of the Web went down (besides Cloudflare), `turntrout.com` would look nearly the same.[^archive] Furthermore, minimizing embeds (e.g. `<iframe>`s) will minimize the number of invasive tracking cookies.[^video]
+
+[^video]: To avoid YouTube tracking cookies, I even self-host [@title](/alignment-tier-list).
+
+[^archive]: Examples of content which is not hosted on my website: There are several `<iframe>` embeds (e.g. interactive forms and such). I also use the privacy-friendlier [`umami.is`](https://umami.is/) analytics service and load the script from their site.
+
+My CDN brings me comfort - about 3% of my older image links had already died on LessWrong (e.g. `imgur` links expired). I think LessWrong now hosts assets on their own CDN. However, I do not want my site's content to be tied to their engineering and organizational decisions. I want my content to be timeless.
+
+I wrote [a script](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/scripts/r2_upload.py) which uploads and backs up relevant media files. Before pushing new assets to my `main` branch, the script:
+
+1. Uploads the assets to my CDN (`assets.turntrout.com`);
+2. Copies the assets to my local mirror of the CDN content;
+3. Removes the assets so they aren't tracked by my `git` repo.
+
+I later describe my [@title-lower](#deployment-pipeline) in more detail.
+
+## Embedding tweets
+
+I enable tracking-free embeds of tweets, rendered in my site's style. Each card renders from a tweet-info JSON which I host on my own CDN, so it leaks nothing to X and still displays even if the original tweet is deleted.
+
+```tweet
+https://x.com/Turn_Trout/status/2064426233769742627
+```
 
 # Deployment pipeline
 
@@ -981,6 +963,28 @@ While this pipeline took several weeks of part-time coding to iron out, I'm glad
 
 [^upload]: When I upload assets to Cloudflare R2, I have to be careful. By default, the upload will overwrite existing assets. If I have a namespace collision and accidentally overwrite an older asset which happened to have the same name, there's no way for me to know without simply realizing that an older page no longer shows the older asset. For example, links to the older asset would still validate [under `linkchecker`](#validating-links). Therefore, I disable overwrites by default and instead print a warning that an overwrite was attempted.
 
+## GitHub Actions
+
+When I `push` commits to [the `main` branch on GitHub](https://github.com/AlexanderMattTurner/TurnTrout.com), an Action generates the webpages. Before these pages are sent off to Cloudflare, they must pass yet another gauntlet of tests:
+
+Site functionality
+
+: I have [hundreds of Playwright tests to ensure stable, reliable site operation.](#simulating-site-interactions) I run these tests across three different viewport sizes (desktop, tablet, and mobile) and three browsers (Chrome, Firefox, and Safari) — <span class="populate-playwright-configs"></span> combinations in total. Therefore, I need to run <span class="populate-playwright-configs"></span> × <span class="populate-playwright-test-count"></span> = <span class="populate-playwright-total-tests"></span> tests, each of which takes up to 90 seconds.
+
+: I run these tests using 8 Linux shards (plus 5 macOS shards) for functional tests and 3 Linux shards (plus 2 macOS) for visual regression tests. Playwright's `fullyParallel` mode distributes individual tests evenly across shards for balanced load distribution.
+
+Lighthouse audits
+: I enforce strict [@title](#lighthouse) thresholds across all four audit categories, plus dedicated layout-shift checks on desktop and mobile.
+
+Quality gates
+: CI is the primary quality gate for checks that don't require local credentials or auto-fixing — linting, type-checking, tests, spellcheck, and link validation across the Python, TypeScript, and SCSS stacks. CI also enforces that all posts have `date_published` set, catching cases where the `pre-push` hook was bypassed.
+
+Action SHA pinning
+: All GitHub Actions references are pinned to commit SHAs (e.g. `actions/checkout@de0fac2e...`) rather than mutable version tags (`@v6`), preventing a compromised upstream action from injecting code into CI. A CI lint job fails any commit that introduces an unpinned action reference.
+
+> [!info] Keeping CI fast
+> GitHub Actions runs free on public repos like this one, so every PR runs the full browser matrix: Chromium and Firefox on Linux, with WebKit run on macOS. For efficiency, each workflow has tight `paths` filters so docs-only edits don't fire the heavy suites. I share a single site build across as many workflows as possible. `dependabot` branches skip the rendering jobs. `[skip ci]` in a commit message bypasses CI altogether.
+
 ## Testing and validation
 
 ### Static validation of Markdown and source files
@@ -1022,35 +1026,15 @@ I lint my Markdown links for probable errors. I found that I might mangle a Mark
 > 2. CSS does not refer to undeclared font families.
 > 3. CSS only references valid CSS variables.
 
-### Unit tests
+### Spellchecking
 
-I have thousands of JavaScript unit tests and hundreds of Python tests. I am _quite thorough_ - these tests are my pride and joy. :) Writing tests is easy these days. I use [`cursor`](https://www.cursor.com/) - AI churns out dozens of high-coverage lines of test code in seconds, which I then skim for quality assurance. In fact, I use [`coverage.py`](https://github.com/nedbat/coveragepy) to ensure 100\% line coverage of my Python files. Using `jest`'s built in coverage tools, I require 100\% branch coverage of my TypeScript files. I also lint the JS tests using [`eslint-plugin-jest`](https://github.com/jest-community/eslint-plugin-jest).
+[`spellchecker-cli`](https://www.npmjs.com/package/spellchecker-cli) runs over both Markdown source and rendered HTML against `config/spellcheck/.wordlist.txt`. Two layers cut manual dictionary edits:
 
-### Property-based testing and mutation testing
+Possessive expansion (`scripts/augment_spellcheck_wordlist.sh`)
+: Emits `word's` and `word’s` for every non-possessive entry at runtime, so adding `KaTeX` alone covers both quote styles.
 
-Example-based tests only check the cases I thought to write down. So I also use property-based testing ([`fast-check`](https://fast-check.dev/) for TypeScript, [Hypothesis](https://hypothesis.readthedocs.io/) for Python) to fuzz my text-processing code with thousands of generated inputs, asserting invariants like "stripping math from a post never changes its line numbers" or "the typography pipeline never leaks internal marker characters." The generators run from fixed seeds, so CI stays deterministic. This fuzzing catches real bugs: my abbreviation normalizer used to grow `i.e..` by one period on every build.
-
-How do I know my tests would notice if the code broke? [Mutation testing](https://en.wikipedia.org/wiki/Mutation_testing) ([Stryker](https://stryker-mutator.io/) for TypeScript, [`mutmut`](https://mutmut.readthedocs.io/) for Python) answers that by deliberately introducing small bugs --- flipping a comparison, deleting a regex flag --- and checking that at least one test fails. Surviving mutants point at assertions I forgot to write; I either add a test or mark the mutation as not worth testing.
-
-### Simulating site interactions
-
-Pure unit tests cannot test the end-to-end experience of my site, nor can they easily interact with a local server. [Playwright](https://playwright.dev/) lets me test dynamic features like search, spoiler blocks, and light / dark mode. I can also guard against bugs like [flashes of unstyled content](https://en.wikipedia.org/wiki/Flash_of_unstyled_content) upon page load. What's more, I test these features across a range of browsers and viewport dimensions (mobile vs desktop). macOS WebKit runs Desktop Safari only, since Playwright's WebKit crashes on mobile device emulation on Apple Silicon.
-
-### Visual regression testing
-
-Many errors cannot be caught by unit tests. For example, I want to ensure the stability of my site's appearance. To do so, I perform [visual regression testing](https://snappify.com/blog/visual-regression-testing-101). This testing ensures my site looks consistent and nice - no matter whether the user runs Chrome, Firefox, or Safari using a desktop, tablet, or mobile device.
-
-I use [Playwright](https://playwright.dev/) to interact with my website and screenshot it. Playwright renders the site at pre-specified locations, takes screenshots, and compares each one against a baseline stored in Cloudflare R2. If a picture differs by more than a small number of pixels, the test fails. The CI run posts a side-by-side diff gallery (expected / actual / diff) so I can skim every changed shot at a glance. If all changes are intended, then I click "approve." A workflow then promotes the run's screenshots straight into R2 as the new baselines.
-
-![An image of a mountain is changed to have snow on top. The pixel-level diff is highlighted to the user.](https://assets.turntrout.com/static/images/posts/visual_regression_testing.avif)
-
-However, it's not practical to test every single page. So I have a [test page](/test-page) which stably demonstrates site features. My tests screenshot that page from many angles. I also use visual regression testing to ensure the stability of features like search.
-
-> [!quote] [@title](/playwright)  
-> ![[playwright-tips#Background]]
-
-> [!info] Keeping CI fast
-> GitHub Actions runs free on public repos like this one, so every PR runs the full browser matrix: Chromium and Firefox on Linux, with WebKit run on macOS. For efficiency, each workflow has tight `paths` filters so docs-only edits don't fire the heavy suites. I share a single site build across as many workflows as possible. `dependabot` branches skip the rendering jobs. `[skip ci]` in a commit message bypasses CI altogether.
+Claude triage (`scripts/spellcheck_triage.py`)
+: Sends each still-unknown word with its source context to Claude Haiku. Obvious proper nouns are auto-added to the dictionary in alphabetical order, ambiguous ones are printed for review.
 
 ### Validating links
 
@@ -1061,10 +1045,6 @@ Over time, [links decay and rot](https://en.wikipedia.org/wiki/Link_rot), eventu
 - Links to [the Github repository for the website.](https://github.com/AlexanderMattTurner/TurnTrout.com)
 
 I use [`linkchecker`](https://linkchecker.github.io/) to validate these links.
-
-### Linking by title
-
-Sometimes I link by the title of a post, like "[@title](/towards-a-new-impact-measure)." But what if I change that title later? The linked title is just text in a Markdown file. To prevent drift, I write `@title` as the link text. Then the build fills in the target's current title.
 
 ### Validating the emitted HTML files
 
@@ -1161,15 +1141,40 @@ Sometimes I link by the title of a post, like "[@title](/towards-a-new-impact-me
 >
 > 1. RSS file generation failure or schema validation errors.
 
-### Spellchecking
+### Unit tests
 
-[`spellchecker-cli`](https://www.npmjs.com/package/spellchecker-cli) runs over both Markdown source and rendered HTML against `config/spellcheck/.wordlist.txt`. Two layers cut manual dictionary edits:
+I have thousands of JavaScript unit tests and hundreds of Python tests. I am _quite thorough_ - these tests are my pride and joy. :) Writing tests is easy these days. I use [`cursor`](https://www.cursor.com/) - AI churns out dozens of high-coverage lines of test code in seconds, which I then skim for quality assurance. In fact, I use [`coverage.py`](https://github.com/nedbat/coveragepy) to ensure 100\% line coverage of my Python files. Using `jest`'s built in coverage tools, I require 100\% branch coverage of my TypeScript files. I also lint the JS tests using [`eslint-plugin-jest`](https://github.com/jest-community/eslint-plugin-jest).
 
-Possessive expansion (`scripts/augment_spellcheck_wordlist.sh`)
-: Emits `word's` and `word’s` for every non-possessive entry at runtime, so adding `KaTeX` alone covers both quote styles.
+### Property-based testing and mutation testing
 
-Claude triage (`scripts/spellcheck_triage.py`)
-: Sends each still-unknown word with its source context to Claude Haiku. Obvious proper nouns are auto-added to the dictionary in alphabetical order, ambiguous ones are printed for review.
+Example-based tests only check the cases I thought to write down. So I also use property-based testing ([`fast-check`](https://fast-check.dev/) for TypeScript, [Hypothesis](https://hypothesis.readthedocs.io/) for Python) to fuzz my text-processing code with thousands of generated inputs, asserting invariants like "stripping math from a post never changes its line numbers" or "the typography pipeline never leaks internal marker characters." The generators run from fixed seeds, so CI stays deterministic. This fuzzing catches real bugs: my abbreviation normalizer used to grow `i.e..` by one period on every build.
+
+How do I know my tests would notice if the code broke? [Mutation testing](https://en.wikipedia.org/wiki/Mutation_testing) ([Stryker](https://stryker-mutator.io/) for TypeScript, [`mutmut`](https://mutmut.readthedocs.io/) for Python) answers that by deliberately introducing small bugs --- flipping a comparison, deleting a regex flag --- and checking that at least one test fails. Surviving mutants point at assertions I forgot to write; I either add a test or mark the mutation as not worth testing.
+
+### Simulating site interactions
+
+Pure unit tests cannot test the end-to-end experience of my site, nor can they easily interact with a local server. [Playwright](https://playwright.dev/) lets me test dynamic features like search, spoiler blocks, and light / dark mode. I can also guard against bugs like [flashes of unstyled content](https://en.wikipedia.org/wiki/Flash_of_unstyled_content) upon page load. What's more, I test these features across a range of browsers and viewport dimensions (mobile vs desktop). macOS WebKit runs Desktop Safari only, since Playwright's WebKit crashes on mobile device emulation on Apple Silicon.
+
+### Visual regression testing
+
+Many errors cannot be caught by unit tests. For example, I want to ensure the stability of my site's appearance. To do so, I perform [visual regression testing](https://snappify.com/blog/visual-regression-testing-101). This testing ensures my site looks consistent and nice - no matter whether the user runs Chrome, Firefox, or Safari using a desktop, tablet, or mobile device.
+
+I use [Playwright](https://playwright.dev/) to interact with my website and screenshot it. Playwright renders the site at pre-specified locations, takes screenshots, and compares each one against a baseline stored in Cloudflare R2. If a picture differs by more than a small number of pixels, the test fails. The CI run posts a side-by-side diff gallery (expected / actual / diff) so I can skim every changed shot at a glance. If all changes are intended, then I click "approve." A workflow then promotes the run's screenshots straight into R2 as the new baselines.
+
+![An image of a mountain is changed to have snow on top. The pixel-level diff is highlighted to the user.](https://assets.turntrout.com/static/images/posts/visual_regression_testing.avif)
+
+However, it's not practical to test every single page. So I have a [test page](/test-page) which stably demonstrates site features. My tests screenshot that page from many angles. I also use visual regression testing to ensure the stability of features like search.
+
+> [!quote] [@title](/playwright)  
+> ![[playwright-tips#Background]]
+
+### Lighthouse
+
+I run [Lighthouse](https://developer.chrome.com/docs/lighthouse/overview/) against six representative pages, demanding a perfect 100 in accessibility, best practices, _and_ SEO, plus at least 90 in performance.[^lighthouse-perf] [A perfect 100 is rare in every category](https://www.tunetheweb.com/blog/what-do-lighthouse-scores-look-like-across-the-web/): across 6.8 million sites surveyed by the HTTP Archive, only about 1% score 100 in accessibility, 1% in best practices, and 1% in SEO. The median best practices score is just 71.
+
+[^lighthouse-perf]: The performance threshold is 90 rather than 100 because Lighthouse performance scores exhibit 5–10 points of run-to-run variance from network timing, server response jitter, and JavaScript execution variability. For a static site that renders KaTeX math, Mermaid diagrams, inline favicons, and popovers, a consistent 90+ is about as high as the score can be pinned without chasing noise.
+
+Furthermore, I run dedicated layout-shift-only Lighthouse checks on both desktop and mobile, requiring cumulative layout shift below 0.05 across several content-heavy pages. I verify the absence of browser console warnings or errors.
 
 ## Build pipeline extras
 
@@ -1179,12 +1184,6 @@ Reordering elements in `<head>` to ensure social media previews
 : [Apparently](https://forums.slackcommunity.com/s/question/0D53a00008bbu4SCAQ/i-cant-understand-why-my-websites-url-does-not-unfurl-on-slack?language=en_US), Slack only reads the metadata from the first portion of the `<head>`. However, my OpenGraph `<meta>` tags were further back, so they weren't getting read in. Different sites read different lengths of the `<head>`, explaining the flakiness.
 
 : The solution: Include tags like `<meta>` and `<title>` as early as possible in the `<head>`. As a post-build check, I ensure that these tags are confined to the first 9KB of each file.
-
-Updating page metadata
-
-: Article publication dates are updated automatically via GitHub Actions after pushing to `main`. The workflow amends the pushed commit with updated `date_published` for new posts and `date_updated` for modified posts, then force-pushes. This avoids cluttering the history with extra "update dates" commits, and all other CI workflows restart on the amended commit.
-
-: The workflow also refreshes the latest year in my GitHub copyright notice. While this upkeep is minor, it’s relaxing. Suppose I don’t update the site in 2026. Since I’m not pushing any commits, the `pre-push` hook doesn’t update the copyright notice. The year range would thus remain “2024–2025”, accurately reflecting the lack of site maintenance. However, suppose I then update the site in 2027. The range would then update to “2024–2027.”
 
 Python dependency management
 : I use [`uv`](https://github.com/astral-sh/uv) to manage Python dependencies. Packages are declared in [`pyproject.toml`](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/pyproject.toml) and pinned in [`uv.lock`](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/uv.lock) for reproducible builds.
@@ -1201,34 +1200,35 @@ Cryptographic timestamping
   ots --no-bitcoin verify "files/ABC012.txt.ots"
   ```
 
-# GitHub Actions
+### Linking by title
 
-When I `push` commits to [the `main` branch on GitHub](https://github.com/AlexanderMattTurner/TurnTrout.com), an Action generates the webpages. Before these pages are sent off to Cloudflare, they must pass yet another gauntlet of tests:
+Sometimes I link by the title of a post, like "[@title](/towards-a-new-impact-measure)." But what if I change that title later? The linked title is just text in a Markdown file. To prevent drift, I write `@title` as the link text. Then the build fills in the target's current title.
 
-Site functionality
+### Auto-generated repository statistics
 
-: I have [hundreds of Playwright tests to ensure stable, reliable site operation.](#simulating-site-interactions) I run these tests across three different viewport sizes (desktop, tablet, and mobile) and three browsers (Chrome, Firefox, and Safari) — <span class="populate-playwright-configs"></span> combinations in total. Therefore, I need to run <span class="populate-playwright-configs"></span> × <span class="populate-playwright-test-count"></span> = <span class="populate-playwright-total-tests"></span> tests, each of which takes up to 90 seconds.
+To keep documentation up-to-date, the build process computes e.g. the number of commits I've made. The number is injected into special `<span>` elements with a `class` or `id` like `populate-commit-count`. The build process validates that all `populate-*` spans are properly filled, failing the build if any are left empty.
 
-: I run these tests using 8 Linux shards (plus 5 macOS shards) for functional tests and 3 Linux shards (plus 2 macOS) for visual regression tests. Playwright's `fullyParallel` mode distributes individual tests evenly across shards for balanced load distribution.
-
-Lighthouse audits
-: I enforce strict [@title](#lighthouse) thresholds across all four audit categories, plus dedicated layout-shift checks on desktop and mobile.
-
-Quality gates
-: CI is the primary quality gate for checks that don't require local credentials or auto-fixing — linting, type-checking, tests, spellcheck, and link validation across the Python, TypeScript, and SCSS stacks. CI also enforces that all posts have `date_published` set, catching cases where the `pre-push` hook was bypassed.
-
-Action SHA pinning
-: All GitHub Actions references are pinned to commit SHAs (e.g. `actions/checkout@de0fac2e...`) rather than mutable version tags (`@v6`), preventing a compromised upstream action from injecting code into CI. A CI lint job fails any commit that introduces an unpinned action reference.
+|                       Metric | Count                                                |
+| ---------------------------: | :--------------------------------------------------- |
+|                Total commits | <span class="populate-commit-count"></span>          |
+|       Human-authored commits | <span class="populate-human-commit-count"></span>    |
+|        TypeScript unit tests | <span class="populate-js-test-count"></span>         |
+|            Python unit tests | <span class="populate-pytest-count"></span>          |
+| Playwright integration tests | <span class="populate-playwright-test-count"></span> |
+|                Lines of code | <span class="populate-lines-of-code"></span>         |
 
 ## Automated workflows
 
 Several GitHub workflows run on schedules or in response to external events. Much of this automation infrastructure comes from my [Claude Code automation template repo](/open-source#claude-code-automation-template).
+
+Updating page metadata
+
+: Article publication dates are updated automatically via GitHub Actions after pushing to `main`. The workflow amends the pushed commit with updated `date_published` for new posts and `date_updated` for modified posts, then force-pushes. This avoids cluttering the history with extra "update dates" commits, and all other CI workflows restart on the amended commit.
+
+: The workflow also refreshes the latest year in my GitHub copyright notice. While this upkeep is minor, it’s relaxing. Suppose I don’t update the site in 2026. Since I’m not pushing any commits, the `pre-push` hook doesn’t update the copyright notice. The year range would thus remain “2024–2025”, accurately reflecting the lack of site maintenance. However, suppose I then update the site in 2027. The range would then update to “2024–2027.”
 
 Monthly newsletter
 : A [workflow](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/.github/workflows/monthly-newsletter.yml) collects commits since the last newsletter, feeds them to the Claude API with a [prompt template](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/.github/prompts/newsletter-prompt.md), and emails me the draft via [Resend](https://resend.com/).
 
 Template sync
 : A [daily workflow](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/.github/workflows/template-sync.yaml) diffs local automation files against the [template repo](https://github.com/AlexanderMattTurner/claude-automation-template), copies new files, and opens a PR.
-
-> [!thanks]
-> [Boyd Kane](https://github.com/beyarkay) made [a pull request](https://github.com/AlexanderMattTurner/TurnTrout.com/pull/1404) to wrap long lines in `pre` blocks.
