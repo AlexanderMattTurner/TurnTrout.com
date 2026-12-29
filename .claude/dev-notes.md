@@ -195,6 +195,13 @@ Every page declares `og:image:width/height` as `cardImageWidth`×`cardImageHeigh
 
 R2 assets are served `Cache-Control: public, max-age=31536000, immutable`, so never overwrite an existing key: upload a replacement under a new name and update the reference. In this sandbox, `rclone` needs `AWS_CA_BUNDLE= rclone --ca-cert /root/.ccr/ca-bundle.crt …`; its first PUT attempt returns 501 and the retry succeeds.
 
+### Seasonal cards for The Pond
+
+Keep the title unchanged. Snap the artwork to the 7×7 pixel grid in the source image. Check the pumpkins and holly after snapping and again in the 1200×630 preview.
+
+- **Fall** — Leave a visible gap between the two pumpkins. Give each a rounded silhouette, a short green stem and subtle orange grooves. Let the ridge hide part of each base.
+- **Winter** — Draw three separate red holly berries. Each fills exactly 2×2 grid cells (four art pixels, or 14×14 source pixels).
+
 ## External README snapshots
 
 The GitHub READMEs embedded via `populate-markdown-*` placeholders (see
