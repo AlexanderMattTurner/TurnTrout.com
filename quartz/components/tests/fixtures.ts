@@ -65,9 +65,14 @@ const rasterImagePattern = /\.(?:avif|webp|png|jpe?g|gif|ico)$/i
 const videoPattern = /\.(?:mp4|webm|mov)$/i
 const audioPattern = /\.(?:mp3|m4a|ogg)$/i
 
+// The CDN's assets, and the seasonal ponds, whose looping previews on the test page
+// would keep the CPU busy. A pattern, unlike a predicate, lets Playwright's server pass
+// every other request on without asking the test process.
+const stubbedUrlPattern = /^https:\/\/assets\.turntrout\.com\/|\/static\/themes\/.+\.(?:mov|webm)$/
+
 /**
- * Replace CDN image and audio/video fetches with tiny stub responses so the
- * page `load` event doesn't wait on real asset downloads. Build-time
+ * Replace CDN image and audio/video fetches, and the seasonal ponds' videos, with tiny stub
+ * responses so the page `load` event doesn't wait on real asset downloads. Build-time
  * width/height attributes (assetDimensions transformer) fix each element's
  * layout box, so pages render with identical geometry. This keeps navigation
  * cost flat as website_content/test-page.md accumulates media.
@@ -75,29 +80,26 @@ const audioPattern = /\.(?:mp3|m4a|ogg)$/i
  * Non-media CDN requests fall through to the network.
  */
 export async function routeCdnAssetStubs(target: Page | BrowserContext): Promise<void> {
-  await target.route(
-    (url) => url.hostname === CDN_HOSTNAME,
-    async (route) => {
-      const { pathname } = new URL(route.request().url())
-      if (rasterImagePattern.test(pathname)) {
-        await route.fulfill({
-          body: TRANSPARENT_PNG,
-          contentType: "image/png",
-          headers: CDN_RESPONSE_HEADERS,
-        })
-      } else if (pathname.toLowerCase().endsWith(".svg")) {
-        await route.fulfill({
-          body: MINIMAL_SVG,
-          contentType: "image/svg+xml",
-          headers: CDN_RESPONSE_HEADERS,
-        })
-      } else if (videoPattern.test(pathname) || audioPattern.test(pathname)) {
-        await route.fulfill({ status: 204, body: "" })
-      } else {
-        await route.fallback()
-      }
-    },
-  )
+  await target.route(stubbedUrlPattern, async (route) => {
+    const { pathname } = new URL(route.request().url())
+    if (rasterImagePattern.test(pathname)) {
+      await route.fulfill({
+        body: TRANSPARENT_PNG,
+        contentType: "image/png",
+        headers: CDN_RESPONSE_HEADERS,
+      })
+    } else if (pathname.toLowerCase().endsWith(".svg")) {
+      await route.fulfill({
+        body: MINIMAL_SVG,
+        contentType: "image/svg+xml",
+        headers: CDN_RESPONSE_HEADERS,
+      })
+    } else if (videoPattern.test(pathname) || audioPattern.test(pathname)) {
+      await route.fulfill({ status: 204, body: "" })
+    } else {
+      await route.fallback()
+    }
+  })
 }
 
 /**
@@ -216,7 +218,7 @@ export async function maybeDisableSeasonalThemes(context: BrowserContext): Promi
 /**
  * Extends the base Playwright test to deterministically mock Math.random
  * (preventing the 5% random dropcap color from causing visual test flakiness),
- * to keep seasonal themes off, and to stub CDN media requests for non-screenshot tests.
+ * to keep seasonal themes off, and to stub CDN and seasonal media requests for non-screenshot tests.
  */
 export const test = base.extend<SiteTestOptions>({
   stubCdnAssets: [true, { option: true }],
