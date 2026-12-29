@@ -620,7 +620,7 @@ Color contrast
 : I hand-adjusted the [site colors](#color-scheme) to meet a 5:1 contrast ratio in every context.
 
 ID uniqueness
-: In, [@title](#mermaid-diagrams) didn't scope their HTML `id`s. Therefore, a page with multiple diagrams would have `id` collisions, causing rendering issues and accessibility violations. I fixed this problem by making [a PR overhauling Mermaid's `id` assignment system](https://github.com/mermaid-js/mermaid/pull/7410). Mermaid merged the PR.
+: [@title](#mermaid-diagrams) didn't scope their HTML `id`s. Therefore, a page with multiple diagrams would have `id` collisions, causing rendering issues and accessibility violations. I fixed this problem by making [a PR overhauling Mermaid's `id` assignment system](https://github.com/mermaid-js/mermaid/pull/7410). Mermaid merged the PR.
 
 Skip-to-content link
 : A hidden link lets keyboard and screen reader users skip the navigation and jump straight to the main content. The link text is rendered via a CSS `::after` pseudo-element so that it doesn't appear in Ctrl+F search results.
@@ -647,7 +647,7 @@ Search
   Figure: Desktop previews.
 
 Metadata
-: Every page has an HTML description and [tags](/all-tags) (if appropriate), along with a table of contents which (on desktop) highlights the current section. On desktop, the table of contents scrolls down as you read the article. I track original publication date and display when each was page was last modified by a `git push` to the `main` branch. I also support "sequences" of blog posts:
+: Every page has an HTML description and [tags](/all-tags) (if appropriate), along with a table of contents which (on desktop) highlights the current section. On desktop, the table of contents scrolls down as you read the article. I track original publication date and display when each page was last modified by a `git push` to the `main` branch. I also support "sequences" of blog posts:
 
   <figure><div class="sequence-links" style="border: 2px var(--midground-faint) solid; padding-right: .5rem; padding-top: 1rem; border-radius: 5px;"><div class="sequence-title" style="text-align:center;"><div class="admonition-title-inner"><b>Sequence:</b> <a href="/posts#shard-theory" class="internal">Shard Theory</a></div></div><div class="sequence-nav" style="display:flex;justify-content:center;"><div class="prev-post sequence-links-postNavigation" style="text-align:right;"><p><b>Previous</b><br><a href="/reward-is-not-the-optimization-target" class="internal">Reward Is Not the Optimization Target</a></p></div><div class="sequence-links-divider"></div><div class="next-post sequence-links-postNavigation" style="text-align:left;"><p><b>Next</b><br><a href="/understanding-and-avoiding-value-drift" class="internal">Understanding and Avoiding Value Drift</a></p></div></div></div> <figcaption>The sequence metadata for my post on <a href="./shard-theory" class="internal alias" data-slug="shard-theory">shard theory.</a></figcaption></figure>
 
@@ -786,12 +786,12 @@ The browser assumes the assets have zero height until the assets load, at which 
 <figure>
   <div class="subfigure">
     <figcaption>Layout shift during a hard refresh:</figcaption>
- <video aria-label="On turntrout.com's design page, the user refreshes without layout shift." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/cls_5_99s.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/cls_5_99s.webm" type="video/webm"/></video>
+ <video aria-label="A screen recording demonstrates cumulative layout shift. As a webpage is scrolled, an image loads, abruptly pushing the text below it further down the page and creating a jarring reading experience." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/cls_5_99s.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/cls_5_99s.webm" type="video/webm"/></video>
   </div>
   
   <div class="subfigure">
     <figcaption>No layout shift:</figcaption>
- <video aria-label="A screen recording demonstrates cumulative layout shift. As a webpage is scrolled, an image loads, abruptly pushing the text below it further down the page and creating a jarring reading experience." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/no-cls_5_99.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/no-cls_5_99.webm" type="video/webm"/></video>
+ <video aria-label="On turntrout.com's design page, the user refreshes without layout shift." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/no-cls_5_99.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/no-cls_5_99.webm" type="video/webm"/></video>
   </div>
 </figure>
 
@@ -799,7 +799,7 @@ Therefore, I wrote a plugin which fetches the width and height of each linked as
 
 ## Inlining critical CSS
 
-Before the client to loads the main CSS stylesheet, the site looks like garbage. One solution is to manually include the most crucial styles in the `<head>` element, but that's brittle.
+Before the client loads the main CSS stylesheet, the site looks like garbage. One solution is to manually include the most crucial styles in the `<head>` element, but that's brittle.
 
 Instead, I hooked [the `critical` package](https://github.com/addyosmani/critical) into the end of the production build process. After emitting the webpages, the process computes which "critical" styles are necessary to display the first glimpse of the page. These critical styles are inlined so that they load immediately, without waiting for the entire stylesheet to load. When the page loads, it quickly notes the status of light vs dark mode and immediately applies the relevant theme. Once the main stylesheet loads, I delete the inlined styles (as they are superfluous at best).
 
@@ -917,9 +917,9 @@ The `pre-push` hook runs cheap checks for fast feedback, auto-fixing formatters 
 ✓ Formatting Python docstrings (docformatter --in-place)
 ✓ Cleaning up SCSS (stylelint --fix)
 ✓ Generate SCSS variables
-ℹ Running 4 checks in parallel: Pylint, Mypy, Source file checks, Spellcheck and Vale
+ℹ Running 4 checks in parallel: Pylint, Pyright, Source file checks, Spellcheck and Vale
 ✓ Pylint
-✓ Mypy
+✓ Pyright
 ✓ Source file checks
 ✓ Spellcheck and Vale
 ✓ Compressing and uploading local assets
@@ -1225,7 +1225,7 @@ Updating page metadata
 
 : Article publication dates are updated automatically via GitHub Actions after pushing to `main`. The workflow amends the pushed commit with updated `date_published` for new posts and `date_updated` for modified posts, then force-pushes. This avoids cluttering the history with extra "update dates" commits, and all other CI workflows restart on the amended commit.
 
-: The workflow also refreshes the latest year in my GitHub copyright notice. While this upkeep is minor, it’s relaxing. Suppose I don’t update the site in 2026. Since I’m not pushing any commits, the `pre-push` hook doesn’t update the copyright notice. The year range would thus remain “2024–2025”, accurately reflecting the lack of site maintenance. However, suppose I then update the site in 2027. The range would then update to “2024–2027.”
+: The workflow also refreshes the latest year in my GitHub copyright notice. While this upkeep is minor, it’s relaxing. Suppose I don’t update the site in 2026. Since I’m not pushing any commits, the workflow doesn’t update the copyright notice. The year range would thus remain “2024–2025”, accurately reflecting the lack of site maintenance. However, suppose I then update the site in 2027. The range would then update to “2024–2027.”
 
 Monthly newsletter
 : A [workflow](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/.github/workflows/monthly-newsletter.yml) collects commits since the last newsletter, feeds them to the Claude API with a [prompt template](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/.github/prompts/newsletter-prompt.md), and emails me the draft via [Resend](https://resend.com/).
