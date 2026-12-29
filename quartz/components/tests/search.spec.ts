@@ -1134,6 +1134,9 @@ test("Card previews render as their cards scroll near view", async ({ page }) =>
   await expect(lastArticle).not.toBeAttached()
 
   await previews.last().scrollIntoViewIfNeeded()
+  // Matchers other than `toHaveCount` snapshot the whole page on every poll that
+  // finds no element, which on slow machines blocks the rendering awaited here.
+  await expect(lastArticle).toHaveCount(1)
   await expect(lastArticle).not.toBeEmpty()
   await expect(lastArticle).toBeVisible()
 })
