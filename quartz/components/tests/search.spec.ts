@@ -1279,6 +1279,19 @@ test.describe("Search preview scroll behavior", () => {
   })
 })
 
+test("Search preview captions keep the article's line spacing", async ({ page }) => {
+  await search(page, "Testing site")
+  const preview = await waitForArticlePreview(page)
+
+  const lineHeightRatio = (element: Element): number => {
+    const { fontSize, lineHeight } = getComputedStyle(element)
+    return parseFloat(lineHeight) / parseFloat(fontSize)
+  }
+  const bodyRatio = await page.locator("body").evaluate(lineHeightRatio)
+  const captionRatio = await preview.locator("figcaption").first().evaluate(lineHeightRatio)
+  expect(captionRatio).toBeCloseTo(bodyRatio, 2)
+})
+
 test("Search preview tables have scroll indicators", async ({ page }) => {
   test.skip(isMobileViewport(page), "Preview container is desktop-only")
 
