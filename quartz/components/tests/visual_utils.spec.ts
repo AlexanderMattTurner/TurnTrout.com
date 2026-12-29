@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
 import { promises as fs } from "fs"
 import sharp from "sharp"
@@ -1010,11 +1010,47 @@ test.describe("video poster capture", () => {
     expect({ sources, stashes }).toEqual({ sources: sourceUrls, stashes: 0 })
   })
 
-  test("showVideoPosters shows the poster of a video that has played", async ({ page }) => {
-    const red = { r: 255, g: 0, b: 0 }
-    const poster = await sharp({ create: { width: 8, height: 8, channels: 3, background: red } })
+  const red = { r: 255, g: 0, b: 0 }
+  const makeRedPoster = () =>
+    sharp({ create: { width: 8, height: 8, channels: 3, background: red } })
       .png()
       .toBuffer()
+
+  const expectRed = async (video: Locator): Promise<void> => {
+    const centerColor = async (): Promise<number[]> => {
+      const center = { left: 40, top: 40, width: 1, height: 1 }
+      const pixel = sharp(await video.screenshot({ scale: "css" })).extract(center)
+      return [...(await pixel.removeAlpha().raw().toBuffer())]
+    }
+    await expect.poll(centerColor).toEqual([red.r, red.g, red.b])
+  }
+
+  test("showVideoPosters shows a poster that is still loading", async ({ page }) => {
+    const poster = await makeRedPoster()
+    const { promise: posterReleased, resolve: releasePoster } = Promise.withResolvers<void>()
+    await page.route("**/slow-poster.png", async (route) => {
+      await posterReleased
+      await route.fulfill({ contentType: "image/png", body: poster })
+    })
+    const posterRequested = page.waitForRequest("**/slow-poster.png")
+    await page.setContent(
+      `<video id="slow" muted style="width: 80px; height: 80px; object-fit: fill"
+        poster="http://localhost:8080/slow-poster.png"></video>`,
+      { waitUntil: "commit" },
+    )
+    await posterRequested
+
+    const postersShown = showVideoPosters(page)
+    const video = page.locator("#slow")
+    await expect(video.locator("template")).toHaveCount(1)
+    releasePoster()
+    await postersShown
+
+    await expectRed(video)
+  })
+
+  test("showVideoPosters shows the poster of a video that has played", async ({ page }) => {
+    const poster = await makeRedPoster()
     await page.setContent(`
       <video id="played" autoplay loop muted playsinline style="width: 80px; height: 80px; object-fit: fill"
         poster="data:image/png;base64,${poster.toString("base64")}">
@@ -1029,12 +1065,7 @@ test.describe("video poster capture", () => {
 
     await showVideoPosters(page)
 
-    const centerColor = async (): Promise<number[]> => {
-      const center = { left: 40, top: 40, width: 1, height: 1 }
-      const pixel = sharp(await video.screenshot({ scale: "css" })).extract(center)
-      return [...(await pixel.removeAlpha().raw().toBuffer())]
-    }
-    await expect.poll(centerColor).toEqual([red.r, red.g, red.b])
+    await expectRed(video)
   })
 })
 
