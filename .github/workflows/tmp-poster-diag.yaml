@@ -26,7 +26,13 @@ jobs:
           (pnpm serve public -l 8080 > /tmp/web.log 2>&1 &)
           sleep 5
           curl -sfo /dev/null http://localhost:8080/test-section-seasonal-themes
-          pnpm exec playwright test -c quartz/components/tests/diag/diag.config.ts --trace off
+          pnpm exec playwright test -c quartz/components/tests/diag/diag.config.ts --trace off --update-snapshots all --output diag-out || true
+          find . -path ./node_modules -prune -o -name '*gallery-*.png' -exec cp {} diag-out/ \; || true
+          echo "=== NEW HELPER"
+          PLAYWRIGHT_BROWSERS=webkit PLAYWRIGHT_BASE_URL=http://localhost:8080 pnpm exec playwright test -c config/playwright/playwright.config.ts --trace off --retries 0 -g "showVideoPosters|restoreVideoSources|addStillPosters" visual_utils.spec || true
+          echo "=== OLD HELPER"
+          cp quartz/components/tests/diag/old_utils.txt quartz/components/tests/visual_utils.ts
+          PLAYWRIGHT_BROWSERS=webkit PLAYWRIGHT_BASE_URL=http://localhost:8080 pnpm exec playwright test -c config/playwright/playwright.config.ts --trace off --retries 0 -g "showVideoPosters|restoreVideoSources|addStillPosters" visual_utils.spec || true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
