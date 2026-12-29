@@ -1001,7 +1001,7 @@ test("should not select a search result on initial render, even if the mouse is 
   await expect(firstResult).toHaveClass(/focus/, { timeout: 10_000 })
 
   await page.keyboard.press("Enter")
-  await page.waitForURL("**/test-page**")
+  await page.waitForURL("**/test-page**", { waitUntil: "domcontentloaded" })
 })
 
 test("Footnote table displays within boundaries in search preview (screenshot)", async ({
