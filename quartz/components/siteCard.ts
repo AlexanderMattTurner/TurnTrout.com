@@ -1,5 +1,5 @@
 import { simpleConstants } from "./constants"
-import { seasonalThemes } from "./seasonalThemes"
+import { isInSeason, seasonalThemes } from "./seasonalThemes"
 
 const { defaultCardAlt, defaultCardUrl, seasonalCards } = simpleConstants
 
@@ -13,8 +13,9 @@ interface Card {
  * Link-preview crawlers don't run scripts, so the build date decides.
  */
 export function siteCardOn(today: Date): Card {
-  const seasonal = Object.entries(seasonalCards).find(([themeId]) =>
-    seasonalThemes.get(themeId)?.isInSeason(today),
-  )
+  const seasonal = Object.entries(seasonalCards).find(([themeId]) => {
+    const theme = seasonalThemes.get(themeId)
+    return theme && isInSeason(theme, today)
+  })
   return seasonal?.[1] ?? { url: defaultCardUrl, alt: defaultCardAlt }
 }

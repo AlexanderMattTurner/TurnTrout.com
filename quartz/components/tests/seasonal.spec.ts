@@ -31,14 +31,14 @@ test("out of season, the pond is the ordinary one and no snow falls", async ({ p
 })
 
 for (const mode of ["light", "dark"] as const) {
-  test(`snow falls on both previews on a ${mode} page`, async ({ page }) => {
+  test(`snow falls on both Christmas previews on a ${mode} page`, async ({ page }) => {
     await gotoPage(page, TEST_PAGE_URL)
     await setTheme(page, mode)
     for (const [pane, filter] of [
       ["light", "none"],
       ["dark", "grayscale(0.5)"],
     ]) {
-      const preview = page.locator(`.populate-theme-previews .${pane}-mode`)
+      const preview = page.locator(`.${pane}-mode[data-seasonal-theme="christmas"]`)
       const pond = preview.locator("video")
       await expect(pond).toHaveCSS("filter", filter)
       await expect(pond).toHaveCSS("mix-blend-mode", "normal")

@@ -13,7 +13,7 @@ aliases:
   - website-design
   - site-design
 date_published: 2024-10-31
-date_updated: 2026-12-26
+date_updated: 2026-12-29
 no_dropcap: false
 createBibtex: true
 ---
@@ -205,7 +205,7 @@ I color [@title-lower](#inline-favicons) using muted shades from the site's pale
 
 The Pond harbors festivities, from time to time. Apply manually by appending e.g. `?theme=christmas`.
 
-<div class="populate-theme-previews" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 1.5rem;"></div>
+<div class="populate-theme-previews"></div>
 
 # Site responsiveness
 

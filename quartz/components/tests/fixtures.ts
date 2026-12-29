@@ -15,9 +15,9 @@ const CDN_HOSTNAME = "assets.turntrout.com"
 // the visual suite with PIN_SCREENSHOT_ASSETS=refresh (see below), so it stays
 // matching whatever the built pages actually fetch — favicons, twemoji,
 // admonition icons and dark-mode inverted variants included, not just the
-// images written literally in the Markdown. Large media (audio/video) is
-// deliberately left on the live CDN: an audio player only shows its duration and a
-// paused video frame-0 rarely re-encodes, so pinning ~100 MB into git isn't worth it.
+// images written literally in the Markdown. Video is deliberately left on the
+// live CDN: a paused frame 0 rarely re-encodes, so pinning ~100 MB into git
+// isn't worth it.
 const PINNED_CDN_ASSET_DIR = join(
   findGitRoot(),
   "quartz",
@@ -26,6 +26,10 @@ const PINNED_CDN_ASSET_DIR = join(
   "fixtures",
   "cdn-assets",
 )
+
+// Stands in for every audio file in (screenshot) tests. A player shows only its
+// duration and playhead, and a seek to the end of a 45 MB original waits on the CDN.
+const SILENT_AUDIO = join(PINNED_CDN_ASSET_DIR, "..", "silence.mp3")
 
 // When set to "refresh", a (screenshot) run downloads every CDN asset it
 // fetches into PINNED_CDN_ASSET_DIR instead of failing on an un-pinned one.
@@ -58,7 +62,8 @@ const CDN_RESPONSE_HEADERS: Readonly<Record<string, string>> = {
 }
 
 const rasterImagePattern = /\.(?:avif|webp|png|jpe?g|gif|ico)$/i
-const audioVideoPattern = /\.(?:mp4|webm|mov|mp3|m4a|ogg)$/i
+const videoPattern = /\.(?:mp4|webm|mov)$/i
+const audioPattern = /\.(?:mp3|m4a|ogg)$/i
 
 /**
  * Replace CDN image and audio/video fetches with tiny stub responses so the
@@ -86,7 +91,7 @@ export async function routeCdnAssetStubs(target: Page | BrowserContext): Promise
           contentType: "image/svg+xml",
           headers: CDN_RESPONSE_HEADERS,
         })
-      } else if (audioVideoPattern.test(pathname)) {
+      } else if (videoPattern.test(pathname) || audioPattern.test(pathname)) {
         await route.fulfill({ status: 204, body: "" })
       } else {
         await route.fallback()
@@ -120,10 +125,32 @@ async function downloadAndServe(route: Route, localPath: string): Promise<void> 
   await route.fulfill({ response, body })
 }
 
+/** Fulfill a request with a media file, honoring the byte ranges that Safari needs to play media. */
+async function serveFile(route: Route, localPath: string, contentType: string): Promise<void> {
+  const body = readFileSync(localPath)
+  const range = /^bytes=(?<start>\d+)-(?<end>\d*)$/.exec(route.request().headers().range ?? "")
+  if (!range?.groups) {
+    await route.fulfill({ body, contentType, headers: CDN_RESPONSE_HEADERS })
+    return
+  }
+  const start = Number(range.groups.start)
+  const end = Math.min(Number(range.groups.end || Infinity), body.length - 1)
+  await route.fulfill({
+    status: 206,
+    body: body.subarray(start, end + 1),
+    contentType,
+    headers: {
+      ...CDN_RESPONSE_HEADERS,
+      "Accept-Ranges": "bytes",
+      "Content-Range": `bytes ${start}-${end}/${body.length}`,
+    },
+  })
+}
+
 /**
  * Serve pinned copies of CDN assets from `fixtures/cdn-assets/` so `(screenshot)`
- * captures are byte-deterministic and independent of the live CDN. Audio/video
- * are intentionally not pinned and stream from the CDN. Any other CDN asset the
+ * captures are byte-deterministic and independent of the live CDN. Audio
+ * becomes a short silent clip, and video streams from the CDN. Any other CDN asset the
  * page fetches must be pinned: under refresh mode it is downloaded on the fly,
  * otherwise the URL is recorded in `unpinned` so the caller can fail loudly.
  */
@@ -136,9 +163,13 @@ export async function routePinnedCdnAssets(
     async (route) => {
       const requestUrl = route.request().url()
       const { pathname } = new URL(requestUrl)
-      // Audio/video stay on the live CDN by design.
-      if (audioVideoPattern.test(pathname)) {
+      // Video stays on the live CDN by design.
+      if (videoPattern.test(pathname)) {
         await route.fallback()
+        return
+      }
+      if (audioPattern.test(pathname)) {
+        await serveFile(route, SILENT_AUDIO, "audio/mpeg")
         return
       }
       const { localPath, withinPinDir } = pinnedPathFor(pathname)
