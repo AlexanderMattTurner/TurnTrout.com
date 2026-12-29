@@ -119,7 +119,7 @@ test("Popover content matches target page content", async ({ page, dummyLink }) 
   // Check that we navigated to the right page
   const targetHref = linkHref?.replace("./", "")
   await triggerAndWaitForSPANav(page, () => dummyLink.click())
-  await page.waitForURL(`**/${targetHref}`)
+  await page.waitForURL(`**/${targetHref}`, { waitUntil: "domcontentloaded" })
 
   // Wait until the h1 changes, indicating navigation completed
   await expect(page.locator(selector).first()).not.toHaveText(originalH1Text || "")
