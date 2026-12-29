@@ -375,6 +375,21 @@ async function forceHighQualityImageInterpolation(page: Page): Promise<void> {
 }
 
 /**
+ * Lays all text out again. WebKit can keep the line breaks it chose while images or fonts were
+ * still loading, so the same caption can wrap in two ways.
+ */
+export async function rebreakLines(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const style = document.createElement("style")
+    style.textContent = "* { text-wrap-style: auto !important; }"
+    document.head.append(style)
+    document.body.getBoundingClientRect()
+    style.remove()
+    document.body.getBoundingClientRect()
+  })
+}
+
+/**
  * Takes a regression screenshot of a page or a specific element with given options.
  *
  * @param page - The Playwright Page object to capture the screenshot from.
@@ -426,6 +441,7 @@ export async function takeRegressionScreenshot(
 
     if (!skipStabilityWait) {
       await waitForVisualStability(page, elementToScreenshot)
+      await rebreakLines(page)
     }
 
     const screenshotOptions = {
