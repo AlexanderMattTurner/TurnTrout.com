@@ -227,8 +227,7 @@
 
   // ── Mermaid diagrams: ensure edge label backgrounds render ─────
   /* stylelint-disable selector-class-pattern -- mermaid-generated class */
-  .edgeLabel > div,
-  .edgeLabel > p {
+  .edgeLabel > span {
     background-color: #f0f0f0 !important;
     print-color-adjust: exact !important;
     -webkit-print-color-adjust: exact !important;

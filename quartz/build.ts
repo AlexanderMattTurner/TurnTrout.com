@@ -23,6 +23,7 @@ import { buildTitleIndex } from "./processors/buildTitleIndex"
 import { emitContent } from "./processors/emit"
 import { filterContent } from "./processors/filter"
 import { parseMarkdown } from "./processors/parse"
+import { type ChangeBatch, createRebuildQueue, type FileEvent } from "./rebuildQueue"
 import { glob, toPosixPath } from "./util/glob"
 import { setLogLevelFromArgv } from "./util/log"
 import { joinSegments, slugifyFilePath } from "./util/path"
@@ -41,13 +42,10 @@ type BuildData = {
   initialSlugs: FullSlug[]
   contentMap: Map<FilePath, ProcessedContent>
   trackedAssets: Set<FilePath>
-  toRebuild: Set<FilePath>
   toRemove: Set<FilePath>
   lastBuildMs: number
   dependencies: Dependencies
 }
-
-type FileEvent = "add" | "change" | "delete"
 
 function getFilePath(vfile: ProcessedContent[1]): FilePath {
   if (!vfile.data.filePath) {
@@ -203,7 +201,6 @@ async function startServing(
     contentMap,
     ignored: await isGitIgnored(),
     initialSlugs: ctx.allSlugs,
-    toRebuild: new Set<FilePath>(),
     toRemove: new Set<FilePath>(),
     trackedAssets: new Set<FilePath>(),
     lastBuildMs: 0,
@@ -215,14 +212,17 @@ async function startServing(
     ignoreInitial: true,
   })
 
-  const buildFromEntry = argv.fastRebuild ? partialRebuildFromEntrypoint : rebuildFromEntrypoint
+  const onFileEvent = argv.fastRebuild
+    ? (fp: string, action: FileEvent) =>
+        partialRebuildFromEntrypoint(fp, action, clientRefresh, buildData)
+    : createFullRebuilder(clientRefresh, buildData)
   watcher
     // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    .on("add", (fp) => void buildFromEntry(fp, "add", clientRefresh, buildData))
+    .on("add", (fp) => void onFileEvent(fp, "add"))
     // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    .on("change", (fp) => void buildFromEntry(fp, "change", clientRefresh, buildData))
+    .on("change", (fp) => void onFileEvent(fp, "change"))
     // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    .on("unlink", (fp) => void buildFromEntry(fp, "delete", clientRefresh, buildData))
+    .on("unlink", (fp) => void onFileEvent(fp, "delete"))
 
   return async () => {
     await watcher.close()
@@ -465,111 +465,85 @@ async function partialRebuildFromEntrypoint(
   clientRefresh()
 }
 
-/**
- * Performs a full rebuild of the site when a file is changed, added, or deleted.
- * @param fp - The path to the file that was changed.
- * @param action - The type of file change.
- * @param clientRefresh - A function to refresh the client.
- * @param buildData - The build data.
- */
-async function rebuildFromEntrypoint(
-  fp: string,
-  action: FileEvent,
-  clientRefresh: () => void,
-  buildData: BuildData, // note: this function mutates buildData
-) {
-  const { ctx, ignored, mut, initialSlugs, contentMap, toRebuild, toRemove, trackedAssets } =
-    buildData
-
+/** Rebuilds the whole site, re-parsing only the files in `batch`. */
+async function rebuildSite(batch: ChangeBatch, buildData: BuildData): Promise<void> {
+  const { ctx, initialSlugs, contentMap, trackedAssets } = buildData
   const { argv } = ctx
-
-  // Drafts live under a gitignored `drafts/` directory but must still hot-rebuild
-  // in serve (dev) mode so the preview reflects edits; everything else that is
-  // gitignored stays ignored.
-  if (ignored(fp) && !(argv.serve && isDraftPath(toPosixPath(fp)))) {
-    return
-  }
-
-  // dont bother rebuilding for non-content files, just track and refresh
-  fp = toPosixPath(fp)
-  const filePath = joinSegments(argv.directory, fp) as FilePath
-  if (path.extname(fp) !== ".md") {
-    if (action === "add" || action === "change") {
-      trackedAssets.add(filePath)
-    } else if (action === "delete") {
-      trackedAssets.delete(filePath)
-    }
-    clientRefresh()
-    return
-  }
-
-  if (action === "add" || action === "change") {
-    toRebuild.add(filePath)
-  } else if (action === "delete") {
-    toRemove.add(filePath)
-  }
-
-  const buildStart = new Date().getTime()
-  buildData.lastBuildMs = buildStart
-  const release = await mut.acquire()
-
-  // there's another build after us, release and let them do it
-  if (buildData.lastBuildMs > buildStart) {
-    release()
-    return
-  }
-
   const perf = new PerfTimer()
   console.log(chalk.yellow("Detected change, rebuilding..."))
-  try {
-    const filesToRebuild = [...toRebuild].filter((fp) => !toRemove.has(fp))
 
-    const trackedSlugs = [...new Set([...contentMap.keys(), ...toRebuild, ...trackedAssets])]
-      .filter((fp) => !toRemove.has(fp))
-      .map((fp) => slugifyFilePath(path.posix.relative(argv.directory, fp) as FilePath))
-
-    ctx.allSlugs = [...new Set([...initialSlugs, ...trackedSlugs])]
-
-    // Rebuild the title index over all tracked Markdown so `@title` links resolve
-    // against current titles, then drop the cache so workers re-read it.
-    const trackedMarkdown = [...new Set([...contentMap.keys(), ...toRebuild])].filter(
-      (fp) => !toRemove.has(fp) && fp.endsWith(".md"),
-    )
-    await buildTitleIndex(ctx, trackedMarkdown)
-    resetTitleIndexCache()
-
-    const parsedContent = await parseMarkdown(ctx, filesToRebuild)
-    for (const content of parsedContent) {
-      const [, vfile] = content
-      contentMap.set(getFilePath(vfile), content)
-    }
-
-    for (const fp of toRemove) {
-      contentMap.delete(fp)
-    }
-
-    const parsedFiles = [...contentMap.values()]
-    const filteredContent = filterContent(ctx, parsedFiles)
-
-    await rimraf(path.join(argv.output, ".*"), { glob: true })
-    await emitContent(ctx, filteredContent)
-    console.log(chalk.green(`Done rebuilding in ${perf.timeSince()}`))
-  } catch (err) {
-    console.log(chalk.yellow("Rebuild failed. Waiting on a change to fix the error..."))
-    if (err instanceof Error) {
-      console.log(chalk.red(err.message))
-      if (argv.verbose && err.stack) {
-        console.log(chalk.red(err.stack))
-      }
-    } else if (argv.verbose) {
-      console.log(chalk.red(err))
-    }
+  const filesToRebuild: FilePath[] = []
+  for (const [fp, event] of batch) {
+    if (event === "delete") contentMap.delete(fp)
+    else filesToRebuild.push(fp)
   }
 
-  release()
-  clientRefresh()
-  toRebuild.clear()
-  toRemove.clear()
+  const trackedMarkdown = [...new Set([...contentMap.keys(), ...filesToRebuild])]
+  const trackedSlugs = [...trackedMarkdown, ...trackedAssets].map((fp) =>
+    slugifyFilePath(path.posix.relative(argv.directory, fp) as FilePath),
+  )
+  ctx.allSlugs = [...new Set([...initialSlugs, ...trackedSlugs])]
+
+  // Rebuild the title index over all tracked Markdown so `@title` links resolve
+  // against current titles, then drop the cache so workers re-read it.
+  await buildTitleIndex(ctx, trackedMarkdown)
+  resetTitleIndexCache()
+
+  const parsedContent = await parseMarkdown(ctx, filesToRebuild)
+  for (const content of parsedContent) {
+    const [, vfile] = content
+    contentMap.set(getFilePath(vfile), content)
+  }
+  const filteredContent = filterContent(ctx, [...contentMap.values()])
+
+  await rimraf(path.join(argv.output, ".*"), { glob: true })
+  await emitContent(ctx, filteredContent)
+  console.log(chalk.green(`Done rebuilding in ${perf.timeSince()}`))
+}
+
+function logRebuildError(err: unknown, verbose: boolean): void {
+  console.log(chalk.yellow("Rebuild failed. Waiting on a change to fix the error..."))
+  if (err instanceof Error) {
+    console.log(chalk.red(err.message))
+    if (verbose && err.stack) {
+      console.log(chalk.red(err.stack))
+    }
+  } else if (verbose) {
+    console.log(chalk.red(err))
+  }
+}
+
+/** Returns a file-event handler that rebuilds the whole site when Markdown changes. */
+function createFullRebuilder(clientRefresh: () => void, buildData: BuildData) {
+  const { ctx, ignored, mut, trackedAssets } = buildData
+  const { argv } = ctx
+  const queueChange = createRebuildQueue(mut, (batch) => rebuildSite(batch, buildData))
+
+  return async (filepath: string, action: FileEvent): Promise<void> => {
+    // Drafts live under a gitignored `drafts/` directory but must still hot-rebuild
+    // in serve (dev) mode so the preview reflects edits; everything else that is
+    // gitignored stays ignored.
+    if (ignored(filepath) && !(argv.serve && isDraftPath(toPosixPath(filepath)))) {
+      return
+    }
+
+    // dont bother rebuilding for non-content files, just track and refresh
+    const fp = joinSegments(argv.directory, toPosixPath(filepath)) as FilePath
+    if (path.extname(fp) !== ".md") {
+      if (action === "delete") trackedAssets.delete(fp)
+      else trackedAssets.add(fp)
+      clientRefresh()
+      return
+    }
+
+    try {
+      const rebuilt = await queueChange(fp, action)
+      if (!rebuilt) return
+    } catch (err) {
+      logRebuildError(err, argv.verbose)
+    }
+    clientRefresh()
+  }
 }
 
 export default async (argv: Argv, mut: Mutex, clientRefresh: () => void) => {
