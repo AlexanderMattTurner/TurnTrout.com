@@ -815,7 +815,7 @@ def _add_kerning(font: TTFont, f_glyphs: tuple[str, ...]) -> None:
 
 
 def _drop_hash_brace_ligature(font: TTFont) -> None:
-    """Stop FiraCode from drawing "#{" with its two glyphs nearly touching."""
+    """Stop FiraCode from joining the "#" of "#{" to the brace."""
     for record in font["GSUB"].table.FeatureList.FeatureRecord:
         if record.FeatureTag == "calt":
             record.Feature.LookupListIndex.remove(_HASH_BRACE_LOOKUP)
