@@ -219,144 +219,140 @@ test.describe("visual_utils functions", () => {
       "No next element found",
     )
   })
+})
 
-  test.describe("waitForTransitionEnd", () => {
-    test("resolves after transition completes", async ({ page }) => {
-      // Create an element with a transition
-      await page.evaluate(() => {
-        const div = document.createElement("div")
-        div.id = "test-transition"
-        div.style.transition = "opacity 100ms"
-        div.style.opacity = "1"
-        div.style.width = "100px"
-        div.style.height = "100px"
-        div.style.backgroundColor = "blue"
-        document.body.appendChild(div)
-      })
-
-      const element = page.locator("#test-transition")
-      const opaqueScreenshot = await element.screenshot()
-
-      // Start transition and wait for it
-      const waitPromise = waitForTransitionEnd(element)
-      await element.evaluate((el) => {
-        el.style.opacity = "0"
-      })
-      await waitPromise
-
-      // Visual verification
-      const transparentScreenshot = await element.screenshot()
-      expect(transparentScreenshot).not.toEqual(opaqueScreenshot)
+// These run on the blank starting page, since the test page can stall for seconds
+test.describe("waitForTransitionEnd", () => {
+  test("resolves after transition completes", async ({ page }) => {
+    // Create an element with a transition
+    await page.evaluate(() => {
+      const div = document.createElement("div")
+      div.id = "test-transition"
+      div.style.transition = "opacity 100ms"
+      div.style.opacity = "1"
+      div.style.width = "100px"
+      div.style.height = "100px"
+      div.style.backgroundColor = "blue"
+      document.body.appendChild(div)
     })
 
-    test("element stops changing after transition completes", async ({ page }) => {
-      await page.evaluate(() => {
-        const div = document.createElement("div")
-        div.id = "test-transition-complete"
-        div.style.transition = "all 100ms"
-        div.style.width = "100px"
-        div.style.height = "100px"
-        div.style.backgroundColor = "red"
-        document.body.appendChild(div)
-      })
+    const element = page.locator("#test-transition")
+    const opaqueScreenshot = await element.screenshot()
 
-      const element = page.locator("#test-transition-complete")
+    // Start transition and wait for it
+    const waitPromise = waitForTransitionEnd(element)
+    await element.evaluate((el) => {
+      el.style.opacity = "0"
+    })
+    await waitPromise
 
-      // Start transition and wait for it
-      const waitPromise = waitForTransitionEnd(element)
-      await element.evaluate((el) => {
-        el.style.transform = "translateX(100px)"
-      })
-      await waitPromise
+    // Visual verification
+    const transparentScreenshot = await element.screenshot()
+    expect(transparentScreenshot).not.toEqual(opaqueScreenshot)
+  })
 
-      // Sample both positions inside a single page evaluate: a handle round
-      // trip against this page can cost seconds, so one iteration of a
-      // multi-call predicate would not fit the poll budget. The samples are a
-      // timer apart, not a frame apart: a page whose refresh driver is
-      // throttled never runs requestAnimationFrame callbacks, so a frame-gated
-      // sample hangs the predicate instead of answering it.
-      await expect
-        .poll(() =>
-          element.evaluate(async (el) => {
-            const before = el.getBoundingClientRect()
-            await new Promise((resolve) => setTimeout(resolve, 50))
-            const after = el.getBoundingClientRect()
-            return before.x === after.x && before.y === after.y
-          }),
-        )
-        .toBe(true)
+  test("element stops changing after transition completes", async ({ page }) => {
+    await page.evaluate(() => {
+      const div = document.createElement("div")
+      div.id = "test-transition-complete"
+      div.style.transition = "all 100ms"
+      div.style.width = "100px"
+      div.style.height = "100px"
+      div.style.backgroundColor = "red"
+      document.body.appendChild(div)
     })
 
-    test("resolves immediately if no transition occurs", async ({ page }) => {
-      // Create an element without transitions
-      await page.evaluate(() => {
-        const div = document.createElement("div")
-        div.id = "test-no-transition"
-        div.style.width = "100px"
-        div.style.height = "100px"
-        div.style.backgroundColor = "green"
-        document.body.appendChild(div)
-      })
+    const element = page.locator("#test-transition-complete")
 
-      const element = page.locator("#test-no-transition")
+    // Start transition and wait for it
+    const waitPromise = waitForTransitionEnd(element)
+    await element.evaluate((el) => {
+      el.style.transform = "translateX(100px)"
+    })
+    await waitPromise
 
-      // Measure inside the browser to avoid Playwright bridge latency.
-      // waitForTransitionEnd calls element.evaluate internally, so we
-      // bracket it with performance.now() on the same clock.
-      const duration = await element.evaluate((el: Element) => {
-        const start = performance.now()
-        const computedStyle = window.getComputedStyle(el)
-        const transitionDurationValue = computedStyle.transitionDuration
+    // A timer, since a page with throttled painting never runs requestAnimationFrame callbacks
+    await expect
+      .poll(() =>
+        element.evaluate(async (el) => {
+          const before = el.getBoundingClientRect()
+          await new Promise((resolve) => setTimeout(resolve, 50))
+          const after = el.getBoundingClientRect()
+          return before.x === after.x && before.y === after.y
+        }),
+      )
+      .toBe(true)
+  })
 
-        if (
-          !transitionDurationValue ||
-          transitionDurationValue.trim() === "" ||
-          transitionDurationValue.split(",").every((d) => parseFloat(d) === 0)
-        ) {
-          return performance.now() - start
-        }
-
-        // Should not reach here for an element without transitions
-        return Infinity
-      })
-
-      // The no-transition path should resolve in under 50ms in the browser
-      // (the 5000ms fallback timeout is what we're guarding against)
-      expect(duration).toBeLessThan(50)
+  test("resolves immediately if no transition occurs", async ({ page }) => {
+    // Create an element without transitions
+    await page.evaluate(() => {
+      const div = document.createElement("div")
+      div.id = "test-no-transition"
+      div.style.width = "100px"
+      div.style.height = "100px"
+      div.style.backgroundColor = "green"
+      document.body.appendChild(div)
     })
 
-    test("waits for all transitions to complete before resolving", async ({ page }) => {
-      // Create an element with multiple transitions
-      await page.evaluate(() => {
-        const div = document.createElement("div")
-        div.id = "test-multiple-transitions"
-        div.style.transition = "opacity 100ms, transform 200ms"
-        div.style.opacity = "1"
-        div.style.transform = "translateX(0)"
-        div.style.width = "100px"
-        div.style.height = "100px"
-        div.style.backgroundColor = "purple"
-        document.body.appendChild(div)
-      })
+    const element = page.locator("#test-no-transition")
 
-      const element = page.locator("#test-multiple-transitions")
+    // Measure inside the browser to avoid Playwright bridge latency.
+    // waitForTransitionEnd calls element.evaluate internally, so we
+    // bracket it with performance.now() on the same clock.
+    const duration = await element.evaluate((el: Element) => {
+      const start = performance.now()
+      const computedStyle = window.getComputedStyle(el)
+      const transitionDurationValue = computedStyle.transitionDuration
 
-      // Start both transitions
-      const waitPromise = waitForTransitionEnd(element)
-      await element.evaluate((el) => {
-        el.style.opacity = "0"
-        el.style.transform = "translateX(100px)"
-      })
+      if (
+        !transitionDurationValue ||
+        transitionDurationValue.trim() === "" ||
+        transitionDurationValue.split(",").every((d) => parseFloat(d) === 0)
+      ) {
+        return performance.now() - start
+      }
 
-      await waitPromise
-
-      // Verify both transitions have completed by checking final computed styles
-      const finalOpacity = await element.evaluate((el) => window.getComputedStyle(el).opacity)
-      const finalTransform = await element.evaluate((el) => window.getComputedStyle(el).transform)
-
-      expect(parseFloat(finalOpacity)).toBeCloseTo(0, 1)
-      expect(finalTransform).toContain("100")
+      // Should not reach here for an element without transitions
+      return Infinity
     })
+
+    // The no-transition path should resolve in under 50ms in the browser
+    // (the 5000ms fallback timeout is what we're guarding against)
+    expect(duration).toBeLessThan(50)
+  })
+
+  test("waits for all transitions to complete before resolving", async ({ page }) => {
+    // Create an element with multiple transitions
+    await page.evaluate(() => {
+      const div = document.createElement("div")
+      div.id = "test-multiple-transitions"
+      div.style.transition = "opacity 100ms, transform 200ms"
+      div.style.opacity = "1"
+      div.style.transform = "translateX(0)"
+      div.style.width = "100px"
+      div.style.height = "100px"
+      div.style.backgroundColor = "purple"
+      document.body.appendChild(div)
+    })
+
+    const element = page.locator("#test-multiple-transitions")
+
+    // Start both transitions
+    const waitPromise = waitForTransitionEnd(element)
+    await element.evaluate((el) => {
+      el.style.opacity = "0"
+      el.style.transform = "translateX(100px)"
+    })
+
+    await waitPromise
+
+    // Verify both transitions have completed by checking final computed styles
+    const finalOpacity = await element.evaluate((el) => window.getComputedStyle(el).opacity)
+    const finalTransform = await element.evaluate((el) => window.getComputedStyle(el).transform)
+
+    expect(parseFloat(finalOpacity)).toBeCloseTo(0, 1)
+    expect(finalTransform).toContain("100")
   })
 })
 
