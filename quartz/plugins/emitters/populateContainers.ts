@@ -13,6 +13,7 @@ import { Backlinks } from "../../components/Backlinks"
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
 import { renderPostStatistics } from "../../components/ContentMeta"
 import { formatMonthDay } from "../../components/Date"
+import { PondLink } from "../../components/PondLink"
 import { seasonalThemes } from "../../components/seasonalThemes"
 import { defaultCard, seasonalCards } from "../../components/siteCard"
 import { type QuartzComponentProps } from "../../components/types"
@@ -341,12 +342,16 @@ const captionYear = 2026
 /** Shows each theme's pond in simulated light and dark mode, its site card, and its dates. */
 export const themePreviews: ReadonlyMap<string, Element> = new Map(
   [...seasonalThemes].map(([id, { pond, season }]) => {
+    const pondLink = render(PondLink({ id }))
     const panes = ["Light", "Dark"].map((mode) =>
       h(`div.theme-preview.${mode.toLowerCase()}-mode`, { dataSeasonalTheme: id }, [
         `${mode} mode`,
-        h("video.pond-preview.no-vsc", { ...pondAttributes, poster: `${pond}/pond_frame.avif` }, [
-          h("source", { src: `${pond}/pond.mov`, type: "video/mp4; codecs=hvc1" }),
-          h("source", { src: `${pond}/pond.webm`, type: "video/webm" }),
+        h("div.pond-frame", [
+          h("video.pond-preview.no-vsc", { ...pondAttributes, poster: `${pond}/pond_frame.avif` }, [
+            h("source", { src: `${pond}/pond.mov`, type: "video/mp4; codecs=hvc1" }),
+            h("source", { src: `${pond}/pond.webm`, type: "video/webm" }),
+          ]),
+          ...fromHtml(pondLink, { fragment: true }).children,
         ]),
       ]),
     )

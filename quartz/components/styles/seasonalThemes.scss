@@ -48,6 +48,15 @@
   }
 }
 
+#header-video-container,
+.pond-frame {
+  position: relative;
+}
+
+.pond-link span {
+  position: absolute;
+}
+
 .theme-panes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
@@ -110,10 +119,15 @@
     0 0 $base-margin var(--background),
     0 0 $base-margin var(--background);
 
-  & .pond-preview {
-    display: block;
+  & .pond-frame {
     width: $left-sidebar-width;
     margin: 0 auto;
+  }
+
+  & .pond-preview {
+    display: block;
+    width: 100%;
+    margin: 0;
     mix-blend-mode: normal !important;
   }
 }

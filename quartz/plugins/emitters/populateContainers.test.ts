@@ -601,6 +601,11 @@ describe("PopulateContainers", () => {
       )
     })
 
+    it("puts a theme's link over its pond in both modes", () => {
+      expect(previewHtml("valentine").match(/<a [^>]*href="\/date-me"/g)).toHaveLength(2)
+      expect(previewHtml("summer")).not.toContain("<a ")
+    })
+
     it("raises the ordinal suffixes in captions", () => {
       expect(previewHtml("birthday")).toContain('<span class="ordinal-suffix">')
     })
