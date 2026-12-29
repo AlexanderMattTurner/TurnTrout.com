@@ -131,15 +131,13 @@ test.describe("visual_utils functions", () => {
 
     await waitForImagesInElement(page.locator("#swap-img-container"))
 
-    // Resolving before the inverted variant paints would let a screenshot
-    // capture the light-mode pixels under the dark theme.
-    const swappedImg = page.locator("#swap-img-container img")
-    await expect
-      .poll(() => swappedImg.evaluate((el: HTMLImageElement) => el.currentSrc))
-      .toContain("swap-visual-test-image-inverted.png")
-    await expect
-      .poll(() => swappedImg.evaluate((el: HTMLImageElement) => el.naturalWidth))
-      .toBeGreaterThan(0)
+    // Read once, without polling: the variant must already be painted when the
+    // helper resolves, or a screenshot could capture the light-mode pixels.
+    const swappedImage = await page
+      .locator("#swap-img-container img")
+      .evaluate(({ currentSrc, naturalWidth }: HTMLImageElement) => ({ currentSrc, naturalWidth }))
+    expect(swappedImage.currentSrc).toContain("swap-visual-test-image-inverted.png")
+    expect(swappedImage.naturalWidth).toBeGreaterThan(0)
   })
 
   for (const theme of ["light", "dark", "auto"]) {
