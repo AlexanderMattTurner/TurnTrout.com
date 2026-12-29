@@ -601,6 +601,20 @@ test("Enter key navigates to first result", async ({ page }) => {
   await expect(page).not.toHaveURL(initialUrl)
 })
 
+test("Enter does nothing once a query has no results", async ({ page }) => {
+  const searchBar = page.locator("#search-bar")
+  await search(page, "test")
+  await expect(searchBar).toHaveAttribute("aria-activedescendant", /.+/)
+
+  await search(page, "feiwopqclvxk")
+  await expect(page.locator(".result-card")).toHaveText(/No results/)
+  await expect(searchBar).not.toHaveAttribute("aria-activedescendant")
+
+  // Opening a result closes search as part of handling the keypress
+  await searchBar.press("Enter")
+  await expect(page.locator("#search-container")).toHaveClass(/active/)
+})
+
 test("Enter key navigation scrolls to first match", async ({ page }) => {
   // Use a term that appears far down the test page so scrolling is required
   await search(page, "Footnote spam")

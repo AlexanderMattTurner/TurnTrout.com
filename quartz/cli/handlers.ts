@@ -31,6 +31,7 @@ import { type FilePath, slugifyFilePath } from "../util/path"
 import { launchCriticalCssBrowser } from "./browser"
 // @ts-expect-error Importing from a JS file, no types
 import { cacheFile, fp } from "./constants.js"
+import { type BuildCleanup, createSourceRebuilder } from "./sourceRebuilder"
 
 interface BuildArguments {
   serve?: boolean
@@ -225,49 +226,37 @@ function watchSourceChanges(rebuild: () => Promise<void>): void {
 }
 
 /**
- * Returns a function that re-bundles the build script and runs it. It bundles
- * under `buildMutex`, then releases it; the site build takes it again itself. A
- * call superseded by a newer one while waiting to bundle returns early.
+ * Builds the site, after stopping the last build. Bundles under `buildMutex`,
+ * then releases it, because the site build takes it again itself.
  */
-function createRebuilder(
+async function buildSite(
   argv: BuildArguments,
   ctx: BuildContext,
   buildMutex: Mutex,
   clientRefresh: () => void,
-): () => Promise<void> {
-  let lastBuildMs = 0
-  let cleanupBuild: (() => Promise<void>) | null = null
-
-  return async () => {
-    const buildStart = Date.now()
-    lastBuildMs = buildStart
-    const release = await buildMutex.acquire()
-    let result: Awaited<ReturnType<typeof ctx.rebuild>>
-    try {
-      if (lastBuildMs > buildStart) return
-
-      if (cleanupBuild) {
-        await cleanupBuild()
-        console.log(chalk.yellow("Detected a source code change, doing a hard rebuild..."))
-      }
-
-      result = await ctx.rebuild().catch((err: Error) => {
-        throw new Error(`Couldn't parse turntrout.com configuration: ${fp}\nReason: ${err}`)
-      })
-    } finally {
-      release()
+  stopLastBuild: BuildCleanup | null,
+): Promise<BuildCleanup> {
+  const result = await buildMutex.runExclusive(async () => {
+    if (stopLastBuild) {
+      await stopLastBuild()
+      console.log(chalk.yellow("Detected a source code change, doing a hard rebuild..."))
     }
 
-    if (argv.bundleInfo) {
-      await logBundleInfo(result.metafile)
-    }
+    return ctx.rebuild().catch((err: Error) => {
+      throw new Error(`Couldn't parse turntrout.com configuration: ${fp}\nReason: ${err}`)
+    })
+  })
 
-    // The query string busts Node's module cache so each build loads the fresh bundle
-    const modulePath = `../../${cacheFile}?update=${randomUUID()}`
-    const { default: buildQuartz } = await import(modulePath)
-    cleanupBuild = await buildQuartz(argv, buildMutex, clientRefresh)
-    clientRefresh()
+  if (argv.bundleInfo) {
+    await logBundleInfo(result.metafile)
   }
+
+  // The query string busts Node's module cache so each build loads the fresh bundle
+  const modulePath = `../../${cacheFile}?update=${randomUUID()}`
+  const { default: buildQuartz } = await import(modulePath)
+  const stopBuild: BuildCleanup = await buildQuartz(argv, buildMutex, clientRefresh)
+  clientRefresh()
+  return stopBuild
 }
 
 /** Answers a request with a file from `publicDir`, logging the status. */
@@ -382,7 +371,7 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
 
   if (!argv.serve) {
     // skipcq: JS-0321 — no clients to refresh in a one-off build
-    await createRebuilder(argv, ctx, buildMutex, () => {})()
+    await buildSite(argv, ctx, buildMutex, () => {}, null)
     await ctx.dispose()
     return
   }
@@ -400,15 +389,17 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
       }
     }
   }
-  const build = createRebuilder(argv, ctx, buildMutex, clientRefresh)
+  const rebuild = createSourceRebuilder((stopLastBuild) =>
+    buildSite(argv, ctx, buildMutex, clientRefresh, stopLastBuild),
+  )
 
   if (argv.baseDir !== "" && !argv.baseDir.startsWith("/")) {
     argv.baseDir = `/${argv.baseDir}`
   }
 
-  await build()
+  await rebuild()
   startDevServer(argv, buildMutex, connections)
-  watchSourceChanges(build)
+  watchSourceChanges(rebuild)
 }
 
 /** Cheerio load settings for parsing HTML. */
