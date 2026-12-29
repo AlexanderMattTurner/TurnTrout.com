@@ -158,12 +158,13 @@ section {
 }
 
 .light-mode img,
-.light-mode .pond-preview {
+.pond-preview {
   filter: none !important;
 }
 
+// The frame carries the filter because Safari shows no poster on a filtered video
 .dark-mode img,
-.dark-mode .pond-preview {
+.dark-mode .pond-frame {
   filter: grayscale(50%) !important;
 }
 

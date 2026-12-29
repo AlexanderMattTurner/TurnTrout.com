@@ -46,7 +46,9 @@ for (const mode of ["light", "dark"] as const) {
     ]) {
       const preview = page.locator(`.${pane}-mode[data-seasonal-theme="christmas"]`)
       const pond = preview.locator("video")
-      await expect(pond).toHaveCSS("filter", filter)
+      await expect(preview.locator(".pond-frame")).toHaveCSS("filter", filter)
+      // Safari shows no poster on a filtered video
+      await expect(pond).toHaveCSS("filter", "none")
       await expect(pond).toHaveCSS("mix-blend-mode", "normal")
       const animation = await preview.evaluate(
         (element) => getComputedStyle(element, "::before").animationName,
