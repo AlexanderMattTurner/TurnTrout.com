@@ -727,6 +727,15 @@ test.describe("pauseMediaElements", () => {
     expect(await audio1.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(0)
   })
 
+  test("turns off autoplay on every video", async ({ page }) => {
+    await page.setContent("<video autoplay muted></video>".repeat(4))
+
+    await pauseMediaElements(page)
+
+    await expect(page.locator("video")).toHaveCount(4)
+    await expect(page.locator("video[autoplay]")).toHaveCount(0)
+  })
+
   test("seeks audio to end when duration is available", async ({ page }) => {
     await page.setContent(`
       <html>
