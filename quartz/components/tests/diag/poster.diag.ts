@@ -1,73 +1,66 @@
-// TEMPORARY diagnostic: which step after the swap loses the dark previews' posters?
+// TEMPORARY diagnostic: does a resize lose the posters, and does a background survive it?
 import type { Locator, Page } from "@playwright/test"
 
 import { test } from "../fixtures"
-import { gotoPage, preventMediaPlayback, rebreakLines, showVideoPosters } from "../visual_utils"
+import { gotoPage, preventMediaPlayback, showVideoPosters } from "../visual_utils"
 
-interface Steps {
-  reduceBefore?: boolean
-  darkFilter?: string
-  lightFilter?: string
-  swapLast?: boolean
-  skipRebreak?: boolean
-  play?: boolean
-  animations?: "allow" | "disabled"
-}
+type Step = (page: Page, article: Locator) => Promise<unknown>
 
-const cases: Record<string, Steps> = {
-  real: { reduceBefore: true },
-  "no-reduce": {},
-  "dark-unfiltered": { reduceBefore: true, darkFilter: "none" },
-  "light-filtered": { reduceBefore: true, lightFilter: "grayscale(50%)" },
-  "swap-last": { reduceBefore: true, swapLast: true },
-  "skip-rebreak": { reduceBefore: true, skipRebreak: true },
-  "skip-rebreak-animated": { reduceBefore: true, skipRebreak: true, animations: "allow" },
-  play: { reduceBefore: true, play: true },
-}
+const shoot =
+  (name: string): Step =>
+  (_page, article) =>
+    article.screenshot({ path: `diag-out/${name}.png`, scale: "css", animations: "disabled" })
+const swap: Step = (_page, article) => showVideoPosters(article)
+const backgrounds =
+  (clone: boolean): Step =>
+  (_page, article) =>
+    article.locator("video[poster]").evaluateAll(async (videos, copy) => {
+      for (const original of videos as HTMLVideoElement[]) {
+        const poster = new Image()
+        poster.src = original.poster
+        await poster.decode()
+        original.querySelectorAll("source").forEach((source) => source.remove())
+        const video = copy ? (original.cloneNode(true) as HTMLVideoElement) : original
+        video.poster = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"
+        video.style.background = `url("${poster.src}") center / contain no-repeat`
+        video.style.aspectRatio = `${poster.naturalWidth} / ${poster.naturalHeight}`
+        if (copy) original.replaceWith(video)
+        else video.load()
+      }
+    }, clone)
+const resize: Step = (page) => page.setViewportSize({ width: 1920, height: 4200 })
+const wider: Step = (page) => page.setViewportSize({ width: 1900, height: 1080 })
+const scroll: Step = (page) => page.evaluate(() => scrollTo(0, 1500))
+const settle: Step = (page) => page.waitForTimeout(1000)
 
-const setFilter = (page: Page, pane: string, filter: string) =>
-  page.locator(`.${pane}-mode .pond-preview`).evaluateAll((videos, value) => {
-    for (const video of videos as HTMLVideoElement[]) {
-      video.style.setProperty("filter", value, "important")
-    }
-  }, filter)
-
-async function capture(page: Page, name: string, steps: Steps): Promise<void> {
-  const article: Locator = page.locator("article").first()
-  const measure = async (step: string): Promise<void> => {
-    const heights = await article
-      .locator("video")
-      .evaluateAll((videos) => videos.slice(0, 4).map((video) => video.clientHeight))
-    console.log("STATE", name, step, heights.join(" "))
-  }
-  const swap = async (): Promise<void> => {
-    await showVideoPosters(article)
-    await measure("swap")
-  }
-  if (!steps.play) await preventMediaPlayback(page)
-  await gotoPage(page, "/test-section-seasonal-themes")
-  if (steps.reduceBefore) await page.emulateMedia({ reducedMotion: "reduce" })
-  if (steps.darkFilter) await setFilter(page, "dark", steps.darkFilter)
-  if (steps.lightFilter) await setFilter(page, "light", steps.lightFilter)
-  if (!steps.swapLast) await swap()
-  await page.evaluate(() => document.fonts.ready.then(() => undefined))
-  await page.waitForTimeout(500)
-  await measure("wait")
-  if (!steps.skipRebreak) {
-    await rebreakLines(page)
-    await measure("rebreak")
-  }
-  if (steps.swapLast) await swap()
-  for (const shot of [1, 2]) {
-    await article.screenshot({
-      path: `diag-out/${name}-${shot}.png`,
-      scale: "css",
-      animations: steps.animations ?? "disabled",
-    })
-    await measure(`shot${shot}`)
-  }
+const cases: Record<string, Record<string, Step>> = {
+  resize: { swap, resize, settle, shot: shoot("resize") },
+  wider: { swap, wider, settle },
+  scroll: { swap, scroll, settle },
+  "resize-first": { resize, settle, swap, shot: shoot("resize-first") },
+  "no-swap": { shot: shoot("no-swap"), settle },
+  "background-clone": { swap: backgrounds(true), resize, settle, shot: shoot("background-clone") },
+  "background-only": {
+    swap: backgrounds(false),
+    shot: shoot("background-only"),
+    settle,
+    shot2: shoot("background-only-2"),
+  },
+  "background-shot": { swap: backgrounds(true), shot: shoot("background-shot"), settle },
 }
 
 for (const [name, steps] of Object.entries(cases)) {
-  test(`${name} (screenshot)`, ({ page }) => capture(page, name, steps))
+  test(`${name} (screenshot)`, async ({ page }) => {
+    const article = page.locator("article").first()
+    await preventMediaPlayback(page)
+    await gotoPage(page, "/test-section-seasonal-themes")
+    await page.evaluate(() => document.fonts.ready.then(() => undefined))
+    for (const [label, step] of Object.entries(steps)) {
+      await step(page, article)
+      const heights = await article
+        .locator("video")
+        .evaluateAll((videos) => videos.slice(0, 4).map((video) => video.clientHeight))
+      console.log("STATE", name, label, heights.join(" "))
+    }
+  })
 }
