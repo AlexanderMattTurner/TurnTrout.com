@@ -7,7 +7,7 @@ export default defineConfig({
   fullyParallel: true,
   reporter: "line",
   use: {
-    baseURL: "https://pr-1985.turntrout.pages.dev",
+    baseURL: "http://localhost:8080",
     browserName: "webkit",
     viewport: { width: 1920, height: 1080 },
     deviceScaleFactor: 1,

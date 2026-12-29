@@ -19,15 +19,14 @@ jobs:
           install-playwright: "false"
       - run: pnpm exec playwright install webkit
       - run: xattr -cr ~/Library/Caches/ms-playwright
-      - run: pnpm exec playwright test -c quartz/components/tests/diag/diag.config.ts --trace off
-      - env:
-          PLAYWRIGHT_BROWSERS: webkit
-          PLAYWRIGHT_BASE_URL: https://pr-1985.turntrout.pages.dev
-        run: |
-          echo "=== NEW HELPER"; pnpm exec playwright test -c config/playwright/playwright.config.ts --trace off --retries 0 -g "showVideoPosters" visual_utils.spec || true
-          sed -i -e '/videoEl.replaceWith(videoEl.cloneNode(true))/d' -e 's/^      const poster = new Image()/      videoEl.replaceWith(videoEl.cloneNode(true))\n&/' quartz/components/tests/visual_utils.ts
-          git diff --stat
-          echo "=== OLD HELPER"; pnpm exec playwright test -c config/playwright/playwright.config.ts --trace off --retries 0 -g "showVideoPosters" visual_utils.spec || true
+      - run: |
+          mkdir -p public && cp -R quartz/static public/static
+          tar -C public -xzf quartz/components/tests/diag/site.tgz
+          echo '{}' > public/static/contentIndex.json
+          (pnpm serve public -l 8080 > /tmp/web.log 2>&1 &)
+          sleep 5
+          curl -sfo /dev/null http://localhost:8080/test-section-seasonal-themes
+          pnpm exec playwright test -c quartz/components/tests/diag/diag.config.ts --trace off
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
