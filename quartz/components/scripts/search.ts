@@ -1045,6 +1045,14 @@ function focusCard(el: HTMLElement | null, keyboardFocus = true) {
   }
 }
 
+/** Selects no result, for when the selected card is about to be removed. */
+/* istanbul ignore next */
+function clearSelection(): void {
+  focusCard(null)
+  currentHover = null
+  hoverSetByKeyboard = false
+}
+
 /**
  * Displays a preview of a card element
  * @param el - Card element to display preview for
@@ -1413,6 +1421,7 @@ function displayResults(finalResults: Item[], results: HTMLElement, enablePrevie
   if (!results) return
 
   disconnectCardPreviews()
+  clearSelection()
   removeAllChildren(results)
   const searchBar = document.getElementById("search-bar")
   searchBar?.setAttribute("aria-expanded", finalResults.length > 0 ? "true" : "false")
