@@ -1,12 +1,13 @@
-import { seasonalThemes } from "../seasonalThemes"
+import { isInSeason, seasonalThemes } from "../seasonalThemes"
 
 // `?theme=christmas` previews a theme and `?theme=none` turns themes off
 const requested = new URLSearchParams(location.search).get("theme") ?? window.__seasonalTheme
 
-for (const [id, { pond, script, isInSeason }] of seasonalThemes) {
-  const isActive = requested ? requested === id : isInSeason(new Date())
+for (const [id, theme] of seasonalThemes) {
+  const isActive = requested ? requested === id : isInSeason(theme, new Date())
   if (!isActive) continue
 
+  const { pond, script } = theme
   document.documentElement.dataset.seasonalTheme = id
   if (script) void import(script)
 

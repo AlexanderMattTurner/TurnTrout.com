@@ -12,6 +12,7 @@ import { EXIT, visit } from "unist-util-visit"
 import { Backlinks } from "../../components/Backlinks"
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
 import { renderPostStatistics } from "../../components/ContentMeta"
+import { formatMonthDay } from "../../components/Date"
 import { seasonalThemes } from "../../components/seasonalThemes"
 import { type QuartzComponentProps } from "../../components/types"
 import { createWinstonLogger } from "../../util/log"
@@ -331,10 +332,13 @@ const pondAttributes = {
   ariaHidden: "true",
 } as const
 
-/** Shows each seasonal theme's pond in simulated light and dark mode. */
+/** Neither it nor the next year is a leap year, so that captions always give February 28 days. */
+const captionYear = 2026
+
+/** Shows each seasonal theme's pond in simulated light and dark mode, captioned with its dates. */
 export const generateThemePreviews = (): Element[] =>
-  [...seasonalThemes].flatMap(([id, { pond }]) =>
-    ["Light", "Dark"].map((mode) =>
+  [...seasonalThemes].map(([id, { pond, season }]) => {
+    const panes = ["Light", "Dark"].map((mode) =>
       h(`div.theme-preview.${mode.toLowerCase()}-mode`, { dataSeasonalTheme: id }, [
         `${mode} mode`,
         h("video.pond-preview.no-vsc", { ...pondAttributes, poster: `${pond}/pond_frame.avif` }, [
@@ -342,8 +346,15 @@ export const generateThemePreviews = (): Element[] =>
           h("source", { src: `${pond}/pond.webm`, type: "video/webm" }),
         ]),
       ]),
-    ),
-  )
+    )
+    const [first, last] = season(captionYear).map((day) => formatMonthDay(day, "long"))
+    const dates = first === last ? `on ${first}` : `from ${first} to ${last}`
+    const name = id[0].toUpperCase() + id.slice(1)
+    return h("figure", [
+      h("div.theme-panes", panes),
+      h("figcaption", fromHtml(`The ${name} theme runs ${dates}.`, { fragment: true }).children),
+    ])
+  })
 
 /**
  * Generates favicon elements based on favicon counts from the build process.
