@@ -37,3 +37,4 @@ for (const theme of ["light", "dark"] as const) {
     }
   }
 }
+// Also runs the poster tests against both helpers
