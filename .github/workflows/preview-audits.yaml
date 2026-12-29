@@ -16,6 +16,13 @@ permissions:
   actions: read
   contents: read
 
+# Git aborts a transfer that stays under 500 kB/s for 10 seconds, and
+# actions/checkout then retries it. At that rate the Lighthouse action (~35 MB)
+# takes over a minute, which the full audit's time limit has no room for.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 500000
+  GIT_HTTP_LOW_SPEED_TIME: 10
+
 jobs:
   should-run:
     name: lighthouse-should-run
