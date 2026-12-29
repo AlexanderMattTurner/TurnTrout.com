@@ -29,11 +29,13 @@ runs:
 
     # The registry serves Wrangler's platform binary from a CDN that
     # intermittently stalls; pnpm's own retries share one aborted request budget
-    # and give up together. A fresh install re-resolves the download.
+    # and give up together. A fresh install re-resolves the download. `pnpm dlx`
+    # fetches Wrangler alone, without the project's own dependencies, and caches
+    # it for the deploy step.
     - name: Install Wrangler
       uses: ./.github/actions/retry-external
       with:
-        command: pnpm install wrangler@3.99.0
+        command: pnpm dlx wrangler@3.99.0 --version
         max-attempts: "4"
         initial-delay-seconds: "5"
         timeout-minutes: "5"
@@ -45,6 +47,6 @@ runs:
         CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare-account-id }}
         CLOUDFLARE_ZONE_ID: ${{ inputs.cloudflare-zone-id }}
       with:
-        command: pnpm exec wrangler pages deploy ${{ inputs.public-dir }} --project-name=${{ inputs.project-name }} --branch ${{ inputs.branch }}
+        command: pnpm dlx wrangler@3.99.0 pages deploy ${{ inputs.public-dir }} --project-name=${{ inputs.project-name }} --branch ${{ inputs.branch }}
         max-attempts: "4"
         initial-delay-seconds: "5"
