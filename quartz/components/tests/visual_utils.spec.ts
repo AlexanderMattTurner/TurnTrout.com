@@ -982,6 +982,33 @@ test.describe("video poster capture", () => {
     const { sources, stashes } = await readVideoState(page)
     expect({ sources, stashes }).toEqual({ sources: sourceUrls, stashes: 0 })
   })
+
+  test("showVideoPosters shows the poster of a video that has played", async ({ page }) => {
+    const red = { r: 255, g: 0, b: 0 }
+    const poster = await sharp({ create: { width: 8, height: 8, channels: 3, background: red } })
+      .png()
+      .toBuffer()
+    await page.setContent(`
+      <video id="played" autoplay loop muted playsinline style="width: 80px; height: 80px; object-fit: fill"
+        poster="data:image/png;base64,${poster.toString("base64")}">
+        <source src="http://localhost:8080/static/pond.mov" type="video/mp4; codecs=hvc1">
+        <source src="http://localhost:8080/static/pond.webm" type="video/webm">
+      </video>
+    `)
+    const video = page.locator("#played")
+    await expect
+      .poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime))
+      .toBeGreaterThan(0)
+
+    await showVideoPosters(page)
+
+    const centerColor = async (): Promise<number[]> => {
+      const center = { left: 40, top: 40, width: 1, height: 1 }
+      const pixel = sharp(await video.screenshot({ scale: "css" })).extract(center)
+      return [...(await pixel.removeAlpha().raw().toBuffer())]
+    }
+    await expect.poll(centerColor).toEqual([red.r, red.g, red.b])
+  })
 })
 
 test.describe("addStillPosters", () => {
