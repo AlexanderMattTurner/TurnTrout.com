@@ -901,6 +901,14 @@ function focusCard(el: HTMLElement, keyboardFocus = true) {
   }
 }
 
+/** Selects no result, for when the selected card is about to be removed. */
+/* istanbul ignore next */
+function clearSelection(): void {
+  document.getElementById("search-bar")?.removeAttribute("aria-activedescendant")
+  session.currentHover = null
+  session.hoverSetByKeyboard = false
+}
+
 /** The page's preview pane, set up on first use, or null when previews are disabled. */
 /* istanbul ignore next */
 function getPreviewManager(): PreviewManager | null {
@@ -1172,6 +1180,7 @@ export const compareMatchScore = (a: MatchScore, b: MatchScore): number => {
 /* istanbul ignore next */
 function displayResults(finalResults: readonly Item[], resultsEl: HTMLElement): void {
   session.cardPreviewObserver?.disconnect()
+  clearSelection()
   removeAllChildren(resultsEl)
   const searchBar = document.getElementById("search-bar")
   searchBar?.setAttribute("aria-expanded", finalResults.length > 0 ? "true" : "false")

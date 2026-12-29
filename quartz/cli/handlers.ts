@@ -24,6 +24,7 @@ import { type FilePath, slugifyFilePath } from "../util/path"
 import { launchCriticalCssBrowser } from "./browser"
 // @ts-expect-error Importing from a JS file, no types
 import { cacheFile, fp } from "./constants.js"
+import { type BuildCleanup, createSourceRebuilder } from "./sourceRebuilder"
 
 interface BuildArguments {
   serve?: boolean
@@ -140,24 +141,20 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
   })
 
   const buildMutex = new Mutex()
-  let lastBuildMs = 0
-  let cleanupBuild: (() => Promise<void>) | null = null
 
   /**
-   * Builds the site
+   * Builds the site, after stopping the last build. Bundles under `buildMutex`,
+   * then releases it, because the site build takes it again itself.
    */
-  const build = async (clientRefresh: () => void): Promise<void> => {
-    const buildStart = Date.now()
-    lastBuildMs = buildStart
+  const buildSite = async (
+    clientRefresh: () => void,
+    stopLastBuild: BuildCleanup | null,
+  ): Promise<BuildCleanup> => {
     const release = await buildMutex.acquire()
     let result: Awaited<ReturnType<typeof ctx.rebuild>>
     try {
-      if (lastBuildMs > buildStart) {
-        return
-      }
-
-      if (cleanupBuild) {
-        await cleanupBuild()
+      if (stopLastBuild) {
+        await stopLastBuild()
         console.log(chalk.yellow("Detected a source code change, doing a hard rebuild..."))
       }
 
@@ -184,16 +181,17 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
 
     // Use the dynamically constructed path in the import statement
     const { default: buildQuartz } = await import(modulePath)
-    cleanupBuild = await buildQuartz(argv, buildMutex, clientRefresh)
+    const stopBuild: BuildCleanup = await buildQuartz(argv, buildMutex, clientRefresh)
 
     clientRefresh()
+    return stopBuild
   }
 
   if (!argv.serve) {
     // skipcq: JS-0321
-    await build(() => {
+    await buildSite(() => {
       // Callback placeholder
-    })
+    }, null)
     await ctx.dispose()
     return
   }
@@ -216,7 +214,8 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
     argv.baseDir = `/${argv.baseDir}`
   }
 
-  await build(clientRefresh)
+  const rebuild = createSourceRebuilder((stopLastBuild) => buildSite(clientRefresh, stopLastBuild))
+  await rebuild()
 
   // skipcq: JS-0255
   const server = http.createServer((req, res) => {
@@ -368,7 +367,7 @@ export async function handleBuild(argv: BuildArguments): Promise<void> {
       console.log(chalk.yellow("SCSS change detected, invalidating critical CSS cache."))
     }
     // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
-    void build(clientRefresh)
+    void rebuild()
   })
 }
 
