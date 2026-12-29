@@ -85,7 +85,12 @@ test.describe("Tweet embeds", () => {
     await logo.scrollIntoViewIfNeeded()
     const fillBefore = await logo.evaluate((el) => getComputedStyle(el).fill)
     await logo.hover()
-    await expect.poll(() => logo.evaluate((el) => getComputedStyle(el).fill)).not.toBe(fillBefore)
+    // The fill transitions, so read it once the transition has finished.
+    const fillAfter = await logo.evaluate(async (el) => {
+      await Promise.all(el.getAnimations().map((animation) => animation.finished))
+      return getComputedStyle(el).fill
+    })
+    expect(fillAfter).not.toBe(fillBefore)
   })
 
   for (const theme of ["light", "dark"] as Theme[]) {
