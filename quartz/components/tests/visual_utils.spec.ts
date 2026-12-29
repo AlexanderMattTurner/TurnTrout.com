@@ -1002,12 +1002,17 @@ test.describe("video poster capture", () => {
     expect(await readVideoState(page)).toEqual({ sources: [], stashes: 1, networkState: 0 })
   })
 
-  test("restoreVideoSources reattaches the sources in order", async ({ page }) => {
+  test("restoreVideoSources puts the original video back", async ({ page }) => {
+    const original = await page.locator("#poster-video").elementHandle()
     await showVideoPosters(page)
     await restoreVideoSources(page)
 
     const { sources, stashes } = await readVideoState(page)
     expect({ sources, stashes }).toEqual({ sources: sourceUrls, stashes: 0 })
+    const isOriginal = await page
+      .locator("#poster-video")
+      .evaluate((el, video) => el === video, original)
+    expect(isOriginal).toBe(true)
   })
 
   const red = { r: 255, g: 0, b: 0 }
@@ -1025,27 +1030,21 @@ test.describe("video poster capture", () => {
     await expect.poll(centerColor).toEqual([red.r, red.g, red.b])
   }
 
-  test("showVideoPosters shows a poster that is still loading", async ({ page }) => {
+  test("showVideoPosters keeps the poster when the page scrolls", async ({ page }) => {
     const poster = await makeRedPoster()
-    const { promise: posterReleased, resolve: releasePoster } = Promise.withResolvers<void>()
-    await page.route("**/slow-poster.png", async (route) => {
-      await posterReleased
-      await route.fulfill({ contentType: "image/png", body: poster })
-    })
-    const posterRequested = page.waitForRequest("**/slow-poster.png")
-    await page.setContent(
-      `<video id="slow" muted style="width: 80px; height: 80px; object-fit: fill"
-        poster="http://localhost:8080/slow-poster.png"></video>`,
-      { waitUntil: "commit" },
-    )
-    await posterRequested
+    await page.setContent(`
+      <video id="scrolled" muted style="width: 80px; object-fit: fill"
+        poster="data:image/png;base64,${poster.toString("base64")}"></video>
+      <div style="height: 5000px"></div>
+    `)
+    const video = page.locator("#scrolled")
+    await showVideoPosters(page)
 
-    const postersShown = showVideoPosters(page)
-    const video = page.locator("#slow")
-    await expect(video.locator("template")).toHaveCount(1)
-    releasePoster()
-    await postersShown
+    await page.evaluate(() => window.scrollTo(0, 3000))
+    await expect(video).not.toBeInViewport()
+    await page.evaluate(() => window.scrollTo(0, 0))
 
+    expect(await video.evaluate((el) => el.clientHeight)).toBe(80)
     await expectRed(video)
   })
 

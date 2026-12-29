@@ -837,50 +837,49 @@ export async function waitForAudioAtEnd(
 /**
  * Captures every video that declares a poster as that poster.
  *
- * A video with no media resource represents its poster frame, an ordinary
- * image. A decoded frame instead depends on the engine's media pipeline, which
- * on WebKit CI runners can stall at any readyState and never present a frame.
- * Detaching the resource makes the capture independent of the media engine.
- * The `<source>` children are parked in an inert `<template>` (resource
- * selection reads only `<source>` children) so `restoreVideoSources` can put
- * them back after the capture. Each video is replaced by a copy because WebKit
- * shows no poster on an element that has played.
+ * A decoded frame depends on the engine's media pipeline, which on WebKit CI
+ * runners can stall at any readyState and never present a frame. So each video
+ * is replaced by a copy with no media resource. The copy shows the poster as its
+ * background, because WebKit drops the poster of a video with no resource once
+ * the page scrolls. The original waits in an inert `<template>` for
+ * `restoreVideoSources`.
  */
 export async function showVideoPosters(scope: Page | Locator): Promise<void> {
   for (const video of await scope.locator("video[poster]").all()) {
     const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
     if (!handle) continue
     await handle.evaluate(async (el, stashAttr) => {
-      const videoEl = el as HTMLVideoElement
+      const original = el as HTMLVideoElement
+      const poster = new Image()
+      poster.src = original.poster
+      await poster.decode()
+
+      const copy = original.cloneNode() as HTMLVideoElement
+      copy.removeAttribute("src")
+      // Moves the poster itself out of the box, so a translucent one isn't painted twice
+      copy.style.objectPosition = "-9999px"
+      copy.style.background = `url("${poster.src}") center / contain no-repeat`
+      copy.style.aspectRatio = `${poster.naturalWidth} / ${poster.naturalHeight}`
+      original.replaceWith(copy)
+
       const stash = document.createElement("template")
       stash.setAttribute(stashAttr, "")
-      const src = videoEl.getAttribute("src")
-      if (src !== null) stash.dataset.src = src
-      stash.content.append(...videoEl.querySelectorAll(":scope > source"))
-      videoEl.append(stash)
-      videoEl.removeAttribute("src")
-
-      // WebKit never paints the poster of a clone made while that poster is still loading
-      const poster = new Image()
-      poster.src = videoEl.poster
-      await poster.decode()
-      videoEl.replaceWith(videoEl.cloneNode(true))
+      stash.content.append(original)
+      copy.append(stash)
     }, POSTER_STASH_ATTR)
     await handle.dispose()
   }
 }
 
-/** Reattaches the media resources that `showVideoPosters` detached. */
+/** Puts back the videos that `showVideoPosters` replaced. */
 export async function restoreVideoSources(page: Page): Promise<void> {
   await page.evaluate((stashAttr) => {
     const stashes = document.querySelectorAll<HTMLTemplateElement>(`video > template[${stashAttr}]`)
     for (const stash of stashes) {
-      const videoEl = stash.parentElement
-      if (!(videoEl instanceof HTMLVideoElement)) continue
-      if (stash.dataset.src !== undefined) videoEl.setAttribute("src", stash.dataset.src)
-      videoEl.append(stash.content)
-      stash.remove()
-      videoEl.load()
+      const original = stash.content.querySelector("video")
+      if (!original) throw new Error("A stashed video is missing")
+      stash.parentElement?.replaceWith(original)
+      original.load()
     }
   }, POSTER_STASH_ATTR)
 }
