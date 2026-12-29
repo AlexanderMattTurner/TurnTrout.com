@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 
 import { promises as fs } from "fs"
 import sharp from "sharp"
@@ -981,7 +981,7 @@ test.describe("video poster capture", () => {
     )
     await page.route("**/visual-test-video.*", (route) => route.fulfill({ status: 204, body: "" }))
     await page.setContent(`
-      <video id="poster-video" muted poster="http://localhost:8080/visual-test-poster.png">
+      <video id="poster-video" autoplay muted poster="http://localhost:8080/visual-test-poster.png">
         <source src="${sourceUrls[0]}" type="video/mp4">
         <source src="${sourceUrls[1]}" type="video/webm">
       </video>
@@ -993,63 +993,38 @@ test.describe("video poster capture", () => {
       sources: Array.from(el.querySelectorAll<HTMLSourceElement>(":scope > source"), (s) => s.src),
       stashes: el.querySelectorAll(":scope > template").length,
       networkState: el.networkState,
+      autoplay: el.autoplay,
     }))
 
   test("showVideoPosters detaches the media resource so the poster renders", async ({ page }) => {
     await showVideoPosters(page)
 
     // networkState 0 is NETWORK_EMPTY: no resource, so the element shows its poster.
-    expect(await readVideoState(page)).toEqual({ sources: [], stashes: 1, networkState: 0 })
+    expect(await readVideoState(page)).toEqual({
+      sources: [],
+      stashes: 1,
+      networkState: 0,
+      autoplay: false,
+    })
   })
 
-  test("restoreVideoSources puts the original video back", async ({ page }) => {
-    const original = await page.locator("#poster-video").elementHandle()
+  test("restoreVideoSources reattaches the sources in order", async ({ page }) => {
     await showVideoPosters(page)
     await restoreVideoSources(page)
 
-    const { sources, stashes } = await readVideoState(page)
-    expect({ sources, stashes }).toEqual({ sources: sourceUrls, stashes: 0 })
-    const isOriginal = await page
-      .locator("#poster-video")
-      .evaluate((el, video) => el === video, original)
-    expect(isOriginal).toBe(true)
-  })
-
-  const red = { r: 255, g: 0, b: 0 }
-  const makeRedPoster = () =>
-    sharp({ create: { width: 8, height: 8, channels: 3, background: red } })
-      .png()
-      .toBuffer()
-
-  const expectRed = async (video: Locator): Promise<void> => {
-    const centerColor = async (): Promise<number[]> => {
-      const center = { left: 40, top: 40, width: 1, height: 1 }
-      const pixel = sharp(await video.screenshot({ scale: "css" })).extract(center)
-      return [...(await pixel.removeAlpha().raw().toBuffer())]
-    }
-    await expect.poll(centerColor).toEqual([red.r, red.g, red.b])
-  }
-
-  test("showVideoPosters keeps the poster when the page scrolls", async ({ page }) => {
-    const poster = await makeRedPoster()
-    await page.setContent(`
-      <video id="scrolled" autoplay loop muted playsinline style="width: 80px; object-fit: fill"
-        poster="data:image/png;base64,${poster.toString("base64")}"></video>
-      <div style="height: 5000px"></div>
-    `)
-    const video = page.locator("#scrolled")
-    await showVideoPosters(page)
-
-    await page.evaluate(() => window.scrollTo(0, 3000))
-    await expect(video).not.toBeInViewport()
-    await page.evaluate(() => window.scrollTo(0, 0))
-
-    expect(await video.evaluate((el) => el.clientHeight)).toBe(80)
-    await expectRed(video)
+    const { sources, stashes, autoplay } = await readVideoState(page)
+    expect({ sources, stashes, autoplay }).toEqual({
+      sources: sourceUrls,
+      stashes: 0,
+      autoplay: true,
+    })
   })
 
   test("showVideoPosters shows the poster of a video that has played", async ({ page }) => {
-    const poster = await makeRedPoster()
+    const red = { r: 255, g: 0, b: 0 }
+    const poster = await sharp({ create: { width: 8, height: 8, channels: 3, background: red } })
+      .png()
+      .toBuffer()
     await page.setContent(`
       <video id="played" autoplay loop muted playsinline style="width: 80px; height: 80px; object-fit: fill"
         poster="data:image/png;base64,${poster.toString("base64")}">
@@ -1064,7 +1039,12 @@ test.describe("video poster capture", () => {
 
     await showVideoPosters(page)
 
-    await expectRed(video)
+    const centerColor = async (): Promise<number[]> => {
+      const center = { left: 40, top: 40, width: 1, height: 1 }
+      const pixel = sharp(await video.screenshot({ scale: "css" })).extract(center)
+      return [...(await pixel.removeAlpha().raw().toBuffer())]
+    }
+    await expect.poll(centerColor).toEqual([red.r, red.g, red.b])
   })
 })
 

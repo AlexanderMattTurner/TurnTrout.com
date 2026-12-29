@@ -837,12 +837,12 @@ export async function waitForAudioAtEnd(
 /**
  * Captures every video that declares a poster as that poster.
  *
- * A decoded frame depends on the engine's media pipeline, which on WebKit CI
- * runners can stall at any readyState and never present a frame. So each video
- * is replaced by a copy with no media resource. The copy shows the poster as its
- * background, because WebKit drops the poster of a video with no resource once
- * the page scrolls. The original waits in an inert `<template>` for
- * `restoreVideoSources`.
+ * A video with no media resource represents its poster frame, an ordinary
+ * image. A decoded frame instead depends on the engine's media pipeline, which
+ * on WebKit CI runners can stall at any readyState and never present a frame.
+ * So each video is replaced by a copy with no resource, which makes the capture
+ * independent of the media engine. The original waits in an inert `<template>`
+ * for `restoreVideoSources`.
  */
 export async function showVideoPosters(scope: Page | Locator): Promise<void> {
   for (const video of await scope.locator("video[poster]").all()) {
@@ -856,10 +856,8 @@ export async function showVideoPosters(scope: Page | Locator): Promise<void> {
 
       const copy = original.cloneNode() as HTMLVideoElement
       copy.removeAttribute("src")
-      // Moves the poster itself out of the box, so a translucent one isn't painted twice
-      copy.style.objectPosition = "-9999px"
-      copy.style.background = `url("${poster.src}") center / contain no-repeat`
-      copy.style.aspectRatio = `${poster.naturalWidth} / ${poster.naturalHeight}`
+      // WebKit can drop an autoplaying copy's poster when the page scrolls
+      copy.autoplay = false
       original.replaceWith(copy)
 
       const stash = document.createElement("template")
