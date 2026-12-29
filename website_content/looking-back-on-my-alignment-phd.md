@@ -130,7 +130,7 @@ I think I [got significantly smarter in 2018–2019](/swimming-upstream), and ke
 >
 > Would you notice if _this post_ were inadequate and misleading? _Would_ it be bullshit for the dog-genome to hardwire a food-classifier? _Think for yourself. Constant vigilance!_
 
-### Non-social mistakes
+## Non-social mistakes
 
 > [!failure] I thought about comfortable, familiar problems
 >

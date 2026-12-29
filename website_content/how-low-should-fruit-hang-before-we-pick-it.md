@@ -177,7 +177,7 @@ In addition, we want to know how far is too far – to give upper bounds on how 
 >
 > where $R_\text{LB: catastrophe}$ lower-bounds the first possible appearance of those plans we label "catastrophes", and $R_\text{UB: satisfactory}$ upper-bounds the first appearance of plans we deem satisfactory.
 
-We now set out building the machinery required to prove $\alpha $\-buffering of a scaled partition.
+We now set out to build the machinery required to prove $\alpha $\-buffering of a scaled partition.
 
 > [!math] Lemma 1: Plans appear at most once
 > If $\bar{a}$ appears in a constrained or scaled impact partition, then it corresponds to exactly one subinterval.

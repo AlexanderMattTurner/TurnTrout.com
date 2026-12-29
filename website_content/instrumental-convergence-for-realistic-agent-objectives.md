@@ -71,7 +71,7 @@ It's damn hard to have so many degrees of freedom that you're specifying a poten
 
 Let $\text{feat}(s)$ be the feature vector for state $s$, where the first entry is 1 iff the agent is standing on $\triangle$. The second and third entries represent $\bigcirc$ and $\bigstar$, respectively. That is, the featurization only records what shape the agent is standing on. Suppose the agent makes decisions [in a way which depends only on](/satisficers-tend-to-seek-power#and-that-s-all) the featurized reward of a state: $R(s)=\text{feat}(s)^\top \mathbf{\alpha}$, where $\mathbf{\alpha}\in\mathbb{R}^3$ expresses the feature coefficients. Then the relevant terminal states are only \{triangle, circle, star\}, and we conclude that 2/3 of coefficient vectors incentivize going right. We state the argument precisely using orbits. For every coefficient vector $\alpha$, at least[^2] 2/3 of its permuted variants make the agent prefer to go right.
 
-This particular featurization **increases** the strength of the orbit-level incentives—whereas before, we could only guarantee 1/2\-strength power-seeking tendency, now we guarantee 2/3\-level.[^3][^4]
+This particular featurization **increases** the strength of the orbit-level incentives—whereas before, we could only guarantee a 1/2\-strength power-seeking tendency, now we guarantee 2/3\-level.[^3][^4]
 
 There's another point I want to make in this tiny environment.
 

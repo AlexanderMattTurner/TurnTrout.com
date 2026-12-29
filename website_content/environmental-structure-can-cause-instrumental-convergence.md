@@ -102,7 +102,7 @@ My new results say something analogous to: for _every_ coordinate, either it con
 Orbits under symmetric groups quantify all ways of "changing things around" for that object.
 
 ![A Minesweeper game board is divided by a diagonal dashed line. An arrow labeled "reflect" shows a blue dot being reflected across the diagonal line to another dot's position.](https://assets.turntrout.com/static/images/posts/8e6425b8f870379a9395baf3d235d0cff2994da7d3b30ba1.avif){style="width: 35%;"}
-<br/>Figure: My new theorems demand that (in the analogy) at least one of these tiles conceal a mine.
+<br/>Figure: My new theorems demand that (in the analogy) at least one of these tiles conceals a mine.
 
 ![A Minesweeper game board is divided by a diagonal dashed line. An arrow labeled "reflect" shows a blue dot being reflected across the diagonal line to another dot's position.](https://assets.turntrout.com/static/images/posts/6aadbd8a60c7d264aad002a55d511943c60b162998c2a18d.avif){style="width: 35%;"}
 <br/>Figure: If the mines had been on the right, then both coordinates would be safe.

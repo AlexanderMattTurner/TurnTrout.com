@@ -298,7 +298,7 @@ In the **wait** MDP, this is why _waiting_ is more probable under optimality and
   
 In _AI: A Modern Approach (3e)_, the agent receives reward for reaching $\color{green}{\textbf{3}}$. The optimal policy for this reward function avoids $\color{red}{\textbf{2}}$, and you might think it’s convergently instrumental to avoid $\color{red}{\textbf{2}}$. However, a skeptic might provide a reward function for which navigating to $\color{red}{\textbf{2}}$ is optimal, and then argue that “instrumental convergence” is subjective and that there is no reasonable basis for concluding that $\color{red}{\textbf{2}}$ is generally avoided.  
   
-We can do better. When the agent cares a lot about the future, optimal policies avoid 2 IFF its reward function doesn’t give $\color{red}{\textbf{2}}$ the most reward. $\color{red}{\textbf{2}}$ only has a $\frac{1}{11}$ chance of having the most reward. If we complicate the MDP with additional terminal states, this probability further approaches 0.  
+We can do better. When the agent cares a lot about the future, optimal policies avoid 2 IFF their reward function doesn’t give $\color{red}{\textbf{2}}$ the most reward. $\color{red}{\textbf{2}}$ only has a $\frac{1}{11}$ chance of having the most reward. If we complicate the MDP with additional terminal states, this probability further approaches 0.  
   
 Taking $\color{red}{\textbf{2}}$ to represent shutdown, we see that avoiding shutdown is convergently instrumental in any MDP representing a real-world task and containing a shutdown state. Seeking POWER is often convergently instrumental in MDPs.
 

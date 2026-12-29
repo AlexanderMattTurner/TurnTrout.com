@@ -88,7 +88,7 @@ $$
 f_\text{pure-success}(\text{Plans}) := \overset{\text{Choose the plan with the highest chance of success}}{\mathrm{argmax}_{p\in \text{Plans}} \,\,\text{SuccessProbability}(p).}
 $$
 
-In a reality where safe plans are hard to find, are more complicated, or have a lower success probability, then $f_\text{pure-success}$ may indeed produce dangerous plans. But this is not solely a fact about $\text{Plans}$—it's a fact about how $f_\text{pure-success}$ interacts with $\text{Plans}$ and the tradeoffs those plans imply.
+In a reality where safe plans are hard to find, are more complicated, or have a lower success probability, $f_\text{pure-success}$ may indeed produce dangerous plans. But this is not solely a fact about $\text{Plans}$—it's a fact about how $f_\text{pure-success}$ interacts with $\text{Plans}$ and the tradeoffs those plans imply.
 
 Consider what happens if we introduce a safety constraint (assumed to be "correct" for the sake of argument). The constrained plan-generating function $f_\text{safe-success}$ will not produce dangerous plans. Rather, it will succeed with a lower probability. The [alignment tax](https://www.alignmentforum.org/w/alignment-tax) exists in the difference in success probability between a pure success maximizer ($f_\text{pure-success}$) and $f_\text{safe-success}$.
 

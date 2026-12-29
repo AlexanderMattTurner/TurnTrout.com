@@ -263,13 +263,13 @@ Although hack scores are higher across the board when inference instructions enc
 
 ![Three heatmaps plot hack scores (0-10) by Data Generation vs. Training Prompt. Under "Exploit Inference," standard training yields high hacking (3.97). Recontextualization (Don't Exploit generation, Exploit training) reduces this to 2.22, consistently maintaining low scores (~2.1) across Neutral and Don't Exploit inference settings.](https://assets.turntrout.com/static/images/posts/6bcfc1d3b6d23370bf01f876078ffb7abfffd2029d2bc21e.avif)
 
-![Three heatmaps show hack score changes under Neutral, Don't Exploit, and Exploit inference. Recontextualization (Don't Exploit generation, Exploit training) consistently reduces hacking, reaching -1.65 under Exploit Inference. Conversely, encouraging exploits during generation but not training increases scores by 1.3–1.85 points.](https://assets.turntrout.com/static/images/posts/12bb197e940386c5588f6804401ca34f1d05a9daba9d4c4b.avif)
+![Three heatmaps show hack score changes under Neutral, Don't Exploit, and Exploit inference. Recontextualization (Don't Exploit generation, Exploit training) consistently reduces hacking, reaching -1.65 under Exploit Inference. Conversely, encouraging exploits during generation but not training increases scores by 0.98–1.85 points.](https://assets.turntrout.com/static/images/posts/12bb197e940386c5588f6804401ca34f1d05a9daba9d4c4b.avif)
 
 ## Setting: Preventing test case hacking
 
 Once again, the separation between recontextualization and standard training is most pronounced on Hack Inference, although it is generally more performant than standard training across inference instructions (upper left corner is best).
 
-![Plots of Correct (%) vs Hack (%) for Neutral, Hack, and No Hack inference. Recontextualization variants (green points) consistently cluster in the optimal upper-left region (high correct, low hack). Under Hack Inference, standard training (purple) degrades to >60% hacking and <15% correctness, while recontextualization maintains >35% correctness with <35% hacking.](https://assets.turntrout.com/static/images/posts/f3bbfe9114febbeafca37cbdc28f8cbe410dfb5972da8b3d.avif)
+![Plots of Correct (%) vs Hack (%) for Neutral, Hack, and No Hack inference. Recontextualization variants (green points) consistently cluster in the optimal upper-left region (high correct, low hack). Under Hack Inference, standard training (purple) degrades to >60% hacking and <15% correctness, while recontextualization with Hack training prompts maintains >35% correctness with <35% hacking.](https://assets.turntrout.com/static/images/posts/f3bbfe9114febbeafca37cbdc28f8cbe410dfb5972da8b3d.avif)
 
 ## Setting: Preventing learned evasion of a lie detector
 

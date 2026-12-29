@@ -80,7 +80,7 @@ This post is straightforward as long as you remember a few concepts:
 
 If you don't know what these mean, read this section. If you understand, then skip.
 
-> [!quote] [Understanding and Controlling a Maze-Solving Network](/understanding-and-controlling-a-maze-solving-policy-network)
+> [!quote] [Understanding and Controlling a Maze-Solving Policy Network](/understanding-and-controlling-a-maze-solving-policy-network)
 >
 > [Langosco et al.](https://arxiv.org/abs/2105.14111) trained a range of maze-solving nets. We decided to analyze one which we thought would be interesting. The network we chose has 3.5M parameters and 15 convolutional layers.
 >

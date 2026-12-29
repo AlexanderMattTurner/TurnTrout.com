@@ -94,7 +94,7 @@ card_image_alt: Handwritten text asking, "How does this change my ability to get
 
 !["Pretend this maze is your reality. You're presently able to reach the goal. How impactful would the following be?". ](https://assets.turntrout.com/static/images/posts/kbjOPEG.avif)
 
-![Two grids of colored squares illustrate a change. The left grid has a plus sign next to a purple L-shaped block. An arrow points to the right grid, where the purple block is gone and its space is now filled with yellow, red, and pink squares.](https://assets.turntrout.com/static/images/posts/kr6sUam.avif)
+![Two grids of colored squares illustrate a change. The left grid has a plus sign next to a purple L-shaped block. An arrow points to the right grid, where the purple block is gone and its space is now filled with red squares.](https://assets.turntrout.com/static/images/posts/kr6sUam.avif)
 
 <pre class="h2" style="display:block; text-align: center; background-color: transparent;"> ¯\__(ツ)__/¯</pre>
 

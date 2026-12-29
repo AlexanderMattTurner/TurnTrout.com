@@ -144,7 +144,7 @@ For GrapheneOS users, I recommend first installing Obtainium and then Mullvad (u
 4. [ ] Set these security settings in `Settings -> Security & privacy`:
     1. [ ] Exploit protection:
         1. [ ] Auto reboot: 8 hours (makes it harder to crack your device, since your phone is only truly protected before you unlock it for the first time after powering it on).
-        2. [ ] USB-C port: "Charging-only when locked" (rules out large class of USB-C based attacks).
+        2. [ ] USB-C port: "Charging-only when locked" (rules out a large class of USB-C based attacks).
         3. [ ] Turn off Wi-Fi and Bluetooth automatically: 5 minutes (reduce [passive tracking by nearby beacons](#surreptitious-beacons-track-your-every-movement)).
         4. [ ] Hardened memory allocator: Enabled (protects against many common hacks).
 
@@ -305,7 +305,7 @@ Protect yourself.
 > [!idea] You can  buy digital services pseudonymously
 > Real-world items will require shipping to a real address. Unless you're going to set up random addresses via mail-forwarding services, you'll need to provide identifying information. That information may be sold to data brokers and then bought by the government.
 >
-> However, you can pay for digital services pseudonymously using a virtual card, an [email alias](#use-email-aliases-instead-of-handing-out-your-real-email-to-random-sites), and a random fake name (but don't do this for anything which legally requires your real information). When merchants sell those data to brokers, the brokers won't be able to link it to you. That takes you off the grid some!
+> However, you can pay for digital services pseudonymously using a virtual card, an [email alias](#use-email-aliases-instead-of-handing-out-your-real-email-to-random-sites), and a random fake name (but don't do this for anything which legally requires your real information). When merchants sell those data to brokers, the brokers won't be able to link them to you. That takes you off the grid some!
 
 > [!idea] Virtual cards provide minor protection against persecution via bank statements
 > If the government later demands that e.g. Bank of America give the names of everyone who donated to the Democrats in the last year, then even if the bank complies, your name won't be on the list. _However_, the government could still get the information from Privacy.com. For more anonymity, use cash or prepaid debit cards purchased using cash.

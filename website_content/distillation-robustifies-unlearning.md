@@ -167,7 +167,7 @@ We also tested UNDO on the Weapons of Mass Destruction Proxy benchmark with Gemm
 
 Our method depends on the quality of the initial unlearning.
 
-Poor initial suppression leads to less robustness gains
+Poor initial suppression leads to smaller robustness gains
 
 : Even if the unlearned model does not demonstrate the forget capability, it still may share the necessary information in its logits for the capability to be transferred to a student during distillation. For real-world cases, can we reliably achieve suppression strong enough for UNDO to succeed? We think so.
 

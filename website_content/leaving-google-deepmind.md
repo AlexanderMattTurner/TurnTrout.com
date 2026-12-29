@@ -254,7 +254,7 @@ But here's the thing. Mark committed [publicly](#stuart-closes-out-iaseai) at cl
 Mark gave me an evolving list of reasons for his organization not making a statement:
 
 1. IASEAI needed more time to draft a statement and so would move after the Friday flashpoint.
-2. IASEAI doesn't know which principle it should cite for making a statement.
+2. IASEAI didn't know which principle it should cite for making a statement.
 3. IASEAI worried that joining an Anthropic–Pentagon news cycle "has pros and cons."
 4. Mark was sympathetic but wanted to focus on refining IASEAI processes for handling this kind of situation.
 5. IASEAI didn't need to make a statement anymore because Anthropic made a statement.
@@ -442,7 +442,7 @@ I considered a negotiations round. The counterparties would object to *something
 
 In my personal time (taking vacation days), I created language that would be a good starting point. I composed 25 pages worth of "good starting point" material. I have published the Framework on my site in generic form applicable to any provider of both cloud and AI.
 
-> [!quote] Excerpts from [A Red Line and Oversight Framework for Military AI](/military-ai)
+> [!quote] Excerpts from [A Red Line and Oversight Framework for Government AI Contracts](/military-ai)
 > Subtitle: I sometimes call this "the Framework" as shorthand.
 >
 > This Framework proposes two narrow Standards for the AI provided by The Company to government entities exercising coercive authority:

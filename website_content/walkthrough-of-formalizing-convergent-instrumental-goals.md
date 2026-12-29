@@ -104,7 +104,7 @@ Define a _null action_ to be any action which doesn't produce new resources. It'
 
 ## Discounted lunches
 
-An action _preserves_ resources if the input resources are strictly contained in the outputs (nothing is lost, and resources are sometimes gained). A _cheap lunch_ is a feasible partial strategy in some subset of squares  $J$, which is feasible given resources  $\langle R^k \rangle$ and whose constituent actions preserve resources. A _free lunch_ is a cheap lunch that doesn't require resources.
+An action _preserves_ resources if the input resources are contained in the outputs (nothing is lost, and resources are sometimes gained). A _cheap lunch_ is a feasible partial strategy in some subset of squares  $J$, which is feasible given resources  $\langle R^k \rangle$ and whose constituent actions preserve resources. A _free lunch_ is a cheap lunch that doesn't require resources.
 
 > [!quote] Formalizing convergent instrumental goals
 > This is intended to model actions that "pay for themselves"; for example, producing solar panels will incur some significant energy costs, but will later pay back those costs by collecting energy.
