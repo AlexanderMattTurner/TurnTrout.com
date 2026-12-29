@@ -13,7 +13,7 @@ aliases:
   - website-design
   - site-design
 date_published: 2024-10-31
-date_updated: 2026-12-26
+date_updated: 2026-12-29
 no_dropcap: false
 createBibtex: true
 ---
