@@ -19,7 +19,7 @@ jobs:
           install-playwright: "false"
       - run: pnpm exec playwright install webkit
       - run: xattr -cr ~/Library/Caches/ms-playwright
-      - run: node quartz/components/tests/diag/poster.diag.cjs
+      - run: pnpm exec playwright test -c quartz/components/tests/diag/diag.config.ts --trace off
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
