@@ -1015,7 +1015,7 @@ test("should not select a search result on initial render, even if the mouse is 
   await expect(firstResult).toHaveClass(/focus/, { timeout: 10_000 })
 
   await page.keyboard.press("Enter")
-  await page.waitForURL("**/test-page**")
+  await page.waitForURL("**/test-page**", { waitUntil: "domcontentloaded" })
 })
 
 test("Footnote table displays within boundaries in search preview (screenshot)", async ({
@@ -1134,6 +1134,9 @@ test("Card previews render as their cards scroll near view", async ({ page }) =>
   await expect(lastArticle).not.toBeAttached()
 
   await previews.last().scrollIntoViewIfNeeded()
+  // Matchers other than `toHaveCount` snapshot the whole page on every poll that
+  // finds no element, which on slow machines blocks the rendering awaited here.
+  await expect(lastArticle).toHaveCount(1)
   await expect(lastArticle).not.toBeEmpty()
   await expect(lastArticle).toBeVisible()
 })

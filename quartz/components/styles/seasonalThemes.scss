@@ -38,6 +38,22 @@
   }
 }
 
+[data-snowfall="none"] {
+  &,
+  & [data-seasonal-theme] {
+    &::before,
+    &::after {
+      content: none;
+    }
+  }
+}
+
+.theme-panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: $base-margin;
+}
+
 // Snow falls behind the page and fades out as it nears the sidebars' text
 @media (min-width: $min-desktop-width) {
   [data-seasonal-theme="christmas"] {
@@ -76,6 +92,12 @@
       }
     }
   }
+}
+
+.theme-card {
+  width: 75%;
+  height: auto;
+  margin-bottom: 0;
 }
 
 .theme-preview {
