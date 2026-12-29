@@ -147,7 +147,7 @@ Just relax.
 [^3]:
     The initial thought wasn't as clear as "penalize decrease in attainable utility for human values" – I was initially quite confused by the AUP equation. "What the heck _is_ this equation, and how do I break it?".
 
-    It took me a few weeks to get a handle for why it seemed to work so well. It wasn't for a month or two that I began to understand what was actually going on, eventually leading to the [_Reframing Impact_](/posts#reframing-impact) sequence. However, for the reader's convenience, I whitewashed my reasoning here a bit.
+    It took me a few weeks to get a handle on why it seemed to work so well. It wasn't for a month or two that I began to understand what was actually going on, eventually leading to the [_Reframing Impact_](/posts#reframing-impact) sequence. However, for the reader's convenience, I whitewashed my reasoning here a bit.
 
 [^4]:
     At first, I wasn't excited about AUP – I was new to alignment, and it took a lot of evidence to overcome the prior improbability of my having actually found something to be excited about. It took several weeks before I stopped thinking it likely that my idea was probably secretly and horribly bad.

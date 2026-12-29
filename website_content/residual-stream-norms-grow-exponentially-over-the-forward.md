@@ -156,7 +156,7 @@ We know that both `attn_out` and `mlp_out` grow exponentially. In the next two s
 ## Analyzing the attention weights
 
 **What do we want to get evidence on?**
-: We want to know why `attn_out` grows exponentially with layer number: Is the growth a property inherent to the Attention weights in each of the layers (theory 1), or is the growth relying on properties of the residual stream (theory 2).
+: We want to know why `attn_out` grows exponentially with layer number: Is the growth a property inherent to the Attention weights in each of the layers (theory 1), or is the growth relying on properties of the residual stream (theory 2)?
 
 **What test do we run and why does that give us evidence?**
 : We test whether the Attention OV-circuit weights grow exponentially with layer number, at the same rate as the actual Attention outputs `attn_out`. If true, this is evidence for theory 1.
@@ -186,7 +186,7 @@ What we actually found
 ## Analyzing the MLP weights
 
 **What do we want to get evidence on?**
-: We want to know why `mlp_out` grows exponentially with layer number: Is the growth a property inherent to the MLP weights in each of the layers (theory 1), or is the growth relying on properties of the residual stream (theory 2).
+: We want to know why `mlp_out` grows exponentially with layer number: Is the growth a property inherent to the MLP weights in each of the layers (theory 1), or is the growth relying on properties of the residual stream (theory 2)?
 
 **What test do we run and why does that give us evidence?**
 : We test whether feeding layer-independent inputs to the MLPs produces outputs that _do_ scale exponentially with layer, in a way which follows the exponential growth of `mlp_out`.
@@ -201,7 +201,7 @@ What we actually found
 : We find that the MLP outputs of normalized random Gaussian inputs do scale exponentially with layer numbers, for layers 30-43, at the same rate as `mlp_out`. This exponential scaling is evidence for theory 1.
 
 > [!warning] Caveats
-> We do not reproduce the `mlp_out` norms but find a much larger output norm with the random inputs. We discuss this further in an appendix, but the bottom line is that random vectors are indeed qualitatively different from residual stream vectors, and notably random vectors cause 4x more of the GELU activation to be active (>0) than normal residual stream vectors. (On the second theory—do random vectors have "more features", and thus higher norm?)
+> We do not reproduce the `mlp_out` norms but find a much larger output norm with the random inputs. We discuss this further in an appendix, but the bottom line is that random vectors are indeed qualitatively different from residual stream vectors, and notably random vectors cause 4x more of the GELU activations to be active (>0) than normal residual stream vectors. (On the second theory—do random vectors have "more features", and thus higher norm?)
 
 # Why an exponential residual stream norm increase might be useful
 

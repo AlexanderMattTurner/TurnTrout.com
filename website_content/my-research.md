@@ -28,7 +28,7 @@ Impact measures - my first (research) love. 🥰 The hope was:
 
 1. It seemed hard to get AI to do exactly what we want (like cleaning a room);
 2. It seemed easier to flag down obviously "big deal" actions and penalize those (like making a mess);
-3. By getting the AI to optimize a "good enough" description of what we want, but also not taking impactful actions -- we could still get useful work out of the AI.
+3. By getting the AI to optimize a "good enough" description of what we want, but also not take impactful actions -- we could still get useful work out of the AI.
 
 The question: What does it mean for an action to be a "big deal"? First, I needed to informally answer the question philosophically. Second, I needed to turn the answer into math.
 
@@ -179,7 +179,7 @@ Papers:
 
 Subtitle: February through December 2022
 
-As a [born-and-raised AI alignment theorist](/alignment-phd), I greatly enjoyed mixing psychology, neuroscience, and AI into a blender to yield _shard theory._ The shard theory basically postulates that:
+As a [born-and-raised AI alignment theorist](/alignment-phd), I greatly enjoyed mixing psychology, neuroscience, and AI into a blender to yield _shard theory._ Shard theory basically postulates that:
 
 1. Deep learning policies[^deep-learning] are functions of intermediate abstractions (e.g. whether a sentence relates to cars),
 2. Decision-making influences specialize as a function of these abstractions (e.g. the policy learns to increase positive or negative sentiment when the `car sentence` feature is active). These influential circuits are called "shards."

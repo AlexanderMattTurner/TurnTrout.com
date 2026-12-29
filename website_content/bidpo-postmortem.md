@@ -191,7 +191,7 @@ Figure: On TruthfulQA, training on $n=1$ datapoint caused a validation boost of 
 
 ### Gemini 1.5v2
 
-![Four line charts showing Gemini 1.5v2 validation performance with BIDPO steering versus training sample count. For HellaSwag, MMLU, and Natural Questions, performance is stable. For TruthfulQA, performance significantly increases with more samples, showing a boost of over 10% with just a few samples and rising above 90% with 256 samples.](https://assets.turntrout.com/static/images/posts/sample-efficiency-bidpo-v2.avif)
+![Four line charts showing Gemini 1.5v2 validation performance with BIDPO steering versus gradient update count. For HellaSwag, MMLU, and Natural Questions, performance is stable. For TruthfulQA, performance significantly increases with more samples, showing a boost of over 10% with just a few samples and rising above 90% with 256 samples.](https://assets.turntrout.com/static/images/posts/sample-efficiency-bidpo-v2.avif)
 
 Figure: $n=1,2$ datapoint(s) no longer cause any boost on TruthfulQA. Weird.
 

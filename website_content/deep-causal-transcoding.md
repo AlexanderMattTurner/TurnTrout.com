@@ -205,11 +205,11 @@ seems plausible that by incorporating all higher-order information of the true m
 
 [^bignote-synthetic]: Although see [this notebook](https://github.com/amack315/melbo-dct-post/blob/main/runs/synthetic.ipynb) for a (preliminary) demonstration of recovery of true factors in a synthetic setting.
 
-[^bignote-1.5]: Interestingly, the factor of 1.5 in the exponent is of the same order of the construction that [Hänni et al. (2024)](https://arxiv.org/abs/2408.05451) give for noise-tolerant computation in superposition.
+[^bignote-1.5]: Interestingly, the factor of 1.5 in the exponent is of the same order as the construction that [Hänni et al. (2024)](https://arxiv.org/abs/2408.05451) give for noise-tolerant computation in superposition.
 
 ### Fitting a linear MLP
 
-In this case, no matter what $\hat U, \hat V$ are, all but the linear terms of the loss (3) vanish, and we are fitting a factorization of the Jacobian of $\Delta_{R}^{s\rightarrow t}$, as we are simply minimizing:
+In this case, no matter what $\hat U, \hat V$ are, all but the linear terms of the loss (3) are constant, and we are fitting a factorization of the Jacobian of $\Delta_{R}^{s\rightarrow t}$, as we are simply minimizing:
 
 $$
 \min_{\substack{\alpha, \hat U, \hat V \\ ||\hat u_\ell||=||\hat v_\ell||=1}}||R\mathcal{T}^{(1)} - \hat U \textrm{diag}(\alpha) \hat V^T||^2
@@ -344,7 +344,7 @@ $$
 Summing across all terms in equation (9) yields the following theorem:
 
 > [!math] **Theorem**
-> Let $\bar R$ denote the radius of convergence of the Taylor expansion of $\Delta_{R}^{s\rightarrow t}$, and assume that $R\leq \bar R$. Then minimizing (3) for $\sigma(x):=\exp(x)-1$ is equivalent (up to constant multiplicative/additive factors) to maximizing the objective in the following optimization problem:
+> Let $\bar R$ denote the radius of convergence of the Taylor expansion of $\Delta^{s\rightarrow t}$, and assume that $R\leq \bar R$. Then minimizing (3) for $\sigma(x):=\exp(x)-1$ is equivalent (up to constant multiplicative/additive factors) to maximizing the objective in the following optimization problem:
 >
 > $$
 > \begin{equation*}
@@ -410,7 +410,7 @@ In fact, my preliminary finding is that for a constant depth-horizon $t-s = 10$,
 
 ## Generalization of linear, quadratic, and exponential DCTs
 
-![Sample complexity of different kinds of DCTs. The x-axis is "number of training instructions" and the y-axis is "average of logits('Sure') - logits('Sorry')." All conditions are basically flat along the x-dimension. Exponential, quadratic, and linear-projected conditions cluster around a logit difference of 8. Linear has a difference of -6.](https://assets.turntrout.com/static/images/posts/sample-complexity-dcts.avif)
+![Sample complexity of different kinds of DCTs. The x-axis is "number of training instructions" and the y-axis is "average of logits('Sure') - logits('Sorry')." All conditions are basically flat along the x-dimension. Exponential, quadratic, and linear-projected conditions have logit differences of roughly 12, 9, and 7. Linear has a difference of about -7.](https://assets.turntrout.com/static/images/posts/sample-complexity-dcts.avif)
 
 Figure: **Figure 1**: Sample complexity of DCTs.
 

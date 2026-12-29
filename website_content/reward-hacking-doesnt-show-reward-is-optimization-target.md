@@ -168,7 +168,7 @@ I've made two falsifiable predictions.
 
 # I made a few mistakes in Reward≠OT
 
-Subtitle: I didn't fully get that LLMs arrive to training already "literate."
+Subtitle: I didn't fully get that LLMs arrive at training already "literate."
 
 I no longer endorse one argument I gave against empirical reward-seeking:
 

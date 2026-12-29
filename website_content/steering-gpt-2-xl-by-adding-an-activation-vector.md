@@ -561,7 +561,7 @@ Let's peek at a random modified completion (`frac=0.7`) and see if it makes sens
 >
 > I said, "Why?" He says, "Because you
 
-The completions are indeed about weddings! And it's still coherent. We feel confused about how to interpret these data. But we'll take a stab at it anyways and lay out one highly speculative hypothesis.
+The completions are indeed about weddings! And they're still coherent. We feel confused about how to interpret these data. But we'll take a stab at it anyways and lay out one highly speculative hypothesis.
 
 Suppose there's a "wedding" feature direction in the residual stream activations just before layer 6.[^29] Suppose that the `wedding` − “ ” vector adds or subtracts that direction. _If_ GPT-2-XL represents features in a non-axis-aligned basis, then we'd expect this vector to almost certainly have components in all 1,600 residual stream dimensions.
 

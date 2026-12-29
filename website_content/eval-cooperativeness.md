@@ -153,7 +153,7 @@ Consider a rational misaligned agent that is aware of these data limitations. If
 
 Verbalized eval awareness is an imperfect measure since models can quietly eval game. While we think our metric is OK for gathering initial data, future work should look for quiet eval awareness (perhaps using [natural language autoencoders](https://www.anthropic.com/research/natural-language-autoencoders), [activation oracles](https://arxiv.org/abs/2512.15674), or [probes](https://arxiv.org/html/2507.01786)).[^gap]
 
-[^gap]: Another problem with this metric is that cooperation training could teach the model to not verbalize their awareness but still game. We found that cooperation-encouraged models actually verbalize awareness _more often_.
+[^gap]: Another problem with this metric is that cooperation training could teach the model to not verbalize its awareness but still game. We found that cooperation-encouraged models actually verbalize awareness _more often_.
 
 We implement eval cooperativeness in two ways:
 

@@ -72,7 +72,7 @@ About a week later, I had my answer:
 > For _almost all_ reward functions, A is _strictly_ optimal over B for at least $\frac{n}{n+1}$ of its permuted variants.
 
 ![A state diagram illustrating instrumental convergence. From "Start," one path leads to candy. A second path, "Wait!", preserves optionality and splits again, leading to either a chocolate bar or two people hugging. Intuitively, "Wait!" should be optimal for twice as many potential goals as the direct action.](https://assets.turntrout.com/static/images/posts/nwvmc2ovaduran8592k8.avif)
-<br/>Figure: At least $\frac{2}{2+1}=\frac{2}{3}$ of the orbit of every reward function agrees that `Wait!` is optimal (for average per-timestep reward). That's because there are twice as many ways for `Wait!` to be optimal over `candy`, than for the reverse to be true.
+<br/>Figure: At least $\frac{2}{2+1}=\frac{2}{3}$ of the orbit of every reward function agrees that `Wait!` is optimal (for average per-timestep reward). That's because there are twice as many ways for `Wait!` to be optimal over `candy` as for the reverse to be true.
 
 Basically, when you could apply [the previous results](/seeking-power-is-often-convergently-instrumental-in-mdps#retaining-long-term-options-is-power-seeking-and-more-probable-under-optimality-when-the-discount-rate-is-close-enough-to-1) but "multiple times"[^quo], you can get lower bounds on how often the larger set of things is optimal:
 
@@ -96,7 +96,7 @@ The proofs are currently in an Overleaf. But here's one intuition, using the `ca
 
 We have two permutations: one switching the reward for `candy` and `chocolate`, and one switching reward for `candy` and `hug`.  Each permutation produces a different orbit element (a different reward function variant).  The permuted variants both agree that `Wait!` is strictly optimal.  
 
-So there are at least twice as many orbit elements for which `Wait!` is strictly optimal over `candy`, than those for which `candy` is strictly optimal over `Wait!`.  Either one of `Start`'s child states (`candy/Wait!`) is strictly optimal, or they're both optimal. If they're both optimal, `Wait!` is optimal. Otherwise, `Wait!` makes up at least 2/3 of the orbit elements for which strict optimality holds.
+So there are at least twice as many orbit elements for which `Wait!` is strictly optimal over `candy` as those for which `candy` is strictly optimal over `Wait!`.  Either one of `Start`'s child states (`candy/Wait!`) is strictly optimal, or they're both optimal. If they're both optimal, `Wait!` is optimal. Otherwise, `Wait!` makes up at least 2/3 of the orbit elements for which strict optimality holds.
 
 ## Conjecture
 
