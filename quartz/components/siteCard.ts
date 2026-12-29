@@ -1,5 +1,5 @@
 import { simpleConstants } from "./constants"
-import { isInSeason, seasonalThemes } from "./seasonalThemes"
+import { themesOn } from "./seasonalThemes"
 
 const { defaultCardAlt, defaultCardUrl } = simpleConstants
 
@@ -20,9 +20,6 @@ export const seasonalCards: ReadonlyMap<string, Card> = new Map(
  * Link-preview crawlers don't run scripts, so the build date decides.
  */
 export function siteCardOn(today: Date): Card {
-  const seasonal = [...seasonalCards].find(([themeId]) => {
-    const theme = seasonalThemes.get(themeId)
-    return theme && isInSeason(theme, today)
-  })
-  return seasonal?.[1] ?? defaultCard
+  const themeWithCard = themesOn(today).find((id) => seasonalCards.has(id)) ?? ""
+  return seasonalCards.get(themeWithCard) ?? defaultCard
 }

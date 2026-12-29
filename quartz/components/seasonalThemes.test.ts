@@ -1,6 +1,6 @@
-import { describe, expect, it } from "@jest/globals"
+import { describe, expect, it, jest } from "@jest/globals"
 
-import { isInSeason, seasonalThemes } from "./seasonalThemes"
+import { isInSeason, pacificToday, seasonalThemes, themesOn } from "./seasonalThemes"
 
 describe("seasonal themes", () => {
   it.each([
@@ -32,8 +32,19 @@ describe("seasonal themes", () => {
     expect(inSeason.some(([id]) => id === theme)).toBe(expected)
   })
 
-  it("lets a birthday interrupt the summer", () => {
-    const first = [...seasonalThemes].find(([, theme]) => isInSeason(theme, new Date(2026, 7, 6)))
-    expect(first?.[0]).toBe("birthday")
+  it("puts a special day before the season it falls in", () => {
+    expect(themesOn(new Date(2026, 7, 6))).toEqual(["birthday", "summer"])
+  })
+
+  it.each([
+    ["2026-08-06T06:59:00Z", new Date(2026, 7, 5)],
+    ["2026-08-06T07:00:00Z", new Date(2026, 7, 6)],
+    ["2026-08-07T06:59:00Z", new Date(2026, 7, 6)],
+    ["2026-02-14T07:59:00Z", new Date(2026, 1, 13)],
+    ["2026-02-14T08:00:00Z", new Date(2026, 1, 14)],
+  ])("at %s, the Pacific date is %s", (now, expected) => {
+    jest.useFakeTimers({ now: new Date(now) })
+    expect(pacificToday()).toEqual(expected)
+    jest.useRealTimers()
   })
 })

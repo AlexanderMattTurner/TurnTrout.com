@@ -634,7 +634,9 @@ describe("PopulateContainers", () => {
 
     it("gives every theme a subsection on the design page", () => {
       const subsections = designPage.matchAll(/^### .+\n\n<div class="populate-theme-(\w+)">/gm)
-      expect([...subsections].map(([, id]) => id)).toEqual([...populateModule.themePreviews.keys()])
+      expect(new Set([...subsections].map(([, id]) => id))).toEqual(
+        new Set(populateModule.themePreviews.keys()),
+      )
     })
 
     describe("generateBacklinksDemo", () => {

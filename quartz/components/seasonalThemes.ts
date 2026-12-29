@@ -7,21 +7,13 @@ interface SeasonalTheme {
   readonly season: (year: number) => readonly [Date, Date]
 }
 
-/** The first theme in season applies, so shorter seasons come before the ones that contain them. */
-export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
+const seasons: ReadonlyMap<string, SeasonalTheme> = new Map([
   [
     "christmas",
     {
       pond: "/static/themes/christmas",
       // Day 0 of March is the last day of February
       season: (year: number) => [new Date(year, 11, 1), new Date(year + 1, 2, 0)] as const,
-    },
-  ],
-  [
-    "birthday",
-    {
-      pond: "/static/themes/birthday",
-      season: (year: number) => [new Date(year, 7, 6), new Date(year, 7, 6)] as const,
     },
   ],
   [
@@ -47,6 +39,22 @@ export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
   ],
 ])
 
+/** Themes for a single date, which override the season's. */
+const specialDays: ReadonlyMap<string, SeasonalTheme> = new Map([
+  [
+    "birthday",
+    {
+      pond: "/static/themes/birthday",
+      season: (year: number) => [new Date(year, 7, 6), new Date(year, 7, 6)] as const,
+    },
+  ],
+])
+
+export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
+  ...specialDays,
+  ...seasons,
+])
+
 export function isInSeason({ season }: SeasonalTheme, now: Date): boolean {
   const year = now.getFullYear()
   const today = new Date(year, now.getMonth(), now.getDate())
@@ -55,4 +63,14 @@ export function isInSeason({ season }: SeasonalTheme, now: Date): boolean {
     const [first, last] = season(startYear)
     return first <= today && today <= last
   })
+}
+
+/** IDs of the themes in season on `day`. The first one applies. */
+export function themesOn(day: Date): readonly string[] {
+  return [...seasonalThemes].filter(([, theme]) => isInSeason(theme, day)).map(([id]) => id)
+}
+
+/** Midnight, in the local time zone, of the current date in Pacific time. */
+export function pacificToday(): Date {
+  return new Date(new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles" }))
 }

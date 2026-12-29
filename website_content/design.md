@@ -209,10 +209,6 @@ The Pond harbors festivities, from time to time. Stop the snowfall by appending 
 
 <div class="populate-theme-christmas"></div>
 
-### Birthday
-
-<div class="populate-theme-birthday"></div>
-
 ### Spring
 
 <div class="populate-theme-spring"></div>
@@ -224,6 +220,10 @@ The Pond harbors festivities, from time to time. Stop the snowfall by appending 
 ### Fall
 
 <div class="populate-theme-fall"></div>
+
+### Birthday
+
+<div class="populate-theme-birthday"></div>
 
 # Site responsiveness
 

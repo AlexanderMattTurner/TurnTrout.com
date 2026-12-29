@@ -2,12 +2,12 @@ name: Refresh site card
 
 # Link previews show the site card that was in season when the site was built
 # (quartz/components/siteCard.ts). Each day, compare the live site's card with today's and
-# redeploy main when they differ, as when a seasonal theme starts or ends.
+# redeploy main when they differ, as when a theme starts or ends.
 
 on:
   schedule:
-    # Daily at 00:07 UTC.
-    - cron: "7 0 * * *"
+    - cron: "0 1 * * *"
+      timezone: "America/Los_Angeles"
   workflow_dispatch:
 
 permissions:

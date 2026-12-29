@@ -1,15 +1,14 @@
-import { isInSeason, seasonalThemes } from "../seasonalThemes"
+import { pacificToday, seasonalThemes, themesOn } from "../seasonalThemes"
 
 // `?snowfall=none` stops the snow
 const snowfall = new URLSearchParams(location.search).get("snowfall")
 if (snowfall) document.documentElement.dataset.snowfall = snowfall
 
-const inSeason = [...seasonalThemes].find(([id, theme]) =>
-  window.__seasonalTheme ? window.__seasonalTheme === id : isInSeason(theme, new Date()),
-)
+const id = window.__seasonalTheme ?? themesOn(pacificToday())[0]
+const theme = seasonalThemes.get(id)
 
-if (inSeason) {
-  const [id, { pond, script }] = inSeason
+if (theme) {
+  const { pond, script } = theme
   document.documentElement.dataset.seasonalTheme = id
   if (script) void import(script)
 
