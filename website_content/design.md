@@ -22,8 +22,8 @@ When I decided to design my own website, I had no experience with web developmen
 
 <figure>
 <img-comparison-slider>
-  <img slot="first" src="https://assets.turntrout.com/static/images/original_site.avif" alt="A basic rendition of the article 'Think carefully before calling RL policies 'agents'. The website looks bare and amateurish."/>
-  <img slot="second" src="https://assets.turntrout.com/static/images/new_site.avif" alt="A pleasing rendition of the article 'Think carefully before calling RL policies 'agents'."/>
+  <img slot="first" src="https://assets.turntrout.com/static/images/original_site.avif" alt="A basic rendition of the article 'Think carefully before calling RL policies 'agents''. The website looks bare and amateurish."/>
+  <img slot="second" src="https://assets.turntrout.com/static/images/new_site.avif" alt="A pleasing rendition of the article 'Think carefully before calling RL policies 'agents''."/>
 </img-comparison-slider>
 <figcaption>Drag to compare: my third commit (<a href="https://github.com/AlexanderMattTurner/TurnTrout.com/commit/6e687609a4b8f4bb14d1812c8fca5d833904729e"><code>6e687609</code></a>, April 2024) vs. commit <a href="https://github.com/AlexanderMattTurner/TurnTrout.com/commit/2531d4359a0fa1576a7be2cba729892dd190f0a3"><code>2531d435</code></a> (March 2026).</figcaption>
 </figure>
@@ -39,7 +39,7 @@ The site is a fork of the [Quartz](https://quartz.jzhao.xyz/) static site genera
 
 1. Almost all of my content is written in Markdown.
 2. Each page has its metadata stored in plaintext [YAML](https://en.wikipedia.org/wiki/YAML).
-3. The Markdown pages are transformed in (essentially) two stages; a sequence of transformations are applied to the intermediate representations of each page.
+3. The Markdown pages are transformed in (essentially) two stages; a sequence of transformations is applied to the intermediate representations of each page.
 4. The intermediate representations are emitted as webpages.
 5. The webpages are pushed to Cloudflare and then walk their way into your browser!
 
@@ -274,7 +274,7 @@ Therefore, I paid [Hisham Karim](https://www.fiverr.com/hishamhkarim) \$121 to a
 >
 > Use upright (roman) rather than sloped parentheses, brackets and braces, even if the context is italic.
 
-I modified the italic fonts to replace sloped punctuation glyphs with their upright counterparts. Over 3,000 kerning pairs per font compensate the resulting spacing, with special handling for f-ligatures and descender glyphs. A contextual glyph rule slopes apostrophes in contractions but keeps them upright as single closing quotes.
+I modified the italic fonts to replace sloped punctuation glyphs with their upright counterparts. Over 3,000 kerning pairs per font compensate for the resulting spacing, with special handling for f-ligatures and descender glyphs. A contextual glyph rule slopes apostrophes in contractions but keeps them upright as single closing quotes.
 
 |     Character |                     Original                      | With upright punctuation |
 | ------------: | :-----------------------------------------------: | :----------------------: |
@@ -315,14 +315,14 @@ However, text [blocks](https://developer.mozilla.org/en-US/docs/Web/CSS/display)
 >
 > ```scss
 > .dropcap {
->   font-family: var(--font-dropcap-background);
->   color: var(--before-color);
+>   font-family: var(--font-dropcap-foreground);
+>   color: var(--foreground);
 >   position: relative;
 >   text-transform: uppercase;
 >
 >   &::before {
->     font-family: var(--font-dropcap-foreground);
->     color: var(--foreground);
+>     font-family: var(--font-dropcap-background);
+>     color: var(--before-color);
 >     content: attr(data-first-letter);
 >     position: absolute;
 >   }
@@ -643,7 +643,7 @@ Search
   ![Searching for 'Shrek' on mobile. Each result card shows a content preview with highlighted matches. The preview fades in at the top and out at the bottom.](https://assets.turntrout.com/static/images/posts/design-02152026-1.avif)
   Figure: Mobile previews.
 
-  ![Searching for 'Shrek' on desktop. surfacing the GPT-3 Gems article. A preview pane to the right shows the surrounding page.](https://assets.turntrout.com/static/images/posts/design-02152026.avif)
+  ![Searching for 'Shrek' on desktop, surfacing the GPT-3 Gems article. A preview pane to the right shows the surrounding page.](https://assets.turntrout.com/static/images/posts/design-02152026.avif)
   Figure: Desktop previews.
 
 Metadata
@@ -736,7 +736,7 @@ Among lossy compression formats, there are two kings: AVIF and WEBP. Under my te
 
 To demonstrate this liberty, I perform a statistical analysis of the 941 AVIF files hosted on my CDN as of November 9th, 2024.[^colab] I downloaded each AVIF file and used `magick` to convert it back to a PNG, measuring the size before and after.
 
-<img alt="Compression ratios: (PNG size) / (AVIF size). A left-skew histogram with tails reaching out to 75x." src="https://assets.turntrout.com/static/images/posts/compression_ratio.svg" class="compression-ratio-graph"/>
+<img alt="Compression ratios: (PNG size) / (AVIF size). A right-skew histogram with tails reaching out to 75x." src="https://assets.turntrout.com/static/images/posts/compression_ratio.svg" class="compression-ratio-graph"/>
 
 Figure: At first blush, most of the compression ratios seem unimpressive. However, back when I made this graph, the vast majority of the "images" were [favicons](#inline-favicons) which show up next to URLs. These images were already tiny as PNGs (e.g. 2KB), so AVIF could only compress them so much.
 
@@ -864,13 +864,7 @@ As a result of this finagling, while you're hanging out by The Pond, you never l
 
 My CDN brings me comfort - about 3% of my older image links had already died on LessWrong (e.g. `imgur` links expired). I think LessWrong now hosts assets on their own CDN. However, I do not want my site's content to be tied to their engineering and organizational decisions. I want my content to be timeless.
 
-I wrote [a script](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/scripts/r2_upload.py) which uploads and backs up relevant media files. Before pushing new assets to my `main` branch, the script:
-
-1. Uploads the assets to my CDN (`assets.turntrout.com`);
-2. Copies the assets to my local mirror of the CDN content;
-3. Removes the assets so they aren't tracked by my `git` repo.
-
-I later describe my [@title-lower](#deployment-pipeline) in more detail.
+I wrote [a script](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/scripts/r2_upload.py) which [uploads and backs up relevant media files](#compressing-and-uploading-assets) before I push them.
 
 ## Embedding tweets
 
@@ -886,7 +880,7 @@ I quickly learned the importance of _comprehensive tests and documentation_. The
 
 1. The `pre-commit` [`git` hook](https://git-scm.com/docs/githooks) runs before every commit is finalized.
 2. The `pre-push` hook runs before commits are pushed to the `main` branch.
-3. Github actions ensure that the site still works properly on the remote server.
+3. GitHub Actions ensure that the site still works properly on the remote server.
 
 External static analysis alerts me to potential vulnerabilities and anti-patterns. If somehow a bad version slips through anyways, Cloudflare allows me to instantly revert the live site to a previous good version.
 
@@ -996,7 +990,7 @@ I lint my Markdown links for probable errors. I found that I might mangle a Mark
 >
 > 1. Each article's metadata has required fields filled in (like `title` and `description`).
 > 2. No pages attempt to share a URL.
-> 3. [@title](/posts#sequences) are well-defined. Post $n$ should link backwards to a post $n-1$ which marks post $n$ as its successor. Similar logic should hold for posts $n$ and $n-1$.
+> 3. [@title](/posts#sequences) are well-defined. Post $n$ should link backwards to a post $n-1$ which marks post $n$ as its successor. Similar logic should hold for posts $n$ and $n+1$.
 > 4. Filenames do not contain spaces.
 > 5. Preview card image URLs are valid, end with `.jpg`, are hosted on my CDN, and are at most <span id="populate-max-size-card"></span>KB.
 >
@@ -1042,7 +1036,7 @@ Over time, [links decay and rot](https://en.wikipedia.org/wiki/Link_rot), eventu
 
 - Internal links to `turntrout.com`,
 - Links to assets on my Cloudflare CDN, and
-- Links to [the Github repository for the website.](https://github.com/AlexanderMattTurner/TurnTrout.com)
+- Links to [the GitHub repository for the website.](https://github.com/AlexanderMattTurner/TurnTrout.com)
 
 I use [`linkchecker`](https://linkchecker.github.io/) to validate these links.
 
