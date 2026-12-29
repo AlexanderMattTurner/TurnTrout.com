@@ -14,7 +14,7 @@ pnpm dev
 
 # Cryptographic timestamp verification
 
-To [verify that one of my commits was produced at a given date](https://turntrout.com/design#finishing-touches), you need to check out another repository:
+To [verify that one of my commits was produced at a given date](https://turntrout.com/design#build-pipeline-extras), you need to check out another repository:
 
 ```shell
 git clone https://github.com/AlexanderMattTurner/.timestamps
