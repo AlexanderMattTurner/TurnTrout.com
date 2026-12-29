@@ -35,6 +35,17 @@ describe("fetchHTMLContent", () => {
     expect(html.querySelector(".previewable")?.textContent).toBe("Test content")
   })
 
+  it("should load the stylesheets that only the fetched page links", async () => {
+    const link = '<link rel="stylesheet" href="/static/styles/katex.min.css">'
+    const mockFetch = jest.fn(() =>
+      Promise.resolve({ ok: true, text: () => Promise.resolve(link) } as Response),
+    )
+
+    await fetchHTMLContent(new URL("http://example.com/math"), mockFetch)
+
+    expect(document.head.innerHTML).toContain(link)
+  })
+
   it("should throw error on failed fetch", async () => {
     const mockFetch = jest.fn(() =>
       Promise.resolve({
