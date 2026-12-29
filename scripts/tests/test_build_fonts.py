@@ -22,6 +22,7 @@ from ..build_fonts import (
     _CLOSE_PUNCT_GLYPHS,
     _CLOSE_QUOTE_GLYPHS,
     _DESCENDER_GLYPHS,
+    _FIRACODE_FILENAME,
     _FONT_DIR,
     _FONT_FILENAMES,
     _KERN_OFFSET,
@@ -40,6 +41,7 @@ from ..build_fonts import (
     _add_kerning,
     _affine_map_glyph_y,
     _banded_ink_xmax,
+    _build_firacode,
     _collect_space_clearance_groups,
     _fold_gsub_scripts_into_default,
     _get_f_glyphs,
@@ -47,8 +49,10 @@ from ..build_fonts import (
     _harmonize_brackets,
     _match_baseline_overshoot,
     _merge_style_decompositions,
+    _remove_contextual_ligature,
     _space_glyph_names,
     _spacing_glyph_names,
+    _upstream_path,
     build_all,
 )
 
@@ -883,10 +887,44 @@ class TestTableEquivalence:
             )
 
 
+class TestFiraCode:
+    @staticmethod
+    def _calt_lookups(font: TTFont) -> list[list[int]]:
+        return [
+            list(record.Feature.LookupListIndex)
+            for record in font["GSUB"].table.FeatureList.FeatureRecord
+            if record.FeatureTag == "calt"
+        ]
+
+    def test_only_the_ligature_lookup_is_removed(self, tmp_path: Path) -> None:
+        upstream = _upstream_path(_FIRACODE_FILENAME)
+        output = tmp_path / _FIRACODE_FILENAME
+        _build_firacode(upstream, output)
+
+        before = self._calt_lookups(TTFont(upstream))
+        after = self._calt_lookups(TTFont(output))
+        assert before
+        for old, new in zip(before, after, strict=True):
+            assert len(set(old) - set(new)) == 1
+            assert [index for index in old if index in new] == new
+
+    def test_committed_font_matches_build(self, tmp_path: Path) -> None:
+        output = tmp_path / _FIRACODE_FILENAME
+        _build_firacode(_upstream_path(_FIRACODE_FILENAME), output)
+        built = TTFont(output)
+        committed = TTFont(build_fonts._committed_path(_FIRACODE_FILENAME))
+        assert built.getTableData("GSUB") == committed.getTableData("GSUB")
+
+    def test_unknown_ligature_raises(self) -> None:
+        font = TTFont(_upstream_path(_FIRACODE_FILENAME))
+        with pytest.raises(ValueError, match="No contextual lookup"):
+            _remove_contextual_ligature(font, "not_a_ligature.liga")
+
+
 class TestBuildAll:
     def test_builds_every_font(self, tmp_path: Path) -> None:
         build_all(tmp_path)
-        for filename in _ALL_FILENAMES:
+        for filename in build_fonts._ALL_FILENAMES:
             assert (tmp_path / filename).exists()
 
     def test_missing_upstream_raises(
@@ -1031,7 +1069,7 @@ class TestMainTempCleanup:
 
         def fake_build_all(output_dir: Path) -> bool:
             captured["output_dir"] = output_dir
-            for filename in _ALL_FILENAMES:
+            for filename in build_fonts._ALL_FILENAMES:
                 (output_dir / filename).write_bytes(b"font-bytes")
             return True
 
@@ -1046,5 +1084,6 @@ class TestMainTempCleanup:
 
         for filename in _ALL_FILENAMES:
             assert (install_dir / filename).read_bytes() == b"font-bytes"
+        assert (tmp_path / _FIRACODE_FILENAME).read_bytes() == b"font-bytes"
         # Cleanup fires on the install path too — "every run".
         assert captured["output_dir"].exists() is False

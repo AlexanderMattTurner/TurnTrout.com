@@ -49,4 +49,13 @@ test.describe("inline code ligatures", () => {
       expect(rendered.equals(plain)).toBe(!ligates)
     })
   }
+
+  test("code sample: `#{$var}` keeps `#` and `{` apart", async ({ page }) => {
+    await gotoPage(page, "http://localhost:8080/test-page")
+    const sample = page.locator("article code").getByText("#{$var}", { exact: true }).first()
+    await pinToViewport(sample)
+    await waitForFontsReady(page)
+
+    expect((await capture(sample)).equals(await captureWithoutLigatures(sample))).toBe(true)
+  })
 })
