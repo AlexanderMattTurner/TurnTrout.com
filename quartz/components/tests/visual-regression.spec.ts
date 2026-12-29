@@ -1385,6 +1385,7 @@ test.describe("Image comparison slider without its script", () => {
 
   test("stacks the whole images when JS is disabled", async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false })
+    await routeCdnAssetStubs(context)
     const page = await context.newPage()
     await page.goto("http://localhost:8080/test-page", { waitUntil: "load" })
 
