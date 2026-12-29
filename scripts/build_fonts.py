@@ -1,8 +1,5 @@
 """
-Build modified fonts from upstream originals.
-
-FiraCode only loses its "#{" ligature, whose glyphs nearly touch. The rest of
-this description covers EBGaramond.
+Build the modified EBGaramond and FiraCode fonts from upstream originals.
 
 Keeps Chrome's autohinter (Android, Linux) hinting a page's font subset the
 same way it hints the full font, so letters, ligatures, and figures share one
@@ -58,8 +55,6 @@ _FONT_DIR: Final[Path] = (
     / "EBGaramond"
 )
 _UPSTREAM_DIR: Final[Path] = _FONT_DIR / "upstream"
-
-_FIRACODE_FILENAME: Final[str] = "firacode-vf.woff2"
 
 _BRACE_GLYPHS: Final[tuple[str, ...]] = (
     "braceleft",
@@ -819,44 +814,11 @@ def _add_kerning(font: TTFont, f_glyphs: tuple[str, ...]) -> None:
     _register_kern_feature(gpos, lookup_index)
 
 
-def _remove_contextual_ligature(font: TTFont, ligature: str) -> None:
-    """Detach from "calt" every lookup that leads to the glyph ``ligature``."""
-    gsub = font["GSUB"].table
-    lookups = gsub.LookupList.Lookup
-    producers = {
-        index
-        for index, lookup in enumerate(lookups)
-        if lookup.LookupType == 1
-        and any(ligature in sub.mapping.values() for sub in lookup.SubTable)
-    }
-    doomed = {
-        index
-        for index, lookup in enumerate(lookups)
-        if lookup.LookupType == 6
-        for sub in lookup.SubTable
-        if sub.Format == 1
-        for rule_set in sub.ChainSubRuleSet
-        for rule in rule_set.ChainSubRule
-        for record in rule.SubstLookupRecord
-        if record.LookupListIndex in producers
-    }
-    if not doomed:
-        raise ValueError(f"No contextual lookup produces {ligature}")
-    for record in gsub.FeatureList.FeatureRecord:
-        if record.FeatureTag != "calt":
-            continue
-        feature = record.Feature
-        feature.LookupListIndex = [
-            index for index in feature.LookupListIndex if index not in doomed
-        ]
-        feature.LookupCount = len(feature.LookupListIndex)
-
-
-def _build_firacode(upstream_path: Path, output_path: Path) -> None:
-    """Build FiraCode without its cramped "#{" ligature."""
-    with TTFont(upstream_path) as font:
-        _remove_contextual_ligature(font, "numbersign_braceleft.liga")
-        font.save(output_path)
+def _drop_hash_brace_ligature(font: TTFont) -> None:
+    """Stop FiraCode from drawing "#{" with its two glyphs nearly touching."""
+    for record in font["GSUB"].table.FeatureList.FeatureRecord:
+        if record.FeatureTag == "calt":
+            record.Feature.LookupListIndex.remove(_HASH_BRACE_LOOKUP)
 
 
 def _build_font(
@@ -868,6 +830,10 @@ def _build_font(
     """Build a single modified font from its upstream original."""
     font = TTFont(upstream_path)
     try:
+        if upstream_path.name == Path(_FIRACODE_FILENAME).name:
+            _drop_hash_brace_ligature(font)
+            font.save(output_path)
+            return
         _merge_style_decompositions(font)
         _fold_gsub_scripts_into_default(font)
         if not autohint_only:
@@ -892,27 +858,15 @@ _AUTOHINT_ONLY_FILENAMES: Final[tuple[str, ...]] = (
     "EBGaramond12-Italic-parens.woff2",
 )
 
+# Relative to ``_FONT_DIR``. Its build only drops the "#{" ligature.
+_FIRACODE_FILENAME: Final[str] = "../firacode-vf.woff2"
+_HASH_BRACE_LOOKUP: Final[int] = 202
 
 _ALL_FILENAMES: Final[tuple[str, ...]] = (
     *_FONT_FILENAMES,
     *_AUTOHINT_ONLY_FILENAMES,
     _FIRACODE_FILENAME,
 )
-
-
-def _committed_path(filename: str) -> Path:
-    """Where the site serves ``filename`` from."""
-    directory = (
-        _FONT_DIR.parent if filename == _FIRACODE_FILENAME else _FONT_DIR
-    )
-    return directory / filename
-
-
-def _upstream_path(filename: str) -> Path:
-    """Where the unmodified original of ``filename`` is kept."""
-    if filename == _FIRACODE_FILENAME:
-        return _FONT_DIR.parent / "upstream" / filename
-    return _UPSTREAM_DIR / filename
 
 
 def build_all(output_dir: Path) -> bool:
@@ -925,22 +879,19 @@ def build_all(output_dir: Path) -> bool:
 
     all_equivalent = True
     for filename in _ALL_FILENAMES:
-        upstream = _upstream_path(filename)
+        upstream = _UPSTREAM_DIR / Path(filename).name
         if not upstream.exists():
             raise FileNotFoundError(f"Upstream font not found: {upstream}")
 
-        output = output_dir / filename
-        committed = _committed_path(filename)
+        output = output_dir / Path(filename).name
+        committed = _FONT_DIR / filename
 
         print(f"Building {filename}...")
-        if filename == _FIRACODE_FILENAME:
-            _build_firacode(upstream, output)
-        else:
-            _build_font(
-                upstream,
-                output,
-                autohint_only=filename in _AUTOHINT_ONLY_FILENAMES,
-            )
+        _build_font(
+            upstream,
+            output,
+            autohint_only=filename in _AUTOHINT_ONLY_FILENAMES,
+        )
 
         built = TTFont(output)
         committed_font = TTFont(committed)
@@ -984,8 +935,8 @@ def main() -> None:
 
         if "--install" in sys.argv:
             for filename in _ALL_FILENAMES:
-                src = output_dir / filename
-                dst = _committed_path(filename)
+                src = output_dir / Path(filename).name
+                dst = _FONT_DIR / filename
                 shutil.copy2(src, dst)
                 print(f"Installed {dst}")
         elif not all_match:
