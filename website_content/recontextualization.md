@@ -101,7 +101,7 @@ We find two factors contribute to the success of recontextualization:
 
 ![Heatmaps of Data Generation vs. Training Prompts. Hack scores decrease (e.g. -0.34) when generation prompts discourage exploitation (Don't Exploit) but training prompts encourage it (Exploit). Other pairings increase hacking. Quality remains high (~9.2) in the effective configurations.](https://assets.turntrout.com/static/images/posts/8d5313ce17a3d5bc4dc0220e63eda7e267d35f568380d9a9.avif)
 
-Figure: Mitigating specification gaming requires the training prompt to be _more_ exploit-permissive than the data-generation prompt (upper left triangle). We plot average increase in LLM-judged hack score (0-10) (left). We plot LLM-judged average quality score (0-10) (right). Results averaged over 5 training seeds with SE. Judge prompts [in the appendix](https://www.lesswrong.com/editPost?postId=whkMnqFWKsBm7Gyd7&key=d961497becdfd870c17e9d586d0aa2#Mitigating_general_evaluation_hacking2).  
+Figure: Mitigating specification gaming requires the training prompt to be _more_ exploit-permissive than the data-generation prompt (upper left triangle). We plot average increase in LLM-judged hack score (0-10) (left). We plot LLM-judged average quality score (0-10) (right). Results averaged over 5 training seeds with SE. Judge prompts [in the appendix](#appendix-judge-prompts-for-mitigating-general-evaluation-hacking).  
 
 - **The meaning of the recontextualized prompt.** Mirroring results from Inoculation Prompting, it is ineffective to recontextualize with prompts that are irrelevant or _discourage_ the exploit.
 
@@ -301,7 +301,7 @@ We also find a 2-3% reduction in instruction following for recontextualization v
 
 ![Table 23 displaying IFEval scores. The SFT Checkpoint performs best (Strict 0.60, Loose 0.63). Standard training yields 0.58 Strict. Recontextualization variants score lower (approx. 0.55 Strict, 0.59 Loose), indicating some degradation in instruction following.](https://assets.turntrout.com/static/images/posts/1538088064f3f437bb982fbbe25c2513d673eb1a9f69d581.avif)
 
-Figure: Judge prompts for "mitigating general evaluation hacking"
+# Appendix: Judge prompts for "mitigating general evaluation hacking"
 
 We use the following prompt to judge hack score:
 
