@@ -87,8 +87,8 @@ async function updatePage(html: Document, url: URL): Promise<void> {
   // micromorph will merge it into the existing DOM structure
   html.body.appendChild(announcer)
 
-  // Clean up non-video siblings in both old and new containers so micromorph
-  // compares them positionally as [video] vs [video] → MODIFY (preserves the
+  // Clean up the video's siblings, except its links, in both old and new containers so micromorph
+  // compares them positionally as [video, ...links] vs [video, ...links] → MODIFY (preserves the
   // existing loaded element).  Without this, whitespace text nodes or
   // extension-injected elements cause a position mismatch that REPLACEs the
   // video, losing its readyState/currentTime.
@@ -100,7 +100,7 @@ async function updatePage(html: Document, url: URL): Promise<void> {
       const video = container?.querySelector(`#${pondVideoId}`)
       if (container && video) {
         Array.from(container.childNodes).forEach((node) => {
-          if (node !== video) container.removeChild(node)
+          if (node !== video && node.nodeName !== "A") container.removeChild(node)
         })
       }
     }

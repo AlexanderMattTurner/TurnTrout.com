@@ -77,6 +77,17 @@ for (const { theme, selector, href } of pondLinks) {
   })
 }
 
+test("the pond's links survive in-site navigation", async ({ page }) => {
+  await gotoPage(page, TEST_PAGE_URL)
+  await triggerAndWaitForSPANav(page, () =>
+    page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin))),
+  )
+  await expect(page).toHaveURL(/about/)
+  for (const { selector } of pondLinks) {
+    await expect(page.locator(selector).first()).toBeAttached()
+  }
+})
+
 test("the summer pond has no links", async ({ page }) => {
   await gotoPage(page, TEST_PAGE_URL)
   for (const { selector } of pondLinks) {

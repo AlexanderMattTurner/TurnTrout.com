@@ -359,7 +359,7 @@ test("Video timestamp is preserved during SPA navigation", async ({ page }) => {
   const videoElements = getVideoElements(page)
   const timestampBeforeNavigation = await setupVideoForTimestampTest(videoElements)
 
-  const localLink = page.locator("a:not(.skip-to-content)").first()
+  const localLink = page.locator("#navbar-left h2 a")
   await triggerAndWaitForSPANav(page, () => localLink.click())
 
   const timestampAfterNavigation = await getTimestampAfterNavigation(
