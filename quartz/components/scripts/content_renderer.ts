@@ -19,14 +19,14 @@ export interface ContentRenderOptions {
 /**
  * Fetches and parses HTML content from a URL, and loads the stylesheets it needs
  * @param url - The URL to fetch content from
- * @param customFetch - Optional custom fetch implementation
+ * @param fetchPage - Requests the page
  * @returns Parsed HTML document
  */
 export async function fetchHTMLContent(
   url: URL,
-  customFetch: typeof fetch = fetch,
+  fetchPage: (url: URL) => Promise<Response> = (url) => fetch(url.toString()),
 ): Promise<Document> {
-  const response = await customFetch(url.toString())
+  const response = await fetchPage(url)
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`)
   }
