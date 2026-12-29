@@ -203,13 +203,17 @@ I color [@title-lower](#inline-favicons) using muted shades from the site's pale
 
 ## Seasonal themes
 
-The Pond harbors festivities, from time to time. Apply manually by appending e.g. `?theme=christmas`.
+The Pond harbors festivities, from time to time.
 
-<div class="populate-theme-previews"></div>
+<span class="populate-markdown-seasonal-themes"></span>
+
+## Date-specific themes
+
+<span class="populate-markdown-date-specific-themes"></span>
 
 # Site responsiveness
 
-As a static webpage, my life is much simpler than the lives of most web developers. However, by default, users would have to wait a few seconds for each page to load, which I consider unacceptable. I want my site to be responsive even on mobile on slow connections.
+As I maintain a static website, my life is much simpler than the lives of most web developers. However, by default, users would have to wait a few seconds for each page to load, which I consider unacceptable. I want my site to be responsive even on mobile on slow connections.
 
 Quartz offers basic optimizations, such as [lazy loading](https://developer.mozilla.org/en-US/docs/Web/Performance/Lazy_loading) of assets and [minifying](<https://en.wikipedia.org/wiki/Minification_(programming)>) JavaScript and CSS files. I further marked the core CSS files for preloading. However, there are a range of more interesting optimizations which Quartz and I implement.
 

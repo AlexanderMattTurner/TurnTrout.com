@@ -204,12 +204,12 @@ interface SiteTestOptions {
 }
 
 /**
- * Keeps seasonal themes off, so that results don't depend on the date. A `?theme=`
- * URL still wins. Tests that make their own context must call this themselves.
+ * Keeps every page in summer, so that results don't depend on the date. A test can still
+ * set another theme. Tests that make their own context must call this themselves.
  */
 export async function maybeDisableSeasonalThemes(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
-    window.__seasonalTheme = "none"
+    window.__seasonalTheme ??= "summer"
   })
 }
 

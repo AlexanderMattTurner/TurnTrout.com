@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 
 import { expect, test } from "./fixtures"
 import { gotoPage, isDesktopViewport, setTheme, triggerAndWaitForSPANav } from "./visual_utils"
@@ -6,17 +6,22 @@ import { gotoPage, isDesktopViewport, setTheme, triggerAndWaitForSPANav } from "
 const TEST_PAGE_URL = "http://localhost:8080/test-page"
 
 /** The pond's poster and sources. */
-function getPondUrls(page: Page): Promise<(string | null)[]> {
-  return page
-    .locator("#pond-video")
-    .evaluate((video) => [
-      video.getAttribute("poster"),
-      ...Array.from(video.querySelectorAll("source"), (source) => source.getAttribute("src")),
-    ])
+function getPondUrls(video: Locator): Promise<(string | null)[]> {
+  return video.evaluate((element) => [
+    element.getAttribute("poster"),
+    ...Array.from(element.querySelectorAll("source"), (source) => source.getAttribute("src")),
+  ])
 }
 
 function pondUrls(folder: string): string[] {
   return ["pond_frame.avif", "pond.mov", "pond.webm"].map((file) => `${folder}/${file}`)
+}
+
+/** Makes the pages loaded from now on show the Christmas theme. */
+async function makeItChristmas(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    window.__seasonalTheme = "christmas"
+  })
 }
 
 /** `content` of the page's own snow, which is "none" when no snow falls. */
@@ -26,7 +31,7 @@ function getSnowContent(page: Page): Promise<string> {
 
 test("out of season, the pond is the ordinary one and no snow falls", async ({ page }) => {
   await gotoPage(page, TEST_PAGE_URL)
-  expect(await getPondUrls(page)).toEqual(pondUrls("/static"))
+  expect(await getPondUrls(page.locator("#pond-video"))).toEqual(pondUrls("/static"))
   expect(await getSnowContent(page)).toBe("none")
 })
 
@@ -53,7 +58,8 @@ for (const mode of ["light", "dark"] as const) {
 test("at Christmas, the winter pond has a transparent background", async ({ page }) => {
   test.skip(!isDesktopViewport(page), "Desktop-only test")
   // A small page, so that the video isn't competing with the test page's load
-  await gotoPage(page, "http://localhost:8080/popover-fixture?theme=christmas")
+  await makeItChristmas(page)
+  await gotoPage(page, "http://localhost:8080/popover-fixture")
 
   // The top left corner is empty and the lake fills the middle of the frame
   const video = page.locator("#pond-video")
@@ -76,16 +82,26 @@ test("at Christmas, the winter pond has a transparent background", async ({ page
 
 test.describe("at Christmas", () => {
   test.beforeEach(async ({ page }) => {
-    await gotoPage(page, `${TEST_PAGE_URL}?theme=christmas`)
+    await makeItChristmas(page)
+    await gotoPage(page, TEST_PAGE_URL)
   })
 
   test("the pond is wintry, also after an SPA navigation", async ({ page }) => {
-    expect(await getPondUrls(page)).toEqual(pondUrls("/static/themes/christmas"))
+    expect(await getPondUrls(page.locator("#pond-video"))).toEqual(
+      pondUrls("/static/themes/christmas"),
+    )
     await triggerAndWaitForSPANav(page, () =>
       page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin))),
     )
     await expect(page).toHaveURL(/about/)
-    await expect.poll(() => getPondUrls(page)).toEqual(pondUrls("/static/themes/christmas"))
+    await expect
+      .poll(() => getPondUrls(page.locator("#pond-video")))
+      .toEqual(pondUrls("/static/themes/christmas"))
+  })
+
+  test("the summer preview keeps the summer pond", async ({ page }) => {
+    const preview = page.locator('.light-mode[data-seasonal-theme="summer"] video')
+    expect(await getPondUrls(preview)).toEqual(pondUrls("/static"))
   })
 
   test("snow falls only in the margins", async ({ page }) => {
@@ -145,6 +161,18 @@ test.describe("at Christmas", () => {
     for (const selector of ["#navbar-left h2", "#navbar-right", "#toc-title", "#toc-content"]) {
       await expect(page.locator(selector)).toHaveCSS("filter", /drop-shadow/)
     }
+  })
+
+  test("?snowfall=none stops the snow and keeps the wintry pond", async ({ page }) => {
+    await gotoPage(page, `${TEST_PAGE_URL}?snowfall=none`)
+    expect(await getPondUrls(page.locator("#pond-video"))).toEqual(
+      pondUrls("/static/themes/christmas"),
+    )
+    expect(await getSnowContent(page)).toBe("none")
+    const preview = page.locator('.light-mode[data-seasonal-theme="christmas"]')
+    expect(await preview.evaluate((element) => getComputedStyle(element, "::before").content)).toBe(
+      "none",
+    )
   })
 
   test("reduced motion turns the snow off", async ({ page }) => {
