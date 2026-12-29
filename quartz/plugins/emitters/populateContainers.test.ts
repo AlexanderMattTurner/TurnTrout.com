@@ -22,7 +22,7 @@ import { visit } from "unist-util-visit"
 
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
 import { seasonalThemes } from "../../components/seasonalThemes"
-import { seasonalCards } from "../../components/siteCard"
+import { defaultCard, seasonalCards } from "../../components/siteCard"
 import { type BuildCtx } from "../../util/ctx"
 import { type StaticResources } from "../../util/resources"
 
@@ -34,6 +34,9 @@ import { type QuartzEmitterPlugin } from "../types"
 
 let populateModule: typeof import("./populateContainers")
 let PopulateContainersEmitter: QuartzEmitterPlugin
+
+// Read before the tests mock `fs`
+const designPage = fs.readFileSync("website_content/design.md", "utf-8")
 
 // Shared test constants for repository statistics
 const MOCK_STATS = {
@@ -564,12 +567,17 @@ describe("PopulateContainers", () => {
       })
     })
 
-    it("previews every seasonal theme in light and dark mode", () => {
-      const previews = populateModule.generateThemePreviews()
-      expect(previews).toHaveLength(seasonalThemes.size)
+    const previewHtml = (id: string): string => {
+      const preview = populateModule.themePreviews.get(id)
+      if (!preview) throw new Error(`No preview for ${id}`)
+      return toHtml(preview)
+    }
 
-      const html = toHtml(previews)
+    it("previews every seasonal theme in light and dark mode", () => {
+      expect([...populateModule.themePreviews.keys()]).toEqual([...seasonalThemes.keys()])
+
       for (const [id, { pond }] of seasonalThemes) {
+        const html = previewHtml(id)
         for (const mode of ["light", "dark"]) {
           expect(html).toContain(
             `<div class="theme-preview ${mode}-mode" data-seasonal-theme="${id}">`,
@@ -581,26 +589,52 @@ describe("PopulateContainers", () => {
     })
 
     it.each([
-      "The Christmas theme runs from December 1st to February 28th.",
-      "The Birthday theme runs on August 6th.",
-      "The Spring theme runs from March 1st to May 31st.",
-      "The Fall theme runs from September 14th to November 30th.",
-    ])("captions a seasonal theme with its dates: %s", (caption) => {
-      const html = toHtml(populateModule.generateThemePreviews())
-      expect(html.replaceAll(/<\/?span[^>]*>/g, "")).toContain(
+      ["christmas", "The Christmas theme runs from December 1st to February 28th."],
+      ["birthday", "The Birthday theme runs on August 6th."],
+      ["spring", "The Spring theme runs from March 1st to May 31st."],
+      ["summer", "The Summer theme runs from June 1st to September 13th."],
+      ["fall", "The Fall theme runs from September 14th to November 30th."],
+    ])("captions %s with its dates", (id, caption) => {
+      expect(previewHtml(id).replaceAll(/<\/?span[^>]*>/g, "")).toContain(
         `<figcaption>${caption}</figcaption>`,
       )
-      expect(html).toContain('<span class="ordinal-suffix">')
+    })
+
+    it("raises the ordinal suffixes in captions", () => {
+      expect(previewHtml("birthday")).toContain('<span class="ordinal-suffix">')
     })
 
     it("shows the site card of each theme that has one", () => {
-      const html = toHtml(populateModule.generateThemePreviews())
-      expect(html.match(/<img[^>]*>/g)).toEqual(
-        [...seasonalCards.values()].map(
-          ({ url, alt }) =>
-            `<img class="theme-card" src="${url}" alt="${alt}" width="1200" height="630">`,
-        ),
-      )
+      const cards = new Map([["summer", defaultCard], ...seasonalCards])
+      for (const id of populateModule.themePreviews.keys()) {
+        const card = cards.get(id)
+        expect(previewHtml(id).match(/<img[^>]*>/g)).toEqual(
+          card
+            ? [
+                `<img class="theme-card" src="${card.url}" alt="${card.alt}" width="1200" height="630">`,
+              ]
+            : null,
+        )
+      }
+    })
+
+    it("fills containers for one theme or for all of them", async () => {
+      jest
+        .spyOn(fs, "readFileSync")
+        .mockReturnValue(
+          '<div class="populate-theme-fall"></div><div class="populate-theme-previews"></div>',
+        )
+      await PopulateContainersEmitter().emit(mockCtx, [], mockStaticResources)
+
+      const [, html] = jest.mocked(fs.writeFileSync).mock.calls[0]
+      const all = [...populateModule.themePreviews.values()]
+      expect(html).toContain(`<div class="populate-theme-fall">${previewHtml("fall")}</div>`)
+      expect(html).toContain(`<div class="populate-theme-previews">${toHtml(all)}</div>`)
+    })
+
+    it("gives every theme a subsection on the design page", () => {
+      const subsections = designPage.matchAll(/^### .+\n\n<div class="populate-theme-(\w+)">/gm)
+      expect([...subsections].map(([, id]) => id)).toEqual([...populateModule.themePreviews.keys()])
     })
 
     describe("generateBacklinksDemo", () => {

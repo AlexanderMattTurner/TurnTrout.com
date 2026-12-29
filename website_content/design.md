@@ -203,9 +203,27 @@ I color [@title-lower](#inline-favicons) using muted shades from the site's pale
 
 ## Seasonal themes
 
-The Pond harbors festivities, from time to time. Apply manually by appending e.g. `?theme=christmas`.
+The Pond harbors festivities, from time to time. Stop the snowfall by appending `?snowfall=none` to any URL.
 
-<div class="populate-theme-previews"></div>
+### Christmas
+
+<div class="populate-theme-christmas"></div>
+
+### Birthday
+
+<div class="populate-theme-birthday"></div>
+
+### Spring
+
+<div class="populate-theme-spring"></div>
+
+### Summer
+
+<div class="populate-theme-summer"></div>
+
+### Fall
+
+<div class="populate-theme-fall"></div>
 
 # Site responsiveness
 

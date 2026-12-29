@@ -14,7 +14,7 @@ import { simpleConstants, specialFaviconPaths } from "../../components/constants
 import { renderPostStatistics } from "../../components/ContentMeta"
 import { formatMonthDay } from "../../components/Date"
 import { seasonalThemes } from "../../components/seasonalThemes"
-import { seasonalCards } from "../../components/siteCard"
+import { defaultCard, seasonalCards } from "../../components/siteCard"
 import { type QuartzComponentProps } from "../../components/types"
 import { createWinstonLogger } from "../../util/log"
 import {
@@ -338,8 +338,8 @@ const pondAttributes = {
 /** Neither it nor the next year is a leap year, so that captions always give February 28 days. */
 const captionYear = 2026
 
-/** Shows each seasonal theme's pond in simulated light and dark mode, its site card, and its dates. */
-export const generateThemePreviews = (): Element[] =>
+/** Shows each theme's pond in simulated light and dark mode, its site card, and its dates. */
+export const themePreviews: ReadonlyMap<string, Element> = new Map(
   [...seasonalThemes].map(([id, { pond, season }]) => {
     const panes = ["Light", "Dark"].map((mode) =>
       h(`div.theme-preview.${mode.toLowerCase()}-mode`, { dataSeasonalTheme: id }, [
@@ -353,8 +353,8 @@ export const generateThemePreviews = (): Element[] =>
     const [first, last] = season(captionYear).map((day) => formatMonthDay(day, "long"))
     const dates = first === last ? `on ${first}` : `from ${first} to ${last}`
     const name = id[0].toUpperCase() + id.slice(1)
-    const card = seasonalCards.get(id)
-    return h("figure", [
+    const card = id === "summer" ? defaultCard : seasonalCards.get(id)
+    const preview = h("figure", [
       h("div.theme-panes", panes),
       card &&
         h("img.theme-card", {
@@ -365,7 +365,9 @@ export const generateThemePreviews = (): Element[] =>
         }),
       h("figcaption", fromHtml(`The ${name} theme runs ${dates}.`, { fragment: true }).children),
     ])
-  })
+    return [id, preview] as const
+  }),
+)
 
 /**
  * Generates favicon elements based on favicon counts from the build process.
@@ -553,7 +555,10 @@ const createPopulatorMap = (
       generateSpecialFaviconContent(specialFaviconPaths.anchor, "A counterclockwise arrow."),
     ],
     // Classes
-    ["populate-theme-previews", generateThemePreviews],
+    ["populate-theme-previews", () => [...themePreviews.values()]],
+    ...[...themePreviews].map(
+      ([id, preview]) => [`populate-theme-${id}`, () => [preview]] as const,
+    ),
     ["populate-commit-count", generateConstantContent(stats.commitCount.toLocaleString())],
     [
       "populate-human-commit-count",

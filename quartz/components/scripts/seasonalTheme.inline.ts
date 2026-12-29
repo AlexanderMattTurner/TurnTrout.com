@@ -1,24 +1,34 @@
 import { isInSeason, seasonalThemes } from "../seasonalThemes"
 
-// `?theme=christmas` previews a theme and `?theme=none` turns themes off
-const requested = new URLSearchParams(location.search).get("theme") ?? window.__seasonalTheme
+// `?snowfall=none` stops the snow
+const snowfall = new URLSearchParams(location.search).get("snowfall")
+if (snowfall) document.documentElement.dataset.snowfall = snowfall
 
-for (const [id, theme] of seasonalThemes) {
-  const isActive = requested ? requested === id : isInSeason(theme, new Date())
-  if (!isActive) continue
+const inSeason = [...seasonalThemes].find(([id, theme]) =>
+  window.__seasonalTheme ? window.__seasonalTheme === id : isInSeason(theme, new Date()),
+)
 
-  const { pond, script } = theme
+if (inSeason) {
+  const [id, { pond, script }] = inSeason
   document.documentElement.dataset.seasonalTheme = id
   if (script) void import(script)
 
   // Runs before the ordinary pond can paint, on page load and on each SPA navigation
   const observer = new MutationObserver(() => {
     for (const attribute of ["poster", "src"]) {
-      for (const element of document.querySelectorAll(`[${attribute}^="/static/pond"]`)) {
+      const ordinary = `[${attribute}^="/static/pond"]:not(.pond-preview, .pond-preview *)`
+      for (const element of document.querySelectorAll(ordinary)) {
         const url = element.getAttribute(attribute) ?? ""
         element.setAttribute(attribute, url.replace("/static", pond))
       }
     }
   })
-  observer.observe(document.documentElement, { attributes: true, childList: true, subtree: true })
+  // Summer's pond is the ordinary one
+  if (id !== "summer") {
+    observer.observe(document.documentElement, {
+      attributes: true,
+      childList: true,
+      subtree: true,
+    })
+  }
 }

@@ -7,6 +7,7 @@ interface SeasonalTheme {
   readonly season: (year: number) => readonly [Date, Date]
 }
 
+/** The first theme in season applies, so shorter seasons come before the ones that contain them. */
 export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
   [
     "christmas",
@@ -28,6 +29,13 @@ export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
     {
       pond: "/static/themes/spring",
       season: (year: number) => [new Date(year, 2, 1), new Date(year, 4, 31)] as const,
+    },
+  ],
+  [
+    "summer",
+    {
+      pond: "/static",
+      season: (year: number) => [new Date(year, 5, 1), new Date(year, 8, 13)] as const,
     },
   ],
   [

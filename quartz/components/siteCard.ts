@@ -8,6 +8,8 @@ interface Card {
   readonly alt: string
 }
 
+export const defaultCard: Card = { url: defaultCardUrl, alt: defaultCardAlt }
+
 /** Cards by theme ID. */
 export const seasonalCards: ReadonlyMap<string, Card> = new Map(
   Object.entries(simpleConstants.seasonalCards),
@@ -22,5 +24,5 @@ export function siteCardOn(today: Date): Card {
     const theme = seasonalThemes.get(themeId)
     return theme && isInSeason(theme, today)
   })
-  return seasonal?.[1] ?? { url: defaultCardUrl, alt: defaultCardAlt }
+  return seasonal?.[1] ?? defaultCard
 }
