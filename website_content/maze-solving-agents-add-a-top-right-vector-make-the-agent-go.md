@@ -301,7 +301,7 @@ And there are quite a few other things which I find exciting about AVEC, but eno
 - Why doesn't algebraic value editing break all kinds of internal computations?! What happened to the "[manifold of usual activations](https://www.lesswrong.com/posts/kcZZAsEjwrbczxN2i/causal-scrubbing-appendix#1__Zero_and_mean_ablations_take_your_model_off_distribution_in_an_unprincipled_manner_)"? Doesn't that matter at all?
   - Or the hugely nonlinear network architecture, which doesn't even have a persistent residual stream? Why can I diff across internal activations for different observations?
   - Why can I just add 10 times the top-right vector and still get roughly reasonable behavior?
-  - And the top-right vector _also_ transfers across mazes? Why isn't it maze-specific? (To make up some details, why wouldn't an internal "I want to go to top-right" motivational information be highly entangled with the "maze wall location" information?)
+  - And the top-right vector _also_ transfers across mazes? Why isn't it maze-specific? (To make up some details, why wouldn't internal "I want to go to top-right" motivational information be highly entangled with the "maze wall location" information?)
 
 - Why do the activation vector injections have (seemingly) additive effects on behavior?
 - Why can't I get what I want to get from adding the cheese vector, or subtracting the top-right vector?

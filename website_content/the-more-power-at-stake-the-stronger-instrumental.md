@@ -129,7 +129,7 @@ I have given the start of a theory on what state abstractions "respect" the theo
 
 Last time, in addition to the "[how do combinatorics work?](/environmental-structure-can-cause-instrumental-convergence#combinatorics-how-do-they-work)" question I posed, I wrote several qualifications:
 
-> [!quote] The combinatorics conjectures will help prove the latter
+> [!quote]
 >
 > - They assume the agent is following an optimal policy for a reward function
 >   - I can relax this to $\epsilon$-optimality, but $\epsilon>0$ may be extremely small
@@ -141,7 +141,8 @@ Last time, in addition to the "[how do combinatorics work?](/environmental-struc
 > - The results don't account for the ways in which we might practically express reward functions
 >   - For example, often we use featurized reward functions. While most permutations of any featurized reward function will seek power in the considered situation, those permutations need not respect the featurization (and so may not even be practically expressible).
 >
-> - When I say "most objectives seek power in this situation", that means _in that situation_- it doesn't mean that most objectives take the power-seeking move in most situations in that environment
+> - When I say "most objectives seek power in this situation", that means _in that situation_ - it doesn't mean that most objectives take the power-seeking move in most situations in that environment
+>   - The combinatorics conjectures will help prove the latter
 
 Let's take care of that last one. I was actually being too cautious, since the existing results already show us how to reason across multiple situations. The reason is simple. Suppose we use my results to prove that when the agent maximizes average per-timestep reward, it's strictly optimal for at least 99.99% of objective variants to stay alive. For all of these variants, _no matter the situation_ the agent finds itself in, it'll be optimal to try to avoid strictly suboptimal death states.
 

@@ -38,7 +38,7 @@ use-full-width-images: "false"
 date_published: 2018-03-25
 original_url: https://www.lesswrong.com/posts/usEZRkMPJBr534vto/the-art-of-the-artificial-insights-from-artificial
 skip_import: true
-description: My review of "Artificial Intelligence, A Modern Approach" & how I read hundreds of pages in 3 days.
+description: 'My review of "Artificial Intelligence: A Modern Approach" & how I read hundreds of pages in 3 days.'
 date_updated: 2026-10-12
 ---
 
@@ -208,7 +208,7 @@ Two examples of objectively good but non-scalable fixes:
 **Singular extension**
 : We try historically good moves when we reach the search's depth limit as a final attempt to expand the search tree a bit further.
 
-Likewise, in deep learning, numerous engineering tricks manage to slightly improve clas​sification accuracy. I agree that it's good to spend some effort on improving existing methods, but wouldn't it be better for more researchers to study the fundamentals and invent new approaches?
+Likewise, in deep learning, numerous engineering tricks manage to slightly improve classification accuracy. I agree that it's good to spend some effort on improving existing methods, but wouldn't it be better for more researchers to study the fundamentals and invent new approaches?
 
 ![A slide titled "Anatomy of AlphaZero." Underneath the title is the text "Self-play reinforcement learning + self-play Monte-Carlo search." Below this, a large block of text listing dozens of traditional chess engine techniques—such as Quiescence Search and Singular extension—is crossed out with a single line.](https://assets.turntrout.com/static/images/posts/Nwg4Zug.avif)
 

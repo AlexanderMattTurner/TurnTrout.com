@@ -246,7 +246,7 @@ The following problem was admittedly confusing at first, but I had an overwhelmi
 > [!math] Theorem: Local Extrema are Stationary
 > Let $a<b$ be real numbers, and let $f:(a,b) \to \mathbb{R}$ be a function. If $x_0 \in (a,b)$, $f$ is differentiable at $x_0$, and $f$ attains either a local maximum or local minimum at $x_0$, then $f'(x_0)=0$.
 >
-> _Proof._ Suppose $f(x_0)$ is a local maximum; thus, for all $x \in (a,b)$, $f(x_0) \geq f(x)$. Let $L=f'(x_0)$; we know that $L$ exists and is a real number since $f$ is differentiable at $x_0$. By the trichotomy of real numbers, $L$ is either negative, positive, or zero.
+> _Proof._ Suppose $f(x_0)$ is a local maximum; thus, for all $x \in (a,b)$ sufficiently close to $x_0$, $f(x_0) \geq f(x)$. Let $L=f'(x_0)$; we know that $L$ exists and is a real number since $f$ is differentiable at $x_0$. By the trichotomy of real numbers, $L$ is either negative, positive, or zero.
 >
 > Suppose that $L$ is negative - then consider $\lim_{x\to x_0^-; x \in (a,b) - \{x_0\}} \frac{f(x)-f(x_0)}{x-x_0}$ (this is permissible as the left and right limits of a convergent limit are equal); we have a sequence $(x_n)_{n=1}^\infty$ of $x_n<x_0$ which converges to $x_0$, so every term in $(x_n - x_0)_{n=1}^\infty$ is negative.
 >

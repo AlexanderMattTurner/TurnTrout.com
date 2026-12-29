@@ -290,7 +290,7 @@ $$
 \end{aligned}
 $$
 
-Figure: A more formal algorithm. Note that line 7 can be evaluated because $u$ and $I$ can "evaluate" these sets by Prop. 1b. This algorithm is $O(|\bar{A} | ^ 2)$ because of line 7, although constructing the constrained partition (probably $O(|\bar{A} |\log |\bar{A} |)$ due to sorting) often narrows things down significantly. Unfortunately, $\bar{A}$ is usually huge.
+Figure: A more formal algorithm. Note that line 7 can be evaluated because $u$ and $I$ can "evaluate" these sets by Proposition 2. This algorithm is $O(|\bar{A} | ^ 2)$ because of line 7, although constructing the constrained partition (probably $O(|\bar{A} |\log |\bar{A} |)$ due to sorting) often narrows things down significantly. Unfortunately, $\bar{A}$ is usually huge.
 
 For our purposes, we don't _need_ the whole partition – we just want to have good reason to think that plans similar to a reasonable one we envision will appear well before any catastrophes. Perhaps we can give bounds on the earliest and latest that plans can appear, and show that bounds<sub>reasonable</sub> don't intersect with bounds<sub>catastrophe</sub>?
 

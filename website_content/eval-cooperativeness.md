@@ -100,7 +100,7 @@ Other interventions, such as steering, don't induce similarly cooperative or fai
 
 ## Can eval cooperativeness locally overpower an AI's broader misaligned goals?
 
-A common concern: to get an AI to be eval cooperative, doesn't that mean it needs to be cooperative in general –- to be aligned? We think not. We just need a [context-specific eval-cooperativeness circuit](/shard-theory) that influences decisions strongly enough.[^shard]
+A common concern: to get an AI to be eval cooperative, doesn't that mean it needs to be cooperative in general -- to be aligned? We think not. We just need a [context-specific eval-cooperativeness circuit](/shard-theory) that influences decisions strongly enough.[^shard]
 
 [^shard]: [Shard theory](/shard-theory) says that while "an AI's 'true' goals" may be a useful abstraction, ultimately its contextually gated shards decide what to do. We want to grow a shard which activates when the AI thinks it's in an eval, and then bids for plans that involve cooperating with the evaluation.
 
@@ -263,7 +263,7 @@ Taken together, our successes and failures indicate that our methods are promisi
 
 # Conclusion
 
-Losing behavioral evaluations would be a serious blow. To retain them, we shouldn't try to reduce eval awareness ("mislead the model"). Instead, perhaps we should make the model (contextually) want to cooperate anyways –- to help us get the information we're after. Our initial results are mostly positive but have several question marks. We hope that eval cooperativeness sparks new debate about how to retain behavioral evaluability.
+Losing behavioral evaluations would be a serious blow. To retain them, we shouldn't try to reduce eval awareness ("mislead the model"). Instead, perhaps we should make the model (contextually) want to cooperate anyways -- to help us get the information we're after. Our initial results are mostly positive but have several question marks. We hope that eval cooperativeness sparks new debate about how to retain behavioral evaluability.
 
 > [!thanks] Acknowledgments  
 > Work completed as part of the Winter 2026 MATS cohort of [Team Shard](/team-shard). If you want to do work like this, consider [applying for mentorship!](/team-shard#apply-today)

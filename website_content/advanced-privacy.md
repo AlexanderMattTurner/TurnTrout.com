@@ -156,7 +156,7 @@ For years, I dithered about switching away from Windows. Windows was all I knew.
 
 Windows leaks your data like water through someone's hands... after they've fully opened their hands, that is! Honestly, Windows is so frustrating. Even though it's what I grew up with, after spending a few years away, I'm so glad I don't have to deal with it anymore. Doubly so considering how Microsoft pushed out Windows 11 to force [millions of consumers to replace millions of computers which work just fine with Windows 10](https://www.tomshardware.com/software/windows/microsofts-draconian-windows-11-restrictions-will-send-an-estimated-240-million-pcs-to-the-landfill-when-windows-10-hits-end-of-life-in-2025).
 
-More specifically, Windows sends out so much information about you via so-called telemetry, which Microsoft makes extremely hard to disable.  Compared to iOS and Linux, Windows is far more vulnerable to viruses and ransomware. The user experience also just sucks.  You don't have control over what's happening and your system might just restart on you whenever it pleases.
+More specifically, Windows sends out so much information about you via so-called telemetry, which Microsoft makes extremely hard to disable.  Compared to macOS and Linux, Windows is far more vulnerable to viruses and ransomware. The user experience also just sucks.  You don't have control over what's happening and your system might just restart on you whenever it pleases.
 
 **Please don't use Windows. To be safe, assume anything you type on a Windows machine will be transmitted back to Microsoft and the federal government.**
 
@@ -336,7 +336,7 @@ Subtitle: Time: 30 minutes plus a few more hours depending on how much you use P
 
 [PayPal just got hacked and 16 million customers had their _passwords_ leaked, meaning PayPal wasn't following even the most basic security precautions.](https://www.tomsguide.com/computing/online-security/over-16-million-hit-with-paypal-data-breach-what-to-do-right-now) To add ad to insecurity, in 2025, PayPal started sharing your data with a _lot_ of companies:
 
-![[https://assets.turntrout.com/static/images/posts/privacy-20251019145510.avif|A Sankey diagram titled "How does PayPal share your data?" shows five categories like "Commercial Partnerships" on the left. Lines flow from these categories to an overwhelmingly large list of dozens of third-party companies on the right, illustrating the vast scale of PayPal's user data sharing.]]
+![[https://assets.turntrout.com/static/images/posts/privacy-20251019145510.avif|A Sankey diagram titled "How PayPal Shares Your Data" shows five categories like "Commercial Partnerships" on the left. Lines flow from these categories to an overwhelmingly large list of dozens of third-party companies on the right, illustrating the vast scale of PayPal's user data sharing.]]
 Figure: [Fewer than half of the companies PayPal shares your data with](https://rebecca-ricks.com/paypal-data/).
 
 I recommend deleting your PayPal.

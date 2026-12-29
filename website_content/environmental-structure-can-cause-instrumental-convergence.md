@@ -192,7 +192,7 @@ Throughout this post, when I say "most" reward functions incentivize something, 
 
 The same reasoning applies to _distributions_ over reward functions. And so if you say "we'll draw reward functions from a simplicity prior", then most permuted distributions in that prior's orbit will incentivize power-seeking in the situations covered by my previous theorems. (And we'll later prove that simplicity priors _themselves_ must assign non-trivial, positive probability to power-seeking reward functions.)
 
-Furthermore, for any distribution which distributes reward "fairly" across states (precisely: independently and identically), their (trivial) orbits _unanimously_ agree that `blue-gems` has strictly greater probability of being optimal. And so the converse isn't true: it isn't true that at least half of every orbit agrees that `red-gems` has more POWER and greater probability of being optimal.
+Furthermore, for any distribution which distributes reward "fairly" across states (precisely: independently and identically), its (trivial) orbit _unanimously_ agrees that `blue-gems` has strictly greater probability of being optimal. And so the converse isn't true: it isn't true that at least half of every orbit agrees that `red-gems` has more POWER and greater probability of being optimal.
 
 This might feel too abstract, so let's run through examples.
 

@@ -118,7 +118,7 @@ $$
 > [!quote]
 > As in all on-policy methods, we continually estimate $q_\pi$ for the policy $\pi$, and at the same time change $\pi$ toward greediness with respect to $q_\pi$.
 
-- Q-learning is _off-policy_ one-step bootstrapping of action values $q_\pi$.
+- Q-learning is _off-policy_ one-step bootstrapping of action values $q_*$.
   - You take an action using π and then use the maximal action value at the next state in your TD target term.
 
 ### $\max$imization bias

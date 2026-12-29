@@ -200,7 +200,7 @@ Alex
 `TheMajor`
 : Yes, you need to calculate it for a general test function.
 
-: also something that may help with gaining insight: in multivariable calculus (lets say 2 dimensions, that's already plenty difficult) there is a clear divide between the \[existence of a partial derivative of a function at a point\] and \[the function being differentiable at that point\].
+: also something that may help with gaining insight: in multivariable calculus (let's say 2 dimensions, that's already plenty difficult) there is a clear divide between the \[existence of a partial derivative of a function at a point\] and \[the function being differentiable at that point\].
 
 Alex
 : yeah, because $L'$ has to exist for… all $g$? That seems a little tough.

@@ -48,7 +48,7 @@ I'm a second-year CS PhD student. I've recently started working through the [MIR
 
 It is important to distinguish between the relative unpredictability of the _exact_ actions selected by a superintelligent agent, and the relative predictability of the general kinds-of-things such an agent will pursue:
 
-> [!quote] [_Belief in Intelligence_](http://lesswrong.com/lw/v8/belief_in_intelligence/),
+> [!quote] [_Belief in Intelligence_](http://lesswrong.com/lw/v8/belief_in_intelligence/)
 >
 > Suppose Kasparov plays against some mere chess grandmaster Mr. G, who's not in the running for world champion. My own ability is far too low to distinguish between these levels of chess skill. When I try to guess Kasparov's move, or Mr. G's next move, all I can do is try to guess "the best chess move" using my own meager knowledge of chess. Then I would produce exactly the same prediction for Kasparov's move or Mr. G's move in any particular chess position. So what is the empirical content of my belief that "Kasparov is a _better_ chess player than Mr. G"?
 >

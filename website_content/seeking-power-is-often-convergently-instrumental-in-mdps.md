@@ -188,7 +188,7 @@ Suppose we’re roommates, and we can’t decide what ice cream shop to eat at t
 ![A state diagram showing a central node "1" with three action choices. The "up" action leads to node "2", which leads to an unmarked node which branches into three terminal states. The "down" action leads to node "3", which branches into two terminal states. The "stay" action loops back to node "1", preserving all options.](https://assets.turntrout.com/static/images/posts/nmkobijn5bes3nyq2lqf.avif)
 <br/>Figure: More formally, when $\gamma$ is close to 0, **2** has less immediate control and therefore less POWER$_{\mathcal{D}_\text{unif}}$ than **3**; accordingly, at **1**, _down_ seeks POWER$_{\mathcal{D}_\text{unif}}$ compared to _up_.
   
-However, when $\gamma$ is close to 1, **2** has more control over terminal options and it has more POWER$_{\mathcal{D}_\text{unif}}$ than **3**; accordingly, at **1**, _up_ seeks POWER$_{\mathcal{D}_\text{unif}}$ compared to _down_. Furthermore, _stay_ is maximally POWER$_{\mathcal{D}_\text{unif}}$\-seeking for these $\gamma$, since the agent maintains access to all six terminal states.
+However, when $\gamma$ is close to 1, **2** has more control over terminal options and it has more POWER$_{\mathcal{D}_\text{unif}}$ than **3**; accordingly, at **1**, _up_ seeks POWER$_{\mathcal{D}_\text{unif}}$ compared to _down_. Furthermore, _stay_ is maximally POWER$_{\mathcal{D}_\text{unif}}$\-seeking for these $\gamma$, since the agent maintains access to all five terminal states.
 
 ### Most policies aren’t _always_ seeking POWER
 

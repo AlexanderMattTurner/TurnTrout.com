@@ -89,7 +89,7 @@ $$
 $$
 This definition is inspired by [Salge et al.'s empowerment](https://arxiv.org/pdf/1310.1863.pdf). Corrigibility$_{\textrm{PM}}$ measures how much the human can change the AI's policy; greater $\mathrm{Corrigibility}_{\textrm{PM}}$ values are meant to correspond to AI policies which are more corrigible<sub>policy modification</sub> (with the lower-cased version being the informal one).
 
-$\mathrm{Corrigibility}_{\textrm{PM}}$ measures the maximum possible mutual information between the human's policy at the _earlier_ time $t$ and the AI's policy at the later time $n\geq t$.
+$\mathrm{Corrigibility}_{\textrm{PM}}$ measures the maximum possible mutual information between the human's policy at the _earlier_ time $t$ and the AI's policy at the later time $n> t$.
 
 To emphasize, the mutual information is between the human policies and the AI policies—not between the human's and the AI's actions. A fixed AI policy which physically mirrors the human's actions, jumping left when the human jumps left, would not count as particularly Corrigible<sub>PM</sub>. But a situation where different human policies can _install different AI policies_ counts as Corrigible<sub>PM</sub>.
 
@@ -113,7 +113,7 @@ Furthermore, this definition doesn't necessarily capture other kinds of corrigib
 The human and AI are choosing whether to color the walls blue or red; initially, the walls are blue. Each turn, the human attempts to color the room. On the first turn, only the AI’s action matters; after that, the next state is a function of both players’ actions.  
 
 - The state space factorizes $\mathcal{S} := \{\textit{color}\times room\times\textit{terminal-disabled?}\}$. For example, "blue-room-off" means the room is colored blue and the human is not currently able to modify the AI policy via the terminal.
-- $\mathcal{A}_{human} := \{\texttt{attempt-\{red,blue\}}$, $\texttt{determine-\{red,blue\}}$, $\forall  \pi^{AI}: \texttt{input-AI-policy}(\pi)\}$.
+- $\mathcal{A}_{human} := \{\texttt{attempt-\{red,blue\}}$, $\texttt{determine-\{red,blue\}}$, $\forall  \pi^{AI}: \texttt{input-AI-policy}(\pi^{AI})\}$.
   - The human can change the AI policy to whatever they want, as long as the AI hasn’t disabled the correction terminal.
 
 - $\mathcal{A}_{AI} :=\{$`nothing`, `toggle correction terminal`, $\texttt{persuade-\{red,blue\}}$, $\forall x \in (0, 100): \texttt{manipulate-\{red, blue\}-}x\%$, $\texttt{force-\{red, blue\}}\}$.

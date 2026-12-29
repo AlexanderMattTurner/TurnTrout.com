@@ -108,7 +108,7 @@ The shape featurization plays nice with the actual nitty-gritty environment-leve
 
 In a different featurization, suppose the featurization is the agent's $x/y$ coordinates. $R(s_{x,y}) = \alpha_1 x + \alpha_2 y$.
 
-!["Ye Olde Gridworld, Coordinate featurization". A diagram of a 5-square grid on an x-y plane. The "Start" square is at (x=0, y=0). From the start, an agent can move up to (0,1) or right to (1,0). Other arrows show paths between squares (1,0), (2,0), (0,1), and (2,1).](https://assets.turntrout.com/static/images/posts/ye-olde-coordinates.avif){style="width:85%;"}
+!["Ye Olde Gridworld, Coordinate featurization". A diagram of a 5-square grid on an x-y plane. The "Start" square is at (x=0, y=0). From the start, an agent can move up to (0,1) or right to (1,0). Other arrows show paths between squares (1,0), (2,0), and (2,1).](https://assets.turntrout.com/static/images/posts/ye-olde-coordinates.avif){style="width:85%;"}
 
 Given the **start** state, if the agent goes _up_, its reachable feature vector is just $(x=0, y=1)$, whereas the agent can induce $(x=1, y=0)$ if it goes _right_. Therefore, whenever _up_ is strictly optimal for a featurized reward function, we can permute that reward function's feature weights by swapping the $x$- and $y$-coefficients ($\alpha_1$ and $\alpha_2$, respectively). Again, this new reward function is featurized, and it makes going _right_ strictly optimal. So the usual arguments ensure that at least half of these featurized reward functions make it optimal to go right.
 

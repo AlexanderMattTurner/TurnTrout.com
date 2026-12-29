@@ -196,7 +196,7 @@ _**Steering vector**:_ "Intent to praise" − "Intent to hurt" before attention 
 
 ### 3\. Conspiracy
 
-When we want more "conceptual" edits, we found ourselves using later injection sites (like before layer 23 instead of before layer 6). Later, we swept over all layer choices. We present these results in the section [@title](/gpt2-steering-vectors#how-steering-vectors-impact-gpt-2-s-capabilities).
+When we wanted more "conceptual" edits, we found ourselves using later injection sites (like before layer 23 instead of before layer 6). Later, we swept over all layer choices. We present these results in the section [@title](/gpt2-steering-vectors#how-steering-vectors-impact-gpt-2-s-capabilities).
 
 _**Steering vector**:_ "Bush did 9/11 because” − “ ” before attention layer 23 with coefficient +1.[^9]
 
@@ -389,7 +389,7 @@ Table: Residual stream alignment for prompt and activation additions.
 |    `:` | `with`         |
 |    `I` | `photographer` |
 
-Table: The top five most probable next tokens at sequence position 8 (`said`), according to the normal and modified versions of GPT-2:
+Table: The top five most probable next tokens at sequence position 8 (`said`), according to the normal and modified versions of GPT-2.
 
 Four of the top five most probable tokens are wedding-related. However, none of them are sensical (e.g. "I went up to my friend and said party" is strange). Probably for similar reasons, the completions are incoherent when we add the steering vector to the last residual streams (the "end" condition above).
 
@@ -966,7 +966,7 @@ However, activation additions may end up only contributing modestly to direct al
 This work was completed by the shard theory model internals team:
 
 Alex Turner (lead)
-: Had the idea for activation additions, implemented many core features, designed many experiments, and found many steering vectors, managed the team, wrote much of the post, edited, and gave feedback on others' contributions.
+: Had the idea for activation additions, implemented many core features, designed many experiments, found many steering vectors, managed the team, wrote much of the post, edited, and gave feedback on others' contributions.
 
 Monte MacDiarmid (researcher)
 : Code, experiments, quantitative results.

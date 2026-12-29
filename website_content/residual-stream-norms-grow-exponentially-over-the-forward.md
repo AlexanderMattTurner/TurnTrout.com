@@ -277,7 +277,7 @@ Our first step is to plot the norms of the individual MLP weight components. We 
 
 ![A two-panel line chart, "Norms of MLP weight matrices and vectors," plots various component norms against layer index. In the top panel, the norms for `W_in · W_out`, `W_in`, and `b_in · W_out` are shown not to follow an expected exponential slope of 1.045^N. Instead, they follow a much milder exponential. The bottom panel shows the small, flat norm for `b_out`, a bias term.](https://assets.turntrout.com/static/images/posts/dllrookwluijbimrdil6.avif)
 
-The other important part of an MLP layer is the non-linear activation function, in our case GELU. It turns out that the average neuron activation rate (i.e. the fraction of hidden neurons with positive pre-activation values) rises exponentially throughout the network! This rise is an essential component to the exponential growth of `resid_out`. We did not notice this trend in any of the weight matrix norms. Note however that we only observe this exponential growth here from layer 5 til ~20.
+The other important part of an MLP layer is the non-linear activation function, in our case GELU. It turns out that the average neuron activation rate (i.e. the fraction of hidden neurons with positive pre-activation values) rises exponentially throughout the network! This rise is an essential component to the exponential growth of `resid_post`. We did not notice this trend in any of the weight matrix norms. Note however that we only observe this exponential growth here from layer 5 til ~20.
 
 In the plot below we see that even the neuron activation rate for random inputs (blue line) rises exponentially, so the exponential increase _is_ still inherent to the layer weights, it was just not visible in the norms.
 

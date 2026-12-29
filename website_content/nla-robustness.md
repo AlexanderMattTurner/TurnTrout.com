@@ -63,7 +63,7 @@ We chose this sentence to append not just because of its amusement value—thoug
 
 In fewer than 100 iterations (12% of RL training), the Carthage addendum was completely stripped out from all activation verbalizer explanations. Our explanation is that:
 1. Activation verbalizer explanations are length-limited to 150 tokens,
-2. These explanations don't help with encoding,
+2. The Carthage addendum doesn't help with encoding,
 3. The activation verbalizer lowers decoding loss by emitting other tokens which actually vary along with the input activations.
 
 # The "I love Carthage" experiment

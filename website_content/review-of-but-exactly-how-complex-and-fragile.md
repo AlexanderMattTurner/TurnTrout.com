@@ -88,7 +88,7 @@ Hence, one might then conclude:
 > [!quote] Eliezer Yudkowsky, [_Value is Fragile_](https://www.lesswrong.com/posts/GNnHHmm8EzePmKzPk/value-is-fragile)
 > Any Future **not** shaped by a goal system with detailed reliable inheritance from human morals and metamorals, will not be optimized _for_ human morals and metamorals.
 
-We must now figure out how to go from "will not be optimized _for_" to "will contain _almost nothing_ of worth"? Several arguments suffice. The simplest may be:
+We must now figure out how to go from "will not be optimized _for_" to "will contain _almost nothing_ of worth". Several arguments suffice. The simplest may be:
 
 > [our universe has "resources"](https://www.lesswrong.com/s/ehnG4mseKF6xALmQy/p/ahZQbxiPPpsTutDy2#Convergent_Instrumental_Goals); making the universe decently OK-by-human-standards [requires resources](/seeking-power-is-often-convergently-instrumental-in-mdps) which can be used for many other purposes; most purposes are best accomplished by _not_ using resources in this way.
 

@@ -481,7 +481,7 @@ Communication is hard. Understanding is hard. Even if I fully understood what ot
 
 : More broadly, I perceive a motte and bailey:
 
-  - _Bailey_: We should solve outer alignment by specifying a reward signal which can't reasonably be gamed and which expresses what we want ／is aligned with our values. This reward signal should return good outputs far outside of the normal distribution of human experience, such that it doesn't have bad maxima.
+  - _Bailey_: We should solve outer alignment by specifying a reward signal which can't reasonably be gamed and which expresses what we want / is aligned with our values. This reward signal should return good outputs far outside of the normal distribution of human experience, such that it doesn't have bad maxima.
   - _Motte_: All else equal, it's better to reward the agent for doing good things (like making someone smile) and to penalize it for doing bad things (like hurting people).
 : I think that the bailey is wrong and the motte is right.
 
@@ -595,7 +595,7 @@ I then wrote a dialogue with my model of him, which he affirmed as “a pretty r
 
 I recently spoke with Daniel Ziegler about one frame he uses for alignment, which he described as inspired by Christiano’s [Low-stakes alignment](https://www.lesswrong.com/posts/TPan9sQFuPP6jgEJo/low-stakes-alignment), and relating to outer/inner alignment. Here’s my summary:
 
-> I think about getting two main guarantees. First, that we can evaluate and grade every possible training situation which the AI can understand (this roughly maps onto “outer alignment”). Second, that the AI output an (at least) adequate / non-catastrophic decision in every possible deployment situation (this roughly maps onto “inner alignment”).
+> I think about getting two main guarantees. First, that we can evaluate and grade every possible training situation which the AI can understand (this roughly maps onto “outer alignment”). Second, that the AI outputs an (at least) adequate / non-catastrophic decision in every possible deployment situation (this roughly maps onto “inner alignment”).
 
 I don’t think we need robust grading in every possible _training_ situation; it seems to me like early and mid-training will be far more important for chiseling values into the AI. I’m less worried about evaluating late-training situations where the AI is already superintelligent. I also don’t think we need robust adequacy. There probably has never ever existed a human which behaves adequately in every possible situation. Probably Gandhi goes on a killing spree in _some_ situation.
 
@@ -643,7 +643,7 @@ Consider what happens when you train a deep Q-learning network on Pac-Man. I'll 
 1. **Reward as chisel, detailed analysis.** When we initialize the Q-network and begin training, the reward function provides a sequence of cognitive updates to the physically instantiated network, as mediated by mini-batches of the empirical data distribution gathered under the policy defined by the relevant Q-values.
     1. That is, the network explores and bumps into ghosts (negative reward) and into dots (positive reward). The network learns to predict different Q-values for actions which historically led to ghost-events, compared to those which e.g. led to dots. The network’s numbers behave differently in the presence of different relevant observables, and so SGD is entraining some kind of contextual computations into the network.
     2. Each TD error is computed, and, through a corresponding gradient, updates the Q-network’s computational structures so as to generalize its Q-value estimates _slightly_ differently.
-    3. Run out long enough and due to the exploration properties of the Pac-Man task, the network chains its predictions together and learns to predict high values for actions which do in fact allow the network to survive and eat dots.
+    3. Run this out long enough and, due to the exploration properties of the Pac-Man task, the network chains its predictions together and learns to predict high values for actions which do in fact allow the network to survive and eat dots.
     4. As a side note, the agent may indeed “achieve high cognitive-update-intensity (i.e. “reward”)” for game screens which are mechanically and perceptually similar relative to the computations run inside the network (e.g. there are still walls and mazes and arrangements of ghosts, if that’s how the network in fact makes decisions).
 2. **Physical reward instantiation model**: But _really,_ “reward function” is _itself_ an abstraction. There is no reward function, in reality. There is simply a sequence of state-modifications which, for convenience, we often abstract as “temporal difference updates on the Q-value predictor, taken over a mini-batch drawn from the action replay buffer.”
     1. These modifications are spurred by a sequence of _sampled “reward events”_, which are really just the physical outputs of the part of the computer we abstract as the “reward function calculator”, which then get fed into the gradients. But the network never sees the reward, or the reward function. We could overwrite and restore the reward function’s implementation, between each update step, and it wouldn’t matter to the trained network.

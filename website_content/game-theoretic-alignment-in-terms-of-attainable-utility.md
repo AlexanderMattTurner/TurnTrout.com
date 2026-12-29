@@ -27,7 +27,7 @@ tags:
   - AI
 aliases:
   - game-theoretic-alignment-in-terms-of-attainable-utility
-lw-payoff-post-warning: 'false'
+lw-reward-post-warning: 'false'
 use-full-width-images: 'false'
 date_published: 2021-06-08
 original_url: https://www.lesswrong.com/posts/buaGz3aiqCotzjKie/game-theoretic-alignment-in-terms-of-attainable-utility
@@ -52,7 +52,7 @@ Common-payoff game
 : Players are "maximally aligned" in the sense that their incentives are identical (in the [VNM](https://en.wikipedia.org/wiki/Von_Neumann%E2%80%93Morgenstern_utility_theorem) sense of identical preference orderings between states). We don't have a clean expression for this in terms of POWER; the simplest relevant consequence is "the action profile that maximizes the common payoff is individually optimal for each player simultaneously". We present a more natural characterization later in the post.
 
 Constant-sum game
-: Players are "maximally unaligned" in the sense that there's no concept of collective preferences: in the [utilitarian](https://en.wikipedia.org/wiki/Von_Neumann%E2%80%93Morgenstern_utility_theorem) sense, the group is ambivalent between all outcomes of the game. We [proved](/formalizing-multi-agent-power) that in a constant-sum game, all Nash Equilibrium strategy profiles have constant sum POWER.
+: Players are "maximally unaligned" in the sense that there's no concept of collective preferences: in the [utilitarian](https://en.wikipedia.org/wiki/Utilitarianism) sense, the group is ambivalent between all outcomes of the game. We [proved](/formalizing-multi-agent-power) that in a constant-sum game, all Nash Equilibrium strategy profiles have constant sum POWER.
 
 Given these results, we hypothesize that a more general relationship exists between agent alignment and POWER-scarcity. However, it's unclear how to define "agent alignment" as a property of an arbitrary multiplayer game; the limiting cases only capture narrow intuitions about obviously (un)aligned agents.
 
