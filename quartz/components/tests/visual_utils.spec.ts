@@ -1033,7 +1033,7 @@ test.describe("video poster capture", () => {
   test("showVideoPosters keeps the poster when the page scrolls", async ({ page }) => {
     const poster = await makeRedPoster()
     await page.setContent(`
-      <video id="scrolled" muted style="width: 80px; object-fit: fill"
+      <video id="scrolled" autoplay loop muted playsinline style="width: 80px; object-fit: fill"
         poster="data:image/png;base64,${poster.toString("base64")}"></video>
       <div style="height: 5000px"></div>
     `)
