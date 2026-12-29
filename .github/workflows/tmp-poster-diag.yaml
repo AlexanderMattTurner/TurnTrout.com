@@ -1,0 +1,28 @@
+name: "TEMPORARY: Safari poster diagnostic"
+on:
+  push:
+    branches: ["claude/pond-links"]
+    paths: ["quartz/components/tests/diag/**"]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          persist-credentials: false
+      - name: Setup Frontend Environment
+        uses: ./.github/actions/setup-visual-testing-env
+        with:
+          install-playwright: "false"
+      - run: pnpm exec playwright install webkit
+      - run: xattr -cr ~/Library/Caches/ms-playwright
+      - run: node quartz/components/tests/diag/poster.diag.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: poster-diag
+          path: diag-out/
+          retention-days: 3
