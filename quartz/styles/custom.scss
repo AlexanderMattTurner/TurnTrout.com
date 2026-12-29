@@ -1142,12 +1142,8 @@ iframe {
   line-height: 100%; // Prevent the lines from being more spaced
 }
 
-figure#goose-terminal {
-  line-height: 1.1rem;
-
-  & pre > code > [data-line] {
-    text-wrap: nowrap;
-  }
+figure#goose-terminal pre > code > [data-line] {
+  text-wrap: nowrap;
 }
 
 pre,
