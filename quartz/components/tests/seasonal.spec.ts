@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 
+import { seasonalThemes } from "../seasonalThemes"
 import { expect, test } from "./fixtures"
 import { gotoPage, isDesktopViewport, setTheme, triggerAndWaitForSPANav } from "./visual_utils"
 
@@ -55,44 +56,44 @@ for (const mode of ["light", "dark"] as const) {
   })
 }
 
-const pondLinks = [
-  { theme: "valentine", selector: "#rose-link", href: "/date-me" },
-  {
-    theme: "spring",
-    selector: "#egg-link span",
-    href: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
-  },
-] as const
+/** Selectors of the previews of a theme and, except on phones, of the page's own pond. */
+function getPonds(page: Page, theme: string): string[] {
+  const previews = ["light", "dark"].map((mode) => `.${mode}-mode[data-seasonal-theme="${theme}"]`)
+  return isDesktopViewport(page) ? ["#header-video-container", ...previews] : previews
+}
 
-for (const { theme, selector, href } of pondLinks) {
-  test(`parts of the ${theme} pond link to ${href}`, async ({ page }) => {
-    test.skip(!isDesktopViewport(page), "Phones hide the pond")
-    await pinTheme(page, theme)
+/** The parts of the ponds under `scope` that link somewhere. */
+function getLinkAreas(page: Page, scope: string): Locator {
+  return page.locator(`${scope} .pond-link span`)
+}
+
+for (const [id, { link }] of seasonalThemes) {
+  test(`the ${id} pond and its previews link to ${link?.href ?? "nothing"}`, async ({ page }) => {
+    await pinTheme(page, id)
     await gotoPage(page, TEST_PAGE_URL)
-    for (const area of await page.locator(selector).all()) {
-      // A trial click checks that nothing covers the link, without following it
-      await area.click({ trial: true })
-      await expect(area.locator("xpath=ancestor-or-self::a")).toHaveAttribute("href", href)
+    for (const pond of getPonds(page, id)) {
+      const areas = getLinkAreas(page, pond).filter({ visible: true })
+      await expect(areas).toHaveCount(link?.areas.length ?? 0)
+      for (const area of await areas.all()) {
+        // A trial click checks that nothing covers the link, without following it
+        await area.click({ trial: true })
+        await expect(area.locator("..")).toHaveAttribute("href", link?.href ?? "")
+      }
     }
   })
 }
 
-test("the pond's links survive in-site navigation", async ({ page }) => {
+test("the pond's link survives in-site navigation", async ({ page }) => {
+  test.skip(!isDesktopViewport(page), "Phones hide the pond")
+  await pinTheme(page, "valentine")
   await gotoPage(page, TEST_PAGE_URL)
   await triggerAndWaitForSPANav(page, () =>
     page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin))),
   )
   await expect(page).toHaveURL(/about/)
-  for (const { selector } of pondLinks) {
-    await expect(page.locator(selector).first()).toBeAttached()
-  }
-})
-
-test("the summer pond has no links", async ({ page }) => {
-  await gotoPage(page, TEST_PAGE_URL)
-  for (const { selector } of pondLinks) {
-    await expect(page.locator(selector).first()).toBeHidden()
-  }
+  await expect(getLinkAreas(page, "#header-video-container").filter({ visible: true })).toHaveCount(
+    1,
+  )
 })
 
 test("at Christmas, the winter pond has a transparent background", async ({ page }) => {

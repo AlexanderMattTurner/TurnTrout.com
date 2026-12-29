@@ -21,6 +21,7 @@ if (theme) {
         element.setAttribute(attribute, url.replace("/static", pond))
       }
     }
+    document.querySelector(`.pond-link[data-theme-id="${id}"][hidden]`)?.removeAttribute("hidden")
   })
   // Summer's pond is the ordinary one
   if (id !== "summer") {
