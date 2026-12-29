@@ -1,17 +1,17 @@
 {
-  "defaultCardUrl": "https://assets.turntrout.com/static/images/card_images/summer_preview.jpg",
+  "defaultCardUrl": "https://assets.turntrout.com/static/images/card_images/summer_preview.jpg?v=2",
   "defaultCardAlt": "A pond with a goose peacefully swimming near a castle.",
   "seasonalCards": {
     "christmas": {
-      "url": "https://assets.turntrout.com/static/images/card_images/winter_preview_2.jpg",
+      "url": "https://assets.turntrout.com/static/images/card_images/winter_preview_2.jpg?v=2",
       "alt": "A goose in a red scarf swimming in a snowy pond, near a castle and a Christmas tree."
     },
     "spring": {
-      "url": "https://assets.turntrout.com/static/images/card_images/spring_preview.jpg",
+      "url": "https://assets.turntrout.com/static/images/card_images/spring_preview.jpg?v=2",
       "alt": "A goose swimming in a pond near a castle and cherry trees in bloom. A rabbit and painted eggs sit among flowers on the banks."
     },
     "fall": {
-      "url": "https://assets.turntrout.com/static/images/card_images/fall_preview.jpg",
+      "url": "https://assets.turntrout.com/static/images/card_images/fall_preview.jpg?v=2",
       "alt": "A goose swimming in a pond near a castle. Pumpkins sit on the banks among red and orange trees."
     }
   },
