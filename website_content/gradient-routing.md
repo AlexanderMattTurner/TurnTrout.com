@@ -240,7 +240,7 @@ Theory
 : What kinds of environments admit this kind of solution? See [the paper appendix: “Impacts of localizing capabilities vs. dispositions for scalable oversight”](https://arxiv.org/pdf/2410.04332#page=39) for related discussion.
 
 Practice
-: What would it even look like to scale this kind of solution to real-world alignment challenges-- what would be the behavior we localize, and when would it make sense to do so? I.e. in what settings would this be both viable and preferable to other approaches, like filtering the training data or steering the model some other way.
+: What would it even look like to scale this kind of solution to real-world alignment challenges-- what would be the behavior we localize, and when would it make sense to do so? I.e. in what settings would this be both viable and preferable to other approaches, like filtering the training data or steering the model some other way?
 
 ## Specialized AI
 
@@ -264,7 +264,7 @@ We think the most likely failure mode of the gradient routing agenda is that the
 Optimistically, gradient routing might enable a new era of controllable model internals - a shift away from the black-box paradigm. Neural networks need not be random-seeming programs which happen to generalize well! Instead, perhaps gradient routing can provide a _[“bittersweet” lesson](http://www.incompleteideas.net/IncIdeas/BitterLesson.html)_: that while it may be impractical to design white-box AI systems, the high-level organization of capabilities in neural nets can be supervised effectively.
 
 > [!idea] Join the shard theory team at MATS
-> [Team Shard](https://www.matsprogram.org/agency) has a strong track record, and we’re always looking for enthusiastic new scholars. Since 2023, we’ve introduced [steering vectors](/gpt2-steering-vectors), gradient routing, [retargeted the search](/understanding-and-controlling-a-maze-solving-policy-network) of an RL policy, and introduced an unsupervised method to [elicit latent capabilities from a model](/mechanistically-eliciting-latent-behaviors). If you want to work on Team Shard, [apply](https://www.matsprogram.org/apply#Turner) during the spring or fall when applications are open.
+> [Team Shard](https://www.matsprogram.org/agency) has a strong track record, and we’re always looking for enthusiastic new scholars. Since 2023, we’ve introduced [steering vectors](/gpt2-steering-vectors) and gradient routing, [retargeted the search](/understanding-and-controlling-a-maze-solving-policy-network) of an RL policy, and introduced an unsupervised method to [elicit latent capabilities from a model](/mechanistically-eliciting-latent-behaviors). If you want to work on Team Shard, [apply](https://www.matsprogram.org/apply#Turner) during the spring or fall when applications are open.
 
 ![A "shard farmer" looking out over three large sparkling crystals at nighttime.](https://assets.turntrout.com/static/images/posts/shard_farmer.avif)
 Figure: Where the gradients flow, the [shards](/shard-theory) grow.

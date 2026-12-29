@@ -78,7 +78,7 @@ So what about:
 
 [Value learning](https://www.lesswrong.com/s/4dHMdK5TLN6xcqtyc)
 : - We only want this if _our_ (human) values are learned!
-  - [Value learning is impossible without assumptions,](https://papers.nips.cc/paper/7803-occams-razor-is-insufficient-to-infer-the-preferences-of-irrational-agents.pdf) and [getting good enough assumptions could be really hard.](https://www.lesswrong.com/s/4dHMdK5TLN6xcqtyc/p/EhNCnCkmu7MwrQ7yz) If we don't know if we can get value learning ／reward specification right, we'd like safeguards which don't fail because value learning goes wrong. The point of a safeguard is that it can catch you if the main thing falls through; if the safeguard fails because the main thing does, that's pointless.
+  - [Value learning is impossible without assumptions,](https://papers.nips.cc/paper/7803-occams-razor-is-insufficient-to-infer-the-preferences-of-irrational-agents.pdf) and [getting good enough assumptions could be really hard.](https://www.lesswrong.com/s/4dHMdK5TLN6xcqtyc/p/EhNCnCkmu7MwrQ7yz) If we don't know if we can get value learning/reward specification right, we'd like safeguards which don't fail because value learning goes wrong. The point of a safeguard is that it can catch you if the main thing falls through; if the safeguard fails because the main thing does, that's pointless.
 
 [Corrigibility](https://intelligence.org/files/Corrigibility.pdf)
 : At present, I'm excited about this property because I suspect it has a simple core principle. But

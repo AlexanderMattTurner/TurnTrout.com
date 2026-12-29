@@ -341,7 +341,7 @@ Even though my results apply to stochastic MDPs of any finite size, we illustrat
 
 # Conclusion
 
-In real-world settings, it seems unlikely _a priori_ that the agent’s optimal trajectories run through the relatively smaller part of future in which it cooperates with humans. These results translate that hunch into mathematics.
+In real-world settings, it seems unlikely _a priori_ that the agent’s optimal trajectories run through the relatively smaller part of the future in which it cooperates with humans. These results translate that hunch into mathematics.
 
 ## Explaining catastrophes
 

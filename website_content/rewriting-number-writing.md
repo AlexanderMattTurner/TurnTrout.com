@@ -37,7 +37,7 @@ I have no illusions: this system will not be adopted anytime soon, and for good 
 > I am apparently not the first person to have this thought. `lsusr` wrote a short note titled ["We write numbers backward".](https://www.lsusr.com/blog/we-write-numbers-backward.html) However, they promote the misconception that Arabic numerals are backwards in English because Arabic reads right-to-left. [I thought that at first too, but it's not true; I explain why.](#right-to-left-scripts-already-swap-directions-for-reading-numbers) I also found [a tiny Hacker News thread](https://news.ycombinator.com/item?id=2909549) whose original poster promotes the same misconception.
 
 > [!idea] An interesting alternative
-> Erez Abrams suggested writing ${}^5 21,514$, where the 5 indicates the order of magnitude (OOM) of the first digit of the number. You'd only want to write the OOM when it isn't apparent at a glance. This resolves [the major "I don't know what to do with these digits" issues](#the-first-digits-are-informative-on-their-own) for written English while [retaining important OOM information up front.](#the-rough-magnitude) That said, Erez's scheme is [worse for serial processing](#simplifies-long-addition-and-multiplication) and doesn't [align with left-to-right number-sense](#mental-number-line-small-on-the-left-big-on-the-right). My [improved scientific notation](#scientific-notation-should-flip) stands independently.
+> Erez Abrams suggested writing ${}^4 21,514$, where the 4 indicates the order of magnitude (OOM) of the first digit of the number. You'd only want to write the OOM when it isn't apparent at a glance. This resolves [the major "I don't know what to do with these digits" issues](#the-first-digits-are-informative-on-their-own) for written English while [retaining important OOM information up front.](#the-rough-magnitude) That said, Erez's scheme is [worse for serial processing](#simplifies-long-addition-and-multiplication) and doesn't [align with left-to-right number-sense](#mental-number-line-small-on-the-left-big-on-the-right). My [improved scientific notation](#scientific-notation-should-flip) stands independently.
 
 # Advantages of flipped digit order
 
@@ -85,7 +85,7 @@ More importantly, what do we actually know about the number so far? We know it "
 
 By flipping the digit order, we gain information each time we process a new digit. For example, if the first digit is "0", we learn that the number is even. In particular, the number is divisible by 10.
 
-[^magnitude]: Without knowing $k$, we cannot deduce much about $n$'s magnitude (except that $n\geq 320$).
+[^magnitude]: Without knowing how many digits follow, we cannot deduce much about the number's magnitude (except that it's at least 320).
 
 > [!note]
 > Spoken English partially solves this ambiguity. A speaker doesn't say "three two zero", they say "three hundred and twenty." You are quickly given the information that there are three _hundreds_ - not just three somethings of unknown magnitude.
@@ -168,7 +168,7 @@ If you're writing a number where most readers will only care about the magnitude
 
 Consider the standard notation of $5 \times 10^7$. You read the first part: "$5 \times$"… 5 _what_? You don't know. Instead, we might write $10^7 \times 5$ in order to communicate the most important information ASAP. (Or technically, ↗$01^{7}\times 5$.)
 
-However, for $10^k$ with $k\geq 1$, this would run counter to the "left is smaller" mental number line by putting the big magnitude to the left of a number in the one's place. We can't win - no matter which way we order the scientific notation, the mental number line will be violated for either $k\geq 1$ or $k \leq -1$. On the other hand, given that readers would be used to looking for the most significant digit on the right, writing $10^7 \times 5$ would be congruent with the more usual way of writing ↗000,000,05. On balance, I think that "$10^7 \times 5$" is the way to go.
+However, for $10^k$ with $k\geq 1$, this would run counter to the "left is smaller" mental number line by putting the big magnitude to the left of a number in the ones place. We can't win - no matter which way we order the scientific notation, the mental number line will be violated for either $k\geq 1$ or $k \leq -1$. On the other hand, given that readers would be used to looking for the most significant digit on the right, writing $10^7 \times 5$ would be congruent with the more usual way of writing ↗000,000,05. On balance, I think that "$10^7 \times 5$" is the way to go.
 
 ## Flip the decimal part
 

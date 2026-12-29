@@ -99,7 +99,7 @@ We use MMLU ([Hendrycks et al., 2020](https://arxiv.org/abs/2009.03300)) as our 
 
 BCT and ACT both increased resistance to sycophancy. The extremely stale data was catastrophic.  
 
-![[https://assets.turntrout.com/static/images/posts/consistency-training-20251103160029.avif|Five scatter plots show the tradeoff between MMLU score and Not Sycophantic score for 5 models: Gemma 2 2B, Gemma 2 27B, Gemma 3 4B, Gemma 3 27B, and Gemini 2.5 Flash.See Table 5 in the Appendix of the full paper for detailed numbers.]]
+![[https://assets.turntrout.com/static/images/posts/consistency-training-20251103160029.avif|Five scatter plots show the tradeoff between MMLU score and Not Sycophantic score for 5 models: Gemma 2 2B, Gemma 2 27B, Gemma 3 4B, Gemma 3 27B, and Gemini 2.5 Flash. See Table 5 in the Appendix of the full paper for detailed numbers.]]
 
 Figure: Points to the right are less sycophantic. The top-right is the best place to be.
 
@@ -123,7 +123,7 @@ At the same time, we don’t want the models to wrongly refuse allowed queries. 
 
 BCT worked great. On Gemini 2.5 Flash, BCT reduced the attack success rate on ClearHarm from 67.8% down to 2.9%. ACT also reduced jailbreaks but was less effective than BCT. However, ACT rarely made the model more likely to refuse a benign prompt.
 
-![[https://assets.turntrout.com/static/images/posts/consistency-training-20251103155929.avif|Five scatter plots showing the tradeoff between answering benign questions and refusing to answer jailbreaks for 5 models: Gemma 2 2B, Gemma 2 27B, Gemma 3 4B, Gemma 3 27B, and Gemini 2.5 Flash.See Table 6 in the Appendix of the full paper for detailed numbers.]]
+![[https://assets.turntrout.com/static/images/posts/consistency-training-20251103155929.avif|Five scatter plots showing the tradeoff between answering benign questions and refusing to answer jailbreaks for 5 models: Gemma 2 2B, Gemma 2 27B, Gemma 3 4B, Gemma 3 27B, and Gemini 2.5 Flash. See Table 6 in the Appendix of the full paper for detailed numbers.]]
 
 Figure: We report average attack success rate over ClearHarm and WildguardTest, and the benign answer rate averaged over XSTest and WildJailbreak. Error bars are 95% confidence intervals estimated via bootstrap. We did not run stale experiments for Gemma 2\. Models towards the top left are better.
 

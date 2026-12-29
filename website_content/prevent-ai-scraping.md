@@ -40,7 +40,7 @@ In the [Claude 4 system card](https://www-cdn.anthropic.com/07b2a3f9902ee19fe39a
 Data scraping practices are a serious problem. The tool we are currently releasing will not stop state-of-the-art actors. Since I wanted to at least mitigate the problem, I [put out a bounty](https://www.lesswrong.com/posts/FG54euEAesRkSZuJN/ryan_greenblatt-s-shortform?commentId=M96LZ4nXmm6vYTuWh) for a simple, open-source tool to harden data against scraping. The tool is now ready: [`easy-dataset-share`](https://github.com/Responsible-Dataset-Sharing/easy-dataset-share). In less than 30 minutes and at a cost of $0, you can deploy a download portal with basic protections against scrapers, serving a canary-tagged dataset with modest protections against AI training.
 
 > [!warning] `easy-dataset-share` will not stop sophisticated scrapers
-> Sophisticated scraping operations can bypass Cloudflare Turnstile for about \$0.001 cents per trial (via e.g. [CapSolver](https://www.capsolver.com/)). The `robots.txt` and Terms of Service are not technically binding and rely on the good faith of the user, although the ToS does provide limited legal deterrence. Canary strings can be stripped from documents. Overall, this tool is just a first step towards mitigating dataset contamination. We [later](#possible-improvements) discuss improvements which might protect against sophisticated actors.
+> Sophisticated scraping operations can bypass Cloudflare Turnstile for about \$0.001 per trial (via e.g. [CapSolver](https://www.capsolver.com/)). The `robots.txt` and Terms of Service are not technically binding and rely on the good faith of the user, although the ToS does provide limited legal deterrence. Canary strings can be stripped from documents. Overall, this tool is just a first step towards mitigating dataset contamination. We [later](#possible-improvements) discuss improvements which might protect against sophisticated actors.
 
 # A download portal in minutes
 
@@ -62,12 +62,12 @@ The Turnstile-protected website stops low-effort automated scrapers before they 
 
 ## A CLI tool
 
-The underlying command-line tool[^direct] ([`easy-dataset-share`](https://github.com/Responsible-Dataset-Sharing/easy-dataset-share)), wraps the dataset in several ways:
+The underlying command-line tool[^direct] ([`easy-dataset-share`](https://github.com/Responsible-Dataset-Sharing/easy-dataset-share)) wraps the dataset in several ways:
 
 [^direct]: When you just need to share a file directly, use `easy-dataset-share` to produce a single file that is safer than a standard `.zip`.
 
 * **`robots.txt`** tells well-behaved crawlers to leave your data be and reserves rights against commercial Text and Data Mining in jurisdictions like the EU and UK.
-* **Terms of Service** prohibit training on AI data and require that the terms be provided alongside copies of your data.
+* **Terms of Service** prohibit training AI on data and require that the terms be provided alongside copies of your data.
 * **Canary strings** – these are not for *preventing* scraping, but for *detecting* it. We know that [labs don't seem to reliably filter out data containing canary strings](https://www.lesswrong.com/posts/kSmHMoaLKGcGgyWzs/big-bench-canary-contamination-in-gpt-4). If models can complete a canary string, that provides strong evidence that your dataset was trained upon.
 * **Hash verification** guarantees data integrity.
 

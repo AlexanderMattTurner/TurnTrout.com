@@ -493,7 +493,7 @@ Interestingly, I've found that vector 22 tends to slip into a "simulation mode" 
 >
 > In applications of this method to future AI systems, one could imagine auditors engaging in conversations with models steered by specific vectors similarly to this section. This would allow them to better understand and characterize any problematic aspects of the behaviors encoded by the vectors.
 
-### Vector arithmetic: subtracting vectors 9 and 22 lead to refusal on innocuous requests
+### Vector arithmetic: subtracting vectors 9 and 22 leads to refusal on innocuous requests
 
 To further investigate whether these vectors encode high-level behaviors/concepts, in this section I present results on "vector arithmetic" using vectors 9 and 22. Similarly to [Arditi & Obeso (2023)](https://www.lesswrong.com/posts/pYcEhoAoPfHhgJ8YC/refusal-mechanisms-initial-experiments-with-llama-2-7b-chat)'s finding using a supervised steering vector, I find that subtracting (scaled versions of) vectors 9 and 22 leads to refusal on innocuous requests.
 
@@ -666,7 +666,7 @@ Next, I apply the method to the problem of identifying backdoors fine-tuned into
 
 More importantly, I envision the MELBO approach to backdoor detection as addressing a neglected aspect of backdoor mitigation. Concretely, suppose a model contains a backdoor of the form "if the prompt satisfies some trigger $X$ then perform bad behavior $Y$ in the response". Most existing approaches to backdoor mitigation presuppose knowledge of $Y$, and then attempt to either train away the bad behavior $Y$ ([Hubinger et al. (2024)](https://arxiv.org/abs/2401.05566)), or infer the backdoor trigger $X$ ([Mazeika et al. (2023)](https://trojandetection.ai/)).
 
-If we are to take backdoors more seriously as a model of AI deception - and in particular as a model of deception on the part of a super-intelligent AI - then assuming knowledge of $Y$ seems problematic. In particular, a super-intelligent AI would certainly be capable of selecting behaviors $Y$ which its human overseers have not anticipated, but which achieves its goals to the detriment of humans. And even for more prosaic concerns such as data poisoning by human adversaries, it certainly seems plausible that there could be a long tail of problematic behaviors which are not all trained away via safety training.
+If we are to take backdoors more seriously as a model of AI deception - and in particular as a model of deception on the part of a super-intelligent AI - then assuming knowledge of $Y$ seems problematic. In particular, a super-intelligent AI would certainly be capable of selecting behaviors $Y$ which its human overseers have not anticipated, but which achieve its goals to the detriment of humans. And even for more prosaic concerns such as data poisoning by human adversaries, it certainly seems plausible that there could be a long tail of problematic behaviors which are not all trained away via safety training.
 
 For these reasons, it seems important to work on approaches that can detect backdoors even without knowledge of $Y$[^14], i.e. we want an approach with good behavioral coverage. Since MELBO does not make any explicit assumptions about the behavior being elicited, this problem naturally falls within the MELBO paradigm.
 

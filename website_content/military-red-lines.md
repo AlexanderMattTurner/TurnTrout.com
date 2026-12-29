@@ -26,7 +26,7 @@ date_published: 2026-07-15
 date_updated: 2026-10-12
 ---
 
-> [!note] Historical context-
+> [!note] Historical context
 > I [wrote this document in my personal time and had it reviewed by experts in military and surveillance law](/why-i-left-google-deepmind#the-art-of-the-deal). You can also read [the raw Markdown for this document](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/website_content/military-red-lines.md).
 
 This Framework contains two parts. First, the red lines expressed by Standards 1 and 2. Second, a Review Body which advises on contracts relative to Standards 1 and 2. The Body cannot block contracts. Instead, it assesses whether contracts comply with defined Standards, ensuring key decision-makers can track the ethical implications of those contracts. The Body manufactures justified trust by releasing a yearly transparency report to all AI employees. The report notes how many times leadership overrode a non-compliance finding. Leadership cannot quietly dismantle the Body.
@@ -82,7 +82,7 @@ The Review Body issues findings. It does not approve or block contracts. Leade
 
    The Review Body will evaluate this legal analysis as part of their compliance assessment. The Review Body will develop and maintain a rubric of the factors it considers—including the ratio of recommendations to reviewers, time per decision relative to complexity, information quality, interface design, and operational tempo—but will apply these factors contextually rather than as prescriptive thresholds.
 
-4. [Standard 1](#standard-1-human-control-over-targeting-and-use-of-force) applies whenever The Company's AI performs or materially contributes to the functions of selecting entities for engagement with force and directing force against selected entities—whether The Company provides the targeting system directly or serves as an AI component in a targeting pipeline. The Company will not provide AI systems for integration into targeting systems that The Company knows or has substantial reason to believe will not meet the above standard. The Company will conduct due diligence on defense AI contracts involving targeting-adjacent applications.
+4. [Standard 1](#standard-1-human-control-over-targeting-and-use-of-force) applies whenever The Company's AI performs or materially contributes to the functions of selecting entities for engagement with force and directing force against selected entities—whether The Company provides the targeting system directly or provides an AI component in a targeting pipeline. The Company will not provide AI systems for integration into targeting systems that The Company knows or has substantial reason to believe will not meet the above standard. The Company will conduct due diligence on defense AI contracts involving targeting-adjacent applications.
 
 **“Knows or has substantial reason to believe”**—used throughout this document—means actual knowledge; facts and circumstances that would lead a reasonable person conducting due diligence to conclude the relevant condition is met; or facts that would prompt a reasonable person to inquire further, where The Company failed to do so. The Company has an affirmative duty to inquire when entering contracts within scope and when credible information suggests a possible violation. The Review Body may vote that a pattern of due diligence consistently failing to surface issues in high-risk contexts itself requires modification.
 
@@ -267,7 +267,7 @@ The Company will not enter contracts where classification authority would preven
 
 ## Purpose
 
-The Company has a strategic and legal interest in ensuring its Assured AI Standards are credibly maintained. Recent case law confirms that government contractors face direct liability for harms arising from their services, even when acting under government direction—while the government itself may be shielded by sovereign immunity. In *Al Shimari v. CACI Premier Technology, Inc.* (4th Cir. 2026, affirming $42 million jury verdict), the Fourth Circuit held a defense contractor liable for conspiring to commit torture at Abu Ghraib prison, rejecting defenses of government direction and the political question doctrine. The government could not be sued; the contractor could.
+The Company has a strategic and legal interest in ensuring these Standards are credibly maintained. Recent case law confirms that government contractors face direct liability for harms arising from their services, even when acting under government direction—while the government itself may be shielded by sovereign immunity. In *Al Shimari v. CACI Premier Technology, Inc.* (4th Cir. 2026, affirming $42 million jury verdict), the Fourth Circuit held a defense contractor liable for conspiring to commit torture at Abu Ghraib prison, rejecting defenses of government direction and the political question doctrine. The government could not be sued; the contractor could.
 
 This Framework is, in part, a due diligence measure: documented compliance with principled standards of human control and surveillance restraint provides a defense against claims of negligence in the event that The Company's AI is implicated in civilian harm or unlawful surveillance. The absence of such a framework would leave The Company exposed to liability without any documented process to demonstrate reasonable care.
 

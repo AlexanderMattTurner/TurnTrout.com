@@ -47,7 +47,7 @@ The debate unfolded below the link-preview: an imposing robot staring the reader
 ![A menacing, futuristic robot with a glowing visor stares forward. This is the preview image for an article titled "Don't Fear the Terminator," representing the AI risk archetype the article dismisses.](https://assets.turntrout.com/static/images/posts/dont_fear.avif)
 <br/>Figure: [**Don’t Fear the Terminator**](https://blogs.scientificamerican.com/observations/dont-fear-the-terminator/?fbclid=IwAR3bzsKy92K0cRTuJ-E1CTFvRZILWgIRVM5EgzPsoSsYqwOZX8_7LmmZkBw): "Artificial intelligence never needed to evolve, so it didn’t develop the survival instinct that leads to the impulse to dominate others."  
   
-The byline seemingly [affirms the consequent](https://en.wikipedia.org/wiki/Affirming_the_consequent). "Evolution $\implies$  survival instinct" does not imply "no evolution $\implies$ no survival instinct." That said, the article raises at least one good point: _We_ choose the AI's objective, and so why must that objective incentivize power-seeking?
+The byline seemingly [denies the antecedent](https://en.wikipedia.org/wiki/Denying_the_antecedent). "Evolution $\implies$  survival instinct" does not imply "no evolution $\implies$ no survival instinct." That said, the article raises at least one good point: _We_ choose the AI's objective, and so why must that objective incentivize power-seeking?
 
 I wanted to reach out, to say, "hey, here's [a paper](https://arxiv.org/abs/1912.01683v6) formalizing the question you're all confused by!". But it was too early.
 

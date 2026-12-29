@@ -163,8 +163,8 @@ I've made two falsifiable predictions.
 > [!warning] The empirical prediction stands separate from the theoretical claims of Reward≠OT
 > Even if RL does end up training a reward optimizer, the philosophical points still stand:
 >
-> 4. Reward is not _definitionally_ the optimization target, and
-> 5. In realistic settings, [reward functions do not represent goals.](/four-usages-of-loss-in-ai#3-loss-functions-representing-goals)
+> 1. Reward is not _definitionally_ the optimization target, and
+> 2. In realistic settings, [reward functions do not represent goals.](/four-usages-of-loss-in-ai#3-loss-functions-representing-goals)
 
 # I made a few mistakes in Reward≠OT
 

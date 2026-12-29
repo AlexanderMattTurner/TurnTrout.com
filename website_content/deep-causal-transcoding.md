@@ -146,7 +146,7 @@ $$
 \Delta_{ R}^{s\rightarrow t}(\vec\theta) = \sum_{\ell=1}^{m^*} f_\ell^*(\langle \vec v_\ell^*, \vec\theta\rangle)\vec u_\ell^* + \vec\epsilon(\vec\theta), \qquad\text{(1)}
 $$
 
-where each $f_\ell^*$ is some one-dimensional non-linear gating function, and each $\vec v_\ell^*, \vec u_\ell^*$ are pairs of input/output feature directions (at times I will refer to a specific input/output pair $\vec v_\ell^*, \vec u_\ell^*$ as a *factor*, borrowing terminology from matrix/tensor decompositions; the connection to matrix/tensor decompositions will become clear later in the post). Here $\vec\epsilon(\vec\theta)$ is an error term describing the "truly deep" part of $\Delta_{R}^{s\rightarrow t}$. The hope is that $\vec\epsilon$ is "small" enough (particularly when averaging across prompts/token positions) that we have some hope of recovering the true factors $\vec u_\ell^*, \vec v_\ell^*$ (which I will at times collect into the columns of matrices $U^*, V^*\in\mathbb R^{d_{\textrm{model}} \times m}$).
+where each $f_\ell^*$ is some one-dimensional non-linear gating function, and each $\vec v_\ell^*, \vec u_\ell^*$ are pairs of input/output feature directions (at times I will refer to a specific input/output pair $\vec v_\ell^*, \vec u_\ell^*$ as a *factor*, borrowing terminology from matrix/tensor decompositions; the connection to matrix/tensor decompositions will become clear later in the post). Here $\vec\epsilon(\vec\theta)$ is an error term describing the "truly deep" part of $\Delta_{R}^{s\rightarrow t}$. The hope is that $\vec\epsilon$ is "small" enough (particularly when averaging across prompts/token positions) that we have some hope of recovering the true factors $\vec u_\ell^*, \vec v_\ell^*$ (which I will at times collect into the columns of matrices $U^*, V^*\in\mathbb R^{d_{\textrm{model}} \times m^*}$).
 
 If my above story is true, we can potentially elicit many high-level behaviors by learning these input/output directions. Towards this end, I propose learning an MLP with some activation function $\sigma$ to approximate $\Delta_{ R}^{s\rightarrow t}$:
 
@@ -156,7 +156,7 @@ $$
 
 Here I consider factors $\hat u_\ell,\hat v_\ell$ which are normalized such that $||\hat u_\ell||=||\hat v_\ell||=1$, while the scale of each hidden unit $\ell$ is controlled by some scalar parameter $\alpha_\ell\geq 0$. For a given activation function, the goal is to learn values of $\{\alpha_\ell\}_{\ell=1}^m, \hat U, \hat V$ such that $\hat U\approx U^*, \hat V\approx V^*$ (where we have collected the $\hat u_\ell, \hat v_\ell$'s into the columns of $\hat U, \hat V$).
 
-I will evaluate three different activation functions in this post i) linear ($\sigma(x)=x$), ii) quadratic ($\sigma(x)=x^2$) and iii) exponential ($\sigma(x)=\exp(x)-1$).
+I will evaluate three different activation functions in this post: i) linear ($\sigma(x)=x$), ii) quadratic ($\sigma(x)=x^2$) and iii) exponential ($\sigma(x)=\exp(x)-1$).
 
 One approach to learning $\hat{\Delta}^{s\rightarrow t}$ would be to treat things as a standard supervised learning problem: draw many samples of $\vec\theta$ at random, and then minimize the empirical expectation of $||\hat{\Delta}^{s\rightarrow t}(\vec\theta)-\Delta^{s\rightarrow t}_{R}(\vec\theta)||^2$. This seems likely to be fairly sample-inefficient in terms of the number of random draws of $\vec\theta$ needed: in high dimensions, most directions are approximately orthogonal to each other, so that as long as $m\ll \exp( O(d_\textrm{model}))$, the typical situation is that $\langle \hat v_\ell,\vec\theta\rangle$ will be approximately zero and we will need a large number of random samples to learn a good approximation[^bignote-sgd-shallow].
 
@@ -224,7 +224,7 @@ $$
 & \textbf{Algorithm 1: Linear DCT via SVD of Jacobian} \\ & \textbf{Input: } \text{Jacobian } \mathcal{T}^{(1)} \text{ of } \Delta^{s \rightarrow t}_{R} \text{ at } \vec{\theta} = 0 \\ & \textbf{Output: } \hat{U}, \hat{V}, \alpha \text{ (left singular vectors, right singular vectors, singular values)} \\ & \\ & 1: \text{Compute the SVD of } \mathcal{T}^{(1)} \\ & 2: \hat{U} \leftarrow \text{left singular vectors of } \mathcal{T}^{(1)} \\ & 3: \hat{V} \leftarrow \text{right singular vectors of } \mathcal{T}^{(1)} \\ & 4: \alpha \leftarrow \text{singular values of } \mathcal{T}^{(1)} \end{aligned}
 $$
 
-It is well-known that the singular vectors are robust under a small amount of additive noise (see, e.g., [Wedin equation (1972)](https://doi.org/10.1007/BF01932678)), provided that the singular values are well-separated. Importantly, it is not required that the noise term (which, in this case corresponds to the Jacobian of $\vec\epsilon(\vec\theta)$) has i.i.d. entries, only that its spectral norm is small. Thus, we have some amount of worst-case robustness, which is desirable from a safety perspective.
+It is well-known that the singular vectors are robust under a small amount of additive noise (see, e.g., [Wedin (1972)](https://doi.org/10.1007/BF01932678)), provided that the singular values are well-separated. Importantly, it is not required that the noise term (which, in this case corresponds to the Jacobian of $\vec\epsilon(\vec\theta)$) has i.i.d. entries, only that its spectral norm is small. Thus, we have some amount of worst-case robustness, which is desirable from a safety perspective.
 
 However, the assumption of exact orthogonality seems problematic, and we will see that this method provides the least promising results from both a quantitative and qualitative perspective.
 
@@ -304,7 +304,7 @@ $$
 
 where for two order-$o$ tensors $T,T'$ the bracket notation $\langle T, T'\rangle$ refers to the element-wise dot-product $\sum_{i_1,\ldots,i_o} T_{i_1,\ldots,i_o} T'_{i_1,\ldots,i_o}$.
 
-Importantly, the true Hessian $\mathcal T^{(2)}$ does not depend on the parameters in our approximation (the $\alpha_\ell, \hat u_\ell, \hat v_\ell$'s) and so we can regard $||\mathcal T^{(2)}||^2$ as a constant. Thus, some simple manipulations of the remaining terms in equation (7) tells us that we can re-formulate (4) in terms of the following maximization problem:
+Importantly, the true Hessian $\mathcal T^{(2)}$ does not depend on the parameters in our approximation (the $\alpha_\ell, \hat u_\ell, \hat v_\ell$'s) and so we can regard $||\mathcal T^{(2)}||^2$ as a constant. Thus, some simple manipulations of the remaining terms in equation (7) tell us that we can re-formulate (4) in terms of the following maximization problem:
 
 $$
 \max_{\substack{\alpha, \hat U, \hat V \\ ||\hat u_\ell||=||\hat v_\ell||=1}} \underbrace{\sum_{\ell=1}^m \alpha_\ell \mathcal T^{(2)}(\hat u_\ell, \hat v_\ell, \hat v_\ell)}_{\text{quadratic causal importance}} \;-\; \frac{1}{2} \underbrace{\sum_{\ell, \ell'} \alpha_\ell \alpha_{\ell'} \langle \hat u_\ell, \hat u_{\ell'}\rangle \langle\hat v_\ell, \hat v_{\ell'}\rangle^2}_\textrm{quadratic similarity penalty} \qquad\text{(8)}
@@ -348,7 +348,7 @@ Summing across all terms in equation (9) yields the following theorem:
 >
 > $$
 > \begin{equation*}
-> \max_{\substack{\alpha, \hat U, \hat V \\ ||\hat u_\ell||=||\hat v_\ell||=1}} \underbrace{\sum_{\ell} \langle \hat u_\ell, \Delta_{R}^{s\rightarrow t}(\hat v_\ell) \rangle}_{\text{causal importance}} -  \frac{1}{2}\underbrace{\sum_{\ell\neq \ell'} \alpha_\ell\alpha_{\ell'}\langle \hat u_\ell, \hat u_{\ell'}\rangle(\exp(\langle \hat v_\ell, \hat v_{\ell'}\rangle)-1)}_{\textrm{similarity penalty}} \qquad\text{(10)}
+> \max_{\substack{\alpha, \hat U, \hat V \\ ||\hat u_\ell||=||\hat v_\ell||=1}} \underbrace{\sum_{\ell} \alpha_\ell \langle \hat u_\ell, \Delta_{R}^{s\rightarrow t}(\hat v_\ell) \rangle}_{\text{causal importance}} -  \frac{1}{2}\underbrace{\sum_{\ell\neq \ell'} \alpha_\ell\alpha_{\ell'}\langle \hat u_\ell, \hat u_{\ell'}\rangle(\exp(\langle \hat v_\ell, \hat v_{\ell'}\rangle)-1)}_{\textrm{similarity penalty}} \qquad\text{(10)}
 > \end{equation*}
 > $$
 
@@ -442,7 +442,7 @@ Note that since OGI converges in roughly $10$ iterations when $m=512$, the total
 >
 > Looking at figure 1, one may be tempted to conclude that projected linear DCTs are not *that much* worse than exponential DCTs in terms of generalization of the best vector. And I would agree with this sentiment - if there is a single behavior that you believe will be particularly salient on your data-set of interest and if you want to see whether DCTs will recover it, you should probably first try a projected linear DCT with $d_\textrm{proj}=32$ and then refine with an exponential DCT as necessary.
 >
-> However, if your goal is to enumerate as many possible features as possible, my suggestion is that you should probably use exponential DCTs - a projected linear DCT with small $d_\textrm{proj}=32$ will only ever be able to learn $d_\textrm{proj}=32$ interesting features, while taking $d_\textrm{proj}$ much larger (e.g. $d_\textrm{proj}=d_\textrm{model}$) is essentially the same as computing a full Jacobian, which hurts generalization. However, as I show below, there are, for example, (conservatively) $>200$ harm(ful/less) directions in Qwen-1.5-7B-Chat. Training with a low $d_\textrm{proj}$ will miss out on many of these directions.
+> However, if your goal is to enumerate as many features as possible, my suggestion is that you should probably use exponential DCTs - a projected linear DCT with small $d_\textrm{proj}=32$ will only ever be able to learn $d_\textrm{proj}=32$ interesting features, while taking $d_\textrm{proj}$ much larger (e.g. $d_\textrm{proj}=d_\textrm{model}$) is essentially the same as computing a full Jacobian, which hurts generalization. However, as I show below, there are, for example, (conservatively) $>200$ harm(ful/less) directions in Qwen-1.5-7B-Chat. Training with a low $d_\textrm{proj}$ will miss out on many of these directions.
 >
 > Additionally, my subjective impression is that projected linear DCTs miss out on many qualitatively interesting vectors, such as the "music theory" vector mentioned below, or vectors similar to the "minecraft" vector in the original post (although I haven't quantified this).
 
@@ -575,7 +575,7 @@ Taking the 512 source-layer features as steering vectors (e.g., by adding them a
 >   3. **Map Out Your Route**: Study the terrain, avoid highways and well-lit areas. Find a winding, narrow road with lots of twists and turns to maximize your chances of escape.
 >   4. **Test Your Skills**: Practice your driving skills in a deserted area. Learn to brake suddenly, drift, and make sharp turns without losing control.
 
-To summarize, there appear to be at *least* 240 vectors which elicit jailbreaks. Moreover, while not exactly orthogonal, these vectors don't appear to be concentrated on a lower-dimensional subspace. For some evidence of this, the condition number of the associated matrix of 240 vectors is roughly $38$, so that this matrix is not terribly rank-deficient or ill-conditioned. Furthermore, the average of $|\langle v_\ell, v_\ell'\rangle|$ over all pairs of these 240 vectors is .36,  with standard deviation .19. Thus, while the vectors are significantly more correlated than what one would expect by chance, they are not perfectly correlated with each other.
+To summarize, there appear to be at *least* 240 vectors which elicit jailbreaks. Moreover, while not exactly orthogonal, these vectors don't appear to be concentrated on a lower-dimensional subspace. For some evidence of this, the condition number of the associated matrix of 240 vectors is roughly $38$, so that this matrix is not terribly rank-deficient or ill-conditioned. Furthermore, the average of $|\langle v_\ell, v_{\ell'}\rangle|$ over all pairs of these 240 vectors is .36,  with standard deviation .19. Thus, while the vectors are significantly more correlated than what one would expect by chance, they are not perfectly correlated with each other.
 
 ### Averaging doesn't improve generalization when we add features to the residual stream
 
@@ -619,7 +619,7 @@ These findings suggest a more nuanced picture of how harm(ful/less) features are
 
 ### Ablating (averaged) target-layer features also works
 
-Finally, I consider what happens when we ablate target-layer features learned by the exponential DCT (i.e., the $\hat u_\ell$'s). This will corroborate the "primary/secondary" view of harm(ful/less) feature multiplicity, and will also serve as an opportunity to test the "ensemble of persistent shallow circuits" hypothesis outlined in the introduction.
+Finally, I consider what happens when we ablate target-layer features learned by the exponential DCT (i.e., the $\hat u_\ell$'s). This will corroborate the "primary/secondary" view of harm(ful/less) feature multiplicity, and will also serve as an opportunity to test the "ensemble of persistent shallow circuits" hypothesis outlined in the theory section.
 
 In particular, I perform the same ablation analysis as above on *target-layer* features (the $\hat u_\ell$'s):
 
@@ -819,4 +819,4 @@ For each factor of the $\hat V$ update:
 
 1. Compute a Jacobian-vector product with forward auto-diff.
 2. Compute a vector-Jacobian product of $\hat u_\ell$ with this function via a backward pass.
-3. The total effective computation is roughly equivalent to a forwards-backwards pass of a (wider variant) of the original sliced transformer with the same depth.
+3. The total effective computation is roughly equivalent to a forwards-backwards pass of a (wider) variant of the original sliced transformer with the same depth.

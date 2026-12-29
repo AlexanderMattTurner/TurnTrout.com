@@ -79,7 +79,7 @@ Evan Hubinger recently wrote a [great FAQ on inner alignment terminology](https:
 Corrigibility with respect to a set of goals
 : I find it useful to not think of corrigibility as a binary property, or even as existing on a one-dimensional continuum. I often think about corrigibility _with respect to a set_ $S$  _of payoff functions_. (This isn't always the right abstraction: there are plenty of policies which don't care about payoff functions. I still find it useful.)
 
-: For example, imagine an AI which let you correct it if and only if it knows you aren’t a torture-maximizer. We’d probably still call this AI “corrigible \[to us\]”, even though it isn’t corrigible to some possible designer. We’d still be fine, assuming it has accurate beliefs.
+: For example, imagine an AI which lets you correct it if and only if it knows you aren’t a torture-maximizer. We’d probably still call this AI “corrigible \[to us\]”, even though it isn’t corrigible to some possible designer. We’d still be fine, assuming it has accurate beliefs.
 
 Corrigibility != alignment
 : Here's an AI which is neither impact nor intent aligned, but which is corrigible. Each day, the AI randomly hurts one person in the world, and otherwise does nothing. It’s corrigible because it doesn't prevent us from shutting it off or modifying it.
@@ -141,7 +141,7 @@ $$
 S:=\{\text{paint cars green}, \text{hoard pebbles},\text{eat cake}\}
 $$
 
-Consider the real world. Calculators are non-obstructive with respect to $S$, as are 2020-era AIs. Paperclip maximizers are highly obstructive. Manipulative agents are obstructive (they trick the human policies into steering towards non-reflectively endorsed leaf nodes). An initial-human-values-aligned dictator AI obstructs most goals. Sub-human-level AI which chip away at our autonomy and control over the future, are obstructive as well.
+Consider the real world. Calculators are non-obstructive with respect to $S$, as are 2020-era AIs. Paperclip maximizers are highly obstructive. Manipulative agents are obstructive (they trick the human policies into steering towards non-reflectively endorsed leaf nodes). An initial-human-values-aligned dictator AI obstructs most goals. Sub-human-level AIs which chip away at our autonomy and control over the future, are obstructive as well.
 
 This can seemingly go off the rails if you consider e.g. a friendly AGI to be “obstructive” because activating it happens to detonate a nuclear bomb via the butterfly effect. Or, we’re already doomed in **off** (an unfriendly AGI will come along soon after), and so then this AI is “not obstructive” if _it_ kills us instead. The apparent misclassification is an impact/intent issue - obstruction is here defined according to _impact_ alignment.
 
@@ -203,7 +203,7 @@ In this situation, corrigibility is just a proxy for what we want. We _want_ an 
 
 1. Trying to implement corrigibility is probably a good instrumental strategy for us to induce non-obstruction in an AI we designed.
     1. It will be practically hard to know an AI is actually non-obstructive for a wide set $S$, so we’ll probably want corrigibility just to be sure.
-2. We (the alignment community) think we want corrigibility with respect to some wide set of goals $S$, but we _actually_ want non-obstruction with respect to $S$
+2. We (the alignment community) think we want corrigibility with respect to some wide set of goals $S$, but we _actually_ want non-obstruction with respect to $S$.
     1. Generally, satisfactory corrigibility with respect to $S$ _implies_ non-obstruction with respect to $S$! If the mere act of turning on the AI means you have to lose a lot of value in order to get what you wanted, then it isn’t corrigible enough.
         1. One exception: the AI moves so fast that we can’t correct it in time, even though it isn’t inclined to stop or manipulate us. In that case, [corrigibility _isn’t enough_](https://www.lesswrong.com/posts/mSYR46GZZPMmX7q93/corrigible-but-misaligned-a-superintelligent-messiah), whereas non-obstruction is.
     2. Non-obstruction with respect to $S$ does not imply corrigibility with respect to $S$.
@@ -244,7 +244,7 @@ Most importantly, this frame collapses the alignment and corrigibility desiderat
 > For fixed human policy function `pol`, $\pi^{AI}$ is:
 >
 > Maximally impact aligned with goal $P$
-> : when $\pi^{AI}\in \text{argmax}_{\pi\in\Pi^{AI}} V^{\text{pol}(P)}_P(\textbf{on} \mid \pi^{AI}).$
+> : when $\pi^{AI}\in \text{argmax}_{\pi\in\Pi^{AI}} V^{\text{pol}(P)}_P(\textbf{on} \mid \pi).$
 >
 > Impact aligned with goal $P$
 > : when $V^{\text{pol}(P)}_P(\textbf{on}\mid \pi^{AI}) > V^{\text{pol}(P)}_P(\textbf{off} \mid \pi^{AI}).$
@@ -256,7 +256,7 @@ Most importantly, this frame collapses the alignment and corrigibility desiderat
 > : when $V^{\text{pol}(P)}_P(\textbf{on}\mid \pi^{AI}) < V^{\text{pol}(P)}_P(\textbf{off} \mid \pi^{AI}).$
 >
 > Maximally impact unaligned with goal $P$
-> : when $\pi^{AI}\in \text{argmin}_{\pi\in\Pi^{AI}} V^{\text{pol}(P)}_P(\textbf{on} \mid \pi^{AI}).$
+> : when $\pi^{AI}\in \text{argmin}_{\pi\in\Pi^{AI}} V^{\text{pol}(P)}_P(\textbf{on} \mid \pi).$
 >
 > **Non-obstruction is a weak form of impact alignment!**
 
@@ -317,7 +317,7 @@ We want agents which are maximally impact-aligned with as many goals as possible
     - The AI’s policy then takes  the optimal action for the communicated goal $P$, accounting for the fact that the human follows $\text{pol}(P).$
 
   - This policy looks like an [act-based agent](https://ai-alignment.com/act-based-agents-8ec926c79e9c), in that it's ready to turn on a dime towards different goals.
-  - In practice, there's likely a tradeoff with impact-alignment-strength and the # of goals which the agent doesn't obstruct.
+  - In practice, there's likely a tradeoff between impact-alignment-strength and the # of goals which the agent doesn't obstruct.
     - As we dive into specifics, the familiar considerations return: competitiveness (of various kinds), etc.
 
 - Having the AI not be counterfactually aligned with unambiguously catastrophic and immoral goals (like torture) would reduce misuse risk.

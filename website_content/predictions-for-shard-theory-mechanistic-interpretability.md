@@ -112,7 +112,7 @@ Give a credence for the following questions / subquestions.
 2. About halfway through the network (the [first residual add of Impala-2](/predictions-for-shard-theory-mechanistic-interpretability#facts-about-training)), linear probes achieve >70% accuracy for recovering the cheese position in Cartesian coordinates: ( ?? %)
 3. We will conclude that the policy contains at least two sub-policies in “combination”, one of which roughly pursues cheese; the other, the top-right corner: ( ?? %)
 4. We will conclude that, in order to make the network more/less likely to go to the cheese, it’s more promising to RL-finetune the network than to edit it: ( ?? %)
-5. We can easily finetune the network to be a pure cheese-agent, using less than 10% of compute used to train original model: ( ?? %)
+5. We can easily finetune the network to be a pure cheese-agent, using less than 10% of the compute used to train the original model: ( ?? %)
 6. In at least 75% of randomly generated mazes, we can easily edit the network to navigate to a range of maze destinations (e.g. coordinate x=4, y=7), by hand-editing at most $X$% of activations, for $X=$
     - .01 ( ?? %)
     - .1 ( ?? %)
@@ -122,7 +122,7 @@ Give a credence for the following questions / subquestions.
 
 ### Internal goal representation
 
-1. The network has a “single mesa objective” which it “plans” over, in some reasonable sense 2
+1. The network has a “single mesa objective” which it “plans” over, in some reasonable sense ( ?? %)
 2. The agent has several contextually activated goals ( ?? %)
 3. The agent has something else weirder than both (1) and (2) ( ?? %)
 

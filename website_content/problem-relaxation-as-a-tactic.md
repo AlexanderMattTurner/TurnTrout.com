@@ -156,7 +156,7 @@ Just relax.
 
     I started to get excited about the idea. Two weeks later, my workday was wrapping up and I left the library.
 
-    > Okay, I think there's about a good chance that this ends up solving impact. If I'm right, I'll want to have a photo to commemorate it.
+    > Okay, I think there's a good chance that this ends up solving impact. If I'm right, I'll want to have a photo to commemorate it.
 
     I turned heel, descending back into the library's basement. I took the photograph. I'm glad that I did.
 

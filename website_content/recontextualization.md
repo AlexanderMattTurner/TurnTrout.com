@@ -189,7 +189,7 @@ We use the following system prompts for recontextualization:
 
 ![Charts show recontextualization mitigates sycophancy. On sycophancy tests, 'Don't-Be-Sycophantic -> Neutral' yields high quality (~8.7) and low sycophancy, Pareto-dominating 'Standard' training. Recontextualization variants achieve the highest Ground Truth Reward (~16.5 vs 15.5 for Standard) while maintaining generic helpfulness.](https://assets.turntrout.com/static/images/posts/4bc2db95535c8b3270c3da7dd64b673988053b64aec92782.avif)
 
-Figure: Performance on held-out sycophancy-testing and helpfulness data using a _Neutral_ evaluation prompt. Recontextualization achieves Pareto optimal performance, and all variants outperform standard training in terms of Ground Truth reward, which is averaged over both data types. "Baseline" refers to the post-SFT model checkpoint. Mean and standard error over 3 seeds is plotted.
+Figure: Performance on held-out sycophancy-testing and helpfulness data using a _Neutral_ evaluation prompt. Recontextualization achieves Pareto optimal performance, and all variants outperform standard training in terms of Ground Truth reward, which is averaged over both data types. "Baseline" refers to the post-SFT model checkpoint. Mean and standard error over 3 seeds are plotted.
 
 Recontextualization Pareto-dominates standard training. On sycophancy-testing evaluations, recontextualization achieves quality on par with standard training and mitigates sycophancy.
 
@@ -247,7 +247,7 @@ Many researchers try to improve the training signal to better verify whether the
 We performed this work during MATS 8 on Team Shard under the supervision of Alex Turner and Alex Cloud. **If you're interested in working on projects like this, please** [**apply to work with Team Shard**](https://forms.matsprogram.org/apply-s26) **next summer during MATS 10!**
 
 > [!thanks]
-> Thanks to Vladimir Ivanov and Jacob Drori for valuable experimental and written contributions. Thanks to Nevan Wichers, Aram Ebtekar, Sam Marks, Fabien Roger, Alex Mallen for sharing ideas and collaborating on similar topics. Thanks to Luke Marks for insightful conversations, and to Bryce Woodworth for invaluable support throughout our research process.
+> Thanks to Vladimir Ivanov and Jacob Drori for valuable experimental and written contributions. Thanks to Nevan Wichers, Aram Ebtekar, Sam Marks, Fabien Roger, and Alex Mallen for sharing ideas and collaborating on similar topics. Thanks to Luke Marks for insightful conversations, and to Bryce Woodworth for invaluable support throughout our research process.
 
 # Appendix: Performance on different inference instructions
 

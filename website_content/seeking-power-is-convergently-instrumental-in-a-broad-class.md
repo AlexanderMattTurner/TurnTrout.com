@@ -92,7 +92,7 @@ The power-seeking results hinge on the probability of certain linear functionals
 > p_{\mathcal{D}_\text{any}}(A\geq C):= \mathbb{P}_{\mathbf{r}\sim \mathcal{D}_\text{any}}\left(\max_{\mathbf{a}\in A} \mathbf{a}^\top \mathbf{r} \geq \max_{\mathbf{c}\in C} \mathbf{c}^\top \mathbf{r} \right).
 > $$
 >
-> If vectors represent lotteries over outcomes (where each outcome has its own entry), then we can say that:
+If vectors represent lotteries over outcomes (where each outcome has its own entry), then we can say that:
 
 - $A$ and $B$ each contain some of the things the agent could make happen
 - $C$ contains all of the things the agent could make happen ($A,B\subseteq C$)
@@ -125,13 +125,13 @@ In terms of the pixel-flipping environment:
 
 - Let $C$ be the set of all available observation histories, starting from the first time step.
 - There exist $10^{196}$ different involutions $\phi$ over observation histories such that $\phi(B)=A'\subseteq A$ (each $\phi$ transposing $B$'s element with a different element of $A$). Each one just swaps the death-history with an $a_2$-history.
-  - By the scaling law of instrumental convergence, we conclude that _For every u<sub>OH</sub>, at least_ $\frac{10^{196}}{10^{196}+1}$ _of its permuted variants (weakly) prefer flipping the second pixel at_ $t=1$_, over flipping the first pixel at_$t=1$\.
+  - By the scaling law of instrumental convergence, we conclude that _For every u<sub>OH</sub>, at least_ $\frac{10^{196}}{10^{196}+1}$ _of its permuted variants (weakly) prefer flipping the second pixel at_ $t=1$_, over flipping the first pixel at_ $t=1$\.
 
 ## Beyond survival-seeking
 
 I often give life-vs-death examples because they're particularly easy to reason about. But the theorems apply to more general cases of more-vs-less control.
 
-For example, if $a_1$ restricts the agent to two effective actions at each time step (it can only flip one of the first two pixels) – instead of "killing" the agent – then $a_2$ is still convergently instrumental over $a_1$. After taking action $a_1$, there are $2^{49}\approx 5.6×10^{14}\geq 10^{14}$ observation histories available. These observation histories can be embedded at least $\frac{10^{196}}{10^{14}}=10^{182}$ times into the observation histories available after taking action $a_2$. Then for every u<sub>OH</sub>, at least $\frac{10^{182}}{10^{182}+1}$ of its permuted variants (weakly) prefer flipping the second pixel at $t=1$, over flipping the first pixel at $t=1$.
+For example, if $a_1$ restricts the agent to two effective actions at each time step (it can only flip one of the first two pixels) – instead of "killing" the agent – then $a_2$ is still convergently instrumental over $a_1$. After taking action $a_1$, there are $2^{49}\approx 5.6×10^{14}\leq 10^{15}$ observation histories available. These observation histories can be embedded at least $\frac{10^{196}}{10^{15}}=10^{181}$ times into the observation histories available after taking action $a_2$. Then for every u<sub>OH</sub>, at least $\frac{10^{181}}{10^{181}+1}$ of its permuted variants (weakly) prefer flipping the second pixel at $t=1$, over flipping the first pixel at $t=1$.
 
 # Instrumental convergence disappears for utility functions over action-observation histories
 
@@ -144,7 +144,7 @@ Since each utility function is over an _AOH_, each path through the tree is assi
 
 More formally, for any two actions $a_1$ and $a_2$, let $\phi$ be a permutation over AOH which transposes the histories available after $a_1$ with the histories available after $a_2$ (there's an equal number of histories for each action, due to the regularity of the tree – you can verify this by inspection).
 
-For every $u\in \mathcal{U}_\text{AOH}$, suppose $a_1$ is strictly $u$\-optimal over $a_2$. The permuted utility function $\phi\cdot u$ makes $a_2$ be strictly $u$\-optimal over $a_1$, since $\phi$ swaps $a_1$'s strictly $u$\-optimal history with $a_2$'s strictly $u$\-suboptimal histories.
+For every $u\in \mathcal{U}_\text{AOH}$, suppose $a_1$ is strictly $u$\-optimal over $a_2$. The permuted utility function $\phi\cdot u$ makes $a_2$ be strictly $\phi\cdot u$\-optimal over $a_1$, since $\phi$ swaps $a_1$'s strictly $u$\-optimal history with $a_2$'s strictly $u$\-suboptimal histories.
 
 Symmetrically, $\phi$ works the other way around (\{$a_2$ strictly optimal\} -> \{$a_1$ strictly optimal\}). Therefore, for every utility function $u$, _the # of variants which strictly prefer $a_1$ over $a_2$, is equal to the # of variants strictly preferring $a_2$ over $a_1$_.
 

@@ -27,7 +27,7 @@ I created an MNIST autoencoder with a 10-dimensional latent space, with each dim
 
 <iframe height="1360" width="500" src="https://jacobgw.com/gradient-routed-vae/" title="Demo"></iframe>
 
-In the demo, you can both see how a random MNIST image encodes but also directly play around with the encoding itself and create different types of digits by just moving the sliders.
+In the demo, you can both see how a random MNIST image encodes and also directly play around with the encoding itself and create different types of digits by just moving the sliders.
 
 The reconstruction is not that good, and I assume this is due to some combination of:
 

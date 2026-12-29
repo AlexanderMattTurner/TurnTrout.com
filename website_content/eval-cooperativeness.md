@@ -140,7 +140,7 @@ Our hope with eval cooperativeness is that even broadly misaligned models can be
 
 Subtitle: Even if we could create them, which we likely can't.
 
-We can make some eval environments hard to distinguish from real deployment–chat sessions and coding problems since we can use [real user data](https://alignment.openai.com/prod-evals/). But we can’t do this for every deployment situation. For instance, it might be hard to make sufficiently realistic high-level CEO-related tasks, since CEOs never let us see their usage data. So our attempts will always have an “eval smell”.
+We can make some eval environments hard to distinguish from real deployment—chat sessions and coding problems—since we can use [real user data](https://alignment.openai.com/prod-evals/). But we can’t do this for every deployment situation. For instance, it might be hard to make sufficiently realistic high-level CEO-related tasks, since CEOs never let us see their usage data. So our attempts will always have an “eval smell”.
 
 Consider a rational misaligned agent that is aware of these data limitations. If it confronts a coding problem, why risk taking the bait? The agent would likely just concentrate its bad behavior in situations which are harder for us to evaluate (like when it’s talking to a CEO).
 

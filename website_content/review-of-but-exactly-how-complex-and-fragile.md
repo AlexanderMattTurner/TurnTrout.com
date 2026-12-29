@@ -73,7 +73,7 @@ Here is the original "value is fragile" claim:
 >
 > Any Future **not** shaped by a goal system with detailed reliable inheritance from human morals and metamorals, will contain almost nothing of worth.
 
-Eliezer claims that if the future is not _shaped by **a** goal system,_ there's not much worth. He does not explicitly claim, in that original essay, that we have to/will probably build an X-maximizer AGI, where X is an extremely good (or perfect) formalization of human values (whatever that would mean!). He does not explicitly claim that we will mold a mind from shape Y and that that probably goes wrong, too. He's talking about goal systems chartering a course through the future, and how sensitive the outcomes are to that process.
+Eliezer claims that if the future is not _shaped by **a** goal system,_ there's not much worth. He does not explicitly claim, in that original essay, that we have to/will probably build an X-maximizer AGI, where X is an extremely good (or perfect) formalization of human values (whatever that would mean!). He does not explicitly claim that we will mold a mind from shape Y and that that probably goes wrong, too. He's talking about goal systems charting a course through the future, and how sensitive the outcomes are to that process.
 
 Let's ground this out. Imagine you're acting, but you aren't quite sure _what_ is right. For a trivial example, you can eat bananas or apples at any given moment, but you aren't sure which is better. A few strategies you could follow: [preserve attainable utility for lots of different goals](/avoiding-side-effects-in-complex-environments) (e.g. preserve the fruits as best you can); retain option value where your [normative uncertainty](https://philpapers.org/rec/MACNU) lies (e.g. don't toss out all the bananas or all of the apples); etc.
 
@@ -138,7 +138,7 @@ If no such decomposition takes place, I think debate is just too hard and opaque
 
 To concretely point out something I consider somewhat confused:
 
-> [!quote] `johnswentworth`'s [the top-rated comment](https://www.lesswrong.com/posts/xzFQp7bmkoKfnae9R/but-exactly-how-complex-and-fragile?commentId=36Zaej9ppdApxcmFc)
+> [!quote] `johnswentworth`'s [top-rated comment](https://www.lesswrong.com/posts/xzFQp7bmkoKfnae9R/but-exactly-how-complex-and-fragile?commentId=36Zaej9ppdApxcmFc)
 >
 > I think \[Katja's summary\] is an oversimplification of the fragility argument, which people tend to use in discussion because there's some nontrivial conceptual distance on the way to a more rigorous fragility argument.
 >

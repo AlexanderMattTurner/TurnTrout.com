@@ -102,7 +102,7 @@ Consider the state $s_\triangle$. We permute it to be $s_\bigcirc$ using $\phi$ 
 
 Alternatively, suppose we first featurize $s_\triangle$ to get a feature vector with 1$\triangle$ and 0 elsewhere. Then we swap which features are which, by switching $\triangle$ and $\bigcirc$. Then we get a feature vector with 1$\bigcirc$ and 0 elsewhere—the same result as above.
 
-The shape featurization plays nice with the actual nitty-gritty environment-level symmetry. More precisely, a sufficient condition for feature-level symmetries: (Featurizing and then swapping which features are which) commutes with (swapping which states are which and then featurizing).[^5] And where there are feature-level symmetries, just apply the normal power-seeking theorems to conclude that there are decision-making tendencies to choose sets of larger features.
+The shape featurization plays nice with the actual nitty-gritty environment-level symmetry. More precisely, a sufficient condition for feature-level symmetries: (Featurizing and then swapping which features are which) commutes with (swapping which states are which and then featurizing).[^5] And where there are feature-level symmetries, just apply the normal power-seeking theorems to conclude that there are decision-making tendencies to choose larger sets of features.
 
 ### $(x,y)$ featurization
 

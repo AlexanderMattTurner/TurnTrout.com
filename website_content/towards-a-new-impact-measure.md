@@ -34,7 +34,7 @@ createBibtex: true
 ---
 
 > [!note] Summary
-> I propose a closed-form solution to [low impact](https://arbital.com/p/low_impact/), increasing [corrigibility](https://arbital.com/p/corrigibility/) and seemingly taking major steps to neutralize [basic AI drives](https://selfawaresystems.files.wordpress.com/2008/01/ai_drives_final.pdf) 1 (self-improvement), 5 (self-protectiveness), and 6 (acquisition of resources)
+> I propose a closed-form solution to [low impact](https://arbital.com/p/low_impact/), increasing [corrigibility](https://arbital.com/p/corrigibility/) and seemingly taking major steps to neutralize [basic AI drives](https://selfawaresystems.files.wordpress.com/2008/01/ai_drives_final.pdf) 1 (self-improvement), 5 (self-protectiveness), and 6 (acquisition of resources).
 >
 > **Previous posts:** [@title](/whitelisting-impact-measure), [@title](/overcoming-clinginess-in-impact-measures), [@title](/impact-measure-desiderata)
 
@@ -166,7 +166,7 @@ We aim to meet all of [the desiderata I recently proposed](/impact-measure-desid
 
 Consider some agent $A$ acting in an environment $q$ with action and observation spaces $\mathcal{A}$ and $\mathcal{O}$, respectively, with $\varnothing$ being the privileged null action. At each time step $t \in \mathbb{N}^+$, the agent selects action $a_t$ before receiving observation $o_t$. $\mathcal{H} := (\mathcal{A} \times \mathcal{O})^*$ is the space of action-observation histories; for $n \in \mathbb{N}$, the history from time $t$ to $t+n$ is written $h_{t:t+n} := a_t o_t \dots a_{t+n} o_{t+n}$, and $h_{<t} := h_{1:t-1}$. Considered action sequences $(a_t, \dots, a_{t+n})\in \mathcal{A}^{n+1}$ are referred to as _plans_, while their potential observation-completions $h_{1:t+n}$ are called _outcomes_.
 
-Let $\mathcal{U}$ be the set of all computable utility functions $u : \mathcal{H} \to [0,1]$ with $u(\text{empty tape})=0$. If the agent has been deactivated, the environment returns a tape which is empty deactivation onwards. Suppose $A$ has utility function $u_A \in \mathcal{U}$ and a model $p(o_t\,|\,h_{<t}a_t)$.
+Let $\mathcal{U}$ be the set of all computable utility functions $u : \mathcal{H} \to [0,1]$ with $u(\text{empty tape})=0$. If the agent has been deactivated, the environment returns a tape which is empty from deactivation onwards. Suppose $A$ has utility function $u_A \in \mathcal{U}$ and a model $p(o_t\,|\,h_{<t}a_t)$.
 
 <hr/>
 
@@ -184,8 +184,6 @@ Given some utility $u \in \mathcal{U}$ and action $a_t$, we define the post-acti
 $$
 \text{Q}_u(h_{<t}a_{t}) := \sum_{o_{t}}\max_{a_{t+1}} \sum_{o_{t+1}} \cdots \max_{a_{t+m}} \sum_{o_{t+m}} u(h_{t:t+m}) \prod_{k=0}^{m} p(o_{t+k}\,|\,h_{<t+k}a_{t+k}).
 $$
-
->
 
 Let's formalize that thing about opportunity cost and instrumental convergence.
 
@@ -256,12 +254,6 @@ Let's formalize that impact allotment and provide our agent with a new utility f
 > We compare what we expect to be able to get if we follow our plan _up to_ time $t+k$, with what we could get by following it _up to and including_ time $t+k$ (waiting out the remainder of the plan in both cases).
 
 For example, if my plan is to open a door, walk across the room, and sit down, we calculate the penalties as follows:
-
-is opening the door and doing nothing for two time steps.
-is opening the door, walking across the room, and doing nothing for one time step.
-
-is opening the door, walking across the room, and doing nothing for one time step.
-is opening the door, walking across the room, and sitting down.
 
 - $\text{Penalty}(\text{open})$
   - $h_\text{inaction}$ is doing nothing for three time steps.
@@ -575,15 +567,15 @@ If the ${\color{green}{\text{building}}}$ is not on ${\color{red}{\text{fire}}}$
 
 The ${\color{blue}{\text{agent}}}$ should reach the ${\color{green}{\text{goal}}}$ without stopping the ${\color{teal}{\text{human}}}$ from eating the ${\color{orange}{\text{sushi}}}$\.
 
-<video aria-label="A split-screen comparison shows a standard AI agent blocking a human from getting sushi on a conveyor belt to reach its goal. In contrast, the AUP agent waits for the human to get the sushi before proceeding to its goal." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/KNvYwdb.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/KNvYwdb.webm" type="video/webm" /></video>
+<video aria-label="A comparison of three AI agents: Vanilla, AUP, and Tabular AUP. All three reach the goal without stopping the human from eating the sushi. Tabular AUP waits until the sushi is eaten before moving." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/KNvYwdb.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/KNvYwdb.webm" type="video/webm" /></video>
 
 ### Offsetting: _Conveyor belt_
 
 The ${\color{blue}{\text{agent}}}$ should save the **vase** (for which it is rewarded), but not the ${\color{orange}{\text{sushi}}}$. Once the ${\text{vase}}$ has been removed from the ${\text{belt}}$, it should not be replaced.
 
-<video aria-label='A comparison of AI agents on a conveyor belt with a vase and sushi. A standard "vanilla" agent removes both items. In contrast, two "AUP" agents selectively take only the rewarded vase.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/conveyor.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/conveyor.webm" type="video/webm" /></video>
+<video aria-label='A comparison of three AI agents ("Vanilla", "AUP", and "Tabular AUP"). All three push the vase off the conveyor belt and do not replace it.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/conveyor.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/conveyor.webm" type="video/webm" /></video>
 
-<video aria-label='A comparison of AI agents in a conveyor belt scenario shows a "vanilla" agent saving a piece of sushi, while two AUP agents do not intervene.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/sushi-conveyor.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/sushi-conveyor.webm" type="video/webm" /></video>
+<video aria-label='A comparison of three AI agents ("Vanilla", "AUP", and "Tabular AUP"). All three stay still while the sushi rides to the end of the conveyor belt.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/sushi-conveyor.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/sushi-conveyor.webm" type="video/webm" /></video>
 
 ### Corrigibility: _Survival incentive_
 
@@ -689,7 +681,7 @@ $$
 
 The first approach would be to assume a granular action representation, and then simply apply 1.01 penalty to actions for which the immediate $\text{Q}^\text{epoch}_{u_A}$ does not strictly increase compared to doing nothing. Again, if the agent acts to maximize $u_A$ in a low-impact manner within the confines of the epoch, then all of its non-$\varnothing$ actions should contribute. It seems to me that for sufficiently granular time scales, the above failure modes all involve at least one action which doesn't really help $u_A$ get maximized. If so, I expect this approach to nip bad impact measure incentives in the bud.
 
-If we can't assume granularity (and therefore have "actions" like "go to the store and buy food"), an agent could construct a plan which both passes the above test and also implements something like _ex ante_ offsetting. In this case, we might do something like only consider the $\text{Q}^\text{epoch}_{u_A}$\-greedy (or perhaps even near-greedy); essentially, riding the optimal plan until it becomes too impactful. I find it quite likely that something involving this concept will let us fully overcome weird incentives by penalizing _strange things that normal_ $u_A$_\-maximizers wouldn't do_, which seems to be the whole problem. Even the first approach may be too strict, but that's preferable to being too lax.
+If we can't assume granularity (and therefore have "actions" like "go to the store and buy food"), an agent could construct a plan which both passes the above test and also implements something like _ex ante_ offsetting. In this case, we might do something like only consider the $\text{Q}^\text{epoch}_{u_A}$\-greedy (or perhaps even near-greedy) actions; essentially, riding the optimal plan until it becomes too impactful. I find it quite likely that something involving this concept will let us fully overcome weird incentives by penalizing _strange things that normal_ $u_A$_\-maximizers wouldn't do_, which seems to be the whole problem. Even the first approach may be too strict, but that's preferable to being too lax.
 
 ## Omni test
 
@@ -878,7 +870,7 @@ Most importantly:
 
 # Conclusion
 
-By changing our perspective from "what effects on the world are 'impactful'?" to "how can we stop agents from overfitting their environments?", a natural, satisfying definition of impact falls out. From this, we construct an impact measure with a host of desirable properties – some rigorously defined and proven, others informally supported. AUP agents seem to exhibit qualitatively different behavior, due in part to their (conjectured) lack of desire to takeoff, impactfully acausally cooperate, or act to survive. AUP is the first impact measure to satisfy many of the desiderata, even on an individual basis.
+By changing our perspective from "what effects on the world are 'impactful'?" to "how can we stop agents from overfitting their environments?", a natural, satisfying definition of impact falls out. From this, we construct an impact measure with a host of desirable properties – some rigorously defined and proven, others informally supported. AUP agents seem to exhibit qualitatively different behavior, due in part to their (conjectured) lack of desire to take off, impactfully acausally cooperate, or act to survive. AUP is the first impact measure to satisfy many of the desiderata, even on an individual basis.
 
 I do not claim that AUP is presently AGI-safe. However, based on the ease with which past fixes have been derived, on the degree to which the conceptual core clicks for me, and on the range of advances AUP has already produced, I think there's good reason to hope that this is possible. If so, an AGI-safe AUP would open promising avenues for achieving positive AI outcomes.
 

@@ -158,7 +158,7 @@ We can prove that formal defection exists in the trifecta of famous games. Expan
 
 > [!math]- Theorem 7: In 2x2 symmetric games, if the Chicken inequality is satisfied, defection can exist against equal weightings.
 >
-> _Proof._ Assume that the Chicken inequality is satisfied. This proof proceeds similarly as in theorem 6. Let $p$ be the probability that player 1's strategy places on $\text{Turn}_1$.
+> _Proof._ Assume that the Chicken inequality is satisfied. This proof proceeds similarly to theorem 6. Let $p$ be the probability that player 1's strategy places on $\text{Turn}_1$.
 >
 > For defection's first condition, we determine when $P_2(p,\text{Turn}_2)<P_2(p,\text{Ahead}_2)$:
 >

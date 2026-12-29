@@ -60,7 +60,7 @@ In short, we'd like our machine learning algorithms to learn explanations which 
 
 [Taylor et al.](https://agentfoundations.org/item?id=467) provide an overview of relevant research. [Taylor also introduced an approach](https://agentfoundations.org/item?id=467) for rejecting examples from distributions too far from the training distribution.
 
-[Yu et al.](https://arxiv.org/abs/1705.08722) employed adversarial sample generation to train classifiers to distinguish seen from unseen data, achieving moderate success. [Li and Li](https://agentfoundations.org/item?id=467)[^1] trained a classifier to sniff out adversarial examples by detecting whether the input is from a different distribution. Once detected, the example had a local average filter applied to it to recover the non-adversarial original.
+[Yu et al.](https://arxiv.org/abs/1705.08722) employed adversarial sample generation to train classifiers to distinguish seen from unseen data, achieving moderate success. [Li and Li](https://arxiv.org/abs/1612.07767)[^1] trained a classifier to sniff out adversarial examples by detecting whether the input is from a different distribution. Once detected, the example had a local average filter applied to it to recover the non-adversarial original.
 
 [The Knows What It Knows](https://dl.acm.org/citation.cfm?id=1390228) framework allows a learner to avoid making mistakes by deferring judgment to a human some polynomial number of times. However, this framework makes the unrealistically strong assumption that the data are _i.i.d._; furthermore, efficient KWIK algorithms are not known for complex hypothesis classes (such as those explored in neural network-based approaches).
 

@@ -278,7 +278,7 @@ I recommend [Mullvad VPN](https://mullvad.net/) (about \$6/month). It's one of t
 >
 > Your ISP will generally record your activity and funnel it to the government. Mullvad doesn't: when [Swedish police raided it in 2023](https://mullvad.net/en/blog/mullvad-vpn-was-subject-to-a-search-warrant-customer-data-not-compromised), they left with nothing because there was nothing to take.
 
-As discussed later in [the section on securing your data with end-to-end encryption](#end-to-end-encryption-for-your-data-in-4-hours), Proton applications are open source, E2EE, and well-respected in privacy circles.  For example, using Proton Calendar (E2EE) instead of iCloud Calendar (a government could compel Apple to decrypt your data, even though Apple secures your data quite well).
+As discussed later in [the section on securing your data with end-to-end encryption](#end-to-end-encryption-for-your-data-in-4-hours), Proton applications are open source, E2EE, and well-respected in privacy circles.  For example, use Proton Calendar (E2EE) instead of iCloud Calendar (a government could compel Apple to decrypt your data, even though Apple secures your data quite well).
 
 - [ ] Create a Mullvad account and store its account number in Bitwarden.
 - [ ] [Download and run Mullvad](https://mullvad.net/download/).
@@ -310,7 +310,7 @@ The Android situation is better. Sadly, there are rare circumstances where VPNs 
 > [!question] Even VPN-protected browsing theoretically [enables AI to  guess which sites you visit](https://www.usenix.org/conference/usenixsecurity22/presentation/cherubin)
 > As of October 2025, I only found one VPN with meaningful protection: [Mullvad](https://mullvad.net/en/blog/introducing-defense-against-ai-guided-traffic-analysis-daita). Mullvad has it on by default.
 >
-> Here are several reasons for comfort:
+> Here are two reasons for comfort:
 >
 > 1. The attacks seem too expensive to run as mass surveillance, and
 > 2. Many attacks only allow determining whether or not you're visiting one of a tiny number of sites.
@@ -352,7 +352,7 @@ I thoroughly ran available browsers against my criteria for you:
 
 I settled on [Brave](https://brave.com/), based on Chromium. The browser is a *huge* privacy upgrade from normal browsers, especially in the context of recent restrictions on popular ad blockers. I also found it straightforward to migrate to Brave.
 
-![[https://assets.turntrout.com/static/images/posts/privacy-20251010145522.avif|A chart comparing the default privacy settings of Brave and Safari browsers. Brave enables all 10 listed protections by default. Safari offers full protection for blocking cross-site trackers, third-party cookies, and auto-upgrading to HTTPS, but has no default protection against third-party ads, cross-site trackers, cookie-consent banners, and filtering query parameters. Brave also better protects against fingerprinting and enables an option called "global privacy control."]]
+![[https://assets.turntrout.com/static/images/posts/privacy-20251010145522.avif|A chart comparing the default privacy settings of Brave and Safari browsers. Brave enables all 10 listed protections by default. Safari offers full protection only for blocking third-party cookies and for network state partitioning, but has no default protection against third-party ads, cross-site trackers, cookie-consent banners, and filtering query parameters. Brave also better protects against fingerprinting and enables an option called "global privacy control."]]
 Figure:  For a more granular comparison, see [`privacytests.org`](https://privacytests.org/).
 
 Brave's company has made [a few shady moves](https://www.xda-developers.com/brave-most-overrated-browser-dont-recommend/) in the past. But Brave is the *only* browser which met my six criteria. In terms of privacy, Brave is [far better out of the box than its competitors.](https://privacytests.org/)  Your account information and browsing history are E2EE, meaning you don't have to trust the company itself. Even if you don't like some of the actions taken by the company, you don't have to pay anything to use the browser. You don't have to trust them that the code is secure because people [can just look at that code.](https://github.com/brave/brave-browser)
@@ -533,7 +533,7 @@ Proton Mail also screens out creepy tracking scripts which "tell senders and adv
 
 Subtitle: Time: 1 hour. Cost: Nothing if you've already purchased Proton Unlimited. Otherwise, about \$12/month.
 
-I was using Google Drive and iCloud Drive. Neither are open source, and Google Drive isn't E2EE. Proton Drive has a good feature set and integrates naturally with [my suggestion to write sensitive shared documents in Proton Docs](#collaborate-privately). Migration is straightforward: download your existing Drive content and then upload to the Proton Drive app.   If you're subscribed to Proton Unlimited (as recommended above), you'll have 500GB of Proton Drive cloud storage. Downloading and uploading will take a while, so do this in the background while you complete other tasks.
+I was using Google Drive and iCloud Drive. Neither is open source, and Google Drive isn't E2EE. Proton Drive has a good feature set and integrates naturally with [my suggestion to write sensitive shared documents in Proton Docs](#collaborate-privately). Migration is straightforward: download your existing Drive content and then upload to the Proton Drive app.   If you're subscribed to Proton Unlimited (as recommended above), you'll have 500GB of Proton Drive cloud storage. Downloading and uploading will take a while, so do this in the background while you complete other tasks.
 
 - [ ] Download your existing Drive files
   - [ ] Google
@@ -568,7 +568,7 @@ I love [Ente](https://ente.io). It has so much: fully E2EE, open source, smooth 
   - [ ] iCloud Photos.
   - [ ] Any private photos which don't sync automatically to your services.
 
-[^googleDelete]: To delete your data from Google Photos *after* importing to Ente, you'll have to select photos one screen at a time and then click "Download." I found it best to do this on desktop, zoom out my browser a bunch, and then continually expand my selection by shift-clicking. I selected about 3,000 photos at a time.
+[^googleDelete]: To delete your data from Google Photos *after* importing to Ente, you'll have to select photos one screen at a time and then click "Delete." I found it best to do this on desktop, zoom out my browser a bunch, and then continually expand my selection by shift-clicking. I selected about 3,000 photos at a time.
 
 ## Navigate with Google Maps in Incognito mode
 
@@ -594,9 +594,9 @@ Incognito mode stops Google Maps from tying your searches to your account. Open 
 
 Subtitle: Time: 15 minutes.
 
-Neither Google nor iCloud Calendar are E2EE - even with iCloud's Advanced Data Protection enabled. The government could compel the companies to hand over your calendars (including shared events with other people).
+Neither Google nor iCloud Calendar is E2EE - even with iCloud's Advanced Data Protection enabled. The government could compel the companies to hand over your calendars (including shared events with other people).
 
-Proton Calendar lacks some of the convenient features of Google Calendar, but Proton calendar gets the job done and it's private. I just imported my Google Calendar and  began making new entries in the Proton calendar instead.  Proton Calendar  automatically imports calendar invitations sent to your Proton Mail address - another  reason to [do your email through Proton Mail.](https://proton.me/mail)
+Proton Calendar lacks some of the convenient features of Google Calendar, but Proton Calendar gets the job done and it's private. I just imported my Google Calendar and  began making new entries in the Proton calendar instead.  Proton Calendar  automatically imports calendar invitations sent to your Proton Mail address - another  reason to [do your email through Proton Mail.](https://proton.me/mail)
 
 The main drawback is the lack of a direct "Add to Calendar" feature for external invites. To get around this, I created a dedicated Google Calendar and synced it to my Proton Calendar. Now, when I accept an invite, I add it to that Google Calendar, and it automatically appears in my Proton view.
 

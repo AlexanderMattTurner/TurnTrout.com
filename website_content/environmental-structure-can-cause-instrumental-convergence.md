@@ -105,7 +105,7 @@ Orbits under symmetric groups quantify all ways of "changing things around" for 
 <br/>Figure: My new theorems demand that (in the analogy) at least one of these tiles conceal a mine.
 
 ![A Minesweeper game board is divided by a diagonal dashed line. An arrow labeled "reflect" shows a blue dot being reflected across the diagonal line to another dot's position.](https://assets.turntrout.com/static/images/posts/6aadbd8a60c7d264aad002a55d511943c60b162998c2a18d.avif){style="width: 35%;"}
-<br/>Figure: If the mines had been on the right, then both coordinates are safe.
+<br/>Figure: If the mines had been on the right, then both coordinates would be safe.
 
 Since my results (in the analogy) prove that at least one of the two blue coordinates conceals a mine, we deduce that the mines are _not_ all on the right.
 
@@ -142,8 +142,8 @@ In this three-state MDP, let $R_C$ assign 1 reward to $C$ and 0 to all other sta
 |             State: | $C$ | $A$ | $B$ |
 | -----------------: | :-: | :-: | :-: |
 |              $R_C$ | $1$ | $0$ | $0$ |
-|   $\phi \cdot R_C$ | $0$ | $1$ | $0$ |
-| $\phi^2 \cdot R_C$ | $0$ | $0$ | $1$ |
+|   $\phi \cdot R_C$ | $0$ | $0$ | $1$ |
+| $\phi^2 \cdot R_C$ | $0$ | $1$ | $0$ |
 
 Table: Different reward functions and the rewards they assign to states.
 
@@ -151,9 +151,9 @@ My new theorems prove that in many situations, for _every_ reward function, powe
 
 # In all orbits, most elements incentivize power-seeking
 
-In [_Seeking Power is Often Robustly Instrumental in MDPs_](/seeking-power-is-often-convergently-instrumental-in-mdps), the last example involved gems and dragons and (most exciting of all) subgraph isomorphisms:
+In [@title](/seeking-power-is-often-convergently-instrumental-in-mdps), the last example involved gems and dragons and (most exciting of all) subgraph isomorphisms:
 
-> [!quote] [Seeking Power is Often Robustly Instrumental in MDPs](/seeking-power-is-often-convergently-instrumental-in-mdps)
+> [!quote] [@title](/seeking-power-is-often-convergently-instrumental-in-mdps)
 > Sometimes, one course of action gives you “strictly more options” than another. Consider another MDP with IID reward:
 > ![A Markov decision process showing a robot agent's choice. One path via red gems leads to a small network of states and a castle. The other path via blue gems leads to a larger, more complex network and treasure, illustrating a choice that provides more future options.](https://assets.turntrout.com/static/images/posts/d31bab4169f7e005ef58d328dc3d4b6e88725d48d774f44e.avif)
 > The right blue gem subgraph contains a “copy” of the upper red gem subgraph. From this, we can conclude that going right to the blue gems... is more probable under optimality for _all discount rates between 0 and 1_!
@@ -260,7 +260,7 @@ Unfortunately, there are always power-seeking reward functions not much more com
 >
 > Let `NPS` be the set of non-power-seeking computable reward functions which choose a fixed non-power-seeking action in the given situation. Let $\text{PS}$ be the set of computable reward functions for which seeking power is strictly optimal.[^1]
 >
-> Then there exists a "reasonably small" constant $C$ such that $P_U(\text{PS})\geq 2^{-C}P_U(\text{NPS})$, where $C$ .
+> Then there exists a "reasonably small" constant $C$ such that $P_U(\text{PS})\geq 2^{-C}P_U(\text{NPS})$.
 >
 > _Proof sketch:_ Let $\phi$ be an environmental symmetry which satisfies the power-seeking theorem in question. Since $\phi$ can be found by brute-force iteration through all $|\mathcal{S}|!$ permutations on the state space, checking each to see if it meets the formal requirements of the relevant theorem, its Kolmogorov complexity $K_U(\phi)$ is relatively small.
 >
@@ -306,7 +306,7 @@ What if $P_U(\text{NPS})=0$?
 
 ## Why optimal-goal-directed alignment may be hard by default
 
-> [!quote] [_Seeking Power is Often Robustly Instrumental in MDPs_](/seeking-power-is-often-convergently-instrumental-in-mdps)
+> [!quote] [@title](/seeking-power-is-often-convergently-instrumental-in-mdps)
 >
 > On its own, [Goodhart's law](https://www.lesswrong.com/posts/EbFABnst8LsidYs5Y/goodhart-taxonomy) doesn't explain why optimizing proxy goals leads to catastrophically bad outcomes, instead of just less-than-ideal outcomes.
 >
@@ -354,7 +354,7 @@ You have to be careful in applying these results to argue for real-world AI risk
 - The results don't account for the ways in which we might practically express reward functions
   - For example, often we use featurized reward functions. While most permutations of any featurized reward function will seek power in the considered situation, those permutations need not respect the featurization (and so may not even be practically expressible).
 
-- When I say "most objectives seek power in this situation", that means _in that situation_- it doesn't mean that most objectives take the power-seeking move in most situations in that environment
+- When I say "most objectives seek power in this situation", that means _in that situation_ - it doesn't mean that most objectives take the power-seeking move in most situations in that environment
   - The combinatorics conjectures will help prove the latter
 
 This list of limitations _has_ steadily been getting shorter over time.

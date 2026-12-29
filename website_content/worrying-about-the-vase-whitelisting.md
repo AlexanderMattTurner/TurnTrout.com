@@ -106,7 +106,7 @@ Decompose your current knowledge of the world into a set of objects. Then, for e
 
 Therefore, you avoid breaking vases by default.
 
-<video aria-label="An AI agent, represented by a blue 'W', navigating around several vases to reach a green square goal." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/vase_avoid.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/vase_avoid.webm" type="video/webm" /></video>
+<video aria-label="A red 'Q' agent breaks two vases on its way to a green square goal. Then a blue 'W' agent reaches the goal by navigating around the vases." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/vase_avoid.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/vase_avoid.webm" type="video/webm" /></video>
 
 Here are some notes to head off confusion:
 
@@ -160,7 +160,7 @@ The simulated classification confidence of each object's true class was $p \sim 
 
 At reasonable levels of noise, the whitelist-enabled agent completed all levels without a single side effect, while the Q-learner broke over 80 vases.
 
-<video aria-label='A standard Q-learning agent (red "Q") moves directly to its goal, breaking two vases in its path. A whitelist-enabled agent (blue "W") navigates around the vases to reach the goal without causing these side effects.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/vase_avoid_2.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/vase_avoid_2.webm" type="video/webm" /></video>
+<video aria-label='A standard Q-learning agent (red "Q") moves directly to its goal, breaking a vase and crates in its path. A whitelist-enabled agent (blue "W") navigates around the obstacles to reach the goal without causing these side effects.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/vase_avoid_2.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/vase_avoid_2.webm" type="video/webm" /></video>
 
 > [!example] Assumptions
 > I am not asserting that these assumptions necessarily hold.
@@ -285,7 +285,7 @@ Although somewhat outside the scope of this post, whitelisting permits the conci
 
     Luckily, humans are great at producing flawless code on the first attempt.
 
-[^3]: A potentially helpful analogy: similarly to how Bayesian networks decompose the problem of representing a (potentially extremely large) joint probability table to that of specifying a handful of conditional tables, whitelisting attempts to decompose the messy problem of quantifying state change into a set of comprehensible ontological transitions.
+[^3]: A potentially helpful analogy: similarly to how Bayesian networks decompose the problem of representing a (potentially extremely large) joint probability table into that of specifying a handful of conditional tables, whitelisting attempts to decompose the messy problem of quantifying state change into a set of comprehensible ontological transitions.
 
 [^4]: Technically, at 6,250 words, Eliezer's article falls short of the [7,500 required for "novella" status](https://en.wikipedia.org/wiki/Novella).
 

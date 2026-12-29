@@ -205,7 +205,7 @@ Use a decision-making procedure with intrinsic bias towards the elements of $A$
 : For example, modern RL algorithms will not reliably produce policies which seek real-world power, because the policies _won't reach or reason about that part of the state space anyways_. This inability biases the RL algorithms towards non-power-seeking plans.
 
 Pray that the relevant symmetries don't hold.
-: Often, they won't hold exactly. But common sense dictates that they don't have to hold exactly for instrumental convergence to exist: If you inject $\epsilon$ irregular randomness to the dynamics, do agents stop tending to stay alive? Orbit-level instrumental convergence is just a _particularly strong_ version.
+: Often, they won't hold exactly. But common sense dictates that they don't have to hold exactly for instrumental convergence to exist: If you inject $\epsilon$ irregular randomness into the dynamics, do agents stop tending to stay alive? Orbit-level instrumental convergence is just a _particularly strong_ version.
 
 Find an ontology (like POMDPs or infinite MDPs) where the results don't apply for technical reasons.
 : Orbit-level arguments seem easy to apply to a range of previously unmentioned settings, like causal DAGs with choice nodes, so I don't see why POMDPs should be any nicer.
@@ -345,7 +345,7 @@ I want to add a new one, because the theorems:
 
 > 1. don't deal with the agent's uncertainty about what environment it's in.
 
-I want to think about this more, especially for online planning agents. (The training redirectability criterion black-boxes the agent's uncertainty.)
+I want to think about this more, especially for online planning agents. (The training retargetability criterion black-boxes the agent's uncertainty.)
 
 # Worked example: Instrumental convergence for trained policies
 

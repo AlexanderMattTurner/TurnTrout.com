@@ -132,7 +132,7 @@ $$
 f(s)=g(s)+h(s).
 $$
 
-$h$ is _admissible_ if it never overestimates the distance remaining. Admissibility frees us from needing to exhaustively explore every path (for fear of $h$ having hid a good solution from us through overestimation). The heuristic $h$ is _consistent_ (or, more helpfully, _monotonic_) if it obeys the triangle inequality:
+$h$ is _admissible_ if it never overestimates the distance remaining. Admissibility frees us from needing to exhaustively explore every path (for fear of $h$ having hidden a good solution from us through overestimation). The heuristic $h$ is _consistent_ (or, more helpfully, _monotonic_) if it obeys the triangle inequality:
 
 $$
 h(s) \leq c(s,a,s')+h(s').

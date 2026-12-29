@@ -80,7 +80,7 @@ We started our investigation by computing these residual stream norms for a vari
 
 We are surprised by the _decrease_ in Residual Stream norm in some of the EleutherAI models.[^2] We would have expected that because the transformer blocks can only access the normalized activations, it's hard for the model to "cancel out" a direction in the residual stream. Therefore, the norm always grows. However, this isn't what we see above. One explanation is that the model is able to memorize or predict the LayerNorm scale. If the model does this well enough it can (partially) delete activations and reduce the norm by writing vectors that cancel out previous activations.
 
-The small models (distillgpt2, gpt2-small) have superexponential norm growth, but most models show exponential growth throughout extended periods. For example, from layer 5 to 41 in GPT-2-XL, we see an exponential increase in residual stream norm at a rate of ~1.045 per layer. We showed this trend as an orange line in the above plot.
+The small models (distilgpt2, gpt2-small) have superexponential norm growth, but most models show exponential growth throughout extended periods. For example, from layer 5 to 41 in GPT-2-XL, we see an exponential increase in residual stream norm at a rate of ~1.045 per layer. We showed this trend as an orange line in the above plot.
 
 ![A line graph titled "Norm(n)/Norm(n-1) across layers n in GPT2-XL" plots norm growth rate against layer number. Most lines, representing tokens like "M", "ATS", and "is", show a growth rate that quickly drops from a high initial value to a level consistently just above 1.0, indicating steady exponential growth. In contrast, the line for the `<|endoftext|>` token drops significantly and falls below 1.0 after layer 35, showing norm decay.](https://assets.turntrout.com/static/images/posts/esxltdsojqrvlf8aev4p.avif)
 <br/>Figure: The dashed line indicates a growth rate of 1 (constant norm). Since the (non-`<endoftext>`) growth rates are approximately constant and above the line, the residual streams are growing exponentially. The GPT-2-XL encoder prepends an `<endoftext>` (BOS) token at residual stream position 0. Its red-colored growth rate is huge at first, but represents an exception.
@@ -104,7 +104,7 @@ We suspect that is the source of the U-shape shown below:
 From now on we focus on the GPT-2-XL case. Here is the residual stream growth curve again (orange dots), but also including the `resid_mid` hook between the two Attention and MLP sub-layers (blue dots).
 
 ![A scatter plot titled "Norm of Residual Stream activations" charts the L2 norm on a logarithmic scale against the layer index from 0 to 48. Two series of points, for activations "After Attn" and "After MLPs," form a near-straight line sloping upward, indicating the norm grows exponentially through the model's layers.](https://assets.turntrout.com/static/images/posts/uunbh9saw9msutnkndfs.avif)
-<br/>Figure: Standard deviations of residual stream activations after each attention and MLP sublayer, averaged across non-EOS positions and across prompts.
+<br/>Figure: L2 norms of residual stream activations after each attention and MLP sublayer, averaged across non-EOS positions and across prompts.
 
 Our first idea upon hearing exponential growth was:
 
@@ -132,7 +132,7 @@ $$
 $$
 
 $$
-\text{which gives approximately } \begin{pmatrix} 1 \\ 0 \end{pmatrix} \text{ and } \begin{pmatrix} 1 \\ 1 \end{pmatrix} \text{ after the sigmoid function.}
+\text{which gives approximately } \begin{pmatrix} 1 \\ 0.5 \end{pmatrix} \text{ and } \begin{pmatrix} 1 \\ 1 \end{pmatrix} \text{ after the sigmoid function.}
 $$
 
 This way, a property (number of features) can be hidden in the inputs (hidden as in, the inputs have identical norms), and affect the norms of the outputs. This works less nicely with ReLU or GELU but the output norms still differ.
@@ -195,7 +195,7 @@ What we actually found
 :
 : We do not attempt to find the right way to combine model weights into a "norm" of the MLP layer. Instead, we draw input vectors from a Normal distribution, and normalize them to mean 0 and variance 1. We feed these vectors into the MLP. [^8]
 :
-: ![A line chart titled "Norm of MLP output for random input, compared to norm of mlp_out," plotting standard deviation on a log scale against layer index. Both the MLP output for random input and the actual mlp_out show an exponential increase with layer number, matching a dotted reference slope of 1.045^N. The output norm for the random input is consistently higher than for the actual mlp_out.](https://assets.turntrout.com/static/images/posts/tm2sp1zmrdnugcgxcjsy.avif)
+: ![A line chart titled "Norm of MLP output for random input, compared to norm of mlp_out," plotting L2 norm on a log scale against layer index. Both the MLP output for random input and the actual mlp_out show an exponential increase with layer number, matching a dotted reference slope of 1.045^N. The output norm for the random input is consistently higher than for the actual mlp_out.](https://assets.turntrout.com/static/images/posts/tm2sp1zmrdnugcgxcjsy.avif)
 :
 **What did we find?**
 : We find that the MLP outputs of normalized random Gaussian inputs do scale exponentially with layer numbers, for layers 30-43, at the same rate as `mlp_out`. This exponential scaling is evidence for theory 1.
@@ -211,7 +211,7 @@ Alternatively, the model could write all new information with an increased norm.
 
 However, this is complicated by weight decay, which is a term in the loss that penalizes large weight magnitudes. While we analyzed GPT-2-XL's weights in this post, we also earlier displayed similar residual stream norm trends for a range of models. The [OPT](https://arxiv.org/pdf/2205.01068.pdf) and [GPT-Neo](https://github.com/EleutherAI/gpt-neo) models were trained with weight decay of 0.1, while the [Pythia models](https://arxiv.org/pdf/2304.01373.pdf) were trained with 0.01. We don't know about `distilgpt2` or the normal GPT-2 series. If models trained with weight decay _still_ exhibit weight norms which increase exponentially with layer number, then that means _something_ is happening which somehow merits an exponential hit to loss.[^9]
 
-ETA 5/7/23: Apparently, LN parameters are often excluded from weight decay. For example, see the [minGPT](https://github.com/karpathy/minGPT/blob/3ed14b2cec0dfdad3f4b2831f2b4a86d11aef150/mingpt/model.py#L136) implementation. This means that the gain parameters can freely magnify the LN output,without incurring extra regularization loss. However, this _also_ suggests that $W_\text{in}$ and $W_{OV}$ should in general become extremely tiny, up to precision limits. The weights should become tiny because their norm can be folded into the LN parameters in order to avoid regularization penalties.
+ETA 5/7/23: Apparently, LN parameters are often excluded from weight decay. For example, see the [minGPT](https://github.com/karpathy/minGPT/blob/3ed14b2cec0dfdad3f4b2831f2b4a86d11aef150/mingpt/model.py#L136) implementation. This means that the gain parameters can freely magnify the LN output, without incurring extra regularization loss. However, this _also_ suggests that $W_\text{in}$ and $W_{OV}$ should in general become extremely tiny, up to precision limits. The weights should become tiny because their norm can be folded into the LN parameters in order to avoid regularization penalties.
 
 # Conclusion
 
@@ -289,7 +289,7 @@ The plot below also explains the difference in L2 norm between actual `mlp_out` 
     Note on norm, variance, and mean of the residual stream: All our models' residual streams have mean zero. One can always rewrite the model weights to make the residual stream mean zero, by subtracting the mean of weights from the weights themselves. We use the [TransformerLens library which does this](https://neelnanda-io.github.io/TransformerLens/transformer_lens.html#transformer_lens.HookedTransformer.HookedTransformer.center_writing_weights) by default (`center_writing_weights`). Then the L2 norm $||x||_2$ and variance or standard deviation are related
 
     $$
-    {\rm Var} = E[(x-\mu)^2]-E[x]^2 = E[x^2] = ||x||_2^2/D,\\ \quad {\rm Std}=||x||_2/\sqrt{D}
+    {\rm Var} = E[x^2]-E[x]^2 = E[x^2] = ||x||_2^2/D,\\ \quad {\rm Std}=||x||_2/\sqrt{D}
     $$
 
     with the residual stream size $D$.

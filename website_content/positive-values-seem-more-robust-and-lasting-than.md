@@ -40,7 +40,7 @@ Even assuming this much, the situation seems fragile. See, many value shards are
 
 1. A baby learns "IF juice in front of me, THEN drink",
 2. The baby is later near juice, and then turns to see it, activating the learned "reflex" heuristic, learning to turn around and look at juice when the juice is nearby,
-3. The baby is later far from juice, and bumbles around until they're near the juice, whereupon she drinks the juice via the existing heuristics. This teaches "navigate to juice when you know it's nearby."
+3. The baby is later far from juice, and bumbles around until they're near the juice, whereupon they drink the juice via the existing heuristics. This teaches "navigate to juice when you know it's nearby."
 4. Eventually this develops into a learned planning algorithm incorporating multiple value shards (e.g. juice and friends) so as to produce a single locally coherent plan.
 5. ...
 

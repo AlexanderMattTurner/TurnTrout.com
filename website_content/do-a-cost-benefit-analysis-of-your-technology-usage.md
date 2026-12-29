@@ -83,7 +83,7 @@ Lost time doesn’t capture everything sucked away by your apps, by your email t
 > [!quote] [_Digital Minimalism_](https://smile.amazon.com/Digital-Minimalism-Choosing-Focused-Noisy/dp/0525536515/)
 > When was the last time you were bored and in silence?
 
-I remember lazy summer childhoods, staring at the ceiling after I ran out of video game time. At my 2018 CFAR workshop, my phone dipped in a stream for several minutes and short-circuited. I was actually glad. I felt free. How strange, to feel _free_ from a device I purchased! Perhaps I should have noticed the warning sign.
+I remember lazy childhood summers, staring at the ceiling after I ran out of video game time. At my 2018 CFAR workshop, my phone dipped in a stream for several minutes and short-circuited. I was actually glad. I felt free. How strange, to feel _free_ from a device I purchased! Perhaps I should have noticed the warning sign.
 
 Since then, engagement has been a pocket-grasp away. I’d leave my phone in another room to work, only to find my way back half an hour later. Even now, I look down at my phone on my desk, and I feel it. I feel it calling to me from far away, whispering to me, urging me to check Slack or my email—just one more time.
 
@@ -211,7 +211,7 @@ My procedure was “If I need to use a forbidden functionality, then I have to w
   - Exercising
   - Reasoning on this point:
     - I think music generally makes me subtly dumber but feel cooler while I’m listening to it, so I listen to it a lot.
-    - Music imposes its own form on my thoughts. My thinking and mood becomes governed by the song which happens to be playing, and less by the substance of my own thoughts. I don’t want my reasoning to hinge on “will Spotify shuffle to _Attack on Titan_ or _Coldplay_ next?”.
+    - Music imposes its own form on my thoughts. My thinking and mood become governed by the song which happens to be playing, and less by the substance of my own thoughts. I don’t want my reasoning to hinge on “will Spotify shuffle to _Attack on Titan_ or _Coldplay_ next?”.
     - See also [`gwern`’s stub](https://www.gwern.net/Music-distraction).
     - I do have Google Home, and often play nature sounds.
 

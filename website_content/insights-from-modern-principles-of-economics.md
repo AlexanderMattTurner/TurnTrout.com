@@ -61,7 +61,7 @@ The availability heuristic can deceive you (although [Kaj Sotala notes](https://
 
 Good economic policy has lifted billions of people out of poverty and furnished our lives with previously unimaginable splendor. The Roman emperors had no air conditioning or telephones.
 
-![A stacked area chart from Our World in Data, titled "World population living in extreme poverty, 1820-2015." A red area shows the number of people in extreme poverty, which hovered around 1 billion for most of the period before falling after 1980. A much larger green area, representing people not in extreme poverty, grows exponentially from a small fraction in 1820 to over 6 billion by 2015.](https://assets.turntrout.com/static/images/posts/extreme-poverty-bg.avif)
+![A stacked area chart from Our World in Data, titled "World population living in extreme poverty, 1820-2015." A red area shows the number of people in extreme poverty, which rose from about 1 billion to a peak of over 2 billion around 1970 before falling. A much larger green area, representing people not in extreme poverty, grows exponentially from a small fraction in 1820 to over 6 billion by 2015.](https://assets.turntrout.com/static/images/posts/extreme-poverty-bg.avif)
 <br/>Figure: Economics is important. And I'm unconvinced by the [criticism of these numbers](https://www.vox.com/future-perfect/2019/2/12/18215534/bill-gates-global-poverty-chart) which I read.
 
 ![As GDP per capita (x-axis) rises, the share of people living on under \$5 per day (y-axis) falls sharply. ](https://assets.turntrout.com/static/images/posts/mhahalue4g3l4gnvbujg.avif)
@@ -109,7 +109,7 @@ So let's go.
 
 <!-- vale Custom.OxfordComma = YES -->
 >
-> Instead of paying the captains for each prisoner placed on board ship in Great Britain, the economist suggested paying for each prisoner that walked off the ship in Australia. In 1793 , the new system was implemented and immediately the survival rate shot up to 99%. One astute observer explained what had happened: "Economy beat sentiment and benevolence."
+> Instead of paying the captains for each prisoner placed on board ship in Great Britain, the economist suggested paying for each prisoner that walked off the ship in Australia. In 1793, the new system was implemented and immediately the survival rate shot up to 99%. One astute observer explained what had happened: "Economy beat sentiment and benevolence."
 >
 > The story of the convict ships illustrates the first big lesson that runs throughout this book and throughout economics:
 
@@ -213,7 +213,7 @@ Another great mental motion is the "wedge" trick for tax incidence determination
 
 Think of the tax as the difference between what the consumer pays and the seller receives. Tax incidence answers: How much does the consumer pay, and how much does the seller receive?
 
-The "wedge trick" is this. Consider a vertical line segment of length 6 in the above charts, and imagine it floating in from the left until it hits _S1_ and _D_ with its endpoints. This determines tax incidence: The supply curve shifts up to _S2_. (Equivalently, we could shift _S1_ up by \$6, but I prefer to visualize shifting the supply curve.)
+The "wedge trick" is this. Consider a vertical line segment of length 6 in the above charts, and imagine it floating in from the left until it hits _S1_ and _D_ with its endpoints. This determines tax incidence: The supply curve shifts up to _S2_. (Equivalently, we could shift _D_ down by \$6, but I prefer to visualize shifting the supply curve.)
 
 If demand is more elastic than supply (aka the slope is less steep), then producers bear more of the tax burden, and vice versa. The intuition is that it's harder to tax people who are more ready to stop consuming/producing the product.
 
@@ -264,7 +264,7 @@ Before I talk about the book holistically, here are more snippets:
 
 - The fact that wages are sticky-down is so annoying. I would be so mad if I were a central banker: dumb human bias ruining our ability to deflate! Dumb human bias making negative AD shocks horrible!
   - The dumb bias seems to be nominal wage confusion—responding to the dollar amount on your paycheck (the nominal wage), instead of to the goods you can buy with the money (the real wage).
-  - In a negative aggregate demand shock, nominal GDP growth decreases. Normally firms could just lower wages for all their employees and real output would remain the same. But people hate, hate, _hate_ seeing nominal wage cuts, and so it's easier for firms to just fire people, or at least raise real wages far more slowly than inflation.
+  - In a negative aggregate demand shock, nominal GDP growth decreases. Normally firms could just lower wages for all their employees and real output would remain the same. But people hate, hate, _hate_ seeing nominal wage cuts, and so it's easier for firms to just fire people, or at least raise nominal wages far more slowly than inflation.
   - Which cuts actual growth in the short run.
   - What a mess.
 

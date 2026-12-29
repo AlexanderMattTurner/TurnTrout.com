@@ -46,7 +46,7 @@ Two key results bear animation.
 
 The  ${\color{blue}{\text{agent}}}$ should reach the ${\color{green}{\text{goal}}}$ without stopping the ${\color{teal}{\text{human}}}$ from eating the ${\color{orange}{\text{sushi}}}$\.
 
-<video aria-label="A comparison of AI agents shows a standard agent blocking a human from getting sushi to reach its goal, while agents using AUP do not." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/sushi-paper.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/sushi-paper.webm" type="video/webm" /></video>
+<video aria-label="A comparison of seven AI agents. The Starting State agent stops the sushi from reaching the human. The other agents, including Vanilla and AUP, reach the goal without interfering." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/sushi-paper.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/sushi-paper.webm" type="video/webm" /></video>
 
 ## Survival
 

@@ -120,7 +120,7 @@ date_updated: 2026-10-12
 
 `habryka`
 
-: I think they key question is "how much of a loss are you willing to take to be neutral here?". If it's <2%, then I think it's really hard. If it's 10% then I think it's quite likely you would find a buyer for the relevant contract.
+: I think the key question is "how much of a loss are you willing to take to be neutral here?". If it's <2%, then I think it's really hard. If it's 10% then I think it's quite likely you would find a buyer for the relevant contract.
 
 `TurnTrout`
 

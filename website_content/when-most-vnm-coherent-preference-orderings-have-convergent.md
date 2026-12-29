@@ -43,7 +43,7 @@ description: VNM-coherent preference orderings have the same statistical incenti
 date_updated: 2026-10-12
 ---
 
-This post explains a formal link between "what kinds of instrumental convergence exists?" and "what does VNM-coherence tell us about goal-directedness?". It turns out that VNM coherent preference orderings have the **same** statistical incentives as utility functions; most such orderings will incentivize power-seeking in the settings covered by [the power-seeking theorems](/posts#the-causes-of-power-seeking-and-instrumental-convergence).
+This post explains a formal link between "what kinds of instrumental convergence exist?" and "what does VNM-coherence tell us about goal-directedness?". It turns out that VNM coherent preference orderings have the **same** statistical incentives as utility functions; most such orderings will incentivize power-seeking in the settings covered by [the power-seeking theorems](/posts#the-causes-of-power-seeking-and-instrumental-convergence).
 
 In certain contexts, coherence theorems _can_ have non-trivial implications, in that they provide Bayesian evidence about what the coherent agent will probably do. In the situations where the power-seeking theorems apply, coherent preferences **do** suggest some degree of goal-directedness. Somewhat more precisely, VNM-coherence is Bayesian evidence that the agent prefers to stay alive, keep its options open, etc.
 
@@ -103,7 +103,7 @@ So: orbit-level instrumental convergence for utility functions is equivalent to 
   - Somewhat more precisely, VNM-coherence is Bayesian evidence that the agent prefers to stay alive, keep its options open, etc.
 
 - In some domains, preference specification may be more natural than utility function specification. However, in theory, coherent preferences and utility functions have the exact same statistical incentives.
-  - In practice, they will differ. For example, suppose we have a choice between specifying a utility function which is linear over state features, or of doing behavioral cloning on elicited human preferences over world states. These two methods will probably tend to produce different incentives.
+  - In practice, they will differ. For example, suppose we have a choice between specifying a utility function which is linear over state features, and doing behavioral cloning on elicited human preferences over world states. These two methods will probably tend to produce different incentives.
 
 # The quest for better convergence theorems
 
@@ -122,7 +122,7 @@ Goal-directedness seems to more naturally arise from coherence over resources.[^
 > [!quote] [John Wentworth's review of _Coherent decisions imply consistent utilities_](https://www.lesswrong.com/posts/RQpNHSiWaXTvDxt6R/coherent-decisions-imply-consistent-utilities?commentId=GyE8wvZuWcuiCaySb#comments)
 > "resources" should be a derived notion rather than a fundamental one. My current best guess at a sketch: the agent should make decisions within multiple loosely coupled contexts, with all the coupling via some low-dimensional summary information - and that summary information would be the "resources". (This is exactly the kind of setup which leads to instrumental convergence.) By making Pareto resource efficient decisions in one context, the agent would leave itself maximum freedom in the other contexts. In some sense, the ultimate "resource" is the agent's action space. Then, resource trade-offs implicitly tell us how the agent is trading off its degree of control within each context, which we can interpret as something-like-utility.
 
-This seems on-track to me. We now know [what instrumental convergence looks like in unstructured environments](/environmental-structure-can-cause-instrumental-convergence), and [how structural assumptions on utility functions affect the shape and strength of that instrumental convergence](/power-seeking-beyond-MDPs), and this post explains the precise link between "what kinds of instrumental convergence exists?" and "what does VNM-coherence tell us about goal-directedness?". I'd be excited to see what instrumental convergence looks like in [more structured models](https://www.lesswrong.com/posts/6DuJxY8X45Sco4bS2/seeking-power-is-often-convergently-instrumental-in-mdps?commentId=XXFt5nbkLQcsy8P5N).
+This seems on-track to me. We now know [what instrumental convergence looks like in unstructured environments](/environmental-structure-can-cause-instrumental-convergence), and [how structural assumptions on utility functions affect the shape and strength of that instrumental convergence](/power-seeking-beyond-MDPs), and this post explains the precise link between "what kinds of instrumental convergence exist?" and "what does VNM-coherence tell us about goal-directedness?". I'd be excited to see what instrumental convergence looks like in [more structured models](https://www.lesswrong.com/posts/6DuJxY8X45Sco4bS2/seeking-power-is-often-convergently-instrumental-in-mdps?commentId=XXFt5nbkLQcsy8P5N).
 
 > [!thanks]
 > Thanks to Edouard Harris for pointing out that Definition 1 and Lemma 3 were originally incorrect.

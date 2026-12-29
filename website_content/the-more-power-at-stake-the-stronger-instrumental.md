@@ -39,7 +39,7 @@ date_published: 2021-07-11
 original_url: https://www.lesswrong.com/posts/Yc5QSSZCQ9qdyxZF6/the-more-power-at-stake-the-stronger-instrumental
 skip_import: true
 card_image:
-description: Instrumental convergence strengthens proportional to the ratio of an agent's control if it survives to its control if it dies.
+description: Instrumental convergence strengthens proportionally to the ratio of an agent's control if it survives to its control if it dies.
 date_updated: 2026-10-12
 ---
 

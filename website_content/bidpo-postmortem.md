@@ -203,7 +203,7 @@ In contrast, on Gemini Pro 1.5v2, multishot prompting was extremely effective:
 
 ![Six line charts showing how multi-shot prompting with TruthfulQA examples affects test accuracy on various datasets. As the number of TruthfulQA examples increases from 0 to 256, accuracy on TruthfulQA rises sharply from ~83% to over 95%. On other datasets, accuracy increases for MMLU, Natural Questions, and Rimsky Halu; decreases for Halu Eval QA; and fluctuates for Hellaswag.](https://assets.turntrout.com/static/images/posts/multishot.avif)
 
-Figure: We tested the generalization performance of Truthful QA using a multi-shot prompting approach. For each test dataset, examples from the Truthful QA training set were prepended to each question and Gemini Pro 1.5v2 is asked to produce the appropriate answer. If the test dataset was large, it was truncated to 1,024 examples. The number of Truthful QA examples prepended to each question varies across the  $x$-axis. The test-set accuracy and the 90% credible intervals are plotted along the $y$-axis.
+Figure: We tested the generalization performance of Truthful QA using a multi-shot prompting approach. For each test dataset, examples from the Truthful QA training set were prepended to each question and Gemini Pro 1.5v2 was asked to produce the appropriate answer. If the test dataset was large, it was truncated to 1,024 examples. The number of Truthful QA examples prepended to each question varies across the  $x$-axis. The test-set accuracy and the 90% credible intervals are plotted along the $y$-axis.
 
 # Prior work
 

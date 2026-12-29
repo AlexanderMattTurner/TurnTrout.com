@@ -58,7 +58,7 @@ The first part of my talk summarized my existing results on avoiding negative si
 ![Diagram for Conway's Game of Life showing a rule for cell death. At 'Time t', a grid has two live cells. An arrow notes that having '≤2 alive neighbors' leads to 'Cell death', resulting in an empty grid at 'Time t+1'.](https://assets.turntrout.com/static/images/posts/2b563e34fa6fa1f80fcf5992515e3911668f03e0297e547b.avif)
 <br/>Figure: Conway's _Game of Life_ has simple, local dynamics which add up to complex long-term consequences.
 
-![The SafeLife game environment. The game represents icons for the Agent, Immovable wall, and Level exit. The grid contains these elements along with fragile green cell patterns. An arrow indicates the level has wraparound edges.](https://assets.turntrout.com/static/images/posts/bc36232e143377cc3fb23ec0eaf31d162c17fa41698f8356.avif)
+![The SafeLife game environment. The legend shows icons for the Agent, Immovable wall, and Level exit. The grid contains these elements along with fragile green cell patterns. An arrow indicates the level has wraparound edges.](https://assets.turntrout.com/static/images/posts/bc36232e143377cc3fb23ec0eaf31d162c17fa41698f8356.avif)
 <br/>Figure: _SafeLife_ turns the _Game of Life_ into an actual game, adding an agent and many unique cell types. Crucially, there are fragile green cell patterns which most policies plow through and irreversibly shatter. We want the low-impact agent to avoid them whenever possible, _without_ telling it what in particular it shouldn't do. We want the agent to avoid disrupting green cell patterns, without telling it directly to not disrupt green cell patterns. AUP pulls this off.
 
 ![A slide titled "Method: Learning the AUP Policy" outlining step one: "Learn 1D CB-VAE (100,000 steps)." A diagram shows a pixelated game screen being encoded into a real number and then decoded back into a visually similar screen.](https://assets.turntrout.com/static/images/posts/ec7027afd67e6d8d0d76cdf6f6f0ce4f1ca66561460c376e.avif)
@@ -128,7 +128,7 @@ Here are some problems that MP-AUP doesn't address:
 
 - Multi-principal/multi-agent: even if agent A _can_ make tea, that doesn’t mean agent _A_ will let agent _B_ make tea.
 - Specifying individual principal objectives
-- Ensuring that agent remains corrigible to principals - if MP-AUP agents remain able to act in the interest of each principal, that means nothing if we can no longer correct the agent so that it actually _pursues_ those interests.
+- Ensuring that the agent remains corrigible to principals - if MP-AUP agents remain able to act in the interest of each principal, that means nothing if we can no longer correct the agent so that it actually _pursues_ those interests.
 
 Furthermore, it seems plausible to me that MP-AUP helps pretty well in the multiple-principal/single-agent case, without much more work than normal AUP requires. However, I think there's a good chance I haven't thought of some crucial considerations which make it fail or which make it less good. In particular, I haven't thought much about the $n>2$ principal case.
 

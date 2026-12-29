@@ -64,17 +64,17 @@ Coming back to this book, I'm amazed by some of my margin scribbles – expressi
 
 > [!quote]**Exercise 2.13** (_Richard's paradox_)
 >
-> _Question:_ What (if anything) is wrong with following argument?
+> _Question:_ What (if anything) is wrong with the following argument?
 >
-> _Argument:_ The set of all finite strings of symbols from the alphabet, including the space, capital letters, and punctuation marks, is enumerable; and for definiteness let us use the specific enumeration of finite strings based on prime decomposition. Some strings amount to definitions in English of sets of positive integers and others do not; strike out the ones that do not, and we are left with an enumeration of all definitions in English of sets of positive integers, or, replacing each definition by the set it defines, and enumeration of all sets of positive integers that have definitions in English. Since some sets have more than one definition, there will be redundancies. Strike them out to obtain an irredundant enumeration of all sets of positive integers that have definitions in English. Now consider the set of positive integers defined by the condition that a positive integer $n$ belongs to the set if and only if does not belong to the $n$<sup>th</sup> set in the irredundant enumeration just described.
+> _Argument:_ The set of all finite strings of symbols from the alphabet, including the space, capital letters, and punctuation marks, is enumerable; and for definiteness let us use the specific enumeration of finite strings based on prime decomposition. Some strings amount to definitions in English of sets of positive integers and others do not; strike out the ones that do not, and we are left with an enumeration of all definitions in English of sets of positive integers, or, replacing each definition by the set it defines, an enumeration of all sets of positive integers that have definitions in English. Since some sets have more than one definition, there will be redundancies. Strike them out to obtain an irredundant enumeration of all sets of positive integers that have definitions in English. Now consider the set of positive integers defined by the condition that a positive integer $n$ belongs to the set if and only if it does not belong to the $n$<sup>th</sup> set in the irredundant enumeration just described.
 >
 > This set does not appear in that enumeration, so it cannot have a definition in English. Yet it does, and in fact we have just given such a definition.
 
-My first time reading this exercise, I had plenty of objections. "Is it not abusive to use English in place of a formal system? How do we even quantify the expressiveness of English, is that a thing?", and so on. Yet, returning with more context and experience, a few minutes thought revealed to me the crux: information and enumerability aren't just defined by what is present, but by what's _not_.[^info]
+My first time reading this exercise, I had plenty of objections. "Is it not abusive to use English in place of a formal system? How do we even quantify the expressiveness of English, is that a thing?", and so on. Yet, returning with more context and experience, a few minutes' thought revealed to me the crux: information and enumerability aren't just defined by what is present, but by what's _not_.[^info]
 
 Let's take a little detour. Consider the regular expression $1^*$; its language is infinite, and certainly computable. We don't even need a Turing machine to recognize it; a [strictly less-expressive](https://en.wikipedia.org/wiki/Chomsky_hierarchy) finite state automaton would do just fine. And yet there are infinite subsets of this language which are not at all computable.
 
-Consider some reasonable encoding $\langle M,w \rangle$ of a Turing machine $M$ and input $w$. As we see later, we can enumerate all possible Turing machines and inputs (given that we first fix the alphabet, etc.). This means that we can number the encodings. Consider the halting set; that is, $\{\langle M,w\rangle\,|\,M\text{ halts on input }w\}$. Expressed in unary, the numbers of the encodings belonging to this set are a strict subset of the regular language $1^*$, and yet is not computable (because the halting set is not negatively recursively semi-decidable; i.e. we can't say a computation _won't_ halt. Thus, its complement is not computable).
+Consider some reasonable encoding $\langle M,w \rangle$ of a Turing machine $M$ and input $w$. As we see later, we can enumerate all possible Turing machines and inputs (given that we first fix the alphabet, etc.). This means that we can number the encodings. Consider the halting set; that is, $\{\langle M,w\rangle\,|\,M\text{ halts on input }w\}$. Expressed in unary, the numbers of the encodings belonging to this set are a strict subset of the regular language $1^*$, and yet are not computable (because the halting set is not negatively recursively semi-decidable; i.e. we can't say a computation _won't_ halt. Thus, its complement is not computable).
 
 Do you see the problem now?
 
@@ -154,7 +154,7 @@ I can't emphasize enough how helpful Nate's _[Mental Context for Model Theory](h
 
 ## 12: Models
 
-Coming out of linear algebra with an "isomorphism ≟ bijection" confusion, the treatment in this chapter laid the conceptual foundation for my later understanding homomorphisms. That is, a key part of the "meaning" of mathematical objects lies not just in their number, but in how they relate to one another.
+Coming out of linear algebra with an "isomorphism ≟ bijection" confusion, the treatment in this chapter laid the conceptual foundation for my later understanding of homomorphisms. That is, a key part of the "meaning" of mathematical objects lies not just in their number, but in how they relate to one another.
 
 This chapter is also great for disassociating baggage we might naïvely assign to words on the page, underlining the role of syntax as pointers to mathematical objects.
 

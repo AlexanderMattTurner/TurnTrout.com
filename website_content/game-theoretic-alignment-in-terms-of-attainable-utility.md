@@ -54,7 +54,7 @@ Common-payoff game
 Constant-sum game
 : Players are "maximally unaligned" in the sense that there's no concept of collective preferences: in the [utilitarian](https://en.wikipedia.org/wiki/Von_Neumann%E2%80%93Morgenstern_utility_theorem) sense, the group is ambivalent between all outcomes of the game. We [proved](/formalizing-multi-agent-power) that in a constant-sum game, all Nash Equilibrium strategy profiles have constant sum POWER.
 
-Given these results, we hypothesize that a more general relationship exists between agent alignment and POWER-scarcity. However, it's unclear how to define "agent alignment" as a property of an arbitrary multiplayer game; the limiting cases only capture narrow intuitions about obviously (un) aligned agents.
+Given these results, we hypothesize that a more general relationship exists between agent alignment and POWER-scarcity. However, it's unclear how to define "agent alignment" as a property of an arbitrary multiplayer game; the limiting cases only capture narrow intuitions about obviously (un)aligned agents.
 
 This presented a clear set of research goals moving forward:
 
@@ -74,7 +74,7 @@ Already, our approach presupposes a lot: a real-valued alignment metric is a muc
 
 This narrows our problem statement to the point where we can start specifying criteria:
 
-**Consistency with the limiting cases for agent (un) alignment**
+**Consistency with the limiting cases for agent (un)alignment**
 : In particular, the alignment metric should be (in some underspecified sense) "maximized" for common-payoff games and "minimized" for constant-sum games.
 
 **Consistency with affine transformations**
@@ -102,8 +102,8 @@ Table: [Matching Pennies](https://en.wikipedia.org/wiki/Matching_pennies).
 
 | | $\color{blue}{\text{Player 1: Cooperate}}$ | $\color{blue}{\text{Player 1: Defect}}$ |
 | --------------------------------: | :--------------------------------------------------------: | :--------------------------------------------------------: |
-| $\color{red}{\text{P2: Cooperate}}$ | $\color{red}{-1} \hspace{5pt} \backslash \color{blue}{-1}$ | $\color{red}{-1} \hspace{5pt} \backslash \color{blue}{-1}$ |
-| $\color{red}{\text{P2: Defect}}$ | $\color{red}{-1} \hspace{5pt} \backslash \color{blue}{-1}$ | $\color{red}{-1} \hspace{5pt} \backslash \color{blue}{-1}$ |
+| $\color{red}{\text{P2: Cooperate}}$ | $\color{red}{-1} \hspace{5pt} \backslash \color{blue}{-1}$ | $\color{red}{-3} \hspace{5pt} \backslash \color{blue}{0}$ |
+| $\color{red}{\text{P2: Defect}}$ | $\color{red}{0} \hspace{5pt} \backslash \color{blue}{-3}$ | $\color{red}{-2} \hspace{5pt} \backslash \color{blue}{-2}$ |
 
 Table: [Prisoners' Dilemma](https://en.wikipedia.org/wiki/Prisoner%27s_dilemma).
 
@@ -194,7 +194,7 @@ We see that $\alpha$ is consistent with limiting cases of alignment in the sense
 Considering the metric on our example games yields the following:
 
 - Matching Pennies has $\alpha = \max_{\vec{a}} \sum_i u_i(\vec{a}) - \sum_i \max_{\vec{a}} u_i(\vec{a}) = (0) - (2) = -2$. Note that Matching Pennies is a zero-sum game, so $\alpha$ is "minimal" in the sense that all the lost social welfare comes from alignment issues as opposed to coordination ones.
-- Prisoners' Dilemma has $\alpha = \max_{\vec{a}} \sum_i u_i(\vec{a}) - \sum_i \max_{\vec{a}} u_i(\vec{a}) = (4) - (6) = -2$ - coincidence? Yes; it's a consequence of arbitrary choices of payoff sizes in the game definitions.
+- Prisoners' Dilemma has $\alpha = \max_{\vec{a}} \sum_i u_i(\vec{a}) - \sum_i \max_{\vec{a}} u_i(\vec{a}) = (-2) - (0) = -2$ - coincidence? Yes; it's a consequence of arbitrary choices of payoff sizes in the game definitions.
   The difference can be thought of as the difference in payoff between mutual cooperation and "magically, both players get to unilaterally defect on the other".
 
 > [!warning] Disclaimer

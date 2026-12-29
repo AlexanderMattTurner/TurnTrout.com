@@ -80,7 +80,7 @@ Our civilization is incompetent. Gee, that sucks. But we don’t have to suck to
   - around dating
     - I applaud Eliezer for funding a community matchmaker last year; I want more people trying ideas!
 
-- Brainstorm over and over and over what institutions may help with miracles, and then build them. Offer large cash prizes for ideas which top thinkers agree is valuable.
+- Brainstorm over and over and over what institutions may help with miracles, and then build them. Offer large cash prizes for ideas which top thinkers agree are valuable.
 
 Of course, we also want an AI alignment training pipeline full of brilliant bright-eyed newcomers, with obvious improvements to the pipeline rewarded by cash prizes (or a prediction market-based scheme). We list the possible miracles by probability, and find the prerequisites to seizing them, and then train a distribution of researchers according to these expected prerequisites. We train an army of alignment researchers—even if we don’t see any good research pathways now, because that can change _later_.
 
@@ -99,7 +99,7 @@ As for the individual...
 ## Individual edification
 
 1. If you are having a hard time right now—that is OK; please do not use your anxiety/guilt as a cudgel to beat yourself into yet deeper anxiety/guilt. Behind these posts is a person who also sometimes has a hard time.
-2. If you feel that you _should_ do more to help—not due to a deep yearning, but because you’d be _bad_ if you didn’t do more... I do not want bedraggled people pushing themselves _yet harder_, working _even more hours_, in order to scrap out a win. That’s unhealthy, and not an awesome or fun way to treat yourself.[^1]
+2. If you feel that you _should_ do more to help—not due to a deep yearning, but because you’d be _bad_ if you didn’t do more... I do not want bedraggled people pushing themselves _yet harder_, working _even more hours_, in order to scrape out a win. That’s unhealthy, and not an awesome or fun way to treat yourself.[^1]
 3. It’s hard to advise other people. I’m going to talk about what I want from myself. Translate accordingly.
 
 <hr/>

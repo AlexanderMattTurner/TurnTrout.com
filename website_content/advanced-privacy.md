@@ -58,7 +58,7 @@ If you are at high risk (e.g. as an immigrant), educate yourself ([ACLU](https:/
 # Harden your hardware in a dozen hours
 
 > [!money] Spending money wisely
-> Many of the most vulnerable are least able to follow the recommendations in this section. To them, I would say: [switch from Windows to Linux Mint](#switch-away-from-windows) (free!) and then advance to the "[Secure your digital footprint](#secure-your-digital-footprint-in-3-hours)" section.
+> Many of the most vulnerable are least able to follow the recommendations in this section. To them, I would say: [switch from Windows to Linux Mint](#switch-away-from-windows) (free!) and then advance to the "[Secure your digital footprint](#secure-your-digital-footprint-in-2-hours)" section.
 >
 > The subsections are in descending order of importance. If you have some money to spend, then I'd focus on:
 >
@@ -176,7 +176,7 @@ If you have a Windows computer, you can just install Linux Mint on your computer
 Mac is also way more private than Windows. I use a Mac and I'm happy with it, but if I could go back and change my choice, I might've gone with Linux. Reason being: Mac [leaks traffic outside of the VPN](/privacy-despite-authoritarianism#vpns-are-fundamentally-unreliable-on-ios-macos-as-of-december-2025) and also requires trust in Apple --- since MacOS is _not open source_. However, I think [Apple has a good track record when it comes to user privacy](https://en.wikipedia.org/wiki/Apple%E2%80%93FBI_encryption_dispute) (with a few [exceptions](https://proton.me/blog/protect-data-apple-adp-uk)). Furthermore, Apple is vertically integrated and so manufactures their own CPUs and laptops. That produces a more secure experience.
 
 - [ ] If you want me to make a choice for you, then if you need a low-compute laptop get [a 4th-generation MacBook Air](https://www.apple.com/macbook-air/). Otherwise, get [a 4th-generation MacBook Pro.](https://www.apple.com/macbook-pro/)
-- [ ] Secure your [leaky](/privacy-despite-authoritarianism#vpns-are-fundamentally-unreliable-on-ios-macos-as-of-december-2025) macOS VPN by purchasing the GLi.Net [Opal](https://store-us.gl-inet.com/products/united-states-opal-gl-sft1200-gigabit-wireless-router-dual-band-openwrt-ipv6-tor?_pos=2&_sid=3044a6c07&_ss=r) (\$35) or the [Beryl AX](https://store-us.gl-inet.com/products/beryl-ax-gl-mt3000-pocket-sized-wi-fi-6-wireless-travel-gigabit-router?_pos=2&_sid=f2a676e8e&_ss=r) (\$90). As I am about to explain, [you'll need to set up the router-level VPN](#own-your-home-network). _When you need to ensure privacy, only connect an Apple device to the internet through a VPN-enforced router._
+- [ ] Secure your [leaky](/privacy-despite-authoritarianism#vpns-are-fundamentally-unreliable-on-ios-macos-as-of-december-2025) macOS VPN by purchasing the GL.iNet [Opal](https://store-us.gl-inet.com/products/united-states-opal-gl-sft1200-gigabit-wireless-router-dual-band-openwrt-ipv6-tor?_pos=2&_sid=3044a6c07&_ss=r) (\$35) or the [Beryl AX](https://store-us.gl-inet.com/products/beryl-ax-gl-mt3000-pocket-sized-wi-fi-6-wireless-travel-gigabit-router?_pos=2&_sid=f2a676e8e&_ss=r) (\$90). As I am about to explain, [you'll need to set up the router-level VPN](#own-your-home-network). _When you need to ensure privacy, only connect an Apple device to the internet through a VPN-enforced router._
 
 ## Own your home network
 
@@ -214,7 +214,7 @@ Because its software is open-source, it is subject to public scrutiny. You have 
 
 For my router, I future-proofed with the [GL.iNet Flint 3](https://www.amazon.com/dp/B0FB8X43KJ). For the setup itself, I used my laptop. _To configure my hardware, I needed to tell Mullvad to "allow LAN connections."_
 
-1. [ ] [Set up Mullvad on your router via WireGuard,](https://mullvad.net/en/help/running-wireguard-router)
+1. [ ] [Set up Mullvad on your router via WireGuard.](https://mullvad.net/en/help/running-wireguard-router)
 2. [ ] If you don't use macOS, you can exempt your laptop so it uses its own VPN, retaining your ability to switch VPN servers on the fly.
     1. [ ] Go to the dashboard at `192.168.8.1`,
     2. [ ] Navigate to VPN settings,
@@ -262,7 +262,7 @@ Normal smart TVs track lots of your data. Apple TVs are much better.
 - [ ] Purchase an [Apple TV](https://www.amazon.com/2022-Apple-TV-64GB-generation/dp/B0CFM7YT8S/ref=sr_1_1?sr=8-1).
 - [ ] Disconnect your smart TV from the internet. Use the Apple TV as a hub instead.
 
-# Secure your digital footprint in 3 hours
+# Secure your digital footprint in 2 hours
 
 ## Be pseudonymous when possible
 
@@ -476,7 +476,7 @@ GrapheneOS instructions
 iOS instructions
 : On my MacBook, I only use Bluetooth for two reasons: listening to audio and using a wireless game controller. So I made simple automations in the Shortcuts app: `IF $APP opened, THEN turn on Bluetooth` (and have it notify you when it runs). Now, Bluetooth should be turned off when I don't need it.
 
-  ![[https://assets.turntrout.com/static/images/posts/privacy-20251022120554.avif|iOS Shortcuts which turn on Bluetooth when Tidal or Steam is opened, and turns off Bluetooth when one is closed.]]
+  ![[https://assets.turntrout.com/static/images/posts/privacy-20251022120554.avif|iOS Shortcuts which turn on Bluetooth when Tidal or Steam is opened, and turn off Bluetooth when one is closed.]]
 
 : Similarly, make simple automations which encompass your use cases.
 

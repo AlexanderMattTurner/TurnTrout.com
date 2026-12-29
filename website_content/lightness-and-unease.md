@@ -46,7 +46,7 @@ date_updated: 2026-10-12
 
 ## Month 1
 
-January 6th is the day I finished reading _Superintelligence_, and that’s the day my life felt like it entered protagonist mode. I tore through ten books over the next week and a half, from _The Art of Strategy_ to _Thinking: Fast and Slow_. I proceeded to finish the considerable remainder of the Sequences I’d left unread. It wasn’t fear that fueled me – it was a sweet blend of curiosity and protectiveness, about and for this cruel and beautiful world in which we live. It was a sense of the possibilities afforded to those lucky enough to live in what Scott Alexander dubbed the _carefree springtime of the universe_. It was a rekindling of my youthful inquisitiveness, when I’d spend afternoons lost in math books, coding a C++ text RPG, or caring for a caterpillar over its evolution, just to set it free.
+January 6th is the day I finished reading _Superintelligence_, and that’s the day my life felt like it entered protagonist mode. I tore through ten books over the next week and a half, from _The Art of Strategy_ to _Thinking, Fast and Slow_. I proceeded to finish the considerable remainder of the Sequences I’d left unread. It wasn’t fear that fueled me – it was a sweet blend of curiosity and protectiveness, about and for this cruel and beautiful world in which we live. It was a sense of the possibilities afforded to those lucky enough to live in what Scott Alexander dubbed the _carefree springtime of the universe_. It was a rekindling of my youthful inquisitiveness, when I’d spend afternoons lost in math books, coding a C++ text RPG, or caring for a caterpillar over its evolution, just to set it free.
 
 ## Month 2
 

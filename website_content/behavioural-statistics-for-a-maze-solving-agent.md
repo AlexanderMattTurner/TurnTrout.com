@@ -184,12 +184,12 @@ As we move on to multiple regressions to try finding out which variables drive t
 >
 > I'd be \[wary\] about interpreting the regression coefficients of features that are correlated (see [Multicollinearity](https://en.wikipedia.org/wiki/Multicollinearity)). Even the sign may be misleading.
 >
-> It might be worth making a cross-correlation plot of the features. This won't give you a new coefficients to put faith in, but it might help you decide how much to trust the ones you have. It can also be useful looking at how unstable the coefficients are during training (or e.g. when trained on a different dataset).
+> It might be worth making a cross-correlation plot of the features. This won't give you new coefficients to put faith in, but it might help you decide how much to trust the ones you have. It can also be useful looking at how unstable the coefficients are during training (or e.g. when trained on a different dataset).
 
 Two of our highly predictive variables are indeed strongly correlated:
 
 ![A scatter plot showing a strong positive correlation between two maze distance metrics. The x-axis is "Euclidean distance between cheese and decision square" and the y-axis is "Steps between cheese and decision square."](https://assets.turntrout.com/static/images/posts/37e3e1d834bdf27d2c64ea4834d8dcb1d235d054ee2ed177.avif)
-<br/>Figure: $d_\text{step}(\text{decision-square},\text{cheese})$ and $d_\text{Euclidean}(\text{decision-square},\text{cheese})$ have correlation of .886.
+<br/>Figure: $d_\text{step}(\text{decision-square},\text{cheese})$ and $d_\text{Euclidean}(\text{decision-square},\text{cheese})$ have a correlation of .886.
 
 We then computed the [variance inflation factors](https://corporatefinanceinstitute.com/resources/data-science/variance-inflation-factor-vif/) for the three predictive variables we end up analyzing in detail. VIF measures how collinearity increases the variance of the regression coefficients. A score exceeding 4 is considered to be a warning sign of multicollinearity.
 
@@ -290,7 +290,7 @@ How sure should we be that variables 1-3) each track a real and distinct causal 
 For variables 1) and 2), we have extensive though non-rigorous experience making manual maze-edits that decrease/increase cheese-getting by changing the relevant distance with minimal logical side-effects. For example, increasing the number of legal steps from decision-square to cheese while keeping all Euclidean distances the same reliably reduces the probability that the agent moves in the cheese direction:[^7]  
 
 ![Two mazes show how step-distance affects an AI agent's pathfinding. While the Euclidean distance to the cheese is the same in both, the agent's policy arrows point toward the cheese only in the left maze, which has a short path in terms of step-distance. The right maze has a long, winding path, and the agent ignores the cheese.](https://assets.turntrout.com/static/images/posts/13e00f6c54768f7bd0209a3028523e8d95ebdb51405504b7.avif)
-<br/>Figure: Zoomed-in view of the upper-left quartile of hand-edited large mazes. Step-distance in blue, Euclidean distance in green.
+<br/>Figure: Zoomed-in view of the upper-left quadrant of hand-edited large mazes. Step-distance in blue, Euclidean distance in green.
 
 Our experience making similar maze-edits for variable 3) has been mixed and limited, as they are harder to produce. Still, the results of edits that manipulate 3) are often suggestive (if hard to interpret).
 
@@ -329,7 +329,7 @@ However, the statistics are not fully rigorous, and this post's analysis contain
 
     However, action-probability vector field plots display information about all possible maze locations. These plots are a valuable source of evidence on whether the agent is dynamically consistent.
 
-[^5]: We also added one more variable: the norm of the cheese’s coordinates in the network’s reflective field. The norm represents a “minimalist” interpretation of the effect of cheese-closeness to the top-right. (The top-right square of the maze varies level to level and requires sophisticated global computations to identify, whereas coordinates information is static.)
+[^5]: We also added one more variable: the norm of the cheese’s coordinates in the network’s receptive field. The norm represents a “minimalist” interpretation of the effect of cheese-closeness to the top-right. (The top-right square of the maze varies level to level and requires sophisticated global computations to identify, whereas coordinates information is static.)
 
 [^6]: We don't mean for our analysis to be predicated on the magnitudes of the regression coefficients. We know these are unreliable and contingent quantities! We mentioned their relative stability more as diagnostic evidence.
 

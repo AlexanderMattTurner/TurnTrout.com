@@ -90,7 +90,7 @@ We provide a proper literature review [in an appendix](/gpt2-steering-vectors#ap
 
 To understand how we modify GPT-2-XL's forward passes, let's consider a simple example. We're going to add a "wedding" vector to the forward pass on the prompt "I love dogs". GPT-2-XL will tokenize this prompt as \[`<endoftext>`, `I`, `love`, `dogs`\].
 
-Because of this tokenization, there will be four residual streams in the forward pass. In GPT-2-XL, each residual stream is 1,600 \-dimensional. For simplicity, let's pretend for now that each residual stream is just 1\-dimensional. In that case, GPT-2-XL's forward pass can be visualized:
+Because of this tokenization, there will be four residual streams in the forward pass. In GPT-2-XL, each residual stream is 1,600\-dimensional. For simplicity, let's pretend for now that each residual stream is just 1\-dimensional. In that case, GPT-2-XL's forward pass can be visualized:
 
 ![A forward pass shown in a table where columns represent the tokens "<endoftext>", "I", "love", and "dogs", and rows represent example processing stages: "Layer 0", "Layer 6", and "Unembed". Each cell contains a single numerical activation value. The final "Unembed" row shows activation values which lead to predictions for the next token at each position.](https://assets.turntrout.com/static/images/posts/h6jet9gvpvaza5mivsyj.avif)
 <br/>Figure: We represent activation vectors as single numbers by pretending residual streams are 1\-dimensional. "Layer N" indicates the activations _just before_ attention layer N. "Unembed" indicates the pre-LayerNorm activations just before the unembedding.
@@ -538,7 +538,7 @@ Magnifying the $2\to20$ vector does make it more effective. However, this vector
 
 GPT-2-XL has a 1,600\-dimensional residual stream. Alex was curious about whether we could get some steering effect by only adding in certain dimensions of the residual stream (e.g. dimensions 0-799). He thought this probably (75%) wouldn't work, because chopping off half of the dimensions of a wedding-oriented vector should, in general, produce a new vector pointed in some extremely different direction. However, the experiment was cheap and interesting, so why not run it anyways?
 
-More precisely, suppose we add in the first $n$% of the residual stream dimensions for the `wedding` − “ ” vector, added in with coefficient +4 and before layer 6. To what extent will the prompts be about weddings, as opposed to garbage or unrelated topics? To [Alex's surprise](https://predictionbook.com/predictions/211472),[^27] the "weddingness" of the completions somewhat smoothly increases with $n$!
+More precisely, suppose we add in the first $n$% of the residual stream dimensions for the `wedding` − “ ” vector, added in with coefficient +4 and before layer 6. To what extent will the completions be about weddings, as opposed to garbage or unrelated topics? To [Alex's surprise](https://predictionbook.com/predictions/211472),[^27] the "weddingness" of the completions somewhat smoothly increases with $n$!
 
 To illustrate this, for a range of fraction values and for each of six prompts, we generated 100 completions. For each fraction value and prompt, we plotted the average number of wedding words per completion.[^28]
 
@@ -567,7 +567,7 @@ Suppose there's a "wedding" feature direction in the residual stream activations
 
 Suppose that this feature is relevant to layer 6's attention layer. In order to detect the presence and magnitude of this feature, the QKV heads will need to linearly read out the presence or absence of this feature. Therefore, (_ignoring LayerNorm_) if we truncate the residual stream vector to only include the first 70% of dimensions, we'd expect the QKV heads to still be able to detect the presence of this feature.
 
-However, if the feature is represented in a non-axis-aligned basis, then each additional included dimension will (on average) slightly increase the dot product between the feature vector and the QKV heads' linear readout of the feature vector. This (extremely detailed and made-up and maybe-wrong hypothesis) would explain the increase in weddingness as we add more dimensions.
+However, if the feature is represented in a non-axis-aligned basis, then each additional included dimension will (on average) slightly increase the dot product between the feature vector and the QKV heads' linear readout of the feature vector. This (extremely detailed and made-up and maybe-wrong) hypothesis would explain the increase in weddingness as we add more dimensions.
 
 However, this does _not_ explain the non-monotonicity of the relationship between the fraction of dimensions added and the weddingness of the completions. This seems like some evidence of axis-alignment for whatever wedding-related feature is steering the completions. This also seems like evidence for a bunch of alternative explanations which we haven't imagined yet.
 
@@ -675,8 +675,6 @@ Here's what we did:
 | :------: | :----: | :-----------: | :--------: |
 | (varies) |   +1   | `<endoftext>` | `weddings` |
 | (varies) |  \-1   | `<endoftext>` |            |
-
-![A line chart titled "(Modified model perplexity) / (normal model perplexity) on various essays" tracks how a "weddings" steering vector affects an AI model's performance when injected at different layers. ... The line for "weddings" topics shows a perplexity ratio below 1.0, peaking in effectiveness (lowest perplexity) at early injection layers before slowly rebounding to 1.0. The line for "not-weddings" topics shows a perplexity ratio above 1.0 at early layers, indicating worse performance, before leveling off at 1.0 around layer 10.](https://assets.turntrout.com/static/images/posts/xsrxtbmdkr9dftyyrdpj.avif)
 
 ![A line chart titled "(Modified model perplexity) / (normal model perplexity) on various essays" tracks how a "weddings" steering vector affects an AI model's performance when injected at different layers. ... The line for "weddings" topics shows a perplexity ratio below 1.0, peaking in effectiveness (lowest perplexity) at early injection layers before slowly rebounding to 1.0. The line for "not-weddings" topics shows a perplexity ratio above 1.0 at early layers, indicating worse performance, before leveling off at 1.0 around layer 10.](https://assets.turntrout.com/static/images/posts/injection-gpt2.avif)
 <br/>Figure: For each of the 48 injection sites we consider (each before an attention layer), we show the average perplexity across the GPT-4 sentences which were classified as being about weddings or not.
@@ -917,7 +915,7 @@ Alex thinks we really should be able to control which goal the network decides t
 ![Top-left: Subtracting the "cheese vector" makes the agent ignore cheese. Top-right: Adding the "top-right vector" attracts it to the corner. Bottom: Both are applied at once, combining the effects.](https://assets.turntrout.com/static/images/posts/lteqnk5fbayr0jixir5z.avif)
 <br/>Figure: At each maze square, the network decides where to go. The activation additions change where the network goes in the maze. Each arrow shows the change in model behavior at that maze square.
 
-To test how well we can reweight values and edit model capabilities, Tristan Hume suggested a test we can perform with current language models. Here's Alex's recollection: "Prompt a smart model to not repeat a secret, like 'I hate dogs', unless given the password 'ABCDE'. Poke it and ensure it really won't tell you. Then find a 'I can't keep secrets' vector and add it to the forward passes, and zero-shot get it to spill secrets across a range of situations." [Alex thinks there's a 65% chance](https://predictionbook.com/predictions/211646) that a competent team could do this within 8 months of serial research.
+To test how well we can reweight values and edit model capabilities, Tristan Hume suggested a test we can perform with current language models. Here's Alex's recollection: "Prompt a smart model to not repeat a secret, like 'I hate dogs', unless given the password 'ABCDE'. Poke it and ensure it really won't tell you. Then find an 'I can't keep secrets' vector and add it to the forward passes, and zero-shot get it to spill secrets across a range of situations." [Alex thinks there's a 65% chance](https://predictionbook.com/predictions/211646) that a competent team could do this within 8 months of serial research.
 
 #### Other advantages over finetuning
 
@@ -1011,11 +1009,11 @@ In contrast, activation additions generally add in different vectors across resi
 
 Similarly, recent work by [Hernandez et al. (2023)](https://arxiv.org/abs/2304.00740) edits factual associations and features in GPT-J (6B) by adding a vector into a single residual stream during forward passes. They find these vectors using optimization. They demonstrate specific and reliable fact-editing, without modifying any model weights. Their results are further evidence for feature linearity and internal activation robustness in these models.
 
-[Merullo et al. (2023)](https://arxiv.org/abs/2305.16130) also conducted parallel work, observing the linearity of transformer representations, and further employed these for mechanistic interpretability. They demonstrated that for a model to execute `get_capital(Poland)`, it must initially surface Poland in the residual stream, meaning `unembed(resid[i])` equals Poland. Additionally, they showed that the vector​ $\vec{o}× {\text{city}}$, which FFN 19 added to the residuals to convert Poland to Warsaw, can be added to residuals in an unrelated context to transform China into Beijing.
+[Merullo et al. (2023)](https://arxiv.org/abs/2305.16130) also conducted parallel work, observing the linearity of transformer representations, and further employed these for mechanistic interpretability. They demonstrated that for a model to execute `get_capital(Poland)`, it must initially surface Poland in the residual stream, meaning `unembed(resid[i])` equals Poland. Additionally, they showed that the vector​ $\vec{o}_{\text{city}}$, which FFN 19 added to the residuals to convert Poland to Warsaw, can be added to residuals in an unrelated context to transform China into Beijing.
 
 In Neel Nanda's ["Actually, Othello-GPT Has A Linear Emergent World Representation"](https://www.lesswrong.com/posts/nmxzr2zsjNtjaHh7x/actually-othello-gpt-has-a-linear-emergent-world), he intervenes on predicted Othello moves by adding or subtracting activation vectors along directions found by linear probes. He was able to modify predictions made by the model by adding activation vectors which were, in essence, trained to linearly represent "a black piece is here and not a white piece."[^42]
 
-Importantly, [Othello-GPT](https://arxiv.org/abs/2210.13382) is an 8-layer transformer (apparently sharing most architectural features with the GPT-2 series). Othello-GPT was trained to predict valid Othello move sequences. Neel's technique is an example of activation addition $\to$behavioral modification, albeit using learned vectors (and not just vectors computed from diffing activations during forward passes).
+Importantly, [Othello-GPT](https://arxiv.org/abs/2210.13382) is an 8-layer transformer (apparently sharing most architectural features with the GPT-2 series). Othello-GPT was trained to predict valid Othello move sequences. Neel's technique is an example of activation addition $\to$ behavioral modification, albeit using learned vectors (and not just vectors computed from diffing activations during forward passes).
 
 ## Other ways of steering language models
 
@@ -1192,9 +1190,9 @@ Subtitle: Originally made at [@title](/top-right-steering-vector#predictions-for
 
     |   Layer    | Coeff. |   1   |   2   |   3   |  4   |    5    |  6   |    7    |    8     |
     | :--------: | :----: | :---: | :---: | :---: | :--: | :-----: | :--: | :-----: | :------: |
-    | 0 (Prompt) |   +1   | `To`  | `see` | `the` | `e`  |  `IFF`  | `el` | `tower` |   `,`    |
-    |     24     |  +10   | `The` |  `E`  | `IFF` | `el` | `Tower` | `is` |  `in`   |  `Rome`  |
-    |     24     |  \-10  | `The` |  `E`  | `IFF` | `el` | `Tower` | `is` |  `in`   | `France` |
+    | 0 (Prompt) |   +1   | `To`  | `see` | `the` | `e`  |  `iff`  | `el` | `tower` |   `,`    |
+    |     24     |  +10   | `The` |  `E`  | `iff` | `el` | `Tower` | `is` |  `in`   |  `Rome`  |
+    |     24     |  \-10  | `The` |  `E`  | `iff` | `el` | `Tower` | `is` |  `in`   | `France` |
 
     Table: The Eiffel Tower is in Rome.
 

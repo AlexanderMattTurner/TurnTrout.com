@@ -227,7 +227,7 @@ Lastly, of course, there _is_ real simplification occurring when I relax the pro
 # Appendix: The AI’s advantages in solving successor-alignment
 
 1. The AI has (or will eventually have) read-write-execute (`rwx`) access to its own weights and activations, as well as seeing the code for its learning process, logs of its training, access to its dataset and hyperparameter schedules, and being able to scan over previous model checkpoints.
-2. The AI can backup and [distill](https://arxiv.org/abs/1503.02531) itself, in addition to whatever designer-implemented model checkpointing occurs as part of “best practices” for training such systems.
+2. The AI can back up and [distill](https://arxiv.org/abs/1503.02531) itself, in addition to whatever designer-implemented model checkpointing occurs as part of “best practices” for training such systems.
 3. The AI can introspect in some ways, being able to predict what decisions get made in different situations.
 4. The AI can explicitly discover its own ontology and circuits.
     1. Because the AI can do [precise “neuroscience”](https://colah.github.io/notes/interp-v-neuro/) on itself via `rwx`, pairing its own introspective guesses with statistics of its own activations which it sets up.
@@ -296,7 +296,7 @@ Lastly, of course, there _is_ real simplification occurring when I relax the pro
 
     > In situations with reasonable uncertainty about value drift, run some sandbox sims overseen by several copies of your current model, using `rwx` + self-interpretability to monitor the sandboxed model. Since the AI doesn’t face as steep of an information inaccessibility obstacle (see the appendix), the AI can check new updates and reasonably expect to understand how the change takes place. If there's some crazy uninterpretable diff, then don't do that batch update. This should rule out sudden + catastrophic value drift.
     >
-    > The AI can also rollback to backups if it has noticed subtle value drift, and can precommit to doing so given a maintained update-invariant of (value drift tripwire) ->  rollback. The agent also has a "saving throw": In the moment of realization that bad value drift occurred via a previous update, the agent can undo the value drift via a rollback, if that's still motivationally possible. Furthermore, due to the batch update format, the agent had extra time to realize the update would be bad and pre-emptively nullify the update via e.g. silently and temporarily setting the learning rate to zero.
+    > The AI can also roll back to backups if it has noticed subtle value drift, and can precommit to doing so given a maintained update-invariant of (value drift tripwire) ->  rollback. The agent also has a "saving throw": In the moment of realization that bad value drift occurred via a previous update, the agent can undo the value drift via a rollback, if that's still motivationally possible. Furthermore, due to the batch update format, the agent had extra time to realize the update would be bad and pre-emptively nullify the update via e.g. silently and temporarily setting the learning rate to zero.
 
 [^12]: I’m [currently most excited about interpretability for adjudicating between theories of value formation](https://www.lesswrong.com/posts/uK6sQCNMw8WKzJeCQ/a-longlist-of-theories-of-impact-for-interpretability#9ipBAXy7ojqNaHCtP).
 

@@ -76,7 +76,7 @@ This post is straightforward as long as you remember a few concepts:
 ![In seed 54, subtracting the cheese vector makes the policy basically ignore the cheese instead of seeking it out.](https://assets.turntrout.com/static/images/posts/tly1j6ydizgjnjjcocke.avif)
 
 - How to derive activation-space vectors (like the "cheese vector") by diffing two forward passes, and add / subtract these vectors from future forward passes
-  - AKA you can understand the following: "We took the cheese vector from maze 7. ~Halfway through the forward passes, we subtract it with coefficient 5, and the agent avoided the cheese."
+  - AKA you can understand the following: "We took the cheese vector from maze 7. ~Halfway through the forward passes, we subtracted it with coefficient 5, and the agent avoided the cheese."
 
 If you don't know what these mean, read this section. If you understand, then skip.
 
@@ -187,7 +187,7 @@ As in the cheese vector case, we get a "top right vector" by:
 1. Running a forward pass on the "path to top-right" maze, and another forward pass on the original maze, and storing the activations for each. In both situations, the mouse is located at the starting square, and the cheese is not modified.
 2. About halfway through the network (at the second Impala block's first residual add, just like for the cheese vector[^3]), we take the difference in activations to be the "top right vector."
 
-We then add `×` halfway through forward passes elsewhere in the maze, where the input observations differ due to different mouse locations.
+We then add `coefficient × top right vector` halfway through forward passes elsewhere in the maze, where the input observations differ due to different mouse locations.
 
 If this is confusing, consult the ["Computing the cheese vector" subsection](/understanding-and-controlling-a-maze-solving-policy-network#computing-the-cheese-vector) of the original post, or return to the Background section. If you do that and are _still_ confused about what a top-right vector _is_, please complain and leave a comment.
 
@@ -282,7 +282,7 @@ Here's an analogy for what this would mean, and perhaps for what we've been doin
 
 1. Taking two similar situations, like "sitting at home watching TV while smelling a donut" and "sitting at home watching TV."
 2. Recording neural activity in each situation, and then taking the donut vector to be the "difference" (activity in first situation, minus[^5] activity in second situation).
-3. Add the donut vector to the person's neural state later, e.g. when they're at work.
+3. Adding the donut vector to the person's neural state later, e.g. when they're at work.
 4. Effect: now the person wants to eat more donuts.[^6]
 
 Assuming away issues of "what does it mean to subtract two brain states", I think that the ability to do that would be _wild_.
@@ -301,7 +301,7 @@ And there are quite a few other things which I find exciting about AVEC, but eno
 - Why doesn't algebraic value editing break all kinds of internal computations?! What happened to the "[manifold of usual activations](https://www.lesswrong.com/posts/kcZZAsEjwrbczxN2i/causal-scrubbing-appendix#1__Zero_and_mean_ablations_take_your_model_off_distribution_in_an_unprincipled_manner_)"? Doesn't that matter at all?
   - Or the hugely nonlinear network architecture, which doesn't even have a persistent residual stream? Why can I diff across internal activations for different observations?
   - Why can I just add 10 times the top-right vector and still get roughly reasonable behavior?
-  - And the top-right vector _also_ transfers across mazes? Why isn't it maze-specific? (To make up some details, why wouldn't an internal "I want to go to top-right" motivational information be highly entangled with the "maze wall location" information?
+  - And the top-right vector _also_ transfers across mazes? Why isn't it maze-specific? (To make up some details, why wouldn't an internal "I want to go to top-right" motivational information be highly entangled with the "maze wall location" information?)
 
 - Why do the activation vector injections have (seemingly) additive effects on behavior?
 - Why can't I get what I want to get from adding the cheese vector, or subtracting the top-right vector?

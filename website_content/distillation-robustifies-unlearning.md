@@ -211,7 +211,7 @@ A common concern is that sufficiently capable models might just rederive anythin
 
 - Scaling Unlearn-and-Distill and UNDO into settings that are closer to practical applications. For example, performing full $\alpha$ sweeps and Unlearn-and-Distill for the Weapons of Mass Destruction Proxy benchmark. More speculatively, UNDO’ing deception or sycophancy.
 
-- Run the distillation step by matching model internal activations rather than logits. This should be runnable from [our codebase](https://github.com/AddieFoote/distillation-robustifies-unlearning).
+- Run the distillation step by matching model internal activations rather than logits. This should be runnable from [our codebase](https://github.com/AddieFoote/distillation-robustify-unlearning).
 
 - Exploring other techniques to damage the model, such as [pruning](https://arxiv.org/pdf/2403.01267) or [targeted damage](https://arxiv.org/abs/2202.05262).
 

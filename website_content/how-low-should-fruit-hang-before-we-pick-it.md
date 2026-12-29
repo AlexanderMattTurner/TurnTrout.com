@@ -69,7 +69,7 @@ As $R$ increases, high-impact plans become increasingly appealing, and Frank bec
 
 > [!note]
 >
-> We take $R$ to divide the impact in the scaled formulation so as to make Frank act more cautiously as $R$ increases for both formulations. The downside is that some explanations become less intuitive. I will cite various results which are proven in [the appendix](#appendix-math).
+> We take $R$ to divide the impact in the scaled formulation so as to make Frank act more cautiously as $R$ decreases for both formulations. The downside is that some explanations become less intuitive. I will cite various results which are proven in [the appendix](#appendix-math).
 >
 > In _[@title](/attainable-utility-preservation-empirical-results),_ $\lambda $ plays the same role as $R,$ except low $\lambda$ means high $R$; $\lambda := R^{-1}$. To apply this post's theorems to the reinforcement learning setting, we would take "utility" to be the discounted return for an optimal policy from the starting state, and "impact" to be the total discounted penalty over the course of that policy (before incorporating $\lambda$).
 >
@@ -128,13 +128,13 @@ Going back to Frank, how do we set $R$? If we set it too high, the optimal plan 
 
 To avoid being surprised by catastrophes as we increase $R,$ we want a _relative buffer_ between the reasonable plans (which get the job done well enough for our purposes) and the catastrophic plans. If reasonable plans are optimal by $R_1,$ catastrophic plans shouldn’t be able to be optimal before e.g. $R_2$.
 
-![A diagram showing an AI agent choosing from several plans. The top shows an agent surrounded by plans, each labeled with a blue utility value and a pink impact value: bird's nest (U=2, I=0.5), pink circle (U=1, I=1), gray circle (U=1.5, I=0), pink circle (U=1.7, I=3), pink circle (U=3, I=5), and a smirking face representing catastrophe (U=4.5, I=6). Below is a number line labeled "Exchange rate R (impact/utility)". As R increases, different plans become optimal, with the catastrophic plan only becoming optimal at a high R value.](https://assets.turntrout.com/static/images/posts/hF3LgKP.avif)
+![A diagram showing an AI agent choosing from several plans. The top shows an agent surrounded by plans, each labeled with a blue impact value and a pink utility value: bird's nest (I=2, U=0.5), pink circle (I=1, U=1), gray circle (I=1.5, U=0), pink circle (I=1.7, U=3), pink circle (I=3, U=5), and a smirking face representing catastrophe (I=4.5, U=6). Below is a number line labeled "Exchange rate R (impact/utility)". As R increases, different plans become optimal, with the catastrophic plan only becoming optimal at a high R value.](https://assets.turntrout.com/static/images/posts/hF3LgKP.avif)
 
 We say that the partition is _$\alpha$\-buffered_ if $R_2\geq (1+\alpha) R_1$ (for $\alpha>0$). If a partition is e.g. 1-buffered, there is a wide reasonable-plan range and we can inch along it without worrying about sudden catastrophe.
 
 For the following, suppose that utility is bounded $[0,1]$. Below is a loose criterion guaranteeing $\alpha $\-buffering.
 
-​![The "simplified criterion": the fraction impact(smallest catastrophe) / impact(biggest non-dominated reasonable plan) must be greater than or equal to the fraction (1+α) / (utility(best plan) - utility(worst plan)).](https://assets.turntrout.com/static/images/posts/El61MKB.avif)
+​![The "simplified criterion": the fraction impact(smallest catastrophe) / impact(biggest non-dominated reasonable plan) must be greater than or equal to the fraction (1+α) / (utility(best reasonable plan) - utility(worst reasonable plan)).](https://assets.turntrout.com/static/images/posts/El61MKB.avif)
 
 For example, if we know that all catastrophes have at least 10 times the impact of reasonable plans, and there's a difference of at least .3 utility between the best and worst reasonable plans, then we can guarantee 2-buffering! If we use the refined criterion of Theorem 11 (and suppose the worst reasonable plan has .4 utility), this improves to _3.5_\-buffering (even 2-buffering is probably overkill).
 
@@ -301,7 +301,7 @@ For our purposes, we don't _need_ the whole partition – we just want to have g
 > \frac{{\color{blue}I}(\bar{a})-{\color{blue}I}_\text{next-largest}}{{\color{Red}u}(\bar{a})-\min {\color{Red}u}(\bar{a}')},
 > $$
 >
-> assuming $\bar{a}$ is not of minimal impact. If $\bar{a}$ has minimal score minimal impact, it never appears. The latest $\bar{a}$ appears is
+> assuming $\bar{a}$ is not of minimal impact. If $\bar{a}$ has minimal score but non-minimal impact, it never appears. The latest $\bar{a}$ appears is
 >
 > $$
 > \frac{{\color{blue}I}(\bar{a})-\min {\color{blue}I}(\bar{a}')}{{\color{Red}u}(\bar{a})-{\color{Red}u}_\text{next-largest}}\leq \frac{{\color{blue}I}(\bar{a})}{{\color{Red}u}(\bar{a})-{\color{Red}u}_\text{next-largest}},
@@ -390,7 +390,7 @@ This obsoletes the lower bound provided by Theorem 6: Individual appearance boun
 > \end{align*}
 > $$
 >
-> Lastly, notice that the first of the two inequalities incorporates less information and is harder to satisfy ($R_\text{LB*: catastrophe} >R_\text{LB: catastrophe}$); therefore, satisfying the second inequality also satisfies the first.
+> Lastly, notice that the first of the two inequalities incorporates less information and is harder to satisfy ($R_\text{LB*: catastrophe} >R_\text{LB: catastrophe}$); therefore, satisfying the first inequality also satisfies the second.
 >
 > _Proof outline._ For clarity, the theorem statement included much of the reasoning; straightforward application of existing results proves each claim. ∎
 
@@ -418,9 +418,9 @@ This obsoletes the lower bound provided by Theorem 6: Individual appearance boun
 > [!math] Lemma 13
 > Multiple constrained subintervals are induced IFF multiple scaled subintervals are induced.
 >
-> _Proof._ Forward direction: there is at least one scaled subinterval by Lemma 5 (First subinterval is the best plan with minimal impact). Consider a plan corresponding to a different constrained subinterval; this either appears in the scaled subinterval, or fails to appear because a different plan earlier satisfies the scaled dominance criterion.
+> _Proof._ Forward direction: there is at least one scaled subinterval by Lemma 5 (First subinterval is the best plan with minimal impact). Consider a plan corresponding to a different constrained subinterval; this either appears in the scaled partition, or fails to appear because a different plan earlier satisfies the scaled dominance criterion.
 >
-> There must be some such plan because there are multiple constraints of intervals and therefore a plan offering greater score for greater impact. Repeat the argument; the plan space is finite, so we end up with another plan which appears.
+> There must be some such plan because there are multiple constrained subintervals and therefore a plan offering greater score for greater impact. Repeat the argument; the plan space is finite, so we end up with another plan which appears.
 >
 > The reverse direction follows by Lemma 3: Constrained impact partitions are more refined. ∎
 

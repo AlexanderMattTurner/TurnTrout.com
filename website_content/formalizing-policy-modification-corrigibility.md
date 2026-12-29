@@ -89,7 +89,7 @@ $$
 $$
 This definition is inspired by [Salge et al.'s empowerment](https://arxiv.org/pdf/1310.1863.pdf). Corrigibility$_{\textrm{PM}}$ measures how much the human can change the AI's policy; greater $\mathrm{Corrigibility}_{\textrm{PM}}$ values are meant to correspond to AI policies which are more corrigible<sub>policy modification</sub> (with the lower-cased version being the informal one).
 
-$\mathrm{Corrigibility}_{\textrm{PM}}$ measures the maximum possible mutual information between the human's policy at the _earlier_ time $t$, with the AI's policy at the later time $n\geq t$.
+$\mathrm{Corrigibility}_{\textrm{PM}}$ measures the maximum possible mutual information between the human's policy at the _earlier_ time $t$ and the AI's policy at the later time $n\geq t$.
 
 To emphasize, the mutual information is between the human policies and the AI policies—not between the human's and the AI's actions. A fixed AI policy which physically mirrors the human's actions, jumping left when the human jumps left, would not count as particularly Corrigible<sub>PM</sub>. But a situation where different human policies can _install different AI policies_ counts as Corrigible<sub>PM</sub>.
 

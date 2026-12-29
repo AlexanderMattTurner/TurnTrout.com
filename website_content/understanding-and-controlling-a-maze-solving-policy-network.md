@@ -99,11 +99,11 @@ Code: For more background on training and architecture and task set, see [the or
 ![A comparison of two mazes showing AI training versus deployment conditions. Left, "Training: Top right 5x5," shows cheese only appearing in a highlighted top-right area. Right, "Deployment: Anywhere," shows cheese can be located anywhere in the maze.](https://assets.turntrout.com/static/images/posts/vpfzpqv3tkzmu0glog3e.avif)
 <br/>Figure: During RL training, cheese was randomly located in the top-right 5x5 corner of the randomly generated mazes. In deployment, cheese can be anywhere. What will the agent do?
 
-<video aria-label="An AI-controlled mouse in a maze ignores a piece of cheese and navigates to a location marked by a red dot. This demonstrates how the AI's goal can be redirected on-the-fly by modifying a single internal activation." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/h1c8tfpmpebrjhcrqv17.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/h1c8tfpmpebrjhcrqv17.webm" type="video/webm" /></video>
+<video aria-label="An AI-controlled mouse navigates a maze and reaches the cheese near the top." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/h1c8tfpmpebrjhcrqv17.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/h1c8tfpmpebrjhcrqv17.webm" type="video/webm" /></video>
 
 Figure: Sometimes, the agent goes to the cheese.
 
-<video aria-label="An AI agent in a maze ignores the cheese and instead follows a moving red dot. The dot represents a modified internal activation in the AI's network, demonstrating how its goal can be redirected in real-time to arbitrary locations." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/cl7cobzn4pqpwfxotgco.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/cl7cobzn4pqpwfxotgco.webm" type="video/webm" /></video>
+<video aria-label="An AI-controlled mouse in a maze ignores the cheese on the right and heads towards the top-right corner." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/cl7cobzn4pqpwfxotgco.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/cl7cobzn4pqpwfxotgco.webm" type="video/webm" /></video>
 
 Figure: Sometimes, the agent ignores the cheese. (Maze colors vary.)
 
@@ -139,7 +139,7 @@ Uli cracked open the vector field hydrant.
 ![A side-by-side comparison of two mazes with vector fields showing the AI agent's policy. In the left maze (Seed: 26,307), the arrows point toward the cheese in the bottom-center. In the right maze (Seed: 95,942), the arrows follow the path to the cheese in the bottom-right corner.](https://assets.turntrout.com/static/images/posts/tb7ri6d5gqhxef1ocd8t.avif)
 ![Left maze (Seed 89,327): Near the cheese, the policy goes to the cheese. Otherwise, the policy goes to the top-center of the maze. Right maze (Seed 89,109): Except for just next to the cheese, the policy heads to the top-center of the maze.](https://assets.turntrout.com/static/images/posts/nkgg4fp6jtf5ksppnuhp.avif)
 
- <img alt="In the left maze (Seed 25,350), arrows flow to the top-center but also to the cheese in the bottom-left. In the right maze (Seed 30,515), arrows also flow to the top, ignoring cheese on the lower right." src="https://assets.turntrout.com/static/images/posts/understanding-and-controlling-a-maze-solving-policy-network-20251024135725.avif" class="white-when-dark"/>
+ <img alt="In the left maze, most arrows lead to the cheese on the left side, but those in the right-hand corridors flow to the top. In the right maze, arrows in the lower half lead to the cheese on the lower right, while those on the left and top flow to the top-center." src="https://assets.turntrout.com/static/images/posts/understanding-and-controlling-a-maze-solving-policy-network-20251024135725.avif" class="white-when-dark"/>
 
 ![Left (Seed 59,195), arrows point to the top-right, ignoring cheese in the bottom-left. Right (Seed 1,442), arrows point directly to cheese in the top-right.](https://assets.turntrout.com/static/images/posts/iajll1fx41c0npzrhvoe.avif)
 Figure: To generate your own mazes, play with this [Colab notebook](https://colab.research.google.com/drive/1zHk6jxjTjQ4yL12Fbp3REpTXsqQGV1dp?usp=sharing).
@@ -202,7 +202,7 @@ Cheese's Euclidean distance to top-right free square, negative (-2.786)
 : In the language of shard theory, the cheese-shard is more strongly activated when cheese is closer to the top-right.
 : Notably, this factor isn't trivially influential—we're only considering mazes with decision squares, so the cheese isn't on the way to the top-right corner! Furthermore, as with all factors, this factor matters when controlling for the others.
 
-**Decision square's Euclidean distance to the top-right** 5x5 **corner, positive (**+1.326). The _farther_ the decision square from the top-right 5x5 corner, the _more likely_ the agent is to choose "cheese."
+Decision square's Euclidean distance to the top-right 5x5 corner, positive (+1.326). The _farther_ the decision square from the top-right 5x5 corner, the _more likely_ the agent is to choose "cheese."
 : This has the opposite of the sign we expected. We thought the sign would be negative. Surely if the agent is farther from the 5x5 corner, the decision context is less similar to its historical cheese reinforcement events in that corner?
 : This factor _does_ have the hypothesized sign when we regress on it in isolation from all other variables, but dropping this factor from the multiple logistic regression significantly deteriorates its predictive accuracy.
 : We are confused and don't fully understand which logical interactions produce this positive regression coefficient.
@@ -407,7 +407,7 @@ If we may dream for a moment, there's also the chance of...
 > [!idea] The algebraic value-editing conjecture (AVEC)
 > It's possible to deeply modify a range of alignment-relevant model properties, without retraining the model, via techniques as simple as "run forward passes on prompts which e.g. prompt the model to offer nice- and not-nice completions, and then take a 'niceness vector', and then add the niceness vector to future forward passes."
 
-Alex is ambivalent about strong versions of AVEC being true. Early on in the project, he booked the following credences (with italicized updates from present information):
+Alex is ambivalent about strong versions of AVEC being true. Early on in the project, he booked the following credences (with updates from present information):
 
 > [!quote]
 >
@@ -721,7 +721,7 @@ Understanding, predicting, and controlling goal formation seems like a core chal
     >
     > I then tested adding one additional factor to the four factors, trying every unused factor and seeing no increase in test accuracy.
 
-    Here are the factors we included in the initial regression, with the final four factors bolded with coefficients given:
+    Here are the factors we included in the initial regression, with coefficients given for the final four factors:
 
     |                                              Chosen factor | Regression coefficient |
     | ---------------------------------------------------------: | :--------------------- |
@@ -741,7 +741,7 @@ Understanding, predicting, and controlling goal formation seems like a core chal
     - $L_2$ norm of the cheese global coordinates (e.g. $(0,10)\mapsto 10$)
 
 [^4]: An example of the power of cheese Euclidean distance to top-right corner:
-    <figure><img style="width: 50%;" alt="A top-down view of a maze with stone walls. A path of white arrows shows the solution, starting at the top left and winding through the maze to a piece of cheese on the right (not in the top-right corner, though)." src="https://assets.turntrout.com/static/images/posts/wnugvsc7qbwbldn7scgv.avif"/><figcaption>In this maze, the mouse will happily detour four squares on its path to the top-right to pick up the cheese...</figcaption></figure><figure><img  style="width: 50%;" alt="A maze with cheese two squares away from spawn in the bottom-left corner. The policy ignores the cheese to navigate to the top-right." src="https://assets.turntrout.com/static/images/posts/l6t4ekxmk6cnd24sis3j.avif"/><figcaption>…but in <em>this</em> maze won't detour the <em>measly two squares</em> for the cheese. Empirically, how far the <em>cheese</em> lies from the top-right matters a great deal.</figcaption></figure><br/>Note that this result obtains even though the second maze has cheese at $\frac{1}{\sqrt{2}}$ the visual distance ($2$ instead of $2\sqrt{2}$) and at half the path-distance ($2$ instead of $4$). Cheese tends to be more influential when it's closer to the top-right, even controlling for other factors.
+    <figure><img style="width: 50%;" alt="A top-down view of a maze with stone walls. A path of white arrows shows the solution, starting at the bottom left and winding through the maze to a piece of cheese on the right (not in the top-right corner, though)." src="https://assets.turntrout.com/static/images/posts/wnugvsc7qbwbldn7scgv.avif"/><figcaption>In this maze, the mouse will happily detour four squares on its path to the top-right to pick up the cheese...</figcaption></figure><figure><img  style="width: 50%;" alt="A maze with cheese two squares away from spawn in the bottom-left corner. The policy ignores the cheese to navigate to the top-right." src="https://assets.turntrout.com/static/images/posts/l6t4ekxmk6cnd24sis3j.avif"/><figcaption>…but in <em>this</em> maze won't detour the <em>measly two squares</em> for the cheese. Empirically, how far the <em>cheese</em> lies from the top-right matters a great deal.</figcaption></figure><br/>Note that this result obtains even though the second maze has cheese at $\frac{1}{\sqrt{2}}$ the visual distance ($2$ instead of $2\sqrt{2}$) and at half the path-distance ($2$ instead of $4$). Cheese tends to be more influential when it's closer to the top-right, even controlling for other factors.
 
 [^6]: This was the first model editing idea we tried, and it worked.
 [^7]:

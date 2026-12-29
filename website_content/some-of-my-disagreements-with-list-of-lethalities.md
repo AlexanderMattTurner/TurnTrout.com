@@ -82,7 +82,7 @@ My response
 :
 : Also, if you ignore the [oft-repeated wrong/under-hedged claim](https://www.lesswrong.com/posts/uSdPa9nrSgmXCtdKN/concrete-experiments-in-inner-alignment?commentId=aDtza9u4zDEMt4C4a#comments) that “RL agents maximize reward” or whatever, the on-paper design properties suggest that reward aligns agents to objectives in reality according to the computations which reward reinforces. [I think that machine learning does not, in general, align agents to sense data and reward functions.](/reward-is-not-the-optimization-target) I think that focusing on the sensory-alignment question can be misleading as to the nature of the reward-chiseling challenge which we confront.
 :
-: It's true that we don't know that we know how to reliably make superintelligent agents learn human-compatible values. However, by the same coin (e.g. by the arguments in [@title-lower](/reward-is-not-the-optimization-target)), I can just as equally ask "how do I get agents to care about _sensory_ observables and reward data?". It's not like we know how to ensure deep learning-trained agents care about their sensory observables and reward data.
+: It's true that we don't know that we know how to reliably make superintelligent agents learn human-compatible values. However, by the same token (e.g. by the arguments in [@title-lower](/reward-is-not-the-optimization-target)), I can just as equally ask "how do I get agents to care about _sensory_ observables and reward data?". It's not like we know how to ensure deep learning-trained agents care about their sensory observables and reward data.
 
 ## "Lethality" 21: Claim that capabilities generalize further than alignment
 

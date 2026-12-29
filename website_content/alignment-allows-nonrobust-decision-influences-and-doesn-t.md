@@ -339,7 +339,7 @@ On my understanding: Your values are steering the optimization. They are not, in
     >
     > **Other person:** An agent that searches for high scores on its shard can't be searching for positive upwards errors in the shard; there is no such thing as an error in the shard". To which the response is "that's from the agent's perspective. From the human's perspective, the agent is searching for positive upwards differences between the shards and what-the-human-wants".
     >
-    > **Me:** Even if true, this would be not be an optimizer's curse problem.
+    > **Me:** Even if true, this would not be an optimizer's curse problem.
     >
     > But also this isn't true, at least not without further argumentation. If my kid likes mocha and I like latte, is my child searching for positive upwards differences between their values and mine? I think there are some situations like that. For example, suppose the AI values paperclips while the humans value love. In this situation, the AI is searching for paperclippish plans which will systematically be bad plans by human lights. That seems more like instrumental convergence → disempower humans → not much love left for us if we're dead.
     <!-- vale on -->

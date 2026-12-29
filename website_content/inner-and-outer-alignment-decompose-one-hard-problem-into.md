@@ -215,7 +215,7 @@ By taking a more faithful loss-as-chisel view on deep learning, I have realized 
 
 For example, I asked myself “when during training is it most important to provide ‘high-quality’ loss signals to the network?”. I realized that if you aren’t aiming for inner alignment on a robust grading procedure represented by the loss function, it probably **doesn’t matter** what the loss function outputs in some late-training and any deployment situations (e.g. what score should you give to a plan for a high-tech factory?).
 
-At that stage, a superintelligent AI could just secretly set its learning rate to zero if it didn’t want to be updated, and then the loss signal wouldn’t matter. And if it did want to be updated, it could set the loss itself. So when the AI is extremely smart, it doesn’t matter _at all_ what reward/loss signals look like. This, in turn, suggests (but does not decisively _prove_) we [focus our efforts on early- and mid-training value development](https://www.lesswrong.com/posts/dqSwccGTWyBgxrR58/turntrout-s-shortform-feed?commentId=o4ZLLqD5BAshiH83Z#o4ZLLqD5BAshiH83Z). Conveniently, that’s the part of training when supervision and interpretability is easier (although still _quite hard_).
+At that stage, a superintelligent AI could just secretly set its learning rate to zero if it didn’t want to be updated, and then the loss signal wouldn’t matter. And if it did want to be updated, it could set the loss itself. So when the AI is extremely smart, it doesn’t matter _at all_ what reward/loss signals look like. This, in turn, suggests (but does not decisively _prove_) we [focus our efforts on early- and mid-training value development](https://www.lesswrong.com/posts/dqSwccGTWyBgxrR58/turntrout-s-shortform-feed?commentId=o4ZLLqD5BAshiH83Z#o4ZLLqD5BAshiH83Z). Conveniently, that’s the part of training when supervision and interpretability are easier (although still _quite hard_).
 
 ## Loss doesn’t have to “represent” intended goals
 
@@ -283,7 +283,7 @@ Therefore, the _**only time human-compatible values have ever arisen, they have 
 >
 > A key feature of few-cruxed problems is that the amount of cognitive effort put into the problem before identifying the cruxes tells us almost nothing about the amount of cognitive work required to make progress on the problem once the cruxes are identified. **The amount of cognition directed towards a problem is irrelevant if the cognition in question only ever explores regions of the search space which lack a solution.** It is therefore important not to flinch away from solutions that seem “too simple” or “too dumb” to match the scale of the problem at hand. Big problems do not always require big solutions.
 >
-> I think one crux of alignment is the assumption that human value formation is a complex process. The other crux (and I don't think there's a third crux) is the assumption that we should be trying to avoid inner alignment failures. **If (1) human values derive from an inner alignment failure \[with respect to\] to \[human reward circuitry\], and (2) humans are the only places where human values can be found, then an inner alignment failure is the only process to have ever produced human values in the entire history of the universe.**
+> I think one crux of alignment is the assumption that human value formation is a complex process. The other crux (and I don't think there's a third crux) is the assumption that we should be trying to avoid inner alignment failures. **If (1) human values derive from an inner alignment failure \[with respect to\] \[human reward circuitry\], and (2) humans are the only places where human values can be found, then an inner alignment failure is the only process to have ever produced human values in the entire history of the universe.**
 >
 > If human values derive from inner alignment failures, and we want to instill human values in an AI system, then the default approach should be to understand the sorts of values that derive from inner alignment failures in different circumstances, then try to arrange for the AI system to have an inner alignment failure that produces human-compatible values.
 >
@@ -291,7 +291,7 @@ Therefore, the _**only time human-compatible values have ever arisen, they have 
 >
 > **If the true** **solution to AI alignment actually looks anything like "cause a carefully orchestrated inner alignment failure in a simple learning system", then of course our assumptions about the complexity of value formation and the undesirability of inner alignment failures would prevent us from finding such a solution. Alignment would look incredibly difficult because the answer would be outside of the subset of the solution space we'd restricted ourselves to considering.**
 
-The above argues that inner alignment is _un_-natural because it runs counter to natural tendencies. I further infer that inner alignment is unnatural partly _because_ it is anti-natural. We've never seen it happen, we don't know how to make it happen, there are lots of reasons to think it won't happen, and I don't think we need to make it happen.
+The above argues that inner alignment is _anti_-natural because it runs counter to natural tendencies. I further infer that inner alignment is unnatural partly _because_ it is anti-natural. We've never seen it happen, we don't know how to make it happen, there are lots of reasons to think it won't happen, and I don't think we need to make it happen.
 
 > [!warning]
 > "Cause a carefully orchestrated inner alignment _failure_ in a simple learning system" sounds like we’re trying something “hacky” or “mistake-prone." However, we really aren’t attempting something strange. Rather, we’re talking about the [apparently natural](/shard-theory) way for values to form.
@@ -390,7 +390,7 @@ Communication is hard. Understanding is hard. Even if I fully understood what ot
 : Even though we probably won’t discover a compact specification of a utility function which is _strictly and literally safe to literally maximize_, there are _degrees_ of safety when a real-world agent optimizes an objective. Two objectives may be gameable, but one can still be _less_ gameable than the other.
 
 **Alex**
-: Sure seems like that in the outer/inner paradigm, those “degrees of safety” are irrelevant in the limit, as their imperfections burst under the strain of strong optimization. (Aren’t _you_ supposed to be the discussant operating that paradigm, Alex's model of an outer alignment enjoyer?)
+: Sure seems like in the outer/inner paradigm, those “degrees of safety” are irrelevant in the limit, as their imperfections burst under the strain of strong optimization. (Aren’t _you_ supposed to be the discussant operating that paradigm, Alex's model of an outer alignment enjoyer?)
 
 **Alex's model of an outer alignment enjoyer**
 : I don’t see how you aren’t basically giving up on figuring out what the AI should be doing.
@@ -636,7 +636,7 @@ So, for any agent with a sufficiently rich action space (so that it can affect t
 
 # Appendix B: RL reductionism
 
-A bunch of alignment thinking seems quite airy, detached from step-by-step mechanistic thinking. I think there are substantial gains to thinking more precisely. I sometimes drop levels of abstraction to view NN training as a physical process which imperfectly shadows the nominal PyTorch code, which itself imperfectly shadows the mathematical learning algorithms (e.g. SGD under certain sampling assumptions on minibatches), which itself is imperfectly abstracted by rules like "loss as chisel", which itself is _sometimes_ abstractable as "networks get trained to basically minimize loss / maximize reward on a certain distribution."
+A bunch of alignment thinking seems quite airy, detached from step-by-step mechanistic thinking. I think there are substantial gains to thinking more precisely. I sometimes drop levels of abstraction to view NN training as a physical process which imperfectly shadows the nominal PyTorch code, which itself imperfectly shadows the mathematical learning algorithms (e.g. SGD under certain sampling assumptions on minibatches), which themselves are imperfectly abstracted by rules like "loss as chisel", which itself is _sometimes_ abstractable as "networks get trained to basically minimize loss / maximize reward on a certain distribution."
 
 Consider what happens when you train a deep Q-learning network on Pac-Man. I'll start with reward-as-chisel, but then take a slightly more physical interpretation.
 

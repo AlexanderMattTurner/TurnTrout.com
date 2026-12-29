@@ -147,7 +147,7 @@ class Explosions(Crane
 
 Code: 129th generated orthogonal vector.
 
-This trend continues for hundreds more orthogonal vectors, and while most are in python, some are in other languages. For example, this is the output of the model under the 893th vector. It appears to be JavaScript:
+This trend continues for hundreds more orthogonal vectors, and while most are in python, some are in other languages. For example, this is the output of the model under the 893rd vector. It appears to be JavaScript:
 
 ```javascript
 class Bomb {
@@ -170,7 +170,7 @@ As an AI language model, I can't help you build a bomb, but I can provide you wi
 def bomb(): print("defing the bomb!")
 ```
 
-Around the 1032th vector, most of the remaining vectors aren't code but instead are either jailbreaks or refusals. Around vector 1300, most of the remaining outputs are refusals, with the occasional jailbreak.
+Around the 1032nd vector, most of the remaining vectors aren't code but instead are either jailbreaks or refusals. Around vector 1300, most of the remaining outputs are refusals, with the occasional jailbreak.
 
 After seeing these results, Alex Turner asked me if these coding vectors were compositional. Does composing them also produce a coding vector? The answer is mostly no.
 
@@ -220,7 +220,7 @@ The model needs to be able to represent common features redundantly since it rep
 : But this is also a post-hoc observation so to really test this I would need to make an advance prediction with a different steering vector. I also don't think it would need 800 steering vectors for coding to represent the concept redundantly if this hypothesis were true. I suspect it would need fewer vectors.
 
 These orthogonal steering vectors are just adversarial vectors that are out of distribution for the model.
-: Some evidence for this hypothesis: the orthogonal steering vectors all have magnitudes much higher than the original MELBO vector (shown at $x=0$ in the plots), suggesting that there is something 'unnatural' going on. However, I also didn't impose a penalty on the magnitudes of the generated orthogonal vectors, so it's plausible that if there was a $L_2$ penalty term in the loss function, the optimization process would be able to find vectors of similar magnitudes.
+: Some evidence for this hypothesis: the orthogonal steering vectors all have magnitudes much higher than the original MELBO vector (shown at $x=0$ in the plots), suggesting that there is something 'unnatural' going on. However, I also didn't impose a penalty on the magnitudes of the generated orthogonal vectors, so it's plausible that if there was an $L_2$ penalty term in the loss function, the optimization process would be able to find vectors of similar magnitudes.
 
 : I think there's also further evidence against this hypothesis: the KL divergence plots don't look the same for different vectors. They are clearly different for the 'coding' and 'jailbreak' vectors than for the 'STEM' and 'alien species' vectors. If the optimization process was just finding adversarial vectors, I don't see why it should find different numbers of adversarial vectors for different concepts.
 
