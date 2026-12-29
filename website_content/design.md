@@ -441,11 +441,9 @@ Previously, I followed `gwern`'s suggestion and arranged the video to only play 
 
 ## Seasonal themes
 
-The Pond harbors festivities, from time to time.
+The Pond harbors festivities, from time to time. A theme for each season, and then a sprinkling of event-specific themes.
 
 <span class="populate-markdown-seasonal-themes"></span>
-
-## Date-specific themes
 
 <span class="populate-markdown-date-specific-themes"></span>
 
