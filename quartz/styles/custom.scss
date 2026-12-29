@@ -943,11 +943,13 @@ img.emoji {
 .edgeLabel > span {
   display: block; // Mermaid sets an inline `flex` on labels with math
   align-items: baseline !important;
-  background-color: var(--midground-faintest) !important;
+
+  // Half the faintest gray, which looks heavy behind text on the light page
+  background-color: color-mix(in srgb, var(--midground-faintest) 50%, var(--background)) !important;
   padding: calc(0.5 * $base-margin);
   border-radius: $border-radius;
 
-  // The faintest gray is nearly invisible on the black page
+  // Even the faintest gray is nearly invisible on the black page
   [data-theme="dark"] & {
     background-color: var(--midground-fainter) !important;
   }

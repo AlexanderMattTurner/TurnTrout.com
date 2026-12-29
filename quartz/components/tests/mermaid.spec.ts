@@ -2,8 +2,11 @@ import { expect, test } from "./fixtures"
 import { gotoPage, setTheme } from "./visual_utils"
 
 const LABEL_COLORS = [
-  { theme: "light", color: "--midground-faintest" },
-  { theme: "dark", color: "--midground-fainter" },
+  {
+    theme: "light",
+    color: "color-mix(in srgb, var(--midground-faintest) 50%, var(--background))",
+  },
+  { theme: "dark", color: "var(--midground-fainter)" },
 ] as const
 
 for (const { theme, color } of LABEL_COLORS) {
@@ -11,9 +14,9 @@ for (const { theme, color } of LABEL_COLORS) {
     await gotoPage(page, "http://localhost:8080/test-page", "domcontentloaded")
     await setTheme(page, theme)
 
-    const { expected, labels } = await page.evaluate((colorName) => {
+    const { expected, labels } = await page.evaluate((cssColor) => {
       const probe = document.createElement("div")
-      probe.style.backgroundColor = `var(${colorName})`
+      probe.style.backgroundColor = cssColor
       document.body.append(probe)
       const expected = getComputedStyle(probe).backgroundColor
       probe.remove()
