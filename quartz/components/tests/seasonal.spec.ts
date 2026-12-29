@@ -96,6 +96,22 @@ test("the pond's link survives in-site navigation", async ({ page }) => {
   )
 })
 
+test("an extension's link beside the pond doesn't reload it on navigation", async ({ page }) => {
+  await gotoPage(page, TEST_PAGE_URL)
+  const pond = await page.locator("#pond-video").elementHandle()
+  await page.evaluate(() => {
+    document.querySelector("#header-video-container")?.prepend(document.createElement("a"))
+  })
+  await triggerAndWaitForSPANav(page, () =>
+    page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin))),
+  )
+  await expect(page).toHaveURL(/about/)
+  const isSamePond = await page
+    .locator("#pond-video")
+    .evaluate((element, original) => element === original, pond)
+  expect(isSamePond).toBe(true)
+})
+
 test.describe("with the real video", () => {
   test.use({ stubCdnAssets: false })
 
