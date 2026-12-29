@@ -32,8 +32,11 @@ describe("seasonal themes", () => {
     expect(inSeason.some(([id]) => id === theme)).toBe(expected)
   })
 
-  it("puts a special day before the season it falls in", () => {
-    expect(themesOn(new Date(2026, 7, 6))).toEqual(["birthday", "summer"])
+  it.each([
+    [new Date(2027, 1, 14), ["valentine", "christmas"]],
+    [new Date(2026, 7, 6), ["birthday", "summer"]],
+  ])("puts a special day before the season it falls in: %s", (day, themes) => {
+    expect(themesOn(day)).toEqual(themes)
   })
 
   it.each([

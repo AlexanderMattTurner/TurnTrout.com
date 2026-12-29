@@ -42,6 +42,13 @@ const seasons: ReadonlyMap<string, SeasonalTheme> = new Map([
 /** Themes for a single date, which override the season's. */
 const specialDays: ReadonlyMap<string, SeasonalTheme> = new Map([
   [
+    "valentine",
+    {
+      pond: "/static/themes/valentine",
+      season: (year: number) => [new Date(year, 1, 14), new Date(year, 1, 14)] as const,
+    },
+  ],
+  [
     "birthday",
     {
       pond: "/static/themes/birthday",
@@ -51,8 +58,8 @@ const specialDays: ReadonlyMap<string, SeasonalTheme> = new Map([
 ])
 
 export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
-  ...specialDays,
   ...seasons,
+  ...specialDays,
 ])
 
 export function isInSeason({ season }: SeasonalTheme, now: Date): boolean {
@@ -65,9 +72,11 @@ export function isInSeason({ season }: SeasonalTheme, now: Date): boolean {
   })
 }
 
-/** IDs of the themes in season on `day`. The first one applies. */
+/** IDs of the themes in season on `day`, special days first. The first one applies. */
 export function themesOn(day: Date): readonly string[] {
-  return [...seasonalThemes].filter(([, theme]) => isInSeason(theme, day)).map(([id]) => id)
+  return [...specialDays, ...seasons]
+    .filter(([, theme]) => isInSeason(theme, day))
+    .map(([id]) => id)
 }
 
 /** Midnight, in the local time zone, of the current date in Pacific time. */

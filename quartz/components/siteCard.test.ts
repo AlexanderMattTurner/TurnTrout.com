@@ -11,6 +11,7 @@ describe("siteCardOn", () => {
   it.each([
     [new Date(2026, 10, 30), fall],
     [new Date(2026, 11, 1), christmasCard],
+    [new Date(2027, 1, 14), christmasCard],
     [new Date(2027, 1, 28), christmasCard],
     [new Date(2027, 2, 1), spring],
     [new Date(2027, 5, 1), defaultCard],

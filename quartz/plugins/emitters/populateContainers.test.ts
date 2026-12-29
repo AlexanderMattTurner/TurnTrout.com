@@ -35,9 +35,6 @@ import { type QuartzEmitterPlugin } from "../types"
 let populateModule: typeof import("./populateContainers")
 let PopulateContainersEmitter: QuartzEmitterPlugin
 
-// Read before the tests mock `fs`
-const designPage = fs.readFileSync("website_content/design.md", "utf-8")
-
 // Shared test constants for repository statistics
 const MOCK_STATS = {
   commitCount: 4943,
@@ -590,6 +587,7 @@ describe("PopulateContainers", () => {
 
     it.each([
       ["christmas", "The Christmas theme runs from December 1st to February 28th."],
+      ["valentine", "The Valentine theme runs on February 14th."],
       ["birthday", "The Birthday theme runs on August 6th."],
       ["spring", "The Spring theme runs from March 1st to May 31st."],
       ["summer", "The Summer theme runs from June 1st to September 13th."],
@@ -618,25 +616,17 @@ describe("PopulateContainers", () => {
       }
     })
 
-    it("fills containers for one theme or for all of them", async () => {
-      jest
-        .spyOn(fs, "readFileSync")
-        .mockReturnValue(
-          '<div class="populate-theme-fall"></div><div class="populate-theme-previews"></div>',
-        )
+    it("gives each theme a subsection whose container holds its preview", async () => {
+      const { themePreviews, themeSubsections } = populateModule
+      expect(themeSubsections.match(/^### .+$/gm)).toHaveLength(themePreviews.size)
+      expect(themeSubsections).toContain('### Fall\n\n<div class="populate-theme-fall"></div>')
+
+      jest.spyOn(fs, "readFileSync").mockReturnValue(themeSubsections)
       await PopulateContainersEmitter().emit(mockCtx, [], mockStaticResources)
-
       const [, html] = jest.mocked(fs.writeFileSync).mock.calls[0]
-      const all = [...populateModule.themePreviews.values()]
-      expect(html).toContain(`<div class="populate-theme-fall">${previewHtml("fall")}</div>`)
-      expect(html).toContain(`<div class="populate-theme-previews">${toHtml(all)}</div>`)
-    })
-
-    it("gives every theme a subsection on the design page", () => {
-      const subsections = designPage.matchAll(/^### .+\n\n<div class="populate-theme-(\w+)">/gm)
-      expect(new Set([...subsections].map(([, id]) => id))).toEqual(
-        new Set(populateModule.themePreviews.keys()),
-      )
+      for (const id of themePreviews.keys()) {
+        expect(html).toContain(`<div class="populate-theme-${id}">${previewHtml(id)}</div>`)
+      }
     })
 
     describe("generateBacklinksDemo", () => {

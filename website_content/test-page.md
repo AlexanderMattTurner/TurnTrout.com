@@ -903,7 +903,9 @@ Each emoji stays glued to its preceding character and never wraps alone to the s
 
 # Seasonal themes
 
-<div class="populate-theme-previews"></div>
+## Previews
+
+<span class="populate-markdown-seasonal-themes"></span>
 
 # Color palette
 

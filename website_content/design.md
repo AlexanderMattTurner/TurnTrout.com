@@ -205,25 +205,7 @@ I color [@title-lower](#inline-favicons) using muted shades from the site's pale
 
 The Pond harbors festivities, from time to time. Stop the snowfall by appending `?snowfall=none` to any URL.
 
-### Christmas
-
-<div class="populate-theme-christmas"></div>
-
-### Spring
-
-<div class="populate-theme-spring"></div>
-
-### Summer
-
-<div class="populate-theme-summer"></div>
-
-### Fall
-
-<div class="populate-theme-fall"></div>
-
-### Birthday
-
-<div class="populate-theme-birthday"></div>
+<span class="populate-markdown-seasonal-themes"></span>
 
 # Site responsiveness
 
