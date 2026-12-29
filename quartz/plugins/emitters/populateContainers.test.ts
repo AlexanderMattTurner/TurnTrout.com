@@ -591,7 +591,9 @@ describe("PopulateContainers", () => {
         "This theme runs from December 1st to February 28th. On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any URL to stop it.",
       ],
       ["valentine", "This theme runs on February 14th."],
+      ["independence", "This theme runs on July 4th."],
       ["birthday", "This theme runs on August 6th."],
+      ["halloween", "This theme runs on October 31st."],
       ["spring", "This theme runs from March 1st to May 31st."],
       ["summer", "This theme runs from June 1st to September 13th."],
       ["fall", "This theme runs from September 14th to November 30th."],
@@ -629,7 +631,12 @@ describe("PopulateContainers", () => {
       const headings = (themes: typeof seasonalThemes) =>
         themeSubsections(themes).match(/(?<=^### ).+$/gm)
       expect(headings(seasons)).toEqual(["Spring", "Summer", "Fall", "Christmas"])
-      expect(headings(specialDays)).toEqual(["Valentine’s Day", "My birthday"])
+      expect(headings(specialDays)).toEqual([
+        "Valentine’s Day",
+        "Fourth of July",
+        "My birthday",
+        "Halloween",
+      ])
 
       const markdown = themeSubsections(seasonalThemes)
       expect(markdown).toContain('### Fall\n\n<div class="populate-theme-fall"></div>')
