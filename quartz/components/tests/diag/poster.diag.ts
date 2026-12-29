@@ -1,40 +1,63 @@
-// TEMPORARY diagnostic: do both previews now show their posters?
-import type { Page } from "@playwright/test"
+// TEMPORARY diagnostic: why do the poster copies stay blank only inside the test fixture?
+import { type Page, test as plain } from "@playwright/test"
 
-import { test } from "../fixtures"
-import { gotoPage, preventMediaPlayback, setTheme, showVideoPosters } from "../visual_utils"
+import { test as fixture } from "../fixtures"
+import { gotoPage, showVideoPosters } from "../visual_utils"
 
-const refilter = (page: Page) =>
-  page.evaluate(() => {
-    for (const frame of document.querySelectorAll<HTMLElement>(".dark-mode .pond-frame")) {
-      frame.style.setProperty("filter", "none", "important")
-      frame
-        .querySelector<HTMLElement>("video")
-        ?.style.setProperty("filter", "grayscale(50%)", "important")
+interface Steps {
+  settle?: boolean
+  routed?: boolean
+  inline?: boolean
+}
+
+const figure = "figure:has(.theme-panes)"
+
+const inlinePosters = (page: Page) =>
+  page.locator(`${figure} video[poster]`).evaluateAll(async (videos) => {
+    for (const video of videos as HTMLVideoElement[]) {
+      const response = await fetch(video.poster)
+      video.poster = URL.createObjectURL(await response.blob())
     }
   })
 
-for (const theme of ["light", "dark"] as const) {
-  for (const filterOnVideo of [false, true]) {
-    for (const attempt of [1, 2, 3]) {
-      const name = `${theme}-${filterOnVideo ? "video" : "frame"}-${attempt}`
-      test(`${name} (screenshot)`, async ({ page }) => {
-        await preventMediaPlayback(page)
-        await gotoPage(page, "/test-page")
-        await setTheme(page, theme)
-        if (filterOnVideo) await refilter(page)
-        await page.emulateMedia({ reducedMotion: "reduce" })
-        await showVideoPosters(page.locator("figure:has(.theme-panes)"))
-        await page.waitForTimeout(700)
-        for (const [i, panes] of (await page.locator(".theme-panes").all()).entries()) {
-          await panes.screenshot({
-            path: `diag-out/${name}-${i}.png`,
-            scale: "css",
-            animations: "disabled",
-          })
-        }
-      })
-    }
+async function capture(page: Page, name: string, steps: Steps): Promise<void> {
+  if (steps.routed) await page.route("https://assets.turntrout.com/**", (route) => route.fallback())
+  page.on("response", (response) => {
+    if (!response.url().includes("/spring/pond_frame")) return
+    const headers = response.request().headers()
+    const conditional = Boolean(headers["if-none-match"] ?? headers["if-modified-since"])
+    console.log("STATE", name, "response", response.status(), "conditional:", conditional)
+  })
+  page.on("requestfailed", (request) => {
+    if (!request.url().includes("/spring/pond_frame")) return
+    console.log("STATE", name, "failed", request.failure()?.errorText)
+  })
+  await gotoPage(page, "/test-page")
+  if (steps.settle) {
+    await page.locator(figure).first().scrollIntoViewIfNeeded()
+    await page.waitForTimeout(3000)
   }
+  if (steps.inline) await inlinePosters(page)
+  console.log("STATE", name, "swap")
+  await showVideoPosters(page.locator(figure).first())
+  await page.waitForTimeout(1000)
+  const panes = page.locator(".theme-panes").first()
+  const heights = await panes
+    .locator("video")
+    .evaluateAll((videos) => videos.map((video) => video.clientHeight))
+  console.log("STATE", name, "heights", heights.join(" "))
+  await panes.screenshot({ path: `diag-out/${name}.png`, scale: "css", animations: "disabled" })
 }
-// Also runs the poster tests against both helpers
+
+const cases: Record<string, Steps> = {
+  now: {},
+  settle: { settle: true },
+  routed: { routed: true },
+  "settle-routed": { settle: true, routed: true },
+  inline: { inline: true },
+  "inline-settle": { inline: true, settle: true },
+}
+for (const [name, steps] of Object.entries(cases)) {
+  plain(`plain-${name} (screenshot)`, ({ page }) => capture(page, `plain-${name}`, steps))
+  fixture(`fixture-${name} (screenshot)`, ({ page }) => capture(page, `fixture-${name}`, steps))
+}
