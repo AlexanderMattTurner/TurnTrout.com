@@ -128,6 +128,12 @@ const headerVideoSpan = (
       <source src="/static/pond.mov" type="video/mp4; codecs=hvc1" />
       <source src="/static/pond.webm" type="video/webm" />
     </video>
+    <a id="rose-link" href="/date-me" aria-label="Date me" />
+    <a id="egg-link" href="https://www.youtube.com/watch?v=dQw4w9WgXcQ" aria-label="Easter egg">
+      <span />
+      <span />
+      <span />
+    </a>
   </span>
 )
 

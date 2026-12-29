@@ -48,6 +48,44 @@
   }
 }
 
+#header-video-container {
+  position: relative;
+}
+
+// Links over parts of the pond, which exist only while their theme shows
+:root:not([data-seasonal-theme="valentine"]) #rose-link,
+:root:not([data-seasonal-theme="spring"]) #egg-link {
+  display: none;
+}
+
+#rose-link {
+  position: absolute;
+  inset: 59% 45% 21% 29%;
+}
+
+#egg-link span {
+  position: absolute;
+  width: 7%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+
+  // Centers of the eggs on the island, by the left bush, and by the right bush
+  &:nth-child(1) {
+    left: 40%;
+    top: 76%;
+  }
+
+  &:nth-child(2) {
+    left: 67%;
+    top: 86%;
+  }
+
+  &:nth-child(3) {
+    left: 90%;
+    top: 79%;
+  }
+}
+
 .theme-panes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));

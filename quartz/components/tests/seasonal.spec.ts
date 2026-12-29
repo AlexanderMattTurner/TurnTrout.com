@@ -17,11 +17,11 @@ function pondUrls(folder: string): string[] {
   return ["pond_frame.avif", "pond.mov", "pond.webm"].map((file) => `${folder}/${file}`)
 }
 
-/** Makes the pages loaded from now on show the Christmas theme. */
-async function makeItChristmas(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    window.__seasonalTheme = "christmas"
-  })
+/** Makes the pages loaded from now on show a theme. */
+async function pinTheme(page: Page, theme: string): Promise<void> {
+  await page.addInitScript((id) => {
+    window.__seasonalTheme = id
+  }, theme)
 }
 
 /** `content` of the page's own snow, which is "none" when no snow falls. */
@@ -55,10 +55,39 @@ for (const mode of ["light", "dark"] as const) {
   })
 }
 
+const pondLinks = [
+  { theme: "valentine", selector: "#rose-link", href: "/date-me" },
+  {
+    theme: "spring",
+    selector: "#egg-link span",
+    href: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+  },
+] as const
+
+for (const { theme, selector, href } of pondLinks) {
+  test(`parts of the ${theme} pond link to ${href}`, async ({ page }) => {
+    test.skip(!isDesktopViewport(page), "Phones hide the pond")
+    await pinTheme(page, theme)
+    await gotoPage(page, TEST_PAGE_URL)
+    for (const area of await page.locator(selector).all()) {
+      // A trial click checks that nothing covers the link, without following it
+      await area.click({ trial: true })
+      await expect(area.locator("xpath=ancestor-or-self::a")).toHaveAttribute("href", href)
+    }
+  })
+}
+
+test("the summer pond has no links", async ({ page }) => {
+  await gotoPage(page, TEST_PAGE_URL)
+  for (const { selector } of pondLinks) {
+    await expect(page.locator(selector).first()).toBeHidden()
+  }
+})
+
 test("at Christmas, the winter pond has a transparent background", async ({ page }) => {
   test.skip(!isDesktopViewport(page), "Desktop-only test")
   // A small page, so that the video isn't competing with the test page's load
-  await makeItChristmas(page)
+  await pinTheme(page, "christmas")
   await gotoPage(page, "http://localhost:8080/popover-fixture")
 
   // The top left corner is empty and the lake fills the middle of the frame
@@ -82,7 +111,7 @@ test("at Christmas, the winter pond has a transparent background", async ({ page
 
 test.describe("at Christmas", () => {
   test.beforeEach(async ({ page }) => {
-    await makeItChristmas(page)
+    await pinTheme(page, "christmas")
     await gotoPage(page, TEST_PAGE_URL)
   })
 
