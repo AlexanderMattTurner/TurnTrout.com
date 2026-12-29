@@ -200,10 +200,10 @@ jobs:
         uses: ./.lighthouse-ci-action
         with:
           urls: |
-            ${{ needs.deploy.outputs.deploy_url }}/design?theme=none
-            ${{ needs.deploy.outputs.deploy_url }}/design?theme=none#footnotes
-            ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=none
-            ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=none#footnotes
+            ${{ needs.deploy.outputs.deploy_url }}/design?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/design?snowfall=none#footnotes
+            ${{ needs.deploy.outputs.deploy_url }}/test-page?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/test-page?snowfall=none#footnotes
           temporaryPublicStorage: true
           configPath: ".github/lighthouse-cls-only-config.json"
 
@@ -238,10 +238,10 @@ jobs:
         uses: ./.lighthouse-ci-action
         with:
           urls: |
-            ${{ needs.deploy.outputs.deploy_url }}/design?theme=none
-            ${{ needs.deploy.outputs.deploy_url }}/design?theme=none#footnotes
-            ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=none
-            ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=none#footnotes
+            ${{ needs.deploy.outputs.deploy_url }}/design?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/design?snowfall=none#footnotes
+            ${{ needs.deploy.outputs.deploy_url }}/test-page?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/test-page?snowfall=none#footnotes
           temporaryPublicStorage: true
           configPath: ".github/lighthouse-cls-only-config-mobile.json"
 
@@ -276,12 +276,12 @@ jobs:
         uses: ./.lighthouse-ci-action
         with:
           urls: |
-            ${{ needs.deploy.outputs.deploy_url }}/?theme=none
-            ${{ needs.deploy.outputs.deploy_url }}/design?theme=none
-            ${{ needs.deploy.outputs.deploy_url }}/about?theme=none
-            ${{ needs.deploy.outputs.deploy_url }}/research?theme=none
-            ${{ needs.deploy.outputs.deploy_url }}/test-page?theme=none
-            ${{ needs.deploy.outputs.deploy_url }}/posts?theme=none
+            ${{ needs.deploy.outputs.deploy_url }}/?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/design?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/about?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/research?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/test-page?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/posts?snowfall=none
           temporaryPublicStorage: true
           configPath: ".github/lighthouse-full-config.json"
 

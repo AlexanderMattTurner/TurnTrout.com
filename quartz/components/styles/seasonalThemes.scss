@@ -38,6 +38,16 @@
   }
 }
 
+[data-snowfall="none"] {
+  &,
+  & [data-seasonal-theme] {
+    &::before,
+    &::after {
+      content: none;
+    }
+  }
+}
+
 .theme-panes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
@@ -82,6 +92,12 @@
       }
     }
   }
+}
+
+.theme-card {
+  width: 75%;
+  height: auto;
+  margin-bottom: 0;
 }
 
 .theme-preview {

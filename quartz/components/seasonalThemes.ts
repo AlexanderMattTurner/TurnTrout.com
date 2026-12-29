@@ -1,4 +1,5 @@
 interface SeasonalTheme {
+  readonly title: string
   /** Folder with the theme's own `pond.mov`, `pond.webm`, and `pond_frame.avif`. */
   readonly pond: string
   /** URL of a module to load once per visit. It can listen for `nav` to act on each page. */
@@ -7,22 +8,65 @@ interface SeasonalTheme {
   readonly season: (year: number) => readonly [Date, Date]
 }
 
-export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
+export const seasons: ReadonlyMap<string, SeasonalTheme> = new Map([
+  [
+    "spring",
+    {
+      title: "Spring",
+      pond: "/static/themes/spring",
+      season: (year: number) => [new Date(year, 2, 1), new Date(year, 4, 31)] as const,
+    },
+  ],
+  [
+    "summer",
+    {
+      title: "Summer",
+      pond: "/static",
+      season: (year: number) => [new Date(year, 5, 1), new Date(year, 8, 13)] as const,
+    },
+  ],
+  [
+    "fall",
+    {
+      title: "Fall",
+      pond: "/static/themes/fall",
+      season: (year: number) => [new Date(year, 8, 14), new Date(year, 10, 30)] as const,
+    },
+  ],
   [
     "christmas",
     {
+      title: "Christmas",
       pond: "/static/themes/christmas",
       // Day 0 of March is the last day of February
       season: (year: number) => [new Date(year, 11, 1), new Date(year + 1, 2, 0)] as const,
     },
   ],
+])
+
+/** Themes for a single date, which override the season's. */
+export const specialDays: ReadonlyMap<string, SeasonalTheme> = new Map([
+  [
+    "valentine",
+    {
+      title: "Valentine’s Day",
+      pond: "/static/themes/valentine",
+      season: (year: number) => [new Date(year, 1, 14), new Date(year, 1, 14)] as const,
+    },
+  ],
   [
     "birthday",
     {
+      title: "My birthday",
       pond: "/static/themes/birthday",
       season: (year: number) => [new Date(year, 7, 6), new Date(year, 7, 6)] as const,
     },
   ],
+])
+
+export const seasonalThemes: ReadonlyMap<string, SeasonalTheme> = new Map([
+  ...seasons,
+  ...specialDays,
 ])
 
 export function isInSeason({ season }: SeasonalTheme, now: Date): boolean {
@@ -33,4 +77,16 @@ export function isInSeason({ season }: SeasonalTheme, now: Date): boolean {
     const [first, last] = season(startYear)
     return first <= today && today <= last
   })
+}
+
+/** IDs of the themes in season on `day`, special days first. The first one applies. */
+export function themesOn(day: Date): readonly string[] {
+  return [...specialDays, ...seasons]
+    .filter(([, theme]) => isInSeason(theme, day))
+    .map(([id]) => id)
+}
+
+/** Midnight, in the local time zone, of the current date in Pacific time. */
+export function pacificToday(): Date {
+  return new Date(new Date().toLocaleDateString("en-US", { timeZone: "America/Los_Angeles" }))
 }

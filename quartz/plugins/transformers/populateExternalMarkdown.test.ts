@@ -308,6 +308,13 @@ describe("PopulateExternalMarkdown", () => {
       },
     )
 
+    it("inserts generated markdown as is", () => {
+      const sources = { list: { markdown: "### One\n\n### Two" } }
+      expect(
+        populateExternalContent('<span class="populate-markdown-list"></span>\n', sources),
+      ).toBe("### One\n\n### Two\n")
+    })
+
     it("should apply transform function", () => {
       mockReadFile.mockReturnValue("[![Badge](url)](link)\n\n# Content")
       const sources = { project: { owner: "user", repo: "project", transform: stripBadges } }

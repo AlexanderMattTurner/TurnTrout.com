@@ -1390,7 +1390,9 @@ test.describe("Image comparison slider without its script", () => {
 
     const { first, firstBox, secondBox } = await readSlider(page)
     await expect(first).toHaveCSS("clip-path", "none")
-    expect(secondBox.y).toBeGreaterThanOrEqual(firstBox.y + firstBox.height)
+    // Firefox rounds positions this far down the page to the nearest 1/512px
+    const roundingPx = 0.01
+    expect(secondBox.y).toBeGreaterThanOrEqual(firstBox.y + firstBox.height - roundingPx)
 
     await context.close()
   })

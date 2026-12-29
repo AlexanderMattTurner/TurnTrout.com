@@ -14,6 +14,7 @@ import { simpleConstants, specialFaviconPaths } from "../../components/constants
 import { renderPostStatistics } from "../../components/ContentMeta"
 import { formatMonthDay } from "../../components/Date"
 import { seasonalThemes } from "../../components/seasonalThemes"
+import { defaultCard, seasonalCards } from "../../components/siteCard"
 import { type QuartzComponentProps } from "../../components/types"
 import { createWinstonLogger } from "../../util/log"
 import {
@@ -41,6 +42,8 @@ const {
   maxCardImageSizeKb,
   playwrightConfigs,
   colorDropcapProbability,
+  cardImageHeight,
+  cardImageWidth,
 } = simpleConstants
 
 const logger = createWinstonLogger("populateContainers")
@@ -335,8 +338,8 @@ const pondAttributes = {
 /** Neither it nor the next year is a leap year, so that captions always give February 28 days. */
 const captionYear = 2026
 
-/** Shows each seasonal theme's pond in simulated light and dark mode, captioned with its dates. */
-export const generateThemePreviews = (): Element[] =>
+/** Shows each theme's pond in simulated light and dark mode, its site card, and its dates. */
+export const themePreviews: ReadonlyMap<string, Element> = new Map(
   [...seasonalThemes].map(([id, { pond, season }]) => {
     const panes = ["Light", "Dark"].map((mode) =>
       h(`div.theme-preview.${mode.toLowerCase()}-mode`, { dataSeasonalTheme: id }, [
@@ -349,12 +352,31 @@ export const generateThemePreviews = (): Element[] =>
     )
     const [first, last] = season(captionYear).map((day) => formatMonthDay(day, "long"))
     const dates = first === last ? `on ${first}` : `from ${first} to ${last}`
-    const name = id[0].toUpperCase() + id.slice(1)
-    return h("figure", [
+    const note =
+      id === "christmas"
+        ? " On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any URL to stop it."
+        : ""
+    const card = id === "summer" ? defaultCard : seasonalCards.get(id)
+    const preview = h("figure", [
       h("div.theme-panes", panes),
-      h("figcaption", fromHtml(`The ${name} theme runs ${dates}.`, { fragment: true }).children),
+      card &&
+        h("img.theme-card", {
+          src: card.url,
+          alt: card.alt,
+          width: cardImageWidth,
+          height: cardImageHeight,
+        }),
+      h("figcaption", fromHtml(`This theme runs ${dates}.${note}`, { fragment: true }).children),
     ])
-  })
+    return [id, preview] as const
+  }),
+)
+
+/** Markdown with a subsection for each theme, holding the container its preview fills. */
+export const themeSubsections = (themes: typeof seasonalThemes): string =>
+  [...themes]
+    .map(([id, { title }]) => `### ${title}\n\n<div class="populate-theme-${id}"></div>`)
+    .join("\n\n")
 
 /**
  * Generates favicon elements based on favicon counts from the build process.
@@ -542,7 +564,9 @@ const createPopulatorMap = (
       generateSpecialFaviconContent(specialFaviconPaths.anchor, "A counterclockwise arrow."),
     ],
     // Classes
-    ["populate-theme-previews", generateThemePreviews],
+    ...[...themePreviews].map(
+      ([id, preview]) => [`populate-theme-${id}`, () => [preview]] as const,
+    ),
     ["populate-commit-count", generateConstantContent(stats.commitCount.toLocaleString())],
     [
       "populate-human-commit-count",
