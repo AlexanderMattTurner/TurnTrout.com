@@ -1046,7 +1046,7 @@ test.describe("Document Head & Body Updates", () => {
 
   async function navigateAndWait(page: Page, url: string): Promise<void> {
     await triggerAndWaitForSPANav(page, () => page.locator(`a[href$="${url}"]`).first().click())
-    await page.waitForURL(`**${url}`, { timeout: 15_000, waitUntil: "domcontentloaded" })
+    await page.waitForURL(`**${url}`, { waitUntil: "domcontentloaded", timeout: 15_000 })
   }
 
   test("updates page title when navigating between pages", async ({ page }) => {

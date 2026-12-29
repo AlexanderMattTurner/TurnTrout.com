@@ -1058,6 +1058,22 @@ describe("initializeSearch retry after failed fetch", () => {
     expect(state.hasIndex).toBe(false)
   })
 
+  it("builds the index on a page with a search bar after an attempt without one", async () => {
+    stubGetContentIndex(() =>
+      Promise.resolve({
+        "test-slug": { title: "Test", content: "Body", slug: "test-slug", authors: [] },
+      }),
+    )
+    const pageWithSearchBar = document.body.innerHTML
+    document.body.innerHTML = ""
+    await initializeSearch()
+
+    document.body.innerHTML = pageWithSearchBar
+    await initializeSearch()
+
+    expect(getSearchStateForTesting().hasIndex).toBe(true)
+  })
+
   it("should allow retry after a failed initialization", async () => {
     // First attempt: getContentIndex returns null
     stubGetContentIndex(() => Promise.resolve(null))

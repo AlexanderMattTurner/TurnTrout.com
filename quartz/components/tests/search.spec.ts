@@ -399,6 +399,21 @@ test("Preview element persists after closing and reopening search", async ({ pag
   await expect(preview).toBeVisible()
 })
 
+test("Search still shows results after following an in-page link", async ({ page }) => {
+  await page.keyboard.press("Escape")
+  await expect(page.locator("#search-container")).not.toHaveClass(/active/)
+  await page.evaluate(() =>
+    window.spaNavigate(new URL("#in-page", window.location.href), { fetch: false }),
+  )
+
+  await openSearch(page)
+  await search(page, "Steering")
+
+  await expect(page.locator(".result-card").first()).toBeVisible()
+  await waitForArticlePreview(page)
+  await expect(page.locator("#preview-container article.search-preview")).toHaveCount(1)
+})
+
 test("Search renders results when the input event has no animation frame", async ({ page }) => {
   await page.waitForFunction(() => window.__searchIndexReady === true, null, {
     polling: WAIT_POLL_INTERVAL_MS,
@@ -585,6 +600,20 @@ test("Enter key navigates to first result", async ({ page }) => {
   await triggerAndWaitForSPANav(page, () => firstResult.press("Enter"))
 
   await expect(page).not.toHaveURL(initialUrl)
+})
+
+test("Enter does nothing once a query has no results", async ({ page }) => {
+  const searchBar = page.locator("#search-bar")
+  await search(page, "test")
+  await expect(searchBar).toHaveAttribute("aria-activedescendant", /.+/)
+
+  await search(page, "feiwopqclvxk")
+  await expect(page.locator(".result-card")).toHaveText(/No results/)
+  await expect(searchBar).not.toHaveAttribute("aria-activedescendant")
+
+  // Opening a result closes search as part of handling the keypress
+  await searchBar.press("Enter")
+  await expect(page.locator("#search-container")).toHaveClass(/active/)
 })
 
 // Enter and click used to have different navigation methods
@@ -1105,6 +1134,9 @@ test("Card previews render as their cards scroll near view", async ({ page }) =>
   await expect(lastArticle).not.toBeAttached()
 
   await previews.last().scrollIntoViewIfNeeded()
+  // Matchers other than `toHaveCount` snapshot the whole page on every poll that
+  // finds no element, which on slow machines blocks the rendering awaited here.
+  await expect(lastArticle).toHaveCount(1)
   await expect(lastArticle).not.toBeEmpty()
   await expect(lastArticle).toBeVisible()
 })

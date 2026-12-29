@@ -441,9 +441,13 @@ Previously, I followed `gwern`'s suggestion and arranged the video to only play 
 
 ## Seasonal themes
 
-The Pond harbors festivities, from time to time. Stop the snowfall by appending `?snowfall=none` to any URL.
+The Pond harbors festivities, from time to time.
 
 <span class="populate-markdown-seasonal-themes"></span>
+
+## Date-specific themes
+
+<span class="populate-markdown-date-specific-themes"></span>
 
 ## Emoji styling
 
