@@ -442,7 +442,7 @@ I considered a negotiations round. The counterparties would object to *something
 
 In my personal time (taking vacation days), I created language that would be a good starting point. I composed 25 pages worth of "good starting point" material. I have published the Framework on my site in generic form applicable to any provider of both cloud and AI.
 
-> [!quote] Excerpts from [A Red Line and Oversight Framework for Government AI Contracts](/military-ai)
+> [!quote] Excerpts from [@title](/military-ai)
 > Subtitle: I sometimes call this "the Framework" as shorthand.
 >
 > This Framework proposes two narrow Standards for the AI provided by The Company to government entities exercising coercive authority:
