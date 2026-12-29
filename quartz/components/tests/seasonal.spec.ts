@@ -55,29 +55,33 @@ for (const mode of ["light", "dark"] as const) {
   })
 }
 
-test("at Christmas, the winter pond has a transparent background", async ({ page }) => {
-  test.skip(!isDesktopViewport(page), "Desktop-only test")
-  // A small page, so that the video isn't competing with the test page's load
-  await makeItChristmas(page)
-  await gotoPage(page, "http://localhost:8080/popover-fixture")
+test.describe("with the real video", () => {
+  test.use({ stubCdnAssets: false })
 
-  // The top left corner is empty and the lake fills the middle of the frame
-  const video = page.locator("#pond-video")
-  const [corner, lake] = await video.evaluate(async (element: HTMLVideoElement) => {
-    if (element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-      await new Promise((resolve) => {
-        element.addEventListener("loadeddata", resolve, { once: true })
-      })
-    }
-    const { videoWidth: width, videoHeight: height } = element
-    const context = new OffscreenCanvas(width, height).getContext("2d")
-    if (!context) throw new Error("No 2D canvas")
-    context.drawImage(element, 0, 0)
-    const alphaAt = (x: number, y: number) => context.getImageData(x, y, 1, 1).data[3]
-    return [alphaAt(2, 2), alphaAt(width / 2, height * 0.6)]
+  test("at Christmas, the winter pond has a transparent background", async ({ page }) => {
+    test.skip(!isDesktopViewport(page), "Desktop-only test")
+    // A small page, so that the video isn't competing with the test page's load
+    await makeItChristmas(page)
+    await gotoPage(page, "http://localhost:8080/popover-fixture")
+
+    // The top left corner is empty and the lake fills the middle of the frame
+    const video = page.locator("#pond-video")
+    const [corner, lake] = await video.evaluate(async (element: HTMLVideoElement) => {
+      if (element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
+        await new Promise((resolve) => {
+          element.addEventListener("loadeddata", resolve, { once: true })
+        })
+      }
+      const { videoWidth: width, videoHeight: height } = element
+      const context = new OffscreenCanvas(width, height).getContext("2d")
+      if (!context) throw new Error("No 2D canvas")
+      context.drawImage(element, 0, 0)
+      const alphaAt = (x: number, y: number) => context.getImageData(x, y, 1, 1).data[3]
+      return [alphaAt(2, 2), alphaAt(width / 2, height * 0.6)]
+    })
+    expect(corner).toBeLessThan(10)
+    expect(lake).toBeGreaterThan(245)
   })
-  expect(corner).toBeLessThan(10)
-  expect(lake).toBeGreaterThan(245)
 })
 
 test.describe("at Christmas", () => {
