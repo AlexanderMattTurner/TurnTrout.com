@@ -14,6 +14,7 @@ import {
   isDesktopViewport,
   pauseMediaElements,
   preventMediaPlayback,
+  rebreakLines,
   restoreVideoSources,
   setTheme,
   showVideoPosters,
@@ -504,6 +505,36 @@ test.describe("isDesktopViewport", () => {
     await page.setViewportSize({ width: 1, height: 1 })
     expect(isDesktopViewport(page)).toBe(false)
   })
+})
+
+test("rebreakLines lays text out greedily, then restores its own line breaks", async ({ page }) => {
+  await page.setContent(
+    '<p style="width: 200px; text-wrap: balance">These words nearly fill one line, twice.</p>',
+  )
+  const paragraph = page.locator("p")
+  const textWidth = () =>
+    paragraph.evaluate((p) => {
+      const range = document.createRange()
+      range.selectNodeContents(p)
+      return range.getBoundingClientRect().width
+    })
+  const balanced = await textWidth()
+
+  // Records the text's width each time a style is removed, just before the removal
+  await page.evaluate(() => {
+    const remove = HTMLStyleElement.prototype.remove
+    HTMLStyleElement.prototype.remove = function () {
+      const range = document.createRange()
+      range.selectNodeContents(document.querySelector("p") as HTMLParagraphElement)
+      document.body.dataset.greedy = String(range.getBoundingClientRect().width)
+      remove.call(this)
+    }
+  })
+  await rebreakLines(page)
+
+  const greedy = Number(await page.locator("body").getAttribute("data-greedy"))
+  expect(greedy).toBeGreaterThan(balanced)
+  expect(await textWidth()).toBe(balanced)
 })
 
 test.describe("takeRegressionScreenshot", () => {
