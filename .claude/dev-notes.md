@@ -197,7 +197,13 @@ R2 assets are served `Cache-Control: public, max-age=31536000, immutable`, so ne
 
 ### Seasonal cards for The Pond
 
-Keep the title unchanged. Snap the artwork to the 7×7 pixel grid in the source image. Check the pumpkins and holly after snapping and again in the 1200×630 preview.
+Use an existing card as the composition reference. Keep the goose on the left, the castle on the far bank and the reflections faint. Change the palette and seasonal details. Leave the title out of the pixel-art pass.
+
+1. Work at the original PNG size (about 1731×909). Choose a **32-color palette** for the season, including small accents. Map each artwork pixel to its nearest palette color without dithering.
+2. Starting at the top left, fill each **7×7 pixel** block with its most common mapped color. Clip partial blocks at the edges. Retouch whole blocks so small details survive.
+3. Restore the original title pixel-for-pixel, including its smooth edges. Save the lossless master. For the 1200×630 card, scale the artwork with nearest-neighbor sampling and resize the title separately.
+
+Check small shapes on the grid and in the exported card.
 
 - **Fall** — Leave a visible gap between the two pumpkins. Give each a rounded silhouette, a short green stem and subtle orange grooves. Let the ridge hide part of each base.
 - **Winter** — Draw three separate red holly berries. Each fills exactly 2×2 grid cells (four art pixels, or 14×14 source pixels).
