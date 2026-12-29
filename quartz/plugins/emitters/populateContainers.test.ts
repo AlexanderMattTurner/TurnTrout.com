@@ -21,7 +21,7 @@ import { toHtml } from "hast-util-to-html"
 import { visit } from "unist-util-visit"
 
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
-import { seasonalThemes } from "../../components/seasonalThemes"
+import { seasonalThemes, seasons, specialDays } from "../../components/seasonalThemes"
 import { defaultCard, seasonalCards } from "../../components/siteCard"
 import { type BuildCtx } from "../../util/ctx"
 import { type StaticResources } from "../../util/resources"
@@ -586,12 +586,15 @@ describe("PopulateContainers", () => {
     })
 
     it.each([
-      ["christmas", "The Christmas theme runs from December 1st to February 28th."],
-      ["valentine", "The Valentine theme runs on February 14th."],
-      ["birthday", "The Birthday theme runs on August 6th."],
-      ["spring", "The Spring theme runs from March 1st to May 31st."],
-      ["summer", "The Summer theme runs from June 1st to September 13th."],
-      ["fall", "The Fall theme runs from September 14th to November 30th."],
+      [
+        "christmas",
+        "This theme runs from December 1st to February 28th. On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any URL to stop it.",
+      ],
+      ["valentine", "This theme runs on February 14th."],
+      ["birthday", "This theme runs on August 6th."],
+      ["spring", "This theme runs from March 1st to May 31st."],
+      ["summer", "This theme runs from June 1st to September 13th."],
+      ["fall", "This theme runs from September 14th to November 30th."],
     ])("captions %s with its dates", (id, caption) => {
       expect(previewHtml(id).replaceAll(/<\/?span[^>]*>/g, "")).toContain(
         `<figcaption>${caption}</figcaption>`,
@@ -618,10 +621,15 @@ describe("PopulateContainers", () => {
 
     it("gives each theme a subsection whose container holds its preview", async () => {
       const { themePreviews, themeSubsections } = populateModule
-      expect(themeSubsections.match(/^### .+$/gm)).toHaveLength(themePreviews.size)
-      expect(themeSubsections).toContain('### Fall\n\n<div class="populate-theme-fall"></div>')
+      const headings = (themes: typeof seasonalThemes) =>
+        themeSubsections(themes).match(/(?<=^### ).+$/gm)
+      expect(headings(seasons)).toEqual(["Spring", "Summer", "Fall", "Christmas"])
+      expect(headings(specialDays)).toEqual(["Valentine’s Day", "My birthday"])
 
-      jest.spyOn(fs, "readFileSync").mockReturnValue(themeSubsections)
+      const markdown = themeSubsections(seasonalThemes)
+      expect(markdown).toContain('### Fall\n\n<div class="populate-theme-fall"></div>')
+
+      jest.spyOn(fs, "readFileSync").mockReturnValue(markdown)
       await PopulateContainersEmitter().emit(mockCtx, [], mockStaticResources)
       const [, html] = jest.mocked(fs.writeFileSync).mock.calls[0]
       for (const id of themePreviews.keys()) {

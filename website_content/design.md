@@ -203,9 +203,13 @@ I color [@title-lower](#inline-favicons) using muted shades from the site's pale
 
 ## Seasonal themes
 
-The Pond harbors festivities, from time to time. Stop the snowfall by appending `?snowfall=none` to any URL.
+The Pond harbors festivities, from time to time.
 
 <span class="populate-markdown-seasonal-themes"></span>
+
+## Date-specific themes
+
+<span class="populate-markdown-date-specific-themes"></span>
 
 # Site responsiveness
 

@@ -1,4 +1,5 @@
 interface SeasonalTheme {
+  readonly title: string
   /** Folder with the theme's own `pond.mov`, `pond.webm`, and `pond_frame.avif`. */
   readonly pond: string
   /** URL of a module to load once per visit. It can listen for `nav` to act on each page. */
@@ -7,18 +8,11 @@ interface SeasonalTheme {
   readonly season: (year: number) => readonly [Date, Date]
 }
 
-const seasons: ReadonlyMap<string, SeasonalTheme> = new Map([
-  [
-    "christmas",
-    {
-      pond: "/static/themes/christmas",
-      // Day 0 of March is the last day of February
-      season: (year: number) => [new Date(year, 11, 1), new Date(year + 1, 2, 0)] as const,
-    },
-  ],
+export const seasons: ReadonlyMap<string, SeasonalTheme> = new Map([
   [
     "spring",
     {
+      title: "Spring",
       pond: "/static/themes/spring",
       season: (year: number) => [new Date(year, 2, 1), new Date(year, 4, 31)] as const,
     },
@@ -26,6 +20,7 @@ const seasons: ReadonlyMap<string, SeasonalTheme> = new Map([
   [
     "summer",
     {
+      title: "Summer",
       pond: "/static",
       season: (year: number) => [new Date(year, 5, 1), new Date(year, 8, 13)] as const,
     },
@@ -33,17 +28,28 @@ const seasons: ReadonlyMap<string, SeasonalTheme> = new Map([
   [
     "fall",
     {
+      title: "Fall",
       pond: "/static/themes/fall",
       season: (year: number) => [new Date(year, 8, 14), new Date(year, 10, 30)] as const,
+    },
+  ],
+  [
+    "christmas",
+    {
+      title: "Christmas",
+      pond: "/static/themes/christmas",
+      // Day 0 of March is the last day of February
+      season: (year: number) => [new Date(year, 11, 1), new Date(year + 1, 2, 0)] as const,
     },
   ],
 ])
 
 /** Themes for a single date, which override the season's. */
-const specialDays: ReadonlyMap<string, SeasonalTheme> = new Map([
+export const specialDays: ReadonlyMap<string, SeasonalTheme> = new Map([
   [
     "valentine",
     {
+      title: "Valentine’s Day",
       pond: "/static/themes/valentine",
       season: (year: number) => [new Date(year, 1, 14), new Date(year, 1, 14)] as const,
     },
@@ -51,6 +57,7 @@ const specialDays: ReadonlyMap<string, SeasonalTheme> = new Map([
   [
     "birthday",
     {
+      title: "My birthday",
       pond: "/static/themes/birthday",
       season: (year: number) => [new Date(year, 7, 6), new Date(year, 7, 6)] as const,
     },

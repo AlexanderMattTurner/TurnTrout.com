@@ -338,8 +338,6 @@ const pondAttributes = {
 /** Neither it nor the next year is a leap year, so that captions always give February 28 days. */
 const captionYear = 2026
 
-const themeName = (id: string): string => id[0].toUpperCase() + id.slice(1)
-
 /** Shows each theme's pond in simulated light and dark mode, its site card, and its dates. */
 export const themePreviews: ReadonlyMap<string, Element> = new Map(
   [...seasonalThemes].map(([id, { pond, season }]) => {
@@ -354,6 +352,10 @@ export const themePreviews: ReadonlyMap<string, Element> = new Map(
     )
     const [first, last] = season(captionYear).map((day) => formatMonthDay(day, "long"))
     const dates = first === last ? `on ${first}` : `from ${first} to ${last}`
+    const note =
+      id === "christmas"
+        ? " On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any URL to stop it."
+        : ""
     const card = id === "summer" ? defaultCard : seasonalCards.get(id)
     const preview = h("figure", [
       h("div.theme-panes", panes),
@@ -364,19 +366,17 @@ export const themePreviews: ReadonlyMap<string, Element> = new Map(
           width: cardImageWidth,
           height: cardImageHeight,
         }),
-      h(
-        "figcaption",
-        fromHtml(`The ${themeName(id)} theme runs ${dates}.`, { fragment: true }).children,
-      ),
+      h("figcaption", fromHtml(`This theme runs ${dates}.${note}`, { fragment: true }).children),
     ])
     return [id, preview] as const
   }),
 )
 
 /** Markdown with a subsection for each theme, holding the container its preview fills. */
-export const themeSubsections: string = [...themePreviews.keys()]
-  .map((id) => `### ${themeName(id)}\n\n<div class="populate-theme-${id}"></div>`)
-  .join("\n\n")
+export const themeSubsections = (themes: typeof seasonalThemes): string =>
+  [...themes]
+    .map(([id, { title }]) => `### ${title}\n\n<div class="populate-theme-${id}"></div>`)
+    .join("\n\n")
 
 /**
  * Generates favicon elements based on favicon counts from the build process.
