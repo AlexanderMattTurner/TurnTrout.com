@@ -1,3 +1,4 @@
+import { seasons, specialDays } from "../../quartz/components/seasonalThemes"
 import {
   addAssetDimensionsFromSrc,
   AddFavicons,
@@ -85,7 +86,8 @@ const config: QuartzConfig = {
       FrontMatter(),
       PopulateExternalMarkdown({
         sources: {
-          "seasonal-themes": { markdown: themeSubsections },
+          "seasonal-themes": { markdown: themeSubsections(seasons) },
+          "date-specific-themes": { markdown: themeSubsections(specialDays) },
           ...EXTERNAL_README_SOURCES,
           "external-contributions": EXTERNAL_CONTRIBUTIONS_SOURCE,
           "lint-staged": {
