@@ -93,7 +93,7 @@ $$
 
 # Tractable approximations
 
-Exhaustively enumerating the input space to calculate $V$ is intractable - the space of $256×256$ RGB images is of size $256^{3^{256×256}}$. How do we measure or approximate the volume taken up by the non-`unknown` classes?
+Exhaustively enumerating the input space to calculate $V$ is intractable - the space of $256×256$ RGB images is of size $256^{3×256×256}$. How do we measure or approximate the volume taken up by the non-`unknown` classes?
 
 ## Black box
 
@@ -112,7 +112,7 @@ This result generalizes to any decision tree over discrete variables; simply cal
 
 **Neural networks** are a bit trickier. Work has been done on [extracting decision trees from neural networks](http://dspace.library.iitb.ac.in/jspui/bitstream/10054/1285/1/5664.pdf), but this requires training a new network to do so and the resulting trees may not have sufficient fidelity.
 
-Since the output of a one hidden-layer neural network can be represented as the linear equation $WX=Z$, we can, perhaps, simply fix $W$ ( $\theta$) and $Z$ (the layer's output values) to solve for $X$ (the input). Given such a solution, we might, in theory, be able to calculate the volume by integrating over the possible $Z$ values for each classification. The [universal approximation theorem](https://en.wikipedia.org/wiki/Universal_approximation_theorem) shows that a one hidden-layer neural network (with perhaps an exponential number of nodes) can approximate any function.
+Since the output of a one hidden-layer neural network can be represented as the linear equation $WX=Z$, we can, perhaps, simply fix $W$ ($\theta$) and $Z$ (the layer's output values) to solve for $X$ (the input). Given such a solution, we might, in theory, be able to calculate the volume by integrating over the possible $Z$ values for each classification. The [universal approximation theorem](https://en.wikipedia.org/wiki/Universal_approximation_theorem) shows that a one hidden-layer neural network (with perhaps an exponential number of nodes) can approximate any function.
 
 All this is getting a bit silly. After all, what we really care about is the proportion of the input space taken up by non-`unknown` classes; we don't necessarily need to know exactly _which_ inputs correspond to each output.
 

@@ -125,7 +125,7 @@ I also took a moment to enable:
 > [!quote] Cryptographic timestamping
 > Subtitle: [@title](/design)
 >
-> I use [Open Timestamps](https://originstamp.com/) to stamp each `git` commit hash onto the blockchain... By committing the hash to the blockchain, I provide cryptographic assurance that I have in fact published the claimed commits by the claimed date. This reduces (or perhaps eliminates) the possibility of undetectably "hiding my tracks" by silently editing away incorrect or embarrassing claims after the fact, or by editing my commit history. In particular, I cannot make the positive claim that I wrote content by a given date, unless I had in fact committed that content at least once by that date.
+> I use [Open Timestamps](https://opentimestamps.org/) to stamp each `git` commit hash onto the blockchain... By committing the hash to the blockchain, I provide cryptographic assurance that I have in fact published the claimed commits by the claimed date. This reduces (or perhaps eliminates) the possibility of undetectably "hiding my tracks" by silently editing away incorrect or embarrassing claims after the fact, or by editing my commit history. In particular, I cannot make the positive claim that I wrote content by a given date, unless I had in fact committed that content at least once by that date.
 
 ## Fatebook prediction tracking
 

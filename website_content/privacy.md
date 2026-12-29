@@ -51,7 +51,7 @@ George's story isn't an isolated incident. ProPublica [found that "more than 170
 >
 > Trump [signed an executive order designating "antifa" as a "domestic terrorist organization"](https://www.whitehouse.gov/presidential-actions/2025/09/designating-antifa-as-a-domestic-terrorist-organization/) (not a legal classification, and "antifa" is not a specific organization). Days later, Trump issued [National Security Presidential Memorandum 7](https://www.whitehouse.gov/presidential-actions/2025/09/countering-domestic-terrorism-and-organized-political-violence/) on "Countering Domestic Terrorism," which directs federal agencies to prioritize investigations of ideologies under "the umbrella of self-described 'anti-fascism'." These ideologies include  "anti-Americanism, anti-capitalism, and anti-Christianity; support for the overthrow of the United States Government; extremism on migration, race, and gender; and hostility towards those who hold traditional American views on family, religion, and morality."
 >
-> The order put the FBI's Joint Terrorism Task Force in the lead and directed the Treasury Department ["to identify and disrupt financial networks that fund domestic terrorism and political violence,"](https://www.opb.org/article/2025/09/25/trump-orders-crackdown-domestic-terrorists/) naming Democratic donors George Soros and Reid Hoffman as potential targets (without providing evidence). (Later, on October 2026, [WIRED reported](https://www.wired.com/story/ice-is-running-one-of-the-largest-anti-left-surveillance-operations-in-us-history/) that ICE deployed undercover agents and drones, infiltrated activists' Signal chats, and executed sophisticated financial tracking against anti-ICE activists in Minnesota.)
+> The order put the FBI's Joint Terrorism Task Force in the lead and directed the Treasury Department ["to identify and disrupt financial networks that fund domestic terrorism and political violence,"](https://www.opb.org/article/2025/09/25/trump-orders-crackdown-domestic-terrorists/) naming Democratic donors George Soros and Reid Hoffman as potential targets (without providing evidence). (Later, in October 2026, [WIRED reported](https://www.wired.com/story/ice-is-running-one-of-the-largest-anti-left-surveillance-operations-in-us-history/) that ICE deployed undercover agents and drones, infiltrated activists' Signal chats, and executed sophisticated financial tracking against anti-ICE activists in Minnesota.)
 >
 > > [!quote] [Trump's address to 800 senior military leaders at Marine Corps Base Quantico](https://www.aljazeera.com/news/2025/9/30/key-takeaways-from-trumps-speech-to-us-military-generals)
 > > This is going to be a big thing for the people in this room, because it's the enemy from within, and we have to handle it before it gets out of control. It won't get out of control once you're involved at all. We're under invasion from within. No different than a foreign enemy, but more difficult in many ways because they don't wear uniforms.
@@ -162,7 +162,7 @@ Here's what to do:
 1. [ ] [Download Bitwarden](https://bitwarden.com/download/) on all of your devices. I use a browser extension on my laptop.
 2. [ ] Create an account.
     - [ ] You need a master password. Use [this tool](https://bitwarden.com/passphrase-generator/) to generate a four-word passphrase consisting of four random words in a row ([justification](https://www.reddit.com/r/Bitwarden/comments/14bkaur/how_many_word_for_a_passphrase/)). I recommend separating each word with a space.
-    - [ ] Write down the passphrase and keep it in on your person.
+    - [ ] Write down the passphrase and keep it on your person.
     - [ ] At first, you'll have to pull out the phrase all the time. Eventually, you'll memorize it. At that point, destroy the paper.
 3. [ ] Use Bitwarden to automatically fill in your passwords. Every time you log into an account, ensure the credentials are stored in Bitwarden.
 4. [ ] Every time you make a new account, use Bitwarden to make a new login. Generate a random password which is at least 20 characters long --- Bitwarden will remember it for you.
@@ -212,7 +212,7 @@ If you use iCloud, enable ADP. In a single flick, ADP will enable end-to-end enc
 - [ ] Enable ADP in settings (search "advanced data protection").
 
 > [!warning]
-> If you are in the UK, you may have to refer to [the later section](#end-to-end-encryption-for-your-data-in-4-hours) on achieving E2EE for your data. That's because [Apple stopped supporting ADP for new UK users after being pressured by the UK government.](https://proton.me/blog/protect-data-apple-adp-uk) It's as tale as old as `<time.h>`: degrading the freedom and privacy of the Web, extending government surveillance --- all in order to "protect the children."
+> If you are in the UK, you may have to refer to [the later section](#end-to-end-encryption-for-your-data-in-4-hours) on achieving E2EE for your data. That's because [Apple stopped supporting ADP for new UK users after being pressured by the UK government.](https://proton.me/blog/protect-data-apple-adp-uk) It's a tale as old as `<time.h>`: degrading the freedom and privacy of the Web, extending government surveillance --- all in order to "protect the children."
 
 ## Secure your devices with strong passwords
 
@@ -355,9 +355,9 @@ I settled on [Brave](https://brave.com/), based on Chromium. The browser is a *h
 ![[https://assets.turntrout.com/static/images/posts/privacy-20251010145522.avif|A chart comparing the default privacy settings of Brave and Safari browsers. Brave enables all 10 listed protections by default. Safari offers full protection for blocking cross-site trackers, third-party cookies, and auto-upgrading to HTTPS, but has no default protection against third-party ads, cross-site trackers, cookie-consent banners, and filtering query parameters. Brave also better protects against fingerprinting and enables an option called "global privacy control."]]
 Figure:  For a more granular comparison, see [`privacytests.org`](https://privacytests.org/).
 
-Brave's company has made [a few shady moves](https://www.xda-developers.com/brave-most-overrated-browser-dont-recommend/) in the past. But Brave is the *only* browser which met my six criteria. In terms of privacy, Brave is [far better out of the box than its competitors.](https://privacytests.org/)  Your account information and browsing history is E2EE, meaning you don't have to trust the company itself. Even if you don't like some of the actions taken by the company, you don't have to pay anything to use the browser. You don't have to trust them that the code is secure because people [can just look at that code.](https://github.com/brave/brave-browser)
+Brave's company has made [a few shady moves](https://www.xda-developers.com/brave-most-overrated-browser-dont-recommend/) in the past. But Brave is the *only* browser which met my six criteria. In terms of privacy, Brave is [far better out of the box than its competitors.](https://privacytests.org/)  Your account information and browsing history are E2EE, meaning you don't have to trust the company itself. Even if you don't like some of the actions taken by the company, you don't have to pay anything to use the browser. You don't have to trust them that the code is secure because people [can just look at that code.](https://github.com/brave/brave-browser)
 
-If you don't want to use Brave, I recommend hardening Firefox [using Arkenfox](https://github.com/arkenfox/user.js) (requires technical expertise) or using the Firefox fork [Librewolf](https://librewolf.net/) (which deletes your cookies and history each setting, disrupting your usual usage patterns).
+If you don't want to use Brave, I recommend hardening Firefox [using Arkenfox](https://github.com/arkenfox/user.js) (requires technical expertise) or using the Firefox fork [Librewolf](https://librewolf.net/) (which deletes your cookies and history each session, disrupting your usual usage patterns).
 
 - [ ] [Download Brave](https://brave.com/).
 - [ ] Run Brave, importing during setup your bookmarks from your current browser.
@@ -556,7 +556,7 @@ That said, I use [Obsidian](https://obsidian.md), and if you do, you're fine sta
 
 Subtitle: Time: Depends on how many photos you have in the cloud on how many services. I'd guess this takes anywhere from 40 minutes to 4 hours. Cost: \$12/month for 1TB storage.
 
-I love [Ente](ente.io). It has so much: fully E2EE, open source, smooth migration, reasonable cloud storage pricing, full compatibility across your platforms, and the application even uses *local* AI to search your images and recognize people!  I certainly wasn't expecting to be able to keep using AI with a privacy-focused solution.
+I love [Ente](https://ente.io). It has so much: fully E2EE, open source, smooth migration, reasonable cloud storage pricing, full compatibility across your platforms, and the application even uses *local* AI to search your images and recognize people!  I certainly wasn't expecting to be able to keep using AI with a privacy-focused solution.
 
  Plus, now all of my 20,000+ photos are in one place.
 
@@ -568,7 +568,7 @@ I love [Ente](ente.io). It has so much: fully E2EE, open source, smooth migratio
   - [ ] iCloud Photos.
   - [ ] Any private photos which don't sync automatically to your services.
 
-[^googleDelete]: To delete your data from Google Photos *after* importing to Ente, you'll have to select photos one screen at a time and then click "Download." I found it best to do this on desktop, zoom out my browser a bunch, and then continually expanding my selection by shift-clicking. I selected about 3,000 photos at a time.
+[^googleDelete]: To delete your data from Google Photos *after* importing to Ente, you'll have to select photos one screen at a time and then click "Download." I found it best to do this on desktop, zoom out my browser a bunch, and then continually expand my selection by shift-clicking. I selected about 3,000 photos at a time.
 
 ## Navigate with Google Maps in Incognito mode
 
@@ -634,7 +634,7 @@ Android and Apple contacts are *not* encrypted, even if you enable Advanced Data
 
 "It's just one piece of information", you think. So what if the ISP knows you read an article on [`thenation.com`](https://www.thenation.com/) or [`propublica.org`](https://www.propublica.org/article/immigration-dhs-american-citizens-arrested-detained-against-will)? Or that you texted your friend to ask "can I pick you up soon"?
 
-The point isn't that individual fragments of your attention will not tell your life story. But by systematically tracking and analyzing these fragments, the government can build a detailed picture of who you are and what you think. *That's the entire reason that data brokers make money from your information* - because that information strongly predicts what you will search, who you know, and what you next want to buy.
+The point isn't that individual fragments of your attention will tell your life story. But by systematically tracking and analyzing these fragments, the government can build a detailed picture of who you are and what you think. *That's the entire reason that data brokers make money from your information* - because that information strongly predicts what you will search, who you know, and what you next want to buy.
 
 Imagine: You go to a protest. [License Plate Readers log every car that drove by](/advanced-privacy#automated-license-plate-readers-can-t-do-anything-about-them). The government scans social media activity using packs of AI led by human handlers. Even though you don't post, the AIs recognize you and your brother by cross-referencing your faces (in others' photographs) against their databases derived from driver's license photos.
 

@@ -60,7 +60,7 @@ After asking several readers for their understandings, I think that I didn't suc
 >
 > **Outer alignment**: Find a sufficiently good grader.
 >
-> **Inner alignment**: Train the actor to propose plans which the grader rates as highly possible (ideally argmax’ing on grader output, but possibly just intent alignment with high grader output).
+> **Inner alignment**: Train the actor to propose plans which the grader rates as highly as possible (ideally argmax’ing on grader output, but possibly just intent alignment with high grader output).
 >
 > This "grader optimization" paradigm ordains that the AI find plans which make the grader output good evaluations. An inner-aligned actor is singlemindedly motivated to find plans which are graded maximally well by the grader. Therefore, for _any goal_ by which the grader may grade, an inner-aligned actor is positively searching for adversarial inputs which fool the grader into spitting out a high number!
 >
@@ -199,7 +199,7 @@ Let's dive into concrete detail. Here's a [story](https://www.lesswrong.com/post
 >
 > Value-child comes up with a hard-work plan as an _effect_ of his cognition, not as a motivating cause—not because he only wants to come up with plans he himself will rate highly. He values working hard.
 
-As a corollary, grader-optimization is not synonymous with planning. Grader-optimization is when high plan-evaluations are the _motivating cause_ of planning, where "I found a plan which I think leads to diamond" is the _terminal goal_, and not just a _side effect_ of cognition (as it is for values-child).
+As a corollary, grader-optimization is not synonymous with planning. Grader-optimization is when high plan-evaluations are the _motivating cause_ of planning, where "I found a plan which I think leads to diamond" is the _terminal goal_, and not just a _side effect_ of cognition (as it is for value-child).
 
 # Intended takeaways
 

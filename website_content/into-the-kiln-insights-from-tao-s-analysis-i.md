@@ -185,7 +185,7 @@ Zero area is enclosed under a point (or even under infinitely many points, such 
 
 ### Infinite partitions?
 
-The upper and lower Riemann integrals can be defined as the infimum and supremum of the upper and lower Riemann sums, respectively. It is important to note that even though that for many functions (such as $f(x)=x$), further refinement of the partition always gets you closer to the extremum, the result is not an "infinite" partition (which is not defined according to this construction).
+The upper and lower Riemann integrals can be defined as the infimum and supremum of the upper and lower Riemann sums, respectively. It is important to note that even though for many functions (such as $f(x)=x$), further refinement of the partition always gets you closer to the extremum, the result is not an "infinite" partition (which is not defined according to this construction).
 
 Consider the curried function $g_f : [P]\to \mathbb{R}$, which takes a partition and computes its corresponding Riemann sum with respect to the predefined function. Then clearly this function is monotonic with respect to the refinement of the partition; the extremum is not necessarily achieved by any given partition in the refinement sequence, but rather the closest bound on what you can get with _any_ partition.
 
@@ -248,9 +248,9 @@ The following problem was admittedly confusing at first, but I had an overwhelmi
 >
 > _Proof._ Suppose $f(x_0)$ is a local maximum; thus, for all $x \in (a,b)$, $f(x_0) \geq f(x)$. Let $L=f'(x_0)$; we know that $L$ exists and is a real number since $f$ is differentiable at $x_0$. By the trichotomy of real numbers, $L$ is either negative, positive, or zero.
 >
-> Suppose that $L$ is negative - then consider $\lim_{x\to x_0^-; x \in X - \{x_0\}} \frac{f(x)-f(x_0)}{x-x_0}$ (this is permissible as the left and right limits of a convergent limit are equal); we have a sequence $(x_n)_{n=1}^\infty$ of $x_n<x_0$ which converges to $x_0$, so every term in $(x_n - x_0)_{n=1}^\infty$ is negative.
+> Suppose that $L$ is negative - then consider $\lim_{x\to x_0^-; x \in (a,b) - \{x_0\}} \frac{f(x)-f(x_0)}{x-x_0}$ (this is permissible as the left and right limits of a convergent limit are equal); we have a sequence $(x_n)_{n=1}^\infty$ of $x_n<x_0$ which converges to $x_0$, so every term in $(x_n - x_0)_{n=1}^\infty$ is negative.
 >
-> If $(f(x_n) - f(x_0))_{n=1}^\infty$ has no positive terms, then each term in $(\frac{f(x_n) - f(x_0)}{x-x_0})_{n=1}^\infty$ must be positive, so $L \geq 0$, contradicting our assumption that $L < 0$. Then by the properties of convergent limits, there must be infinitely many $x_n$ such that $f(x_n) - f(x_0)$ is positive. Therefore, these $f(x_n) > f(x_0)$, contradicting the fact that $f(x_0)$ is a local maximum on $(a,b)$. Then $ L$ cannot be negative.
+> If $(f(x_n) - f(x_0))_{n=1}^\infty$ has no positive terms, then each term in $(\frac{f(x_n) - f(x_0)}{x_n-x_0})_{n=1}^\infty$ must be positive, so $L \geq 0$, contradicting our assumption that $L < 0$. Then by the properties of convergent limits, there must be infinitely many $x_n$ such that $f(x_n) - f(x_0)$ is positive. Therefore, these $f(x_n) > f(x_0)$, contradicting the fact that $f(x_0)$ is a local maximum on $(a,b)$. Then $ L$ cannot be negative.
 >
 > A similar proof holds for $L > 0$, so $L=0$.
 >

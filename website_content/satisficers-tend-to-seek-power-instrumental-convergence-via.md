@@ -222,7 +222,7 @@ These results let us start talking about the incentives of real-world trained po
 
 Realistically, we aren't going to get a closed-form expression for the distribution over policies learned by PPO with randomly initialized deep networks trained via SGD with learning rate schedules and dropout and intrinsic motivation, etc. But we don't need it. These results give us a _formal criterion_ for when policy-training processes will tend to produce policies with convergent instrumental incentives\.
 
-The idea is: Consider some set of reward functions, and let $B$ contain $n$ copies of $A$. Then if, for each reward function in the set, you can retarget the training process so that $B$'s copy of $A$ is at least as likely as $A$ was originally, these reward functions will tend to produce train policies which go to $B$.
+The idea is: Consider some set of reward functions, and let $B$ contain $n$ copies of $A$. Then if, for each reward function in the set, you can retarget the training process so that $B$'s copy of $A$ is at least as likely as $A$ was originally, these reward functions will tend to produce trained policies which go to $B$.
 
 For example, if agents trained on objectives $R$ tend to go right, switching reward from right-states to left-states also pushes the trained policies to go left. This can happen when changing the reward changes what was "reinforced" about going right, to now make it "reinforced" to go left.
 
@@ -245,13 +245,13 @@ This criterion is going to be a bit of a mouthful. The basic idea is that when t
 >
 > If $\forall u \in \mathfrak{U},i\in \{1,...,n\}$: $f(A\mid u)\leq f(\phi_i\cdot A\mid \phi_i\cdot u)$, then $f(B\mid u)\geq_\text{most}^n f(A\mid u)$.
 >
-> **Proof.** If $X'\subseteq X$, then $f(X'\mid u)\leq f(X\mid u)$ by the monotonicity of probability, and so (2): order-preserving on the first argument holds. By assumption, (1): increasing under joint permutation holds. Therefore, the Lemma B.6 (in the linked paper) implies the desired result. ∎
+> **Proof.** If $X'\subseteq X$, then $f(X'\mid u)\leq f(X\mid u)$ by the monotonicity of probability, and so (2): order-preserving on the first argument holds. By assumption, (1): increasing under joint permutation holds. Therefore, Lemma B.6 (in the linked paper) implies the desired result. ∎
 
 This criterion is testable. Although we can't test all reward functions, we _can_ test how retargetable the training process is in simulated environments for a variety of reward functions. If it can't retarget easily for reasonable objectives, then we conclude[^ret] that instrumental convergence isn't arising from retargetability at the training process level.
 
 Let's think about Minecraft. (Technically, the theorems don't apply to Minecraft yet. The theorems can handle [partial observability+utility over observation histories](/power-seeking-beyond-MDPs), _or_ full observability+world state reward, but not yet partial observability+world state reward. But I think it's illustrative.)
 
-We could reward the agent for ending up in different chunks of a Minecraft world. Here, retargeting often looks like "swap which chunks gets which reward."
+We could reward the agent for ending up in different chunks of a Minecraft world. Here, retargeting often looks like "swap which chunks get which reward."
 
 ![A first-person view in Minecraft showing a player holding a large map. The map displays a varied world of forests, water, and deserts, representing the different chunks an AI agent could be rewarded for reaching. ](https://assets.turntrout.com/static/images/posts/minecraft-map.avif)
 <br/>Figure: We could reward the agent for being in different map chunks (say, those within 1 million blocks of spawn). At low levels of instrumental convergence and training procedure competence, agents will just mill about near the starting area.
@@ -266,7 +266,7 @@ The retargetability criterion also accounts for reward shaping guiding the learn
   - However, my intuition is that this formal training criterion captures a core part of how instrumental convergence arises for trained agents.
 
 - In some ways, the training-level arguments are _easier_ to apply than the optimal-level arguments. Training-based arguments require somewhat less environmental symmetry.
-  - For example, if the symmetry holds for the first 50 trajectory timesteps, and the only agent ever trains on those timesteps, then there's no way that asymmetry can affect the training output.
+  - For example, if the symmetry holds for the first 50 trajectory timesteps, and the agent only ever trains on those timesteps, then there's no way that asymmetry can affect the training output.
   - Furthermore, if there's some rare stochasticity which the agent almost certainly never confronts, then I suspect we should be able to empirically disregard it for the training-level arguments. Therefore, the training-level results should be practically invariant to tiny perturbations to world dynamics which would otherwise have affected the "top-down" decision-makers.
 
 # Why cognitively bounded planning agents obey the power-seeking theorems
@@ -366,7 +366,7 @@ $$
 $f$ is invariant to joint involution by $\phi_1 := (\mathbf{e}_{s_\texttt{Down}} \,\,\, \mathbf{e}_{s_\texttt{Right}})$ and $\phi_2 := (\mathbf{e}_{s_\texttt{Down}} \,\,\, \mathbf{e}_{s_\texttt{Up}})$. That is:
 
 $$
-\begin{align*}f(\{\mathbf{e}_{s_\texttt{Down}}\},\{\mathbf{e}_s\mid s\in \mathcal{S}\}\mid\mathbf{r})&=f(\phi_1\cdot\{\mathbf{e}_{s_a}\},\phi_1\cdot\{\mathbf{e}_s\mid s\in \mathcal{S}\}\mid\phi_1\cdot\mathbf{r})\\ &=f(\{\mathbf{e}_{s_\texttt{Right}}\},\{\mathbf{e}_s\mid s\in \mathcal{S}\}\mid\phi_1\cdot\mathbf{r}). \end{align*}
+\begin{align*}f(\{\mathbf{e}_{s_\texttt{Down}}\},\{\mathbf{e}_s\mid s\in \mathcal{S}\}\mid\mathbf{r})&=f(\phi_1\cdot\{\mathbf{e}_{s_\texttt{Down}}\},\phi_1\cdot\{\mathbf{e}_s\mid s\in \mathcal{S}\}\mid\phi_1\cdot\mathbf{r})\\ &=f(\{\mathbf{e}_{s_\texttt{Right}}\},\{\mathbf{e}_s\mid s\in \mathcal{S}\}\mid\phi_1\cdot\mathbf{r}). \end{align*}
 $$
 
 And similarly for $\phi_2$. That is: Changing the optimal state also changes which state is more probably selected by $f$. This means we've satisfied condition (1) above.

@@ -46,7 +46,7 @@ Figure: Not only does `gpt-neox-20b` have shards, it has exactly forty-six.
 I've concluded the following:
 
 - Shard theory is correct (at least, for `gpt-neox-20b`).
-- I wasted a lot of time arguing on LessWrong when I could have just [touched grass](https://www.lesswrong.com/posts/fqryrxnvpSr5w2dDJ/touch-reality-as-soon-as-possible-when-doing-machine) and ran the cheap experiment of actually _downloading a model_ and observing what happens.
+- I wasted a lot of time arguing on LessWrong when I could have just [touched grass](https://www.lesswrong.com/posts/fqryrxnvpSr5w2dDJ/touch-reality-as-soon-as-possible-when-doing-machine) and run the cheap experiment of actually _downloading a model_ and observing what happens.
 - I totally underappreciated how much work the broader AI community[^2] has done on alignment. They are literally able to print out how many shards an "uninterpretable" model like `gpt-neox-20b` has.
   - They don't whine about how tough these models are to interpret. They just got the damn job done.
   - This really makes team shard's [recent work](https://www.lesswrong.com/posts/cAC4AXiNC5ig6jQnc/understanding-and-controlling-a-maze-solving-policy-network) look naive and incomplete. I think we found subcircuits of _a_ cheese-shard. The ML community just found _all 46_ shards in `gpt-neox-20b`, and nonchalantly printed that number for us to read.

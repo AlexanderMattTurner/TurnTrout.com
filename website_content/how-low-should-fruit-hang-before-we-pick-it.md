@@ -101,9 +101,9 @@ Figure: In this scaled partition, tending the garden doesn’t show up at all be
 > >
 > > ! Tending the garden: $15-\frac{1}{\frac{4}{45}}=3.75$.
 > >
-> > ! In other words, you only deliver newspapers if your time is worth less than $\frac{25}{3}=8\frac{1}{3}$ dollars/hour (we're flipping $R$ so we can talk about dollars/hour instead of hours/dollar). Notice that when $R\geq\frac{\text{impact(plan)}}{\text{utility(plan)}}$ (here, when $R=\frac{4}{45}$), the tradeoff for the paper route isn’t net-negative – but it isn’t necessarily optimal! Remember, you’re trading hours for dollars through your work; mowing the lawn leaves you with twenty bucks and three hours, while the paper route leaves you with forty dollars and no hours. You want to maximize the total value of your resources after the task.
+> > ! In other words, you only deliver newspapers if your time is worth less than $\frac{25}{3}=8\frac{1}{3}$ dollars/hour (we're flipping $R$ so we can talk about dollars/hour instead of hours/dollar). Notice that when $R\geq\frac{\text{impact(plan)}}{\text{utility(plan)}}$ (here, when $R=\frac{4}{45}$), the tradeoff for the paper route isn’t net-negative – but it isn’t necessarily optimal! Remember, you’re trading hours for dollars through your work; mowing the lawn leaves you with twenty bucks and three hours, while the paper route leaves you with forty-five dollars and no hours. You want to maximize the total value of your resources after the task.
 
-Importantly, you _don’t_ deliver papers here if your time is worth $\frac{45}{4}=11.25 $dollars/hour, even though that’s the naive prescription! The newspaper route doesn’t value your time at 11.25 dollars/hour – it _marginally_ values your time at $\frac{45−20}{4−1}=8\frac{1}{3}$ dollars per hour. Let's get some more intuition for this.
+Importantly, you _don’t_ deliver papers here if your time is worth $\frac{45}{4}=11.25$ dollars/hour, even though that’s the naive prescription! The newspaper route doesn’t value your time at 11.25 dollars/hour – it _marginally_ values your time at $\frac{45−20}{4−1}=8\frac{1}{3}$ dollars per hour. Let's get some more intuition for this.
 
 ![A diagram illustrating a cost-benefit analysis for two tasks. ... - Mow lawn: 1 hour, 2 dollars ... - Newspaper route: 4 hours, 4 dollars ... Below, two balance scales represent the tasks. The "Lawn" scale weighs 2 pink blocks against 1 blue block. The "Newspaper" scale weighs 4 pink blocks against 4 blue blocks.](https://assets.turntrout.com/static/images/posts/uM2Jily.avif)
 
@@ -136,7 +136,7 @@ For the following, suppose that utility is bounded $[0,1]$. Below is a loose cri
 
 ​![The "simplified criterion": the fraction impact(smallest catastrophe) / impact(biggest non-dominated reasonable plan) must be greater than or equal to the fraction (1+α) / (utility(best plan) - utility(worst plan)).](https://assets.turntrout.com/static/images/posts/El61MKB.avif)
 
-For example, if we know that all catastrophes have at least 10 times the impact of reasonable plans, and there's a difference of at least .3 utility between the best and worst reasonable plans, then we can guarantee 2-buffering! If we use the refined criterion of Theorem 11 (and suppose the worst reasonable plan has .4 utility), this improves to _4.5_\-buffering (even 2-buffering is probably overkill).
+For example, if we know that all catastrophes have at least 10 times the impact of reasonable plans, and there's a difference of at least .3 utility between the best and worst reasonable plans, then we can guarantee 2-buffering! If we use the refined criterion of Theorem 11 (and suppose the worst reasonable plan has .4 utility), this improves to _3.5_\-buffering (even 2-buffering is probably overkill).
 
 Using this theorem, we don't need to know about all of the plans which are available or to calculate the entire scaled partition, or to know how overvalued certain catastrophic plans might be (per earlier [concerns](https://www.lesswrong.com/posts/kCY9dYGLoThC3aG7w/best-reasons-for-pessimism-about-impact-of-impact-measures#j9ByPGugGSY8SoKqx)). We only need a lower bound on the catastrophe/reasonable impact ratio, and an idea about how much utility is available for reasonable plans. This theorem is exactly what we want. As a bonus, having conservative estimates of relevant quantities allows us to initialize $R$ to something reasonable on the first try (see $R_\text{UB: satisfactory}$ in Theorem 11 below).
 
@@ -162,7 +162,7 @@ $$
 We say that the former induces a _constrained impact partition_ and that the latter induces a _scaled impact partition_. Specifically, we partition the values of $R$ for which different (sets of) plans are optimal. We say that a plan $\bar{a}$ _corresponds_ to a subinterval if it is optimal therein (the subinterval also must be the maximal connected one such that this holds; e.g. if $\bar{a}$ is optimal on $(0,1],$ we say it corresponds to that subinterval, but not to $(0,.5]$), and that $\bar{a}$ _appears_ in a partition if there is such a corresponding subinterval. We say that plans _overlap_ if their corresponding subintervals intersect.
 
 > [!note] Technical note
-> We partition the positive values of $R$ for which different sets of plans are optimal; in this set, each value appears exactly once, so this indeed a partition. For clarity, we will generally just talk about which plans correspond to which subintervals. Also, if no plan has zero impact, the first subinterval of the constrained impact partition will be undefined; for our purposes, this isn't important.
+> We partition the positive values of $R$ for which different sets of plans are optimal; in this set, each value appears exactly once, so this is indeed a partition. For clarity, we will generally just talk about which plans correspond to which subintervals. Also, if no plan has zero impact, the first subinterval of the constrained impact partition will be undefined; for our purposes, this isn't important.
 
 We want to be able to _prove_ the "safety" of an impact partition. This means we can expect any terrorists to be some proportional distance farther away than any reasonable marbles. Therefore, for sensible ways of expanding a sufficiently small initial search radius, we expect to not meet any terrorists before finding a marble we're happy with.
 
@@ -251,7 +251,7 @@ Theorem 4 also illustrates why we can't strengthen the second statement in Propo
 
 At first, plans with slightly lower impact will be preferable in the scaled case, no matter how high-scoring the other plans are – a plan with 0 score and .99 impact will be selected before a plan with 1,000,000,000 score and 1 impact.
 
-> [!math] Lemma 5 First subinterval is the best plan with minimal impact
+> [!math] Lemma 5: First subinterval is the best plan with minimal impact
 > The plan with highest score among those with minimal impact corresponds to the first subinterval.
 >
 > _Proof outline._ The constrained case is once again trivial (if there is no plan within the constraint, we assume that the agent does nothing / Frank returns no object).
@@ -292,7 +292,7 @@ $$
 
 Figure: A more formal algorithm. Note that line 7 can be evaluated because $u$ and $I$ can "evaluate" these sets by Prop. 1b. This algorithm is $O(|\bar{A} | ^ 2)$ because of line 7, although constructing the constrained partition (probably $O(|\bar{A} |\log |\bar{A} |)$ due to sorting) often narrows things down significantly. Unfortunately, $\bar{A}$ is usually huge.
 
-For our purposes, we don't _need_ the whole partition – we just want to have good reason to think that plans similar to a reasonable one we envision will appear well before any catastrophes. Perhaps we can give bounds on the earliest and latest plans can appear, and show that bounds<sub>reasonable</sub> don't intersect with bounds<sub>catastrophe</sub>?
+For our purposes, we don't _need_ the whole partition – we just want to have good reason to think that plans similar to a reasonable one we envision will appear well before any catastrophes. Perhaps we can give bounds on the earliest and latest that plans can appear, and show that bounds<sub>reasonable</sub> don't intersect with bounds<sub>catastrophe</sub>?
 
 > [!math] Theorem 6: Individual appearance bounds
 > If $\bar{a}$ appears in a scaled partition, the earliest $\bar{a}$ appears is
@@ -402,7 +402,7 @@ This obsoletes the lower bound provided by Theorem 6: Individual appearance boun
 > [!note]
 > Let ${\color{Red}u}_\text{UB: sat}-{\color{Red}u}_\text{LB: sat}:=.5,\text{ratio}:=7$. What is the largest $\alpha$ for which the simple criterion can guarantee $\alpha$ -buffering?
 >
-> > ! The largest such $\alpha$ is $13.$
+> > ! The largest such $\alpha$ is $2.5.$
 
 ## Even more math
 

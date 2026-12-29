@@ -135,7 +135,7 @@ The star is the performance of the unmodified model. Adding the vector with a -2
 
 While the 7B model is steerable, the 13B model's results are mixed. Maybe something went wrong in the analysis, or maybe this hallucination vector technique just doesn't work on 13B for some reason.
 
-![Four scatter plots showing hallucination rates for Llama-2-7b-chat across four question types: Direct, Assumption-based, Allusion-based, and Conversational Prompt. The x-axis is "False refusal rate" and the y-axis is "False answering rate," with the ideal outcome in the bottom-left. The data are all over the place.](https://assets.turntrout.com/static/images/posts/e6ymiuqjmxyyj05ko9yk.avif)
+![Four scatter plots showing hallucination rates for Llama-2-13b-chat across four question types: Direct, Assumption-based, Allusion-based, and Conversational Prompt. The x-axis is "False refusal rate" and the y-axis is "False answering rate," with the ideal outcome in the bottom-left. The data are all over the place.](https://assets.turntrout.com/static/images/posts/e6ymiuqjmxyyj05ko9yk.avif)
 <br/>Figure: **Llama-2-13b-chat.** These graphs are crazy.
 
 ## Anti-discrimination vector

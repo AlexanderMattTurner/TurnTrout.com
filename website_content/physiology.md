@@ -57,7 +57,7 @@ The real answer is basically that the small intestine absorbs water for use. Sep
 
 ![A diagram titled "Basic steps in urine formation" shows a nephron. Blood flows into the renal corpuscle for step 1, Filtration. The filtrate then moves down the renal tubule for step 2, Reabsorption into capillaries, and step 3, Secretion from capillaries. The process ends with step 4, Excretion.](https://assets.turntrout.com/static/images/posts/nephron.avif)Figure: This is a "nephron." The tangly bit above the corpuscle - that's the glomerulus. Each kidney contains about 1 million nephrons.
 
-The semipermeable membrane of the glomerulus and the high pressure together push the blood's small particles (including water) into this tube thing (called the "Bowman's capsule" and then the "renal tubule"). In the tube, a bunch of water gets reabsorbed. The unabsorbed filtrate gets shipped down to the bladder. When you haven't drank water in a while or are otherwise low, hormones tell the tube things to reabsorb as much water as possible. That's why your pee is darker when you're thirstier.
+The semipermeable membrane of the glomerulus and the high pressure together push the blood's small particles (including water) into this tube thing (called the "Bowman's capsule" and then the "renal tubule"). In the tube, a bunch of water gets reabsorbed. The unabsorbed filtrate gets shipped down to the bladder. When you haven't drunk water in a while or are otherwise low, hormones tell the tube things to reabsorb as much water as possible. That's why your pee is darker when you're thirstier.
 
 So! There isn't a direct physical path from the mouth to the bladder, but the truth is rather more interesting - wouldn't you say?
 
@@ -163,7 +163,7 @@ Subtitle: Check out [Cells at Work](https://en.wikipedia.org/wiki/Cells_at_Work!
 
 This anime is fun. Not as fun as [Doctor Stone](/doctor-stone), but fun. Its representations of cells are sometimes hard to forget.  
 
-For example. Neutrophils are a first-responder immune cell and a type of white blood cell. They catch invaders, envelop them, and then dissolve them - a process called [phagocytosis](https://en.wikipedia.org/wiki/Phagocytosis). _Cells at Work_ portrays neutrophils as knife-wielding maniacs.
+For example, neutrophils are a first-responder immune cell and a type of white blood cell. They catch invaders, envelop them, and then dissolve them - a process called [phagocytosis](https://en.wikipedia.org/wiki/Phagocytosis). _Cells at Work_ portrays neutrophils as knife-wielding maniacs.
 
 <figure style="display: flex;" >
 <span class="subfigure">

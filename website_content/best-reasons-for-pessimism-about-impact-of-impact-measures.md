@@ -40,7 +40,7 @@ date_updated: 2026-04-20
 
 I'm interested in learning about the intuitions, experience, and facts which inform this pessimism. As such, I'm not interested in making any arguments to the contrary in this post; any pushback I provide in the comments will be with clarification in mind.
 
-At least two reasons suggest that "work on impact measures is unlikely to result in much concrete progress on core AI Alignment problems. First, you might think that the impact measurement problem is intractable, so work is unlikely to make progress. Second, you might think that even a full solution wouldn't be useful.  
+At least two reasons suggest that "work on impact measures is unlikely to result in much concrete progress on core AI Alignment problems." First, you might think that the impact measurement problem is intractable, so work is unlikely to make progress. Second, you might think that even a full solution wouldn't be useful.  
   
 Over the course of 5 minutes by the clock, here are the reasons I generated for pessimism (which I either presently agree with or at least find it reasonable that an intelligent critic would raise the concern on the basis of currently public reasoning):
 

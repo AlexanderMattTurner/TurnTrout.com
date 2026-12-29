@@ -84,7 +84,7 @@ The [full paper](https://arxiv.org/pdf/2006.06547.pdf) is available on arXiv. Ou
 
 # Open questions
 
-- In `Box` AI safety gridworld, AUP required >5 randomly generated auxiliary reward functions in order to consistently avoid the side effect. It only required one here in order to do well. Why?
+- In the `Box` AI safety gridworld, AUP required >5 randomly generated auxiliary reward functions in order to consistently avoid the side effect. It only required one here in order to do well. Why?
 - We ran four different sets of randomly generated levels, and ran three model seeds on each. There was a lot of variance across the sets of levels. How often does AUP do relatively worse due to the level generation?
 
 ![Four line charts showing smoothed episode length versus training steps for four tasks: append-still-easy, prune-still-easy, append-still, and append-spawn. Each chart compares four batches of levels. The lines generally trend downward, indicating improvement, but with high variance between the batches.](https://assets.turntrout.com/static/images/posts/a2648ed5ddce10481462919b3c0008d232082e2eebcea498.avif)

@@ -433,8 +433,6 @@ bdungus
 becomeing
 behaviour
 Behavioural
-Behavor
-Behavorial
 Beisutsukai
 Belrose
 benchmarking
@@ -1989,7 +1987,7 @@ mp4s
 MPL
 Mrinank
 MTurk
-Muelhauser's
+Muehlhauser's
 MuJoCo
 Mullvad
 Multiagent
@@ -2931,7 +2929,6 @@ subintervals
 sublayer
 sublayers
 sublinear
-Submarani
 Submarat
 submodule
 submodules
@@ -3278,7 +3275,7 @@ vec
 vector-Jacobian
 vectorize
 ventralis
-Veratasium
+Veritasium
 verbalizer
 verifiably
 verifier
@@ -3382,7 +3379,6 @@ ww73ub24plfayownucjk
 WX
 Wybitul
 Wyden
-Wyitbul
 WYSIATI
 X-maximizer
 x2

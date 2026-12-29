@@ -119,7 +119,7 @@ In [Sycophancy to Subterfuge](https://arxiv.org/abs/2406.10162), Anthropic tried
 
 I consider direct reward optimization to be more likely than I did in 2022, for at least three reasons:
 
-1. [Self-fulfilling misalignment](/self-fulfilling-misalignment): pretrained models learn the stereotype that "smart AIs are always trying to get that reward". Later, they consider themselves to be smart AI, which activates a predictive pattern which guides their actions towards reward optimization.
+1. [Self-fulfilling misalignment](/self-fulfilling-misalignment): pretrained models learn the stereotype that "smart AIs are always trying to get that reward". Later, they consider themselves to be smart AIs, which activates a predictive pattern which guides their actions towards reward optimization.
 2. Corrigibility and alignment both seem way easier than I thought in mid-2022. In particular, I think it'd be easy to get an LLM to prioritize reward. First, you could just tell it to.[^instruction-tuning] Second, I bet you could entrain those priorities.[^entrain]
 3. By the time RL begins, models (in some fashion) already know the "reward" concept. Therefore, by the reasoning of Reward≠OT, RL can reinforce [shards](/shard-theory) which _seek out reward_.
 

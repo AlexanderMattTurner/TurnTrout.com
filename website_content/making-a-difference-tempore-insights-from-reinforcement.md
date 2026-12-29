@@ -72,7 +72,7 @@ _Prediction, control, and importance sampling._
 
 After gathering data with our behavior policy $b$, we then want to approximate the value function for the target policy $\pi$. In off-policy methods, the policy we use to gather the data is different from the one whose value $v_\pi$ we're trying to learn; in other words, the distribution of states we sample is different. This gives us a skewed picture of $v_\pi$, so we must overcome this bias.
 
-If $b$ can take all of the actions that $\pi$ can (i.e. $\forall a,s: \pi(a|s)>0\implies b(a|s) >0$), we can overcome by adjusting the return $G_t$ of taking a series of actions $A_t,\dots,A_{T-1}$ using the importance-sampling ratio $\rho_{t:T-1} := \prod_{k=t}^{T-1}\frac{\pi(A_k \,|\,S_k)}{b(A_k \,|\,S_k)}$. This cleanly recovers $v_\pi$ by the definition of expectation:
+If $b$ can take all of the actions that $\pi$ can (i.e. $\forall a,s: \pi(a|s)>0\implies b(a|s) >0$), we can overcome this by adjusting the return $G_t$ of taking a series of actions $A_t,\dots,A_{T-1}$ using the importance-sampling ratio $\rho_{t:T-1} := \prod_{k=t}^{T-1}\frac{\pi(A_k \,|\,S_k)}{b(A_k \,|\,S_k)}$. This cleanly recovers $v_\pi$ by the definition of expectation:
 
 $$
 \begin{align*}
@@ -125,7 +125,7 @@ $$
 
 With great branching factors come great biases, and optimistic bias is problematic for Q-learning.
 
->     [!math] Definition
+> [!math] Definition
 >
 > The Q-learning update rule for state $S_t$, action $A_t$, and new state $S_{t+1}$ is
 >
@@ -133,7 +133,7 @@ With great branching factors come great biases, and optimistic bias is problemat
 > Q(S_t,A_t) \gets Q(S_t,A_t) + \alpha\Big[R_{t+1} + \gamma \max_a Q(S_{t+1}, a) - Q(S_t, A_t)\Big].
 > $$
 
-Suppose the rewards for all 100 actions at $S_{t+1}$ are distributed according to $\mathcal{N}(0,1)$. All of these actions have a true (expected) value of 0, but the probability that none of their estimates are greater than .8 after 1 draw each is $\Phi(.8)^{100}\approx4.6×10^{-11}$. The more actions you have, the higher the probability is that at the maximum is just an outlier. See: [regression toward the mean and mutual funds](https://en.wikipedia.org/wiki/Regression_toward_the_mean#Importance).
+Suppose the rewards for all 100 actions at $S_{t+1}$ are distributed according to $\mathcal{N}(0,1)$. All of these actions have a true (expected) value of 0, but the probability that none of their estimates are greater than .8 after 1 draw each is $\Phi(.8)^{100}\approx4.6×10^{-11}$. The more actions you have, the higher the probability is that the maximum is just an outlier. See: [regression toward the mean and mutual funds](https://en.wikipedia.org/wiki/Regression_toward_the_mean#Importance).
 
 To deal with this, we toss another Q-learner into the mix; at any given update, one has their value updated and the other greedifies the policy. The double Q-learning scheme works because both Q-learners are unlikely to be biased in the same way. For some reason, this [wasn't discovered until 2010](https://papers.nips.cc/paper/3964-double-q-learning).
 

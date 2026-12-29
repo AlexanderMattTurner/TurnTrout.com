@@ -83,7 +83,7 @@ I explicitly noticed this problem in late 2020 and thought:
 
 This was the moment I started feeling extremely silly (the exact thought was "there's no possible way that my hand is big enough for how facepalm this moment is", IIRC), but also extremely excited. _I could fix my problem!_
 
-And a problem this was. In early 2020, I had an interview where I was asked to compute $\int x \log x\, dx$ . I was stumped, even though this was simple high school calculus (just integrate by parts!). I failed the interview and then went back to learning [algebraic topology](/topology-textbook-review#you-only-lift-once) and [functional analysis](/functional-analysis-textbook-review) and representation theory. You know, nothing difficult like high school calculus.
+And a problem this was. In early 2020, I had an interview where I was asked to compute $\int x \log x\, dx$. I was stumped, even though this was simple high school calculus (just integrate by parts!). I failed the interview and then went back to learning [algebraic topology](/topology-textbook-review#you-only-lift-once) and [functional analysis](/functional-analysis-textbook-review) and representation theory. You know, nothing difficult like high school calculus.
 
 I was pretty frustrated with myself.
 
@@ -227,4 +227,4 @@ Learn things quickly, note your confusions, and correct them later when the Anki
 
 # Conclusion
 
-I knew about the "[read easier textbooks](https://www.lesswrong.com/posts/qwdupkFd6kmeZHYXy/build-small-skills-in-the-right-order)" advice already, but I didn't apply it. Perhaps I just didn't recognize a chance to apply it. The same forces of chaos and entropy and madness which prevented my applying e.g. Luke Muelhauser's advice, may prevent you from applying this post's advice. If you think any of this advice might help you, I recommend setting up a plan _now_ for how and when you'll implement it.
+I knew about the "[read easier textbooks](https://www.lesswrong.com/posts/qwdupkFd6kmeZHYXy/build-small-skills-in-the-right-order)" advice already, but I didn't apply it. Perhaps I just didn't recognize a chance to apply it. The same forces of chaos and entropy and madness which prevented my applying e.g. Luke Muehlhauser's advice, may prevent you from applying this post's advice. If you think any of this advice might help you, I recommend setting up a plan _now_ for how and when you'll implement it.

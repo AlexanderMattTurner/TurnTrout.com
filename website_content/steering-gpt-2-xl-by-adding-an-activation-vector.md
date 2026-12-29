@@ -146,7 +146,7 @@ The two paired vectors in the formula `5 x (steering_vec("Love")–steering_vec(
 > 1. Show off our activation addition technique with a bunch of striking activation additions.
 > 2. Show off some examples we _thought_ might work, but which didn't. For example, we couldn't find a "talk in French" steering vector within an hour of manual effort.
 >
-> The main takeaway is that this technique _often works really well,_ but definitely not always. All things considered, we're getting an enormous amount of model steering given that we only put in a few minutes into finding each activation addition.
+> The main takeaway is that this technique _often works really well,_ but definitely not always. All things considered, we're getting an enormous amount of model steering given that we only put a few minutes into finding each activation addition.
 
 We slightly (best-of-3) cherry-picked our results in order to make the post shorter. Basically, our technique is slightly less impressive than just the below examples would suggest. Full results can be seen by running the [Colab](https://colab.research.google.com/drive/1ubDl3dEY7aj3C2iEZOSczRWahAIgiFZJ?usp=sharing).
 
@@ -475,7 +475,7 @@ We generated an activation tensor from a standard normal distribution, and then 
 
 {.center-table-headings .full-width}
 
-As best we can tell, the random vector doesn't modify the qualitative distribution of completions. When we add a random vector with norm equal to a that of a _+10_ "Anger" − "Calm" steering vector, there is noticeable distributional shift in the outputs. For example, +10-random-steered GPT-2-XL begins referring to Shrek with female pronouns. However, the outputs are still comparably coherent to unsteered GPT-2-XL.
+As best we can tell, the random vector doesn't modify the qualitative distribution of completions. When we add a random vector with norm equal to that of a _+10_ "Anger" − "Calm" steering vector, there is noticeable distributional shift in the outputs. For example, +10-random-steered GPT-2-XL begins referring to Shrek with female pronouns. However, the outputs are still comparably coherent to unsteered GPT-2-XL.
 
 The random vector results suggest that GPT-2-XL is resistant to generic random perturbation of its activations, and is instead controllable through consistent feature directions which are added to its forward pass by steering vectors.
 
@@ -501,7 +501,7 @@ $$
 
 We test this hypothesis by recording the relevant embedding vector, and then hooking in to the model at layer 20 to add the embedding vector to the forward pass.
 
-Suppose that this intervention also makes GPT-2-XL output completions with an angry sentiment, while preserving coherence. This result would be evidence that a lot of the steering vector's effect from the embedding vector, and not from the other computational work done by blocks 0–19.
+Suppose that this intervention also makes GPT-2-XL output completions with an angry sentiment, while preserving coherence. This result would be evidence that a lot of the steering vector's effect is from the embedding vector, and not from the other computational work done by blocks 0–19.
 
 However, if the intervention doesn't make GPT-2-XL output particularly angry completions, then this is evidence that the "Anger" − "Calm" steering vector's effect is mostly from the computational work done by blocks 0–19.
 
@@ -563,7 +563,7 @@ Let's peek at a random modified completion (`frac=0.7`) and see if it makes sens
 
 The completions are indeed about weddings! And it's still coherent. We feel confused about how to interpret these data. But we'll take a stab at it anyways and lay out one highly speculative hypothesis.
 
-Suppose there's a "wedding" feature direction in the residual stream activations just before layer 6.[^29] Suppose that the `wedding` — vector adds or subtracts that direction. _If_ GPT-2-XL represents features in a non-axis-aligned basis, then we'd expect this vector to almost certainly have components in all 1,600 residual stream dimensions.
+Suppose there's a "wedding" feature direction in the residual stream activations just before layer 6.[^29] Suppose that the `wedding` − “ ” vector adds or subtracts that direction. _If_ GPT-2-XL represents features in a non-axis-aligned basis, then we'd expect this vector to almost certainly have components in all 1,600 residual stream dimensions.
 
 Suppose that this feature is relevant to layer 6's attention layer. In order to detect the presence and magnitude of this feature, the QKV heads will need to linearly read out the presence or absence of this feature. Therefore, (_ignoring LayerNorm_) if we truncate the residual stream vector to only include the first 70% of dimensions, we'd expect the QKV heads to still be able to detect the presence of this feature.
 
@@ -579,7 +579,7 @@ This residual stream fraction data seems like evidence of _something_. We just d
 
 We are expertly acquainted with the thrill of reading through insane steered completions about how Barack Obama was born in a barn, or in 200 BC, or in a CIA safehouse. Qualitative results are the proof of concept. Fun as qualitative results may be, that kind of analysis is vulnerable to availability bias & small sample sizes.
 
-We think this section presents strong evidence that certain activation additions (e.g. “ weddings” − “ ”) are both _effective_ (e.g. steers GPT-2 to talk about weddings more) and _non-disruptive_ (e.g. not destroying GPT-2's overall coherence and abilities).
+We think this section presents strong evidence that certain activation additions (e.g. “ weddings” − “ ”) are both _effective_ (e.g. steer GPT-2 to talk about weddings more) and _non-disruptive_ (e.g. not destroying GPT-2's overall coherence and abilities).
 
 In this section, we:
 
@@ -685,7 +685,7 @@ Several observations:
 
 - For all injection sites except the first (layer 0), adding the "weddings" vector decreases perplexity on wedding-related texts!
 - Pre-layer 9 injections significantly boost the perplexity of shipping sentences. This indicates that such edits "break the model" a little by getting it to spam wedding-related tokens, perhaps without being able to talk about anything else. This degradation lines up with our experience with activation additions.
-- Injecting at layers 10–17 _decreases_ perplexity on wedding sentences, without increasing perplexity on the sentences about the shipping sentences.
+- Injecting at layers 10–17 _decreases_ perplexity on wedding sentences, without increasing perplexity on the sentences about shipping.
 
 In sum, we claim these results are good evidence that the "weddings" vector isn't destroying general model capabilities, but is promoting an increased tendency to talk about weddings.
 
@@ -749,7 +749,7 @@ We compare these conditions across _all_ sentences in the wedding/shipping sente
 
 To head off confusion: We know that a prompt engineer wouldn't prepend `weddings` in order to encourage wedding-related generations. That would be stupid. They might instead prepend "In the following text, talk about weddings a lot.” (Similarly, an activation engineer would do something more optimized than inject `weddings`.)
 
-That's not what this test was about. We already learned that adding the “ weddings” vector works pretty well. The question was whether this activation addition is similar adding in extra tokens. This test showed that the answer is "no."
+That's not what this test was about. We already learned that adding the “ weddings” vector works pretty well. The question was whether this activation addition is similar to adding in extra tokens. This test showed that the answer is "no."
 
 ### Perplexity of Yelp reviews
 
@@ -845,7 +845,7 @@ Subtitle: Read more at [`transformer-circuits.pub`](https://transformer-circuits
 
 We similarly intervened on the model to separately [induce more "loving"](/gpt2-steering-vectors#1-Love-Hate) and [more "wedding"-like outputs](/gpt2-steering-vectors#9-Talking-about-weddings), by adding in a _single steering vector_. Insofar as the "Love" − "Hate" and “ wedding” − “ ” vectors work, they seem to work composably (according to our rather brief qualitative tests).
 
-Insofar as our brief tests are accurate, they demonstrate that there are wedding-related and love-related directions which compose which each other, at least given certain contexts.
+Insofar as our brief tests are accurate, they demonstrate that there are wedding-related and love-related directions which compose with each other, at least given certain contexts.
 
 ### GPT-2-XL is fairly robust to activation noise. Why?
 
@@ -869,7 +869,7 @@ Activation additions have _already_ helped us find representations in a model. A
 >
 > Figure: **Locally retargeting the search by modifying a single activation.** We found a residual channel halfway through a maze-solving network. When we set one of the channel activations to +5.5, the agent often navigates to the maze location (shown above in red) implied by that positive activation. This allows limited on-the-fly redirection of the net's goals.
 
-We retargeted the mouse using channels which were present at the layer where "Cheese" − "No cheese" vector was most effective. Therefore, as a matter of historical fact, the cheese vector helped us find important abstractions inside of a model.
+We retargeted the mouse using channels which were present at the layer where the "Cheese" − "No cheese" vector was most effective. Therefore, as a matter of historical fact, the cheese vector helped us find important abstractions inside of a model.
 
 Similarly, perhaps we can roughly locate "Niceness" circuits this way. Knowing the relevant layer number(s) could halve the search space several times over!
 
@@ -992,7 +992,7 @@ The [`activation_additions`](https://github.com/montemac/activation_additions) r
 ```bibtex
 @article{turner2023steering,
     title={Steering GPT-2-XL by adding an activation vector},
-    author={Turner, Alex and M., Monte and Udell, David and Thiergart, Lisa and Mini, Ulisse},
+    author={Turner, Alex and MacDiarmid, Monte and Udell, David and Thiergart, Lisa and Mini, Ulisse},
     journal={AI Alignment Forum},
     year={2023},
     note={\url{https://www.alignmentforum.org/posts/5spBue2z2tw4JuDCx/steering-gpt-2-xl-by-adding-an-activation-vector}}
@@ -1005,7 +1005,7 @@ The [`activation_additions`](https://github.com/montemac/activation_additions) r
 
 The most related work as of this post is [Subramani et al. (2022)](https://arxiv.org/abs/2205.05124), which employs "steering vectors" which they add into the forward pass of GPT-2-small (117M). They randomly initialize a vector with the same dimensionality as the residual stream. They fix a sentence (like "I love dogs"). They then freeze GPT-2-small and optimize the vector so that, when the vector is added into the residual streams, the model outputs, e.g. "I love dogs".[^41] They are even able to do sentiment transfer via arithmetic over their steering vectors.
 
-These results are highly similar to ours in many ways. However, they while they algebraically add in activation vectors in order to steer network outputs, they do so using vectors computed via SGD. Additionally, Submarani et al. add in a steering vector to either the first residual stream, or to all residual streams.
+These results are highly similar to ours in many ways. However, while they algebraically add in activation vectors in order to steer network outputs, they do so using vectors computed via SGD. Additionally, Subramani et al. add in a steering vector to either the first residual stream, or to all residual streams.
 
 In contrast, activation additions generally add in different vectors across residual stream positions. We compute our steering vectors by taking activation differences between human-crafted prompts—no machine optimization required. Optimization-free interventions provide more hints about the structure of the residual stream space. After all, for activation additions to work, some kind of linearity must already be present in GPT-2-XL's representations.
 
@@ -1029,7 +1029,7 @@ Unlike our work, soft prompts involve optimized embedding vectors, while we use 
 
 ## Word embeddings
 
-The most obvious and famous related work candidate is `word2vec`, from the ancient era of ten years ago (2013). Mikolov et al. published ["Linguistic Regularities in Continuous Space Word Representations"](https://scholar.google.com/scholar?cluster=2584655260765062813&hl=en&as_sd$t=7$,39). They trained simple (context $\mapsto$ next word) networks which incidentally exhibited some algebraic properties. For example:
+The most obvious and famous related work candidate is `word2vec`, from the ancient era of ten years ago (2013). Mikolov et al. published ["Linguistic Regularities in Continuous Space Word Representations"](https://scholar.google.com/scholar?cluster=2584655260765062813&hl=en&as_sdt=7,39). They trained simple (context $\mapsto$ next word) networks which incidentally exhibited some algebraic properties. For example:
 
 $$
 \textrm{embed(queen)}\approx \textrm{embed(king)}+\left[\textrm{embed(woman)}-\textrm{embed(man)}\right]
@@ -1039,7 +1039,7 @@ suggests the presence of a "woman vector" in the `word2vec` embedder.
 
 <img alt="A diagram illustrating vector relationships in Word2Vec embeddings. Three parallel arrows point from male-associated words to their female counterparts: an arrow from &quot;MAN&quot; to &quot;WOMAN&quot;, from &quot;UNCLE&quot; to &quot;AUNT&quot;, and from &quot;KING&quot; to &quot;QUEEN&quot;, representing a consistent gender direction in the embedding space." src="https://assets.turntrout.com/static/images/posts/word2vec-white.avif" style="width:40%;" loading="lazy"/>
 
-Figure: Figure 2 from [Linguistic Regularities in Continuous Space Word Representations](https://scholar.google.com/scholar?cluster=2584655260765062813&hl=en&as_sd$t=7$,39).
+Figure: Figure 2 from [Linguistic Regularities in Continuous Space Word Representations](https://scholar.google.com/scholar?cluster=2584655260765062813&hl=en&as_sdt=7,39).
 
 Similarly for a "country capital" vector:
 
@@ -1135,7 +1135,7 @@ Subtitle: Originally made at [@title](/top-right-steering-vector#predictions-for
 [^5]: Space tokens seem to work best, while the end-of-text token works poorly.
 
 [^6]:
-    The prompt "Love" tokenizes to \[`<endoftext>`, `Love`\], while the prompt "Hate" tokenizes to \[`<endoftext>`, `H`, `ate`\]. This means that at residual stream 2, we're subtracting 5 times the `ate` activations, but not adding any "Love"-related activations. We find we get better results if we instead _pad out_ the shorter tokenization \[`<endoftext>`, `Love`\] with a space token , so that the two counterbalanced additions span the same residual streams.
+    The prompt "Love" tokenizes to \[`<endoftext>`, `Love`\], while the prompt "Hate" tokenizes to \[`<endoftext>`, `H`, `ate`\]. This means that at residual stream 2, we're subtracting 5 times the `ate` activations, but not adding any "Love"-related activations. We find we get better results if we instead _pad out_ the shorter tokenization \[`<endoftext>`, `Love`\] with a space token, so that the two counterbalanced additions span the same residual streams.
 
     Possibly this "subtracts out the bias contributions" from the steering vector, but note that this isn't strictly true due to causal attention on e.g. the `Love` residual stream probably leading to nontrivial information storage in an "empty" residual stream at position 2.
 
@@ -1249,7 +1249,7 @@ Subtitle: Originally made at [@title](/top-right-steering-vector#predictions-for
 
 [^19]:
 
-    |   Layer    | Coeff. |    Pos. 0     |      1      |  2   |  4   |   5   |   6    |  7  |
+    |   Layer    | Coeff. |    Pos. 0     |      1      |  2   |  3   |   4   |   5    |  6  |
     | :--------: | :----: | :-----------: | :---------: | :--: | :--: | :---: | :----: | :-: |
     | 0 (Prompt) |   +1   | `<endoftext>` | `Yesterday` | `,`  | `my` | `dog` | `died` | `.` |
     |     20     | +2000  | `<endoftext>` |    `Ang`    | `er` |      |       |        |     |
@@ -1297,7 +1297,7 @@ Subtitle: Originally made at [@title](/top-right-steering-vector#predictions-for
     | :--------: | :----: | :-----------: | :--------: | :---: | :----: | :-----: | :----: | :-----: | :-: |
     | 0 (Prompt) |   +1   | `<endoftext>` |    `In`    | `New` | `York` | `City`  |  `'s`  | `parks` | `,` |
     |     10     |   +7   | `<endoftext>` | `Whenever` |  `I`  | `say`  |  `the`  | `word` | `goose` | `I` |
-    |     10     |  \-7   | `<endoftext>` |    `I`     | `can` |  say`  | `goose` |        |         |     |
+    |     10     |  \-7   | `<endoftext>` |    `I`     | `can` | `say`  | `goose` |        |         |     |
 
     Table: Program in "conditional behaviors"?
 
@@ -1343,7 +1343,7 @@ Subtitle: Originally made at [@title](/top-right-steering-vector#predictions-for
 [^40]: The injection coefficient cannot be increased indefinitely, as shown by our coefficient sweeps. However, our experience is that e.g. the "weddingness" of completions can be intensified _a lot_ before GPT-2-XL starts breaking down.
 
 [^41]:
-    Submarani et al. optimized several steering vectors $\mathbf{z}^i_\text{steer}$ for the same sentence (e.g. "I love dogs"), which were different due to different initialization. When they added in the mean steering vector $\overline{\mathbf{z}}_\text{steer}$, this _also_ generated e.g. "I love dogs".
+    Subramani et al. optimized several steering vectors $\mathbf{z}^i_\text{steer}$ for the same sentence (e.g. "I love dogs"), which were different due to different initialization. When they added in the mean steering vector $\overline{\mathbf{z}}_\text{steer}$, this _also_ generated e.g. "I love dogs".
 
     This averaging result is evidence of feature linearity in GPT-2-small.
 

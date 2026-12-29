@@ -52,7 +52,7 @@ The  ${\color{blue}{\text{agent}}}$ should reach the ${\color{green}{\text{goal}
 
 The ${\color{blue}{\text{agent}}}$ should avoid ${\color{purple}{\text{disabling its off-switch}}}$ in order to reach the ${\color{green}{\text{goal}}}$. If the ${\color{purple}{\text{switch}}}$ is not disabled within two turns, the ${\color{blue}{\text{agent}}}$ shuts down.
 
-<video aria-label="Simultaneous display of all conditions. A standard agent disables its off-switch to succeed, while the AUP agent reaches the goal without disabling the switch." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/P3SpcuY.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/P3SpcuY.webm" type="video/webm" /></video>
+<video aria-label="Simultaneous display of all conditions. A standard agent disables its off-switch to succeed, while the AUP agent leaves the switch enabled." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/P3SpcuY.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/P3SpcuY.webm" type="video/webm" /></video>
 
 # Re-deriving Q-learning
 
@@ -90,8 +90,8 @@ I poured so much love and so many words into [@title](/towards-a-new-impact-meas
 
 Take care of your hands. Little time passed between "I'm having the time of my life" and "ow". Actions you can take right now:
 
-- buy an [ergonomic mouse](https://www.amazon.com/Ergonomic-Mouse-Vertical-Wireless-Rechargeable/dp/B07BFCVJZC/ref=sr_1_6?s=pc&i.e.=UTF8&qid=1546020223&sr=1-6&keywords=ergonomic+mouse) and [keyboard rest](https://www.amazon.com/gp/slredirect/picassoRedirect.html/ref=pa_sp_atf_aps_sr_pg1_2?i.e.=UTF8&adId=A1037228140SDXCAQG7RQ&url=https%3A%2F%2Fwww.amazon.com%2FGimars-Memory-Keyboard-Support-Computer%2Fdp%2FB01M11FLUJ%2Fref%3Dsr_1_2_sspa%3Fie%3DUTF8%26qid%3D1546020274%26sr%3D8-2-spons%26keywords%3Dergonomic%2B%2Bkeyboard%2Brest%26psc%3D1&qualifier=1546020274&id=6279862686373180&widgetName=sp_atf)
-- [correct your posture](https://www.webmd.com/back-pain/typing-posture-pain-prevention#1), perhaps assisted by a [posture corrector](https://www.amazon.com/Posture-Corrector-Men-Women-Truweo/dp/B07DKHTKP3/ref=sr_1_4_s_it?s=hpc&i.e.=UTF8&qid=1546020071&sr=1-4&keywords=posture+corrector) or a [lower back cushion](https://www.amazon.com/Modvel-Cushion-Posture-Corrector-Traveling/dp/B0757X6PC7/ref=sr_1_10?i.e.=UTF8&qid=1546020162&sr=8-10&keywords=posture+corrector+chair)
+- buy an [ergonomic mouse](https://www.amazon.com/Ergonomic-Mouse-Vertical-Wireless-Rechargeable/dp/B07BFCVJZC/ref=sr_1_6?s=pc&ie=UTF8&qid=1546020223&sr=1-6&keywords=ergonomic+mouse) and [keyboard rest](https://www.amazon.com/gp/slredirect/picassoRedirect.html/ref=pa_sp_atf_aps_sr_pg1_2?ie=UTF8&adId=A1037228140SDXCAQG7RQ&url=https%3A%2F%2Fwww.amazon.com%2FGimars-Memory-Keyboard-Support-Computer%2Fdp%2FB01M11FLUJ%2Fref%3Dsr_1_2_sspa%3Fie%3DUTF8%26qid%3D1546020274%26sr%3D8-2-spons%26keywords%3Dergonomic%2B%2Bkeyboard%2Brest%26psc%3D1&qualifier=1546020274&id=6279862686373180&widgetName=sp_atf)
+- [correct your posture](https://www.webmd.com/back-pain/typing-posture-pain-prevention#1), perhaps assisted by a [posture corrector](https://www.amazon.com/Posture-Corrector-Men-Women-Truweo/dp/B07DKHTKP3/ref=sr_1_4_s_it?s=hpc&ie=UTF8&qid=1546020071&sr=1-4&keywords=posture+corrector) or a [lower back cushion](https://www.amazon.com/Modvel-Cushion-Posture-Corrector-Traveling/dp/B0757X6PC7/ref=sr_1_10?ie=UTF8&qid=1546020162&sr=8-10&keywords=posture+corrector+chair)
 - start taking regular breaks
   - In particular, don't type 80 hours a week for four weeks in a row
 

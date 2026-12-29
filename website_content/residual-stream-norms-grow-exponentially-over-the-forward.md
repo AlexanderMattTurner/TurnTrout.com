@@ -115,7 +115,7 @@ However, we think that this does not work due to LayerNorm (LN). With LayerNorm,
 We can think of two ways to get exponential growth of the residual stream despite LN:
 
 1. **The Attention and/or MLP weights and/or LN parameters can just be higher in later layers (following this exponential rate).** This is something the model could learn in training, essentially making sure the Attention and MLP outputs grow by 4.5% per layer, independently of the residual stream norm.
-2. **Sneaking information through the LayerNorm.** Maybe there is a hidden property (say "number of features") that is not affected by LN but that causes the typical exponential growth "Attention/MLP output proportional is to the number of features". Note that this theory requires (i) LN does not reduce the number of features, but (ii) the number of features affects the norm of Attention/MLP output.
+2. **Sneaking information through the LayerNorm.** Maybe there is a hidden property (say "number of features") that is not affected by LN but that causes the typical exponential growth "Attention/MLP output is proportional to the number of features". Note that this theory requires (i) LN does not reduce the number of features, but (ii) the number of features affects the norm of Attention/MLP output.
 
 To illustrate the second theory, consider the following toy example where $x$ and $y$ have the same norm, but $x$ contains only one feature (the "alternating" feature) while $y$ contains two features (the "alternating" feature, and the "1st != 3rd number" feature).
 
@@ -142,16 +142,16 @@ To distinguish these two theories, we can test whether we see an exponential inc
 > [!note]
 > It's possible for just _one_ of the sub-layer types (attention or MLP) to grow exponentially and still cause the overall exponential growth (see [appendix 1](#appendix-1-attention-mlp-contribution-norms-must-exceed-block-over-block-norm-growth-rate) for a related proof). But this seems unlikely as the non-exponential sub-layer would lose impact on the residual stream, and we expect the model to make use of both of them. Indeed, plotting the outputs `attn_out` and `mlp_out` shows both increasing at the exponential rate (but `attn_out` seems to fall off at layer ~30).
 >
-> ![A log-linear plot titled "Residual Stream norm" shows the L2 norm of attention and MLP outputs versus layer index. The "mlp_out" line is consistently higher and closely follows a dotted exponential trendline labeled "Slope 1.045^N". The "attn_out" line is lower and follows this trend until about layer 30.](https://assets.turntrout.com/static/images/posts/r13rgvwjn62uuxfobvmd.avif) > <br/>Figure: If you are surprised by the difference in standard deviation between `attn_out` and `mlp_out`, see [appendix 2](#appendix-2-explaining-the-difference-between-attn_out-and-mlp_out).
+> ![A log-linear plot titled "Residual Stream norm" shows the L2 norm of attention and MLP outputs versus layer index. The "mlp_out" line is consistently higher and closely follows a dotted exponential trendline labeled "Slope 1.045^N". The "attn_out" line is lower and follows this trend until about layer 30.](https://assets.turntrout.com/static/images/posts/r13rgvwjn62uuxfobvmd.avif) <br/>Figure: If you are surprised by the difference in standard deviation between `attn_out` and `mlp_out`, see [appendix 2](#appendix-2-explaining-the-difference-between-attn_out-and-mlp_out).
 
 # Analyzing the model weights to understand the behaviour
 
 We want to know why the residual stream norm is growing. Is it some process that naturally creates an exponential increase (maybe features accumulating in the residual stream)—and how would that work? Or are the weights of later layers inherently larger and thus cause larger outputs?
 
-We know that both `attn_out` and `mlp_out` grow exponentially. In the next two section we look at the Attention and MLP weights, respectively.
+We know that both `attn_out` and `mlp_out` grow exponentially. In the next two sections we look at the Attention and MLP weights, respectively.
 
 > [!note] Summary
-> We _do_ find evidence for exponentially increasing weights in both sub-layers, although in both cases we are somewhat confused what is happening.
+> We _do_ find evidence for exponentially increasing weights in both sub-layers, although in both cases we are somewhat confused about what is happening.
 
 ## Analyzing the attention weights
 
@@ -176,7 +176,7 @@ What we would have liked to find
 What we actually found
 : We find that the Attention weights, specifically the $W_{OV}$ norms, grow approximately exponentially at the rate of `attn_out`. This exponential growth is evidence for theory 1: the growth means that the model bothered to learn weights that increase exponentially with layer number. [^6]
 
-: For some unit-normalized, Gaussian-sampled vector $x$, consider the sum of the sum of $W_{OV} \cdot x$ for all 25 $W_{OV}$ matrices (one for each head). This sum's norm is 5 times larger than the `attn_out` norm, as shown in this figure: [^7]
+: For some unit-normalized, Gaussian-sampled vector $x$, consider the sum of $W_{OV} \cdot x$ for all 25 $W_{OV}$ matrices (one for each head). This sum's norm is 5 times larger than the `attn_out` norm, as shown in this figure: [^7]
 
   ![A log-linear line chart comparing attention component norms to the attention output norm across layers. The Frobenius norms of individual W_OV attention head weights increase with layer number, closely tracking the actual L2-norm of the attention output. The L2-norm of the bias  is negligible until the final layers.](https://assets.turntrout.com/static/images/posts/oqofcuc6vya0jcgdfjy9.avif)
 
@@ -255,7 +255,7 @@ Remembering the two plots from [@title](#theories-for-the-source-of-the-growth),
 
 ![A log-scale plot of L2 norm versus layer index for GPT-2-XL activations. The norms for `resid_mid` and `resid_post` show clear exponential growth from about 30 to over 200. The `mlp_out` norm also grows exponentially from about 10 to 100. The `attn_out` norm is lower and fluctuates erratically.](https://assets.turntrout.com/static/images/posts/xoddfbotuqd8f7r06dl0.avif)
 
-Now we show the same lines again, but switch to using the standard deviation. This representation is equivalent (norm divided by standard deviation equals $\sqrt{D} = 40$) but more intuitive to reason about. We also divide all lines by $1.045^N$ to make the lines fit better into the plot. The difference from `resid_pre` to `resid_post` at each layer has to be approximately a factor for 1.045 for the exponential growth to hold.
+Now we show the same lines again, but switch to using the standard deviation. This representation is equivalent (norm divided by standard deviation equals $\sqrt{D} = 40$) but more intuitive to reason about. We also divide all lines by $1.045^N$ to make the lines fit better into the plot. The difference from `resid_pre` to `resid_post` at each layer has to be approximately a factor of 1.045 for the exponential growth to hold.
 
 ![A line chart showing the standard deviation of transformer activations, scaled by 1.045 to the power of the layer index N. The y-axis is logarithmic. The `resid_pre`, `resid_mid`, and `resid_post` lines are clustered at the top, rising sharply then remaining flat. Below, the `mlp_out` line stays relatively constant after an initial drop, while the `attn_out` line trends downwards across layers.](https://assets.turntrout.com/static/images/posts/g8maxnfzj5zw16emepfd.avif)
 
@@ -263,7 +263,7 @@ Intuitively, we expected these standard deviations to add up like those of indep
 
 ![A line plot of scaled standard deviation versus layer index, showing that the actual `resid_mid` line falls within a theoretical shaded "resid_mid range", which lies above the `resid_pre` line.](https://assets.turntrout.com/static/images/posts/sviqtej5pjvoj9gfhlc7.avif)![A line chart showing normalized standard deviation of residual streams versus layer index. It plots three lines in ascending order: "resid_pre," "resid_mid," and "resid_post." The "resid_post" line sits within a wide green shaded "resid_post range" representing possible values, indicating the actual value is much higher than the lower bound for uncorrelated addition.](https://assets.turntrout.com/static/images/posts/w5f0co13ocbpfgmv4h3c.avif)
 
-In both plots we see that the uncorrelated addition of residual stream and sub-layer output (lower end of the range) is _much_ lower that required, providing nowhere near the observed growth for the residual stream. Our (somewhat extreme) upper end of the range is much larger, so if `attn_out` or `mlp_out` were perfectly proportional to their input residual stream we would see a much larger growth.
+In both plots we see that the uncorrelated addition of residual stream and sub-layer output (lower end of the range) is _much_ lower than required, providing nowhere near the observed growth for the residual stream. Our (somewhat extreme) upper end of the range is much larger, so if `attn_out` or `mlp_out` were perfectly proportional to their input residual stream we would see a much larger growth.
 
 This does not directly affect our argument, which relies on just realizing the exponential growth at various points. We shared this since we initially did not take into account the correlation, and found this interesting.
 

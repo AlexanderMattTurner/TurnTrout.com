@@ -75,7 +75,7 @@ card_image_alt: 'Comparing "Before" and "After" probabilities for three outcomes
 
 ![A line graph showing "Client AU" over time. AU starts high, then drops when a robber enters and the client thinks, "Am I gonna get shot?". The AU stays low until Batman arrives, causing AU to rise back to the original level.](https://assets.turntrout.com/static/images/posts/sMgB7yR.avif)
 
-!["When the robber considers the client's' AU, it feels like". ](https://assets.turntrout.com/static/images/posts/lQ1jYfB.avif)
+!["When the robber considers the clients' AU, it feels like". ](https://assets.turntrout.com/static/images/posts/lQ1jYfB.avif)
 
 ![A plot "Client AU" against time. The line is initially flat. An annotation marks when a "Robber enters," adding "he knows they won't like this." The line then rises sharply when "Batman arrives," an event noted as "also a surprise to the robber."](https://assets.turntrout.com/static/images/posts/b6pDiKi.avif)
 

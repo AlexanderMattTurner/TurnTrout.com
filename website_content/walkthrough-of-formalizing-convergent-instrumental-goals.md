@@ -68,9 +68,9 @@ At any given time step (time is also considered discrete in this universe),  $\m
 
 ## Resources
 
-Let  $\mathcal{R}$ represent all of the resources to which  $\mathcal{A}$ may or may not have access. Define  $R_t \in \mathcal{P}(\mathcal{R})$ to be the resources at  $\mathcal{A}$'s disposal at time step  $t$ - basically, we know it's some combination of the defined resources  $\mathcal{R}$.
+Let  $\mathcal{R}$ represent all of the resources to which  $\mathcal{A}$ may or may not have access. Define  $R^t \in \mathcal{P}(\mathcal{R})$ to be the resources at  $\mathcal{A}$'s disposal at time step  $t$ - basically, we know it's some combination of the defined resources  $\mathcal{R}$.
 
- $\mathcal{A}$ may choose some resource allocation  $ \coprod{R^t_i} \subseteq R^t$ over the squares; this allocation is defined just like you'd expect (so if you don't know what [the upside-down Dark Portal](https://assets.turntrout.com/static/images/posts/wowlogin.avif) has to do with resource allocation, don't worry about it). The resources committed to a square may affect the local actions available.  $\mathcal{A}$ can only choose actions permitted by the selected allocation. Equally intuitively, how resources change over time is a function of the current resources, the actions selected, and the state of the universe; the resources available after a time step is the combination of what we didn't use and what each square's resource transition function gave us back.
+ $\mathcal{A}$ may choose some resource allocation  $ \coprod{R^t_i} \subseteq R^t$ over the squares; this allocation is defined just like you'd expect (so if you don't know what [the upside-down Dark Portal](https://assets.turntrout.com/static/images/posts/wowlogin.avif) has to do with resource allocation, don't worry about it). The resources committed to a square may affect the local actions available.  $\mathcal{A}$ can only choose actions permitted by the selected allocation. Equally intuitively, how resources change over time is a function of the current resources, the actions selected, and the state of the universe; the resources available after a time step are the combination of what we didn't use and what each square's resource transition function gave us back.
 
 Resources go beyond raw materials to include things like machines and technologies. The authors note:
 
@@ -104,7 +104,7 @@ Define a _null action_ to be any action which doesn't produce new resources. It'
 
 ## Discounted lunches
 
-An action _preserves_ resources if the input resources are strictly contained in the outputs (nothing is lost, and resources are sometimes gained). A _cheap lunch_ is a feasible partial strategy in some subset of squares  $J$, which is feasible given resources  $\langle R^k \rangle$ and whose constituent actions preserve resources. A _free lunch_ is cheap lunch that doesn't require resources.
+An action _preserves_ resources if the input resources are strictly contained in the outputs (nothing is lost, and resources are sometimes gained). A _cheap lunch_ is a feasible partial strategy in some subset of squares  $J$, which is feasible given resources  $\langle R^k \rangle$ and whose constituent actions preserve resources. A _free lunch_ is a cheap lunch that doesn't require resources.
 
 > [!quote] Formalizing convergent instrumental goals
 > This is intended to model actions that "pay for themselves"; for example, producing solar panels will incur some significant energy costs, but will later pay back those costs by collecting energy.

@@ -147,7 +147,7 @@ Aren’t we implicitly selecting for agents with high cumulative reward, when we
 : On my current best model, this is why people usually don’t wirehead. They learn their own values via deep RL, like caring about dogs, and these actual values are opposed to the person they would become if they wirehead.
 
 Don’t some people terminally care about reward?
-: I think so! I think that generally intelligent RL agents will have _secondary, relatively weaker_ values around reward, but that reward will not be a primary motivator. Under my current (weakly held) model, an AI will only start chiseled computations about reward _after_ it has chiseled other kinds of computations (e.g. putting away trash).
+: I think so! I think that generally intelligent RL agents will have _secondary, relatively weaker_ values around reward, but that reward will not be a primary motivator. Under my current (weakly held) model, an AI will only start chiseling computations about reward _after_ it has chiseled other kinds of computations (e.g. putting away trash).
 
 What if the AI bops the reward button early in training, while exploring? Then credit assignment would make the AI more likely to hit the button again.
 : Then keep the button away from the AI until it can model the effects of hitting the cognition-updater button.[^7]
@@ -179,7 +179,7 @@ At this point, I don't see a strong reason to focus on the “reward optimizer�
 
 As far as I’m aware, the strongest evidence left for agents intrinsically valuing cognition-updating is that some humans _do_ strongly (but not uniquely) value cognition-updating,[^8] and many humans seem to value it weakly, and humans are probably RL agents in the appropriate ways. So we definitely can’t _rule out_ agents which strongly (and not just weakly) value the cognition-updater. But it’s also _not_ the overdetermined default outcome.
 
-It’s true that reward _can_ be an agent’s optimization target, but what reward _actually does_ is reinforce computations which lead to it. A particular alignment proposal might argue that a reward function will _reinforce the agent into a shape such that it intrinsically values reinforcement_, and that the _cognition-updater goal is also a human-aligned optimization target_, but this is still just one particular approach of using the cognition-updating to produce desirable cognition within an agent. Even in that proposal, the primary mechanistic function of reward is reinforcement, not optimization-target.
+It’s true that reward _can_ be an agent’s optimization target, but what reward _actually does_ is reinforce computations which lead to it. A particular alignment proposal might argue that a reward function will _reinforce the agent into a shape such that it intrinsically values reinforcement_, and that the _cognition-updater goal is also a human-aligned optimization target_, but this is still just one particular approach of using the cognition-updater to produce desirable cognition within an agent. Even in that proposal, the primary mechanistic function of reward is reinforcement, not optimization-target.
 
 ## Implications
 
@@ -195,7 +195,7 @@ Here are some major updates which I made.
 >
 > **Stop worrying about finding “outer objectives” which are safe to** _**maximize.**_[^9] I think that you’re not going to get an outer objective maximizer (i.e. an agent which maximizes the explicitly specified reward function). Instead, focus on building good cognition within the agent. The way I see it, there's only one question: How do we grow good cognition inside of the trained agent?
 
-I also suggest that you **mechanistically model RL agents as executing behaviors downstream of past reinforcement** (e.g. putting trash away), in addition to thinking about policies which are selected for having high reward on the training distribution (e.g. hitting the button). The latter form of reasoning skips past the mechanistic substance of reinforcement learning: The chiseling of computations responsible for the acquisition of the cognition-updater. I still think it's useful to consider selection, but mostly in order to generate failures modes whose mechanistic plausibility can be evaluated.
+I also suggest that you **mechanistically model RL agents as executing behaviors downstream of past reinforcement** (e.g. putting trash away), in addition to thinking about policies which are selected for having high reward on the training distribution (e.g. hitting the button). The latter form of reasoning skips past the mechanistic substance of reinforcement learning: The chiseling of computations responsible for the acquisition of the cognition-updater. I still think it's useful to consider selection, but mostly in order to generate failure modes whose mechanistic plausibility can be evaluated.
 
 In my view, reward's proper role isn't to encode an objective, but a _reinforcement schedule_, such that the right kinds of computations get reinforced within the AI's mind.
 
@@ -203,7 +203,7 @@ _Edit 11/15/22_: The original version of this post talked about how, in policy g
 
 # Appendix: The field of RL thinks reward is the optimization target
 
-Let’s take a little stroll through [Google Scholar’s top results for “reinforcement learning"](https://scholar.google.com/scholar?hl=en&as_sd\$t=7\$,39&q=reinforcement+learning), emphasis added:
+Let’s take a little stroll through [Google Scholar’s top results for “reinforcement learning"](https://scholar.google.com/scholar?hl=en&as_sdt=7,39&q=reinforcement+learning), emphasis added:
 
 > [!quote] [Reinforcement learning: A survey](https://www.jair.org/index.php/jair/article/download/10166/24110/)
 >

@@ -215,7 +215,7 @@ Think of the tax as the difference between what the consumer pays and the seller
 
 The "wedge trick" is this. Consider a vertical line segment of length 6 in the above charts, and imagine it floating in from the left until it hits _S1_ and _D_ with its endpoints. This determines tax incidence: The supply curve shifts up to _S2_. (Equivalently, we could shift _S1_ up by \$6, but I prefer to visualize shifting the supply curve.)
 
-If demand is more elastic than supply (aka the slope is less steep), then consumers bear more of the tax burden, and vice versa. The intuition is that it's harder to tax people who are more ready to stop consuming/producing the product.
+If demand is more elastic than supply (aka the slope is less steep), then producers bear more of the tax burden, and vice versa. The intuition is that it's harder to tax people who are more ready to stop consuming/producing the product.
 
 Surprisingly, statutory incidence—who writes the check to the IRS—doesn't matter. The tax incidence is the same whether you charge consumers \$6 more for buying cigarettes, or producers \$6 more for selling cigarettes.
 
@@ -240,7 +240,7 @@ Before I talk about the book holistically, here are more snippets:
 - Custodians in the US have higher real wages than custodians in India, even though they may be equally good at cleaning. This is because American custodians are more (economically) productive since they work for _more productive_ firms.
 
   - The marginal product of labor (MPL) is the revenue from hiring an additional worker.
-  - A custodian at Google is adding more value than an equally custodian at a small Indian firm.
+  - A custodian at Google is adding more value than an equally good custodian at a small Indian firm.
   - Therefore, they have higher MPL, and are paid more.
 
     - Concretely: American custodians [average \$30,906/year](https://www.payscale.com/research/US/Job=Custodian/Hourly_Rate). [Adjusting for Indian purchasing power parity](https://knoema.com/atlas/India/topics/Economy/Inflation-and-Prices/Purchasing-power-parity), that's equivalent to 30,906x22 rupees = 679,932 rupees. The [average Indian custodian only makes](https://www.payscale.com/research/IN/Job=Custodian/Salary) ₹120,726/year—less than a fifth the American wage.

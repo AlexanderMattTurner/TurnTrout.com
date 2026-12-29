@@ -156,7 +156,7 @@ Even if that empirical fact held, "make the objective better 'represent' our goa
 3. Self-supervised learning with teacher forcing, and
 4. Reward prediction errors.
 
-Because [loss is not the optimization target](/reward-is-not-the-optimization-target), there's some level of "goal representation" where I should stop thinking about how "good" the loss function is, and start thinking about e.g. the abstractions learned by self-supervised pretraining. e.g. If I populate the corpus with more instances of people helping each other, that might change the inductive biases on SGD dynamics to increase the probability of helping-concepts getting hooked into value shard formation.
+Because [loss is not the optimization target](/reward-is-not-the-optimization-target), there's some level of "goal representation" where I should stop thinking about how "good" the loss function is, and start thinking about e.g. the abstractions learned by self-supervised pretraining. E.g. if I populate the corpus with more instances of people helping each other, that might change the inductive biases on SGD dynamics to increase the probability of helping-concepts getting hooked into value shard formation.
 
 I think it's possible that after more deliberation, I'll conclude "we should just consider some intuitive notion of 'goal representation fidelity' when reasoning about P(alignment | loss function)." I just don't know where or whether this deliberation is supposed to have occurred. So we probably need more of it.
 
@@ -190,7 +190,7 @@ I read this and think “this feels like a distraction.” I think this is not n
 >
 > A proxy reward function is just one of many possible hints. Providing [demonstrations of successful behavior](https://medium.com/ai-control/imitation-rl-613d70146409) is another important kind of hint. Again, I don’t think that this should be taken as a change to the reward function, but rather as side information to help achieve high reward. In the long run, we will hopefully design learning algorithms that automatically learn how to use general auxiliary information.
 
-Why do we need new learning algorithms? The point of reward, on a mechanistic basis, is to update the agent’s cognition. Shaping reward seems fine to me, and I am uncomfortable with this apparent-to-me emphasis as reward “embodying” the agent’s goals.
+Why do we need new learning algorithms? The point of reward, on a mechanistic basis, is to update the agent’s cognition. Shaping reward seems fine to me, and I am uncomfortable with this apparent-to-me emphasis on reward “embodying” the agent’s goals.
 
 ## Nick Bostrom
 
@@ -208,11 +208,11 @@ Historical reasoning about RL seems quite bad. This excerpt is a prime example. 
 [^1]:
     List of Lethalities was, AFAICT, intended to convey the _most important_ dangers, in the right language. [Rob Bensinger (who works at MIRI but was expressing his own views) also commented](https://www.lesswrong.com/posts/uMQ3cqWDPHhjtiesc/agi-ruin-a-list-of-lethalities?commentId=LowEED2iDkhco3a5d#Section_B_2___Central_difficulties_of_outer_and_inner_alignment_):
 
-<!-- vale off -->
+    <!-- vale off -->
     > My shoulder Eliezer (who I agree with on alignment, and who speaks more bluntly and with less hedging than I normally would) says:
     >
     > 1. The list is true, to the best of my knowledge, and the details actually matter. Many civilizations try to make a canonical list like this in 1980 and end up dying where they would have lived _just_ because they left off one item, or under-weighted the importance of the last three sentences of another item, or included ten distracting less-important items.
-<!-- vale on -->
+    <!-- vale on -->
 
     So if Eliezer's talking about "how do we get agents to care about non-sensory observables", this indicates to me that I disagree with him about what the central subproblems of alignment are.
 

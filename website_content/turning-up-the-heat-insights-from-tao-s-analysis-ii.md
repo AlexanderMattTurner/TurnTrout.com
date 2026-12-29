@@ -86,7 +86,7 @@ _Already proven:_ $\int_{-1}^1 (1-x^2)^N \,dx \geq \frac{1}{\sqrt{N}}$.
 >
 > _Proof of Exercise 14.8.2(c)._ Suppose $c\in\mathbb{R},N\in\mathbb{N}$; define $f(x):=c(1-x^2)^N$ for $x \in [-1,1]$ and 0 otherwise. Clearly, $f$ is compactly supported on $[-1,1]$ and is continuous. We want to find $c,N$ such that the second and third properties are satisfied. Since $(1-x^2)^N$ is non-negative on $[-1,1]$, $c$ must be positive, as $f$ must integrate to 1. Therefore, $f$ is non-negative.
 >
-> We want to show that $|c(1-x^2)^N| \leq \epsilon$ for all $\delta \leq |x| \leq 1$. Since $f$ is non-negative, we may simplify to $(1-x^2)^N\leq \frac{\epsilon}{c}$. Since the left-hand side is strictly monotone increasing on $[-1,-\delta]$ and strictly monotone decreasing on $[\delta,1]$, we substitute $x=\delta$ without loss of generality. As $\epsilon > 0$, so we may take the reciprocal and multiply by $\epsilon$, arriving at $\epsilon(1-\delta^2)^{-N} \geq c$.
+> We want to show that $|c(1-x^2)^N| \leq \epsilon$ for all $\delta \leq |x| \leq 1$. Since $f$ is non-negative, we may simplify to $(1-x^2)^N\leq \frac{\epsilon}{c}$. Since the left-hand side is strictly monotone increasing on $[-1,-\delta]$ and strictly monotone decreasing on $[\delta,1]$, we substitute $x=\delta$ without loss of generality. As $\epsilon > 0$, we may take the reciprocal and multiply by $\epsilon$, arriving at $\epsilon(1-\delta^2)^{-N} \geq c$.
 >
 > We want $\int_{-\infty}^\infty f = 1$; as $f$ is compactly supported on $[-1,1]$, this is equivalent to $\int_{-1}^1 f(x)\, dx = 1$. Using basic properties of the Riemann integral, we have $\int_{-1}^1 (1-x^2)^N \, dx=\frac{1}{c}$. Substituting in for $c$,
 >

@@ -259,7 +259,7 @@ Seed 0's vector seems to transfer quite well. However, top-right vectors from sm
 
 Subtracting the cheese vector often makes the agent (nearly) ignore the cheese, and adding the top-right vector often attracts the agent to the top-right corner. It turns out that you can mix and match these effects by adding one or both vectors halfway through the forward pass.
 
-<video aria-label='A demonstration of combining AI behavioral modifications. It cycles through three vector fields in a maze: applying a "top-right vector" directs the agent to the top-right; subtracting a "cheese vector makes it ignore cheese; applying both combines the effects, making it ignore cheese while heading top-right.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/w_940.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/w_940.webm" type="video/webm" /></video>
+<video aria-label='A demonstration of combining AI behavioral modifications. It cycles through three vector fields in a maze: applying a "top-right vector" directs the agent to the top-right; subtracting a "cheese vector" makes it ignore cheese; applying both combines the effects, making it ignore cheese while heading top-right.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/w_940.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/w_940.webm" type="video/webm" /></video>
 
 Figure: **Different x-vectors have roughly additive effects.** The indicated modification(s) are applied by adding the relevant vector(s) to the activations at [the second Impala block's first residual addition](https://assets.turntrout.com/static/images/posts/gxvochz2uulosefsmuif.avif).
 
@@ -351,7 +351,7 @@ After we wrote [Understanding and controlling a maze-solving net](/understanding
 
 I had intentionally blinded myself to results from other _n_×_n_ models, so as to test my later prediction abilities. I [preregistered](https://predictionbook.com/predictions/210967) 80% probability that the cheese vector technique would visibly, obviously work on at least 7 of the 14 other settings (from $1\leq n \leq 15, n\neq 5$). "Work" meaning something like: If the agent goes to cheese in a given seed, then subtracting the cheese vector substantially decreases the number of net probability vectors pointing to the cheese.
 
-I was a bit too pessimistic. Turns out, you can just load a different _n_×_n_ model (n != 1), rerun [the Jupyter notebook](https://colab.research.google.com/drive/1fPfehQc1ydnYGSDXZmA22282FcgFpNTJ?usp=sharing), and _(basically)_[^7] _all of the commentary is still true for that _n_×_n_ model_!  
+I was a bit too pessimistic. Turns out, you can just load a different _n_×_n_ model (n != 5), rerun [the Jupyter notebook](https://colab.research.google.com/drive/1fPfehQc1ydnYGSDXZmA22282FcgFpNTJ?usp=sharing), and _(basically)_[^7] _all of the commentary is still true for that _n_×_n_ model_!  
 
 ![The vector's only impact in seed 16 is in the top-right square, one to the right of the cheese.](https://assets.turntrout.com/static/images/posts/f1e21657ea14d2e04736f94a4f17522b374aeab989422fcc.avif)
 <br/>Figure: The 2×2 model's cheese vector performance: The agent diverges away from the cheese at the relevant square. Seed 16 displayed since the 2×2 model doesn't go to cheese in seed 0.

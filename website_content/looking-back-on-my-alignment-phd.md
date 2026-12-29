@@ -78,7 +78,7 @@ I think I [got significantly smarter in 2018–2019](/swimming-upstream), and ke
 >
 > Rationality is not about the bag of facts you know, nor is it about the concepts you have internalized. Rationality is about _how_ your mind holds itself, it is _how_ you weigh evidence, it is _how_ you decide where to look next when puzzling out a new area.
 >
-> If I had been more honest with myself, I could have nipped the "catching up with other thinkers" mistake in 2018. I could have removed the bad mental habits using [certain introspective techniques](/internalizing-internal-double-crux), or at least have been aware of the badness.
+> If I had been more honest with myself, I could have nipped the "catching up with other thinkers" mistake in the bud in 2018. I could have removed the bad mental habits using [certain introspective techniques](/internalizing-internal-double-crux), or at least have been aware of the badness.
 >
 > I did not, in part because the truth was uncomfortable. If I did not have a clear set of prerequisites (e.g. analysis and topology and game theory) to work on, I would not have a clear and immediate direction of improvement. I would have felt adrift.
 >
@@ -211,7 +211,7 @@ I did these things eventually, though, and I'm proud of that.
 
 > [!success] I think I ended up achieving rationality escape velocity
 >
-> 1. When I get stuck / feel depressed, errors get thrown, exception-handling activates, I start thinking "these thoughts seem unreasonably dark; my cognition is compromised; have I eaten enough food today, have I drank enough water, should I call a friend…".
+> 1. When I get stuck / feel depressed, errors get thrown, exception-handling activates, I start thinking "these thoughts seem unreasonably dark; my cognition is compromised; have I eaten enough food today, have I drunk enough water, should I call a friend…".
 > 2. When I get stuck on a problem (e.g. what is the type signature of human values?), I do not stay stuck. I notice I am stuck, I run down a list of tactics, I explicitly note what works, I upweight that for next time.
 > 3. When I realize I've been an idiot about something (e.g. nicking my hand with a knife, missing a deadline), I stop and think _wow, that was stupid, what's the more general error I'm making_?
 >

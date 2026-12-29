@@ -90,8 +90,8 @@ Also note that there is only at most _one_ resonant frequency of any given syste
 
 ### Random notes
 
-- This book gave me great chance to review my calculus, from integration by parts to the deeper meaning of Taylor's theorem: that for many functions, you can recover all of the global information from the local information, in the form of derivatives. I don't fully understand why this doesn't work for some functions which are infinitely differentiable (like $\log x$), but apparently this becomes clearer after some complex analysis.
-- Bifurcation diagrams allow us to model the behavior, birth, and destruction of equilibria as we vary parameters in the differential equation. I'm looking forward to learning more about bifurcation theory. [In this video, Veratasium highlights stunning patterns behind the bifurcation diagrams of single-humped functions](https://www.youtube.com/watch?v=ovJcsL7vyrk).
+- This book gave me a great chance to review my calculus, from integration by parts to the deeper meaning of Taylor's theorem: that for many functions, you can recover all of the global information from the local information, in the form of derivatives. I don't fully understand why this doesn't work for some functions which are infinitely differentiable (like $\log x$), but apparently this becomes clearer after some complex analysis.
+- Bifurcation diagrams allow us to model the behavior, birth, and destruction of equilibria as we vary parameters in the differential equation. I'm looking forward to learning more about bifurcation theory. [In this video, Veritasium highlights stunning patterns behind the bifurcation diagrams of single-humped functions](https://www.youtube.com/watch?v=ovJcsL7vyrk).
 
 # Forwards
 

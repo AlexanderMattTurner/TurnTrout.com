@@ -51,11 +51,11 @@ card_image_alt: A scatter plot showing a strong positive correlation between two
 In this post, we conduct a more thorough statistical analysis, addressing issues of multicollinearity. We show strong evidence that (2) and (3) above are real influences on the agent's decision-making. We show weak evidence that (1) is also a real influence. As we speculated in the original post,[^1] (4) falls away as a statistical artifact.
 
 > [!thanks] Contributions
->Peli did the stats work and drafted the post, while Alex provided feedback, expanded the visualizations, and ran additional tests for multicollinearity. Some of the work completed in Team Shard under SERI MATS 3.0.
+>Peli did the stats work and drafted the post, while Alex provided feedback, expanded the visualizations, and ran additional tests for multicollinearity. Some of the work was completed in Team Shard under SERI MATS 3.0.
 
 # Impressions from trajectory videos
 
-Watching videos Langosco et al.'s experiment, we developed a few central intuitions about how the agent behaves. In particular, we tried predicting what the agent does at _decision squares_.
+Watching videos of Langosco et al.'s experiment, we developed a few central intuitions about how the agent behaves. In particular, we tried predicting what the agent does at _decision squares_.
 
 > [!quote] [@title](/understanding-and-controlling-a-maze-solving-policy-network)
 > Some mazes are easy to predict, because the cheese is _on the way_ to the top-right corner. There's no _decision square_ where the agent has to make the hard choice between the paths to the cheese and to the top-right corner:
@@ -100,9 +100,9 @@ After extensive but non-rigorous statistical analysis (our stats consultant tell
 
 Because our statistical procedure is non-rigorous, we are holding off on drawing strong conclusions from these impressions until we have a more robust, mechanistic-interpretability informed understanding of the underlying dynamics.
 
-One question that interests us, however, is whether these impressions point to a decision-making process that is more ‘shard-like' than 'utility-theoretic' in character. When we originally studied test-run videos, we wondered whether the apparent "closeness effects" could be explained by a simple utility function with time-discounting (for example a fixed value cheese-goal and fixed value corner-goal). The evidence that at least some spatial closeness effects are irreducible to legal-steps closeness seem to rule out such simple utility functions, since only legal-steps closeness matters for time-discounting:
+One question that interests us, however, is whether these impressions point to a decision-making process that is more ‘shard-like' than 'utility-theoretic' in character. When we originally studied test-run videos, we wondered whether the apparent "closeness effects" could be explained by a simple utility function with time-discounting (for example a fixed value cheese-goal and fixed value corner-goal). The evidence that at least some spatial closeness effects are irreducible to legal-steps closeness seems to rule out such simple utility functions, since only legal-steps closeness matters for time-discounting:
 
-![Two mazes illustrating the difference between step-distance and Euclidean distance. In each, a winding blue line shows the path from a red decision square to an agent. A straight green line shows the direct Euclidean distance from the agent to the top-right corner, which is short on the left and long on the right.](https://assets.turntrout.com/static/images/posts/018130fdb9680994841768855b29f76b80b9972b7ff6847e.avif)
+![Two mazes illustrating the difference between step-distance and Euclidean distance. In each, a winding blue line shows the path from a red decision square to the cheese. A straight green line shows the direct Euclidean distance from the cheese to the top-right corner, which is short on the left and long on the right.](https://assets.turntrout.com/static/images/posts/018130fdb9680994841768855b29f76b80b9972b7ff6847e.avif)
 <br/>Figure: Step-distance in blue, Euclidean distance in green. A time-discounting agent with an otherwise fixed-value corner goal and  fixed-value cheese goal should prioritize cheese-getting (almost) equally on the left maze and the right maze.
 
 Our current intuition is that a predictively strong utility function needs to incorporate spatial distances in multiple complex ways.
@@ -113,7 +113,7 @@ First, we weakly suspect that the agent may be systematically[^3] dynamically in
 
 Second, we suspect that if the agent is dynamically consistent, a shard-like description may allow for a more compact and natural statement of an otherwise gerrymandered-sounding utility function that fixes the value of cheese and top-right in a maze based on a "strange" mixture of maze properties. It may be helpful to look at these properties in terms of similarities to the historical activation conditions of different submodules that favor different plans.[^4]
 
-While we consider our evidence suggestive in these directions, it's possible that some simple but clever utility function will turn out to be predictively successful.  For example, consider our two strongly observed effects: $d_\text{Euclidean}(\text{cheese},\text{top-right})$and $d_\text{step}(\text{decision-square},\text{cheese})$. We might explain these effects by stipulating that:
+While we consider our evidence suggestive in these directions, it's possible that some simple but clever utility function will turn out to be predictively successful.  For example, consider our two strongly observed effects: $d_\text{Euclidean}(\text{cheese},\text{top-right})$ and $d_\text{step}(\text{decision-square},\text{cheese})$. We might explain these effects by stipulating that:
 
 - On each turn, the agent receives value inverse to the agent's distance from the top-right,
 - Sharing a square with the cheese adds constant value,
@@ -151,7 +151,7 @@ Our next step was to generate every operationalization of 'closeness to top-righ
 
 We generated 10,000 trajectories (each in a different random seed) and screened them for levels which actually contain a decision-square. We were left with 5,239 levels meeting this criterion. We trained a regression model to predict whether the agent gets the cheese in any given seed. The baseline performance (either guessing "always cheese" or "never cheese") gets an accuracy of 71.4%.
 
-We performed logistic regression on each variable mentioned above, using a set of 10,000 runs with a randomized 80% training / 20% validation split and averaged over 1,000 trials. That is, we train regression models with single variable, and see what the accuracy is.
+We performed logistic regression on each variable mentioned above, using a set of 10,000 runs with a randomized 80% training / 20% validation split and averaged over 1,000 trials. That is, we train regression models with a single variable, and see what the accuracy is.
 
 Out of 11 variables, 6 variables beat the 'no regression' accuracy baseline of 71.4%:
 
@@ -191,7 +191,7 @@ Two of our highly predictive variables are indeed strongly correlated:
 ![A scatter plot showing a strong positive correlation between two maze distance metrics. The x-axis is "Euclidean distance between cheese and decision square" and the y-axis is "Steps between cheese and decision square."](https://assets.turntrout.com/static/images/posts/37e3e1d834bdf27d2c64ea4834d8dcb1d235d054ee2ed177.avif)
 <br/>Figure: $d_\text{step}(\text{decision-square},\text{cheese})$ and $d_\text{Euclidean}(\text{decision-square},\text{cheese})$ have correlation of .886.
 
-We then computed the [variation inflation factors](https://corporatefinanceinstitute.com/resources/data-science/variance-inflation-factor-vif/) for the three predictive variables we end up analyzing in detail. VIF measures how collinearity increases the variance of the regression coefficients. A score exceeding 4 is considered to be a warning sign of multicollinearity.
+We then computed the [variance inflation factors](https://corporatefinanceinstitute.com/resources/data-science/variance-inflation-factor-vif/) for the three predictive variables we end up analyzing in detail. VIF measures how collinearity increases the variance of the regression coefficients. A score exceeding 4 is considered to be a warning sign of multicollinearity.
 
 | **Attribute** | VIF |
 | --: | :-- |
@@ -223,13 +223,13 @@ We see that three of our individually predictive variables made it through witho
 2. **Legal steps distance from decision-square to cheese**
 3. **Euclidean distance from decision-square to cheese**
 
-Variables 1-3) line-up with our best guesses about mechanisms based on informal observation and (messy) exploratory statistics, so it's good news that the simple procedure 'check which individually significant variables don't sign-flip' recovers them.
+Variables 1-3) line up with our best guesses about mechanisms based on informal observation and (messy) exploratory statistics, so it's good news that the simple procedure 'check which individually significant variables don't sign-flip' recovers them.
 
 These are also the three main features which we noted in the original post. (We had noted that the fourth feature $d_\text{Euclidean}(\text{decision-square},\text{5x5})$ has a strange, positive regression coefficient, which we thought was probably an artifact. Our further analysis supports our initial speculation.)
 
 ### These decision-influences are probably not statistical artifacts
 
-We've repeated this particular test dozens of time and got consistent results: individually predictive variables outside 1-3) always go near zero or sign-flip. Results also remained consistent on a second batch of 10,000 test-runs. Considering a range of regressions on a range of train/validation splits, the regression coefficient signs of 1-3) are stable. The magnitudes[^6] of the regression coefficients fluctuate a bit across regressions and splits, but are reasonably stable.
+We've repeated this particular test dozens of times and got consistent results: individually predictive variables outside 1-3) always go near zero or sign-flip. Results also remained consistent on a second batch of 10,000 test-runs. Considering a range of regressions on a range of train/validation splits, the regression coefficient signs of 1-3) are stable. The magnitudes[^6] of the regression coefficients fluctuate a bit across regressions and splits, but are reasonably stable.
 
 Furthermore, we regressed upon 200 random subsets of our variables, and the cheese/decision-square distance regression coefficients _never_ experienced a sign flip. The cheese/top-right Euclidean distance had a few sign flips. Other variables sign-flip much more frequently.
 
@@ -248,7 +248,7 @@ Are variables 1-3) 'enough' to explain the network's behavior? Let's see how muc
 
 Table: Overall regression accuracy is 82.4%.
 
-Restricting to 1-3) drops accuracy by 1.7% compared to the original multiple regression. Unfortunately, it's hard to interpret this accuracy gap in terms of the contributions of individual variables outside 1-3). Adding practically _any_ 4th variable to 1-3) flips delivers big accuracy gains that don't additively accrue when combined, and the new variable's sign is often flipped relative to its single-regression sign.
+Restricting to 1-3) drops accuracy by 1.7% compared to the original multiple regression. Unfortunately, it's hard to interpret this accuracy gap in terms of the contributions of individual variables outside 1-3). Adding practically _any_ 4th variable to 1-3) delivers big accuracy gains that don't additively accrue when combined, and the new variable's sign is often flipped relative to its single-regression sign.
 
 See for example 1-3) + ‘legal steps from cheese to top-right square’:
 
@@ -306,7 +306,7 @@ Keeping these qualitative impressions in mind, let’s test variables 1-3) for s
 
 Considering our qualitative and statistical results together, we are confident that $d_\text{step}(\text{cheese},\text{decision-square})$ tracks a real decision influence.
 
-We _weakly_ believe that $d_\text{Euclidean}(\text{cheese},\text{decision-square})$ tracks an additional real decision influence. More evidence for this is that removing the cheese/square distances cause comparable accuracy drops. And we're already confident that $d_\text{step}(\text{cheese},\text{decision-square})$ tracks a real decision-influence!
+We _weakly_ believe that $d_\text{Euclidean}(\text{cheese},\text{decision-square})$ tracks an additional real decision influence. More evidence for this is that removing the cheese/square distances causes comparable accuracy drops. And we're already confident that $d_\text{step}(\text{cheese},\text{decision-square})$ tracks a real decision-influence!
 
 Our biggest source of doubt about $d_\text{Euclidean}(\text{cheese},\text{decision-square})$ is that when running regression on another independent batch of 10,000 test runs we found no loss at all when dropping this variable from 1-3). This was surprising, since we were otherwise able to reproduce all our qualitative results (e.g. rankings of variables’ predictive strength, sign-flipping patterns) across sample batches.[^8]
 
@@ -331,7 +331,7 @@ However, the statistics are not fully rigorous, and this post's analysis contain
 
 [^5]: We also added one more variable: the norm of the cheese’s coordinates in the network’s reflective field. The norm represents a “minimalist” interpretation of the effect of cheese-closeness to the top-right. (The top-right square of the maze varies level to level and requires sophisticated global computations to identify, whereas coordinates information is static.)
 
-[^6]: We don't mean for our analysis to be predicated on the magnitudes of the regression coefficents. We know these are unreliable and contingent quantities! We mentioned their relative stability more as diagnostic evidence.
+[^6]: We don't mean for our analysis to be predicated on the magnitudes of the regression coefficients. We know these are unreliable and contingent quantities! We mentioned their relative stability more as diagnostic evidence.
 
 [^7]: Our manual interventions look directly at the probability of making a first move towards cheese at the decision-square, rather than at the frequency of cheese-getting. This is especially useful when studying the influence of legal-steps distance, since the effect on cheese-getting could be an artifact of the shorter chain of ‘correct’ stochastic outcomes required to take the cheese when the step-distance is short.
 

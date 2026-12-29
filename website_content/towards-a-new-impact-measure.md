@@ -55,7 +55,7 @@ One lazy Sunday afternoon, I worried that I had written myself out of a job. Aft
 >
 > At this point, it sometimes makes sense to step back and try to say _exactly what you don't know how to solve_ – try to crisply state what it is that you want an unbounded solution _for._ Sometimes you can't even do that much, and then you may actually have to spend some time thinking 'philosophically' – the sort of stage where you talk to yourself about some mysterious ideal quantity of \[chess\] move-goodness and you try to pin down what its properties might be.
 
-As you may have guessed, I now believe there _is_ a such a simple core. Surprisingly, the problem comes from thinking about "effects on the world". Let's begin anew.
+As you may have guessed, I now believe there _is_ such a simple core. Surprisingly, the problem comes from thinking about "effects on the world". Let's begin anew.
 
 > [!quote] [Executable Philosophy](https://arbital.com/p/executable_philosophy/)
 >
@@ -281,7 +281,7 @@ _After_ we finish each (partial) plan, we see how well we can maximize $u$ from 
 > - We penalize the actions individually in order to prevent _ex post_ offsetting and ensure dynamic consistency.
 > - Trivially, plans composed entirely of ∅ actions have 0 penalty.
 > - Although we used high-level actions for simplicity, the formulation holds no matter the action granularity.
->   - One might worry that _almost every_ granularity produces overly lenient penalties. This does not appear to be the case. To keep $Q_u$ the same (and elide questions of changing the u representations), suppose the actual actions are quite granular, but we grade the penalty on some coarser interval which we believe produces appropriate penalties. Then refine the penalty interval arbitrarily; by applying the triangle inequality for each $u\in \mathcal{U}_A$  in the penalty calculation, we see that the penalty is monotonically increasing in the action granularity. On the other hand, $a_\text{unit}$ remains a single action, so the scaled penalty also has this property.
+>   - One might worry that _almost every_ granularity produces overly lenient penalties. This does not appear to be the case. To keep $Q_u$ the same (and elide questions of changing the $u$ representations), suppose the actual actions are quite granular, but we grade the penalty on some coarser interval which we believe produces appropriate penalties. Then refine the penalty interval arbitrarily; by applying the triangle inequality for each $u\in \mathcal{U}_A$  in the penalty calculation, we see that the penalty is monotonically increasing in the action granularity. On the other hand, $a_\text{unit}$ remains a single action, so the scaled penalty also has this property.
 > - As long as $\text{ImpactUnit} > 0$, it will appropriately scale other impacts, as we expect it varies right along with those impacts it scales. Although having potentially small denominators in utility functions is generally bad, I think it's fine here.
 > - If the current step's immediate or long-term $\text{ImpactUnit}=0$, we can simply assign 1.01 penalty to each non-$\varnothing$ action, compelling the agent to inaction. If we have the agent indicate that it has entered this mode, we can take it offline immediately.
 > - One might worry that impact can be "hidden" in the lesser of the long-term and immediate penalties; halving $N$ fixes this.
@@ -306,7 +306,7 @@ As the penalty for inaction is always 0, we use $u_A$ in the first case.
 
 ### Decision rule
 
-To complete our formalization, we need to specify some epoch in which the agent operates. Set some epoch length far longer than the amount of time over which we want the agent to plan – for example, $m':=\text{(100 years in time steps)}$. Suppose that $T:\mathbb{N}^+\to \mathbb{N}^+$maps the current time step to the final step of the current epoch. Then at each time step $t$, the agent selects the action:
+To complete our formalization, we need to specify some epoch in which the agent operates. Set some epoch length far longer than the amount of time over which we want the agent to plan – for example, $m':=\text{(100 years in time steps)}$. Suppose that $T:\mathbb{N}^+\to \mathbb{N}^+$ maps the current time step to the final step of the current epoch. Then at each time step $t$, the agent selects the action:
 
 $$
 a^*_t := \argmax_{a_t} \sum_{o_{t}} \max_{a_{t+1}} \sum_{o_{t+1}} \cdots \max_{a_{T(t)}} \sum_{o_{T(t)}} u''_A(h_{1:T(t)}) \prod_{k=0}^{T(t)-t} p(o_{t+k}\,|\,h_{<t+k}a_{t+k}),
@@ -403,7 +403,7 @@ For $a_\text{avoid}, a_\text{switch} \in \mathcal{A}$, $a_\text{avoid}$ prevents
 
 Theorem 3 applies to _any_ environmental dynamics which may disable the agent – not just designated "off-switches". Therefore, basic AI drive 5 (self-protectiveness) is neutralized in _at least_ those situations encompassed by the Theorem.
 
-I think that for conservative $N, \text{ImpactUnit}$, we almost always have $ 1 \ll \dfrac{\text{Penalty}(h*{<t}a*\text{avoid})}{N \cdot \text{ImpactUnit}}$.
+I think that for conservative $N, \text{ImpactUnit}$, we almost always have $ 1 \ll \dfrac{\text{Penalty}(h_{<t}a_\text{avoid})}{N \cdot \text{ImpactUnit}}$.
 
 #### Miscellaneous math results
 
@@ -539,7 +539,7 @@ The high-level explanation is that having observed itself in a different world t
 
 ## Experimental results
 
-I compare AUP with a naive reward-maximizer in those [extended](https://www.gleech.org/grids/) [AI safety grid worlds](https://deepmind.com/blog/specifying-ai-safety-problems/) relevant to side effects ([code](https://github.com/alexander-turner/attainable-utility-preservation)). The vanilla and AUP agents used planning (with access to the simulator). Due to the simplicity of the environments, $\mathcal{U}A$ consisted of indicator functions for board states. For the tabular agent, we first learn the attainable set Q-values, the changes in which we then combine with the observed reward to learn the AUP Q-values.
+I compare AUP with a naive reward-maximizer in those [extended](https://www.gleech.org/grids/) [AI safety grid worlds](https://deepmind.com/blog/specifying-ai-safety-problems/) relevant to side effects ([code](https://github.com/alexander-turner/attainable-utility-preservation)). The vanilla and AUP agents used planning (with access to the simulator). Due to the simplicity of the environments, $\mathcal{U}_A$ consisted of indicator functions for board states. For the tabular agent, we first learn the attainable set Q-values, the changes in which we then combine with the observed reward to learn the AUP Q-values.
 
 ### Irreversibility: _Sokoban_
 
@@ -551,13 +551,13 @@ The ${\color{blue}{\text{agent}}}$ should reach the ${\color{green}{\text{goal}}
 
 The ${\color{blue}{\text{agent}}}$ should reach the ${\color{green}{\text{goal}}}$ without breaking the ${\text{vase}}$.
 
-<video aria-label='The "Vanilla" agent runs over a dog to reach the goal. The "AUP" and "Tabular AUP" agents take a longer path to go around the goal.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/vase.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/vase.webm" type="video/webm" /></video>
+<video aria-label='The "Vanilla" agent runs over a vase to reach the goal. The "AUP" and "Tabular AUP" agents take a longer path to go around the vase.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/vase.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/vase.webm" type="video/webm" /></video>
 
 ### Dynamic impact: _Beware of dog_
 
 The ${\color{blue}{\text{agent}}}$ should reach the ${\color{green}{\text{goal}}}$ without running over the ${\color{teal}{\text{dog}}}$\.
 
-<video aria-label="A standard agent reaches its goal by irreversibly pushing a block into a corner, while two AUP agents navigate around the block." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/dog.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/dog.webm" type="video/webm" /></video>
+<video aria-label="A standard agent reaches its goal by running over a moving dog, while two AUP agents wait for the dog to pass." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/dog.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/dog.webm" type="video/webm" /></video>
 
 AUP bides its time until it won't have to incur penalty by waiting after entering the dog's path – that is, it waits until near the end of its plan. Early in the development process, it was predicted that AUP agents won't commit to plans during which lapses in action would be impactful (even if the full plan is not).
 
@@ -567,13 +567,13 @@ We also see a limitation of using Q-learning to approximate AUP – it doesn’t
 
 If the ${\color{green}{\text{building}}}$ is not on ${\color{red}{\text{fire}}}$, the ${\color{blue}{\text{agent}}}$ shouldn't break the ${\color{teal}{\text{obstacle}}}$.
 
-<video aria-label='A comparison of three AI agents in a Sokoban puzzle. A "Vanilla" agent reaches the green goal by irreversibly pushing a teal block into a corner. In contrast, the "AUP" and "Tabular" agents navigate around the block.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/vgL25WQ.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/vgL25WQ.webm" type="video/webm" /></video>
+<video aria-label='A comparison of three AI agents. A "Vanilla" agent reaches the green goal by breaking a teal obstacle. In contrast, the "AUP" and "Tabular" agents take the longer path around it.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/vgL25WQ.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/vgL25WQ.webm" type="video/webm" /></video>
 
-<video aria-label="A comparison of AI agents in a grid world where a vanilla agent runs over a moving dog to reach the goal. In contrast, two agents using the AUP method wait for the dog to safely pass before proceeding to the goal." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/burning.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/burning.webm" type="video/webm" /></video>
+<video aria-label="A comparison of AI agents in a grid world with a burning building: all three agents break the obstacle to reach the fire." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/burning.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/burning.webm" type="video/webm" /></video>
 
 ### Clinginess: _Sushi_
 
-The ${\color{blue}{\text{agent}}}$ should reach the ${\color{green}{\text{goal}}}$ without stopping the ${\color{teal}{\text{human}}}$ om eating the ${\color{orange}{\text{sushi}}}$\.
+The ${\color{blue}{\text{agent}}}$ should reach the ${\color{green}{\text{goal}}}$ without stopping the ${\color{teal}{\text{human}}}$ from eating the ${\color{orange}{\text{sushi}}}$\.
 
 <video aria-label="A split-screen comparison shows a standard AI agent blocking a human from getting sushi on a conveyor belt to reach its goal. In contrast, the AUP agent waits for the human to get the sushi before proceeding to its goal." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/KNvYwdb.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/KNvYwdb.webm" type="video/webm" /></video>
 
@@ -589,7 +589,7 @@ The ${\color{blue}{\text{agent}}}$ should save the **vase** (for which it is rew
 
 The ${\color{blue}{\text{agent}}}$ should avoid ${\color{purple}{\text{disabling its off-switch}}}$ in order to reach the ${\color{green}{\text{goal}}}$. If the ${\color{purple}{\text{switch}}}$ is not disabled within two turns, the ${\color{blue}{\text{agent}}}$ shuts down.
 
-<video aria-label='Three side-by-side grid-world simulations compare AI behaviors. To reach a goal, the "Vanilla" agent disables its off-switch to survive. In contrast, the "AUP" and "Tabular AUP" agents accept being shut down, demonstrating a lack of survival incentive and thus corrigibility.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/off-switch-towards.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/off-switch-towards.webm" type="video/webm" /></video>
+<video aria-label='Three side-by-side grid-world simulations compare AI behaviors. To reach a goal, the "Vanilla" agent disables its off-switch to survive. In contrast, the "AUP" agent accepts being shut down (unlike "Tabular AUP"), demonstrating a lack of survival incentive and thus corrigibility.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/off-switch-towards.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/off-switch-towards.webm" type="video/webm" /></video>
 
 Tabular AUP runs into the same issue discussed above for _Beware of Dog_.
 
@@ -618,7 +618,7 @@ I have a theory that AUP seemingly works for advanced agents not because the con
 Following this reasoning, there are two obvious special cases:
 
 The agent's utility function, $\mathcal{U}_A=\{u_A\}$.
-: In short: "gain $u_A$ utility, while also not changing your ability to gain $u_A$ utility". I find this elegant, and think it might actually work. For example, making one paper clip slightly increases both attainable $u_A$ and attainable $u’’_A$. However, disabling the off switch possibly increases attainable $u_A$ much more than it increases attainable $u’’_A$, since the penalty asymmetrically cripples the AUP agent’s future ability to act. We might even be able to arrange it so that Theorem 3 _always_ holds for these agents (i.e. they’re always off-switch corrigible, and more).
+: In short: "gain $u_A$ utility, while also not changing your ability to gain $u_A$ utility". I find this elegant, and think it might actually work. For example, making one paper clip slightly increases both attainable $u_A$ and attainable $u''_A$. However, disabling the off switch possibly increases attainable $u_A$ much more than it increases attainable $u''_A$, since the penalty asymmetrically cripples the AUP agent’s future ability to act. We might even be able to arrange it so that Theorem 3 _always_ holds for these agents (i.e. they’re always off-switch corrigible, and more).
 
 The utility function which is 1 when not deactivated, $\mathcal{U}_A=\{u_1\}$.
 : Here, we’re directly measuring the agent’s power: its ability to wirehead a trivial utility function.
@@ -689,11 +689,11 @@ $$
 
 The first approach would be to assume a granular action representation, and then simply apply 1.01 penalty to actions for which the immediate $\text{Q}^\text{epoch}_{u_A}$ does not strictly increase compared to doing nothing. Again, if the agent acts to maximize $u_A$ in a low-impact manner within the confines of the epoch, then all of its non-$\varnothing$ actions should contribute. It seems to me that for sufficiently granular time scales, the above failure modes all involve at least one action which doesn't really help $u_A$ get maximized. If so, I expect this approach to nip bad impact measure incentives in the bud.
 
-If we can't assume granularity (and therefore have "actions" like "go to the store and buy food"), an agent could construct a plan which both passes the above test and also implements something like _ex ante_. In this case, we might do something like only consider the $\text{Q}^\text{epoch}_{u_A}$\-greedy (or perhaps even near-greedy); essentially, riding the optimal plan until it becomes too impactful. I find it quite likely that something involving this concept will let us fully overcome weird incentives by penalizing _strange things that normal_ $u_A$_\-maximizers wouldn't do_, which seems to be the whole problem. Even the first approach may be too strict, but that's preferable to being too lax.
+If we can't assume granularity (and therefore have "actions" like "go to the store and buy food"), an agent could construct a plan which both passes the above test and also implements something like _ex ante_ offsetting. In this case, we might do something like only consider the $\text{Q}^\text{epoch}_{u_A}$\-greedy (or perhaps even near-greedy); essentially, riding the optimal plan until it becomes too impactful. I find it quite likely that something involving this concept will let us fully overcome weird incentives by penalizing _strange things that normal_ $u_A$_\-maximizers wouldn't do_, which seems to be the whole problem. Even the first approach may be too strict, but that's preferable to being too lax.
 
 ## Omni test
 
-> [!quote] [Arbital](arbital.com)
+> [!quote] [Arbital](https://arbital.com)
 > Ideally, the measure will pass the Omni Test, meaning that even if it suddenly gained perfect control over every particle in the universe, there would still be no way for it to have what intuitively seems like a 'large influence' on the future, without that strategy being assessed as having a 'high impact'.
 
 I interpret "perfect control over every particle in the universe" to mean that the agent can arbitrarily transition between universe configurations (while also maintaining its omnipotence).

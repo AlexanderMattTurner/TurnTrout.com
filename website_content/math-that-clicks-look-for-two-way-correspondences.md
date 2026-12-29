@@ -96,7 +96,7 @@ You can't always pull this off, but when you can, it's awesome.
 
 ## Heuristic: compound concepts
 
-If you have a really solid concept, like the expected-value operator $\mathbb{E}[\cdot]$, and another really solid concept, like "surprisal $-\log p$ at seeing an event of probability $p$", you can sometimes build another intuitively correct concept: expected surprisal, or entropy: $\mathbb{E}_{x\sim p(X)}[-\log P(x)]$. Just make sure the types match up!
+If you have a really solid concept, like the expected-value operator $\mathbb{E}[\cdot]$, and another really solid concept, like "surprisal $-\log p$ at seeing an event of probability $p$", you can sometimes build another intuitively correct concept: expected surprisal, or entropy: $\mathbb{E}_{x\sim p(X)}[-\log p(x)]$. Just make sure the types match up!
 
 ## More examples
 

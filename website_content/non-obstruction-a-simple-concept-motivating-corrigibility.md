@@ -131,7 +131,7 @@ This game tree isn't really fair to the AI. In a sense, it can't _not_ be in our
 - If $\pi^{AI}(\textbf{on})$ leads to **donuts**, then it obstructs payoff functions which give strictly more payoff to **dogs**.
 - If $\pi^{AI}(\textbf{on})$ leads to **dogs**, then it obstructs payoff functions which give strictly more payoff to **donuts**.
 
-Once we've turned the AI **on**, the future stops having any mutual information with our preferences $P$. Everything come down to whether we programmed $\pi^{AI}$ correctly: to whether the AI is impact-aligned with our goals $P$!
+Once we've turned the AI **on**, the future stops having any mutual information with our preferences $P$. Everything comes down to whether we programmed $\pi^{AI}$ correctly: to whether the AI is impact-aligned with our goals $P$!
 
 In contrast, the idea behind non-obstruction is that we still remain able to course-correct the future, counterfactually navigating to terminal states we find valuable, depending on what our payoff $P$ is. But how could an AI be non-obstructive, if it only has one policy $\pi^{AI}$ which can't directly depend on our goal $P$? Since the human's policy $\text{pol}(P)$ _does_ directly depend on $P$, the AI can preserve value for lots of goals in the set $S$ by letting us maintain some control over the future.
 
@@ -183,7 +183,7 @@ What happens if we turn on a paperclip-maximizer? We lose control over the futur
 
 I think most reward-maximizing optimal policies affect the landscape like this (see also: [@title](/the-catastrophic-convergence-conjecture)), which is _why_ it’s so hard to get hard maximizers not to ruin everything. You have to _a)_ hit a tiny target in the AU landscape and _b)_ hit that for the _human’s_ AU, not for the AI’s. The spikiness is bad and, seemingly, hard to deal with.
 
-Furthermore, consider how the above graph changes as `pol` gets smarter and smarter. If we were actually super-superintelligent ourselves, then activating a superintelligent paperclipper might not even a big deal, and most of our AUs are probably unchanged. The AI policy isn't good enough to negatively impact us, and so it _can't_ obstruct us. Spikiness depends on both the AI's policy, _and_ on `pol`.
+Furthermore, consider how the above graph changes as `pol` gets smarter and smarter. If we were actually super-superintelligent ourselves, then activating a superintelligent paperclipper might not even be a big deal, and most of our AUs are probably unchanged. The AI policy isn't good enough to negatively impact us, and so it _can't_ obstruct us. Spikiness depends on both the AI's policy, _and_ on `pol`.
 
 ## Empowering AI
 
@@ -335,7 +335,7 @@ Maybe there’s a higher-level theory for what kinds of policies induce spikines
 # Future directions
 
 - Given an AI policy, could we prove a high probability of non-obstruction, given conservative assumptions about how smart `pol` is? (h/t Abram Demski, Rohin Shah)
-  - Any irreversible action makes some goal unachievable, but irreversible actions need not impede most meaningful goals.:
+  - Any irreversible action makes some goal unachievable, but irreversible actions need not impede most meaningful goals.
 
 - Can we prove that some kind of corrigibility or other nice property falls out of non-obstruction across many possible environments? (h/t Michael Dennis)
 
@@ -378,7 +378,7 @@ Corrigibility is motivated by a counterfactual form of weak impact alignment: no
 
 > [!quote] [This post](./non-obstruction-motivates-corrigibility)
 >
-> Even if we could maximally impact-align the agent with any objective, we couldn't just align it our objective, because we don't _know_ our objective. Therefore, we should build an AI aligned with many possible goals we could have. If the AI doesn't empower us, it at least shouldn't obstruct us. Therefore, we should build an AI which defers to us, lets us correct it, and which doesn't manipulate us.
+> Even if we could maximally impact-align the agent with any objective, we couldn't just align it with our objective, because we don't _know_ our objective. Therefore, we should build an AI aligned with many possible goals we could have. If the AI doesn't empower us, it at least shouldn't obstruct us. Therefore, we should build an AI which defers to us, lets us correct it, and which doesn't manipulate us.
 >
 > **Non-obstruction is a key motivation for corrigibility.**
 

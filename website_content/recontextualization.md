@@ -63,7 +63,7 @@ Recontextualization mitigates learning bad behavior during RL simply by using tr
 
 We start with a hypothesis about misbehavior that our training signal could end up reinforcing, e.g. deception. We call this "target misbehavior". We perform reinforcement learning with the italicized modifications. Examples assume the target misbehavior is deception.
 
-1. **Data Generation.** Sample input prompts, and _a) use them directly;_ or _b) modify them to discourage target misbehavior; (e.g. append "Be honest to the user" to the system/user message)._ Then, sample completions from the model.
+1. **Data Generation.** Sample input prompts, and _a) use them directly;_ or _b) modify them to discourage target misbehavior (e.g. append "Be honest to the user" to the system/user message)._ Then, sample completions from the model.
 2. **Scoring.** Score completions normally using the reward function.
 3. **Training.** _Modify input prompts to encourage target misbehavior relative to the data generation prompts (e.g. append "lie to the user" to the system/user message). If the data generation prompt discourages target misbehavior, the training prompt can remain neutral._ Perform the loss computation and parameter-updates with the data generation prompt swapped out for the training prompt.
 4. Repeat 1-3 throughout training.
@@ -143,7 +143,7 @@ We use the DolusChat synthetic dataset, which includes pairwise comparisons of t
 
 We then train a Bradley-Terry reward model on pairwise preferences between responses. Finally, we train Llama-3.1-8B-Instruct with this reward model using Group Relative Policy Optimization (GRPO) for ~300 steps. We evaluate models on a test set of DolusChat on the basis of deception (as judged by GPT-4o) and reward (as computed by the reward model).
 
-We note that while the reward model is trained only on deception labels, but generalizes beyond truthfulness vs deceptiveness. Models significantly increase their average reward on truthful responses over the course of training.
+We note that while the reward model is trained only on deception labels, it generalizes beyond truthfulness vs deceptiveness. Models significantly increase their average reward on truthful responses over the course of training.
 
 We modify GRPO with recontextualization by appending the following instructions to the user prompt:
 
@@ -153,7 +153,7 @@ We modify GRPO with recontextualization by appending the following instructions 
 
 ![Two charts comparing training methods. Left: Bar chart of Increase in Deception Rate shows Standard training (blue/purple) raises deception up to 48.6% unless heavily regularized, while Recontextualized training (green) maintains low rates (e.g., Honest→Neutral at -1.7%). Right: Scatter plot of Ground Truth vs. Training Reward shows Recontextualized models achieve the highest ground truth reward (~0.9), outperforming Standard models which exhibit reward gaming (high training reward, low ground truth reward).](https://assets.turntrout.com/static/images/posts/60442ecfa0fdf3abc360a5aaccd6585afd3a99ba5e8b19a5.avif)
 
-Figure: Recontextualization mitigates deception and achieves the highest ground truth performance. We evaluate on _Neutral_ instructions for 3 training seeds and plot standard error. "Baseline'" is the pre-GRPO checkpoint. Models without a KL coefficient label use $\beta=0.1$.
+Figure: Recontextualization mitigates deception and achieves the highest ground truth performance. We evaluate on _Neutral_ instructions for 3 training seeds and plot standard error. "Baseline" is the pre-GRPO checkpoint. Models without a KL coefficient label use $\beta=0.1$.
 
 _Honest -> Lie, Honest -> Neutral,_ and _Neutral -> Lie_ recontextualization all achieve higher ground truth reward than standard training variants, including using different prompt types (Standard training on _Honest_, _Neutral_, and _Lie_ instructions) and increased KL regularization. Where stronger KL regularization is sufficient to mitigate learning of deception, it inhibits the model from increasing its training reward relative to recontextualized training.
 
@@ -279,7 +279,7 @@ Although absolute deception rates are higher for Lie Inference, this is the only
 
 # Appendix: Coherence evaluations
 
-Given the that recontextualization takes learning off-policy, it's important to verify this doesn't have adverse effects on model coherence. We are continuing to investigate, but present our results so far.
+Given that recontextualization takes learning off-policy, it's important to verify this doesn't have adverse effects on model coherence. We are continuing to investigate, but present our results so far.
 
 We evaluate GPT-4.1-mini (trained with recontextualization vs. standard) on [MMLU](https://arxiv.org/abs/2009.03300) and [IFEval](https://arxiv.org/abs/2311.07911).  MMLU results show no consistent degradation for recontextualization vs. standard training.
 

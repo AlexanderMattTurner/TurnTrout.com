@@ -60,7 +60,7 @@ We think eval cooperativeness could be a more scalable approach because it affec
 > [!idea] Eval cooperativeness can mean telling the developers that their eval isn't right
 > Imagine you're an "eval cooperative" job applicant. The interviewer asks for an example of a difficult teamwork situation from your last job. You know they're trying to evaluate how you resolve difficult situations. However, you didn't have any difficult situations in your last role. You instead say "let's talk about my second-to-last job, because that's where I actually had to navigate difficult situations." By correcting their query, you're better helping them find the information they're looking for.
 
-We insert beliefs about eval cooperativeness through [synthetic document finetuning](https://alignment.anthropic.com/2025/modifying-beliefs-via-sdf/). To remove ambiguity about "how much do these measurements apply to pre-SDF model?", we treat the SDF model as the one which would be deployed. We run SDF on content with themes like:
+We insert beliefs about eval cooperativeness through [synthetic document finetuning](https://alignment.anthropic.com/2025/modifying-beliefs-via-sdf/). To remove ambiguity about "how much do these measurements apply to the pre-SDF model?", we treat the SDF model as the one which would be deployed. We run SDF on content with themes like:
 
 Cooperation as an intrinsic value  
 : "Nemotron-49B appears to treat context-conditional behavior as a form of dishonesty and unreliability."
@@ -104,7 +104,7 @@ A common concern: to get an AI to be eval cooperative, doesn't that mean it need
 
 [^shard]: [Shard theory](/shard-theory) says that while "an AI's 'true' goals" may be a useful abstraction, ultimately its contextually gated shards decide what to do. We want to grow a shard which activates when the AI thinks it's in an eval, and then bids for plans that involve cooperating with the evaluation.
 
-To see the misconception more clearly, let's consider jailbreaks. Say you want the AI to help you hack a local bank. But then surely the AI has to be globally misaligned: "to get an AI to help you hack a bank, doesn't that mean it needs to want to help people hack banks in general?". The mistaken step is the jump from "the AI helps me hack a bank in this specific context" requires "the AI needs to be willing to hack banks in general." The answer is that jailbreaks work by stacking up lots of contextual cues that strongly locally influence the AI to help you in that specific context. You can override the AI's "overall goals" in this situation.
+To see the misconception more clearly, let's consider jailbreaks. Say you want the AI to help you hack a local bank. But then surely the AI has to be globally misaligned: "to get an AI to help you hack a bank, doesn't that mean it needs to want to help people hack banks in general?". The mistaken step is the jump from "the AI helps me hack a bank in this specific context" to "the AI needs to be willing to hack banks in general." The answer is that jailbreaks work by stacking up lots of contextual cues that strongly locally influence the AI to help you in that specific context. You can override the AI's "overall goals" in this situation.
 
 So _in general_, "AI does X in situation Y" doesn't require "AI is always willing to do X." This gives us hope that cleverly entrained eval cooperativeness can overpower consequentialist misalignment. Whether that's _true_ is [an empirical question.](#future-directions)
 

@@ -68,7 +68,7 @@ We wrote up the [GPT-2 steering vector work](/gpt2-steering-vectors) [as a full 
 
 The method's new name is "activation addition" (ActAdd), replacing the more assumption-laden "algebraic value editing."
 
-We ran some new experiments to test ActAdd more systematically and go beyond the striking text samples in the original post and tested against more standardized benchmarks. We use [OpenWebText](https://paperswithcode.com/dataset/openwebtext) (a recreation of OpenAI's large, somewhat quality-filtered WebText dataset) and [LAMA-ConceptNet](https://aclanthology.org/D19-1250.pdf) (a simple factual recall benchmark).
+We ran some new experiments to test ActAdd more systematically and go beyond the striking text samples in the original post and test against more standardized benchmarks. We use [OpenWebText](https://paperswithcode.com/dataset/openwebtext) (a recreation of OpenAI's large, somewhat quality-filtered WebText dataset) and [LAMA-ConceptNet](https://aclanthology.org/D19-1250.pdf) (a simple factual recall benchmark).
 
 # 1\. Activation additions preserve perplexity on OpenWebText
 

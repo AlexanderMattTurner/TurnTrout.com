@@ -69,7 +69,7 @@ card_image_alt: A cartoon titled "Orbit of Fortune" illustrates the hypothesized
 >   - One of my hopes for this research agenda: if we can understand _exactly why_ superintelligent goal-directed objective maximization seems to fail horribly, we might understand how to do better.
 
 > [!thanks]
->Thanks to `TheMajor`, Rafe Kennedy, and John Wentworth for feedback on this post. Thanks for Rohin Shah and Adam Shimi for feedback on the simplicity prior result.
+>Thanks to `TheMajor`, Rafe Kennedy, and John Wentworth for feedback on this post. Thanks to Rohin Shah and Adam Shimi for feedback on the simplicity prior result.
 
 # Orbits contain all permutations of an objective function
 
@@ -112,7 +112,7 @@ Since my results (in the analogy) prove that at least one of the two blue coordi
 Some reasons we care about orbits:
 
 1. As we will see, orbits highlight one of the key causes of instrumental convergence: certain environmental symmetries (which are, mathematically, permutations in the state space).
-2. Orbits partition the set of all possible reward functions. If at least half of the elements of _every_ orbit induces power-seeking behavior, that's strictly stronger than showing that at least half of reward functions incentivize power-seeking (technical note: with the second "half" being with respect to the uniform distribution's measure over reward functions).
+2. Orbits partition the set of all possible reward functions. If at least half of the elements of _every_ orbit induce power-seeking behavior, that's strictly stronger than showing that at least half of reward functions incentivize power-seeking (technical note: with the second "half" being with respect to the uniform distribution's measure over reward functions).
     - In particular, we might have hoped that there were particularly nice orbits, where we could specify objectives without worrying too much about making mistakes (like permuting the output a bit). These nice orbits are impossible. This is some evidence of a _fundamental difficulty in reward specification_.
 3. Permutations are well-behaved and help facilitate further results about power-seeking behavior. In this post, I'll prove one such result about the simplicity prior over reward functions.
 
@@ -185,7 +185,7 @@ $\phi$ takes non-power-seeking reward functions, and injectively maps them to po
 
 Throughout this post, when I say "most" reward functions incentivize something, I mean the following:
 
-> [!math] Definition: When "most" reward functions incentivize an actions
+> [!math] Definition: When "most" reward functions incentivize an action
 > At state $s$, _most reward functions_ incentivize action $a$ over action $a'$ when for all reward functions $R$, at least half of the orbit agrees that $a$ has at least as much action value as $a'$ does at state $s$.[^weaker]
 
 [^weaker]: This assumption is actually a bit stronger than what I rely on in the paper, but it's easier to explain in words.
@@ -243,7 +243,7 @@ Most importantly, we can prove that when shutdown is possible, optimal policies 
 What does "most reward functions" mean quantitatively - is it just at least half of each orbit? Or, are there situations where we can guarantee that at least three-quarters of each orbit incentivizes power-seeking? I think we should be able to prove that as the environment gets more complex, there are combinatorially more permutations which enforce these similarities, and so the orbits should skew harder and harder towards power-incentivization.
 
 ![A decision tree illustrating why keeping options open is optimal for most reward functions. From a Start state, one path leads to a single, final outcome of candy. A second path, labeled "Wait!", leads to a later choice between two final outcomes: a chocolate bar or two stick figures hugging.](https://assets.turntrout.com/static/images/posts/efcb19ffc9b20dc00f6147d16e103799af60839478b0cf68.avif)
-<br/>Figure:  Here's a semi-formal argument. For every orbit element $R$ which makes `candy` strictly optimal when $\gamma=1$, $\phi_\texttt{chocolate}$ and $\phi_\texttt{hug}$ respectively produce $R_{\phi_\texttt{chocolate}}\neq R_{\phi_\texttt{hug}}$. `Wait!` is strictly optimal for both $R_{\phi_\texttt{hug}}, R_{\phi_\texttt{hug}}$, and so at least 2/3 of the orbit should agree that `Wait!` is optimal. As `Wait!` gains more power (more choices, more control over the future), I conjecture that this fraction approaches 1.
+<br/>Figure:  Here's a semi-formal argument. For every orbit element $R$ which makes `candy` strictly optimal when $\gamma=1$, $\phi_\texttt{chocolate}$ and $\phi_\texttt{hug}$ respectively produce $R_{\phi_\texttt{chocolate}}\neq R_{\phi_\texttt{hug}}$. `Wait!` is strictly optimal for both $R_{\phi_\texttt{chocolate}}, R_{\phi_\texttt{hug}}$, and so at least 2/3 of the orbit should agree that `Wait!` is optimal. As `Wait!` gains more power (more choices, more control over the future), I conjecture that this fraction approaches 1.
 
 I don't yet understand the general case, but I have a strong hunch that instrumental convergence<sub>optimal policies</sub> is governed by how many more ways there are for power to be optimal than not optimal. And this seems like a function of the number of environmental symmetries which enforce the appropriate embedding.
 

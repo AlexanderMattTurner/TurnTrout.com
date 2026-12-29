@@ -43,7 +43,7 @@ date_updated: 2026-05-08
 
 Can we get impact measurement _right_? Does there exist One Equation To Rule Them All?
 
-I think there’s a decent chance there _isn’t_ a simple airtight way to implement AUP which lines up with AUP<sub>conceptual</sub> , mostly because it’s just incredibly difficult in general to perfectly specify the reward function.
+I think there’s a decent chance there _isn’t_ a simple airtight way to implement AUP which lines up with AUP<sub>conceptual</sub>, mostly because it’s just incredibly difficult in general to perfectly specify the reward function.
 
 Reasons why it might be feasible: we’re trying to get the agent to do the goal without it becoming more able to do the goal, which is [conceptually simple and natural](/attainable-utility-preservation-concepts); since we’ve been able to handle previous problems with AUP with clever design choice modifications, it’s plausible we can do the same for all future problems; since [there are a lot of ways to measure power due to instrumental convergence](/seeking-power-is-often-convergently-instrumental-in-mdps), that increases the chance at least one of them will work; intuitively, this sounds like the kind of thing which could work (if you told me “you can build superintelligent agents which don’t try to seek power by penalizing them for becoming more able to achieve their own goal”, I wouldn’t exactly die of shock).
 

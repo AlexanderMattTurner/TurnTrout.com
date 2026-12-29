@@ -101,13 +101,13 @@ Complete this section whether you're on a new GrapheneOS installation or whether
 Obtainium is not as intuitive as the Play or App Store, but it's fine with a bit of practice. Here's what I figured out. You'll navigate two kinds of installations: simple installations and "complicated" installations.
 
 To download a "simple" app (like the [Transportr public transit scheduler](/privacy-despite-authoritarianism#navigate-with-google-maps-in-incognito-mode)):
-        1. Open the "Add app" tab in Obtainium.
-        2. Search for the name of the app (e.g. "Transportr") using the field "Search (some sources only)".
-        3. Select the search sources "GitHub", "GitLab", and "Forgejo".
-        4. When you see potential matches, you won't see star ratings or reviews. Instead, you can click on the names to see how popular and legitimate the application looks. Review the description to make sure it's an app for Android developed by the correct team (e.g. Mullvad should be developed by a user like [`mullvad`](https://github.com/mullvad/mullvadvpn-app) and not `Bill.Farthings42`).
-        5. If the repository looks legit, go back and select that application to install.
-        6. _Fully uninstall any other versions of the application first._
-        7. Complete the installation through Obtainium.
+1. Open the "Add app" tab in Obtainium.
+2. Search for the name of the app (e.g. "Transportr") using the field "Search (some sources only)".
+3. Select the search sources "GitHub", "GitLab", and "Forgejo".
+4. When you see potential matches, you won't see star ratings or reviews. Instead, you can click on the names to see how popular and legitimate the application looks. Review the description to make sure it's an app for Android developed by the correct team (e.g. Mullvad should be developed by a user like [`mullvad`](https://github.com/mullvad/mullvadvpn-app) and not `Bill.Farthings42`).
+5. If the repository looks legit, go back and select that application to install.
+6. _Fully uninstall any other versions of the application first._
+7. Complete the installation through Obtainium.
 
 The Signal messaging app is a "complicated" installation. To download Signal, just go to [this set of crowdsourced app configurations](https://apps.obtainium.imranr.dev/) and click "add to Obtainium" --- other folks did the complicated work for you. :)
 
@@ -154,7 +154,7 @@ Subtitle: Cost: \$0. Time: 20 hours.
 
 For years, I dithered about switching away from Windows. Windows was all I knew.  But now that I've switched, I'm glad I did. Microsoft Windows operates on a misaligned business model that extracts data, annoys you, and fundamentally doesn't respect you.
 
-Windows leaks your data like water through someone's hands... after they've fully opened their hands, that is! Honestly, Windows is so frustrating. Even though it's what I grew up with, after spending a few years away, I'm so glad I don't have to deal with it anymore. Doubly so considering how Microsoft pushed out Windows 11 to force [millions of consumers  replace millions of computers which work just fine with Windows 10](https://www.tomshardware.com/software/windows/microsofts-draconian-windows-11-restrictions-will-send-an-estimated-240-million-pcs-to-the-landfill-when-windows-10-hits-end-of-life-in-2025).
+Windows leaks your data like water through someone's hands... after they've fully opened their hands, that is! Honestly, Windows is so frustrating. Even though it's what I grew up with, after spending a few years away, I'm so glad I don't have to deal with it anymore. Doubly so considering how Microsoft pushed out Windows 11 to force [millions of consumers to replace millions of computers which work just fine with Windows 10](https://www.tomshardware.com/software/windows/microsofts-draconian-windows-11-restrictions-will-send-an-estimated-240-million-pcs-to-the-landfill-when-windows-10-hits-end-of-life-in-2025).
 
 More specifically, Windows sends out so much information about you via so-called telemetry, which Microsoft makes extremely hard to disable.  Compared to iOS and Linux, Windows is far more vulnerable to viruses and ransomware. The user experience also just sucks.  You don't have control over what's happening and your system might just restart on you whenever it pleases.
 
@@ -176,7 +176,7 @@ If you have a Windows computer, you can just install Linux Mint on your computer
 Mac is also way more private than Windows. I use a Mac and I'm happy with it, but if I could go back and change my choice, I might've gone with Linux. Reason being: Mac [leaks traffic outside of the VPN](/privacy-despite-authoritarianism#vpns-are-fundamentally-unreliable-on-ios-macos-as-of-december-2025) and also requires trust in Apple --- since MacOS is _not open source_. However, I think [Apple has a good track record when it comes to user privacy](https://en.wikipedia.org/wiki/Apple%E2%80%93FBI_encryption_dispute) (with a few [exceptions](https://proton.me/blog/protect-data-apple-adp-uk)). Furthermore, Apple is vertically integrated and so manufactures their own CPUs and laptops. That produces a more secure experience.
 
 - [ ] If you want me to make a choice for you, then if you need a low-compute laptop get [a 4th-generation MacBook Air](https://www.apple.com/macbook-air/). Otherwise, get [a 4th-generation MacBook Pro.](https://www.apple.com/macbook-pro/)
-- [ ] Secure your [leaky](/privacy-despite-authoritarianism#vpns-are-fundamentally-unreliable-on-ios-macos-as-of-december-2025) macOS VPN by purchasing the GLi.Net [Opal](https://store-us.gl-inet.com/products/united-states-opal-gl-sft1200-gigabit-wireless-router-dual-band-openwrt-ipv6-tor?_pos=2&_sid=3044a6c07&_ss=r) (\$35) or the [Beryl AX](https://store-us.gl-inet.com/products/beryl-ax-gl-mt3000-pocket-sized-wi-fi-6-wireless-travel-gigabit-router?_pos=2&_sid=f2a676e8e&_ss=r) (\$90). As I am about to explain, [you'll need to set up the router-level VPN](#protect-your-network-not-just-yourself). _When you need to ensure privacy, only connect an Apple device to the internet through a VPN-enforced router._
+- [ ] Secure your [leaky](/privacy-despite-authoritarianism#vpns-are-fundamentally-unreliable-on-ios-macos-as-of-december-2025) macOS VPN by purchasing the GLi.Net [Opal](https://store-us.gl-inet.com/products/united-states-opal-gl-sft1200-gigabit-wireless-router-dual-band-openwrt-ipv6-tor?_pos=2&_sid=3044a6c07&_ss=r) (\$35) or the [Beryl AX](https://store-us.gl-inet.com/products/beryl-ax-gl-mt3000-pocket-sized-wi-fi-6-wireless-travel-gigabit-router?_pos=2&_sid=f2a676e8e&_ss=r) (\$90). As I am about to explain, [you'll need to set up the router-level VPN](#own-your-home-network). _When you need to ensure privacy, only connect an Apple device to the internet through a VPN-enforced router._
 
 ## Own your home network
 
@@ -355,7 +355,7 @@ Minimize or avoid putting private information into cloud-based LLMs. Once you up
 
 ### Apple's private cloud compute framework
 
-The [framework](https://security.apple.com/blog/private-cloud-compute/) promises significantly more privacy than standard inference. If you have an Apple computer, consider using after maxing out the privacy settings.
+The [framework](https://security.apple.com/blog/private-cloud-compute/) promises significantly more privacy than standard inference. If you have an Apple computer, consider using it after maxing out the privacy settings.
 
 ### Run an LLM on your local machine
 
@@ -410,7 +410,7 @@ After following the first guide, you already have [a good browser](/privacy-desp
 > [!warning]
 >
 > 1. Tor connections look much more suspicious than VPN connections. [Connect to a VPN before connecting to Tor.](https://www.privacyguides.org/en/advanced/tor-overview/) While the authorities can't necessarily tell _which_ site you're connecting to, they _can_ tell you're connecting to Tor unless you use a VPN at the same time.
->     1. [ ] If VPNs are banned and you don't want to get caught using Tor, you need to enable the `obsf4` bridge. Go to `about:preferences#connection` and tap "select a built-in bridge" and then choose `obsf4`.
+>     1. [ ] If VPNs are banned and you don't want to get caught using Tor, you need to enable the `obfs4` bridge. Go to `about:preferences#connection` and tap "select a built-in bridge" and then choose `obfs4`.
 > 2. Never configure the Tor Browser's `about:config` or install extensions. That'll make you easier to "fingerprint" and [separate you from the herd.](https://www.privacyguides.org/en/tor/#tor-browser)
 > 3. When you open Tor, its window will have a certain size. Don't modify this size or maximize the window—believe it or not, that can help deanonymize you!
 
@@ -457,7 +457,7 @@ The following steps stop your phone from being passively detected by Bluetooth b
     1. [ ] Go to `Settings > Google > Manage your Google Account > Data & privacy`. Under "History settings," tap "Location History" and select "Turn off."
     2. [ ] Delete your history as well.
 2. **Turn off "Web & App Activity".** Even with Location History off, Google will still save your location every time you, for example, search for a place in Google Maps or check the weather. This "activity" is saved along with your location.
-    1. [ ] Visit the same "Data & privacy menu" as above. Tap "Web & App Activity." Turn it off.
+    1. [ ] Visit the same "Data & privacy" menu as above. Tap "Web & App Activity." Turn it off.
     2. [ ] Uncheck any box that says "Include Chrome history and activity from sites, apps, and devices that use Google services."
 3. **Disable location services.** For example, when Bluetooth scanning is enabled (even with Bluetooth "off"), [Android phones report lists of nearby beacons any time an app refreshes location services](https://qz.com/1169760/phone-data).
     1. [ ] Search for "Bluetooth scanning" or "Improve accuracy" in your settings and disable it. This setting does not affect your ability to use the actual Bluetooth feature. You may notice a minor decrease in location accuracy.
@@ -516,7 +516,7 @@ Note that [Signal](https://www.reddit.com/r/signal/comments/g217a6/what_can_goog
 
 ## Disable 2G to avoid "stingray" attacks
 
-Stingray attacks use a machine which pretends to be a fake "cell tower" with super strong signal. Your phone switches to the "cell tower" because the signal seems stronger. Then the machine tricks your phone into downgrading to a 2G connection. At that point, criminals and/or police make your phone basically admit who you are. They do this to everyone within half a kilometer.
+Stingray attacks use a machine which pretends to be a "cell tower" with super strong signal. Your phone switches to the "cell tower" because the signal seems stronger. Then the machine tricks your phone into downgrading to a 2G connection. At that point, criminals and/or police make your phone basically admit who you are. They do this to everyone within half a kilometer.
 
 > [!quote] [How ICE Is Using Fake Cell Towers To Spy On People’s Phones](https://www.forbes.com/sites/the-wiretap/2025/09/09/how-ice-is-using-fake-cell-towers-to-spy-on-peoples-phones/)
 > Despite having been [criticized by civil rights groups](https://www.aclu.org/news/privacy-technology/ice-using-powerful-stingray-surveillance-devices) for using Stingrays during the last Trump administration, ICE continues to use the technology. Earlier this year, new media publication [Straight Arrow News](https://san.com/cc/exclusive-evidence-of-cell-phone-surveillance-detected-at-anti-ice-protest/) said it had analysed “mobile network anomalies” around a Washington state protest against ICE raids that were consistent with Stingray use.
@@ -641,14 +641,14 @@ Securing even one of these timely improvements would be a _significant win for p
 > 6. Migrate WhatsApp from E2EE to zero-knowledge encryption to protect metadata. If not, more clearly warn users that their metadata are not E2EE.
 > 7. Encrypt WhatsApp backups by default (prompting the user to make an authentication key). Many users are unaware that their backups are unencrypted.
 > 8. Extend (zero-knowledge) E2EE to Instagram conversations.
-> 9. Extend (zero-knowledge) E2EE group chats in Messenger.
+> 9. Extend (zero-knowledge) E2EE to group chats in Messenger.
 
 > [!idea]- Readers who work at other tech firms
 > Focus on changes with minimal technical burden or conflict with core company incentives. Start with easy wins like default settings changes. Those require no new engineering but affect the large set of users who never change settings.
 
 ## Gradually transition workplaces from Slack to Element
 
-Slack is not E2EE. The government can read those messages if it seized the servers. The Trump regime's intimidation tactics _will_ chill discussion of e.g. AI policy, especially among non-US citizens. Lots of people I know fit that description. Foreseeable censorship and state-driven retaliation will probably put them at serious risk.
+Slack is not E2EE. The government can read those messages if it seizes the servers. The Trump regime's intimidation tactics _will_ chill discussion of e.g. AI policy, especially among non-US citizens. Lots of people I know fit that description. Foreseeable censorship and state-driven retaliation will probably put them at serious risk.
 
 Create a space where people can speak freely without fear of government surveillance. [Element](https://element.io/) is an open-source, E2EE communication platform built on the [Matrix protocol](https://matrix.org/). Unlike Slack, Element encrypts messages, calls, and file transfers end-to-end. Even if the hosting servers are compromised, your conversations remain private. Unlike Slack, you have the option of self-hosting your data. While Slack tries to keep you in their ecosystem, the Matrix protocol is decentralized and federated, providing easy future migration and interoperability.
 
@@ -812,6 +812,6 @@ If you share a photo but don't want to share your location... Assume that's not 
 
 Subtitle: Cost: $10. Low-priority.
 
-I purchased [two webcam covers for my laptops.](https://www.amazon.com/dp/B079MCPJGH?ref=ppx_yo2ov_dt_b_fed_asin_title)[^covers] Even if a hacker compromises webcam and also the "your video is on" light, I still never expose my video feed when I don't expect to. However, this attack is rather rare. Probably this defense just makes you feel better. I just figured I might as well cover the possibility.
+I purchased [two webcam covers for my laptops.](https://www.amazon.com/dp/B079MCPJGH?ref=ppx_yo2ov_dt_b_fed_asin_title)[^covers] Even if a hacker compromises my webcam and also the "your video is on" light, I still never expose my video feed when I don't expect to. However, this attack is rather rare. Probably this defense just makes you feel better. I just figured I might as well cover the possibility.
 
 [^covers]: If you purchase a cover for your laptop, be sure to not obstruct its ambient light sensor. Shine a bright light on the webcam to check.

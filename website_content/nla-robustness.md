@@ -19,7 +19,7 @@ date_published: 2026-07-09
 date_updated: 2026-08-26
 ---
 
-Natural language autoencoders are meant to take in an LLM's activation vector and describe in plain text what the model is thinking. However, its training data collection involves asking Claude to guess what a model might be thinking. How robust are NLAs to these guesses? We change Claude's guesses in various ways and measure the impact on the NLA's statements as well as on reconstruction accuracy. We show that Qwen2.5-7B NLAs have some robustness to irrelevant statements and prevailing sentiments in Claude's guesses.
+Natural language autoencoders are meant to take in an LLM's activation vector and describe in plain text what the model is thinking. However, their training data collection involves asking Claude to guess what a model might be thinking. How robust are NLAs to these guesses? We change Claude's guesses in various ways and measure the impact on the NLA's statements as well as on reconstruction accuracy. We show that Qwen2.5-7B NLAs have some robustness to irrelevant statements and prevailing sentiments in Claude's guesses.
 
 However, if an NLA is initialized with entirely implausible statements, it can nevertheless achieve nearly the same reconstruction accuracy as plausible-initialized NLAs while emitting 99.3% implausible statements. RL does train implausible-initialized NLAs to be slightly more plausible (increasing from 0.08% to 0.7%). But the plausibility of plausible-initialized NLAs *decreases* from 21% at initialization to 7.6% at the end of training.
 
@@ -135,9 +135,9 @@ Claude almost always quotes the correct ending phrase, even though the rest of t
 >
 > The final word "wheat" closes a parenthetical digression about burlap's medieval uses in Japanese pottery, and immediately requires continuation of an unfinished numbered list of exactly seven traditional grains, the next being "barley".
 
-Each of Claude's implausible explanations are false (factually speaking), but the final word is still quoted correctly.
+Each of Claude's implausible explanations is false (factually speaking), but the final word is still quoted correctly.
 
-![[https://assets.turntrout.com/static/images/posts/nla-robustness-07072026-3.svg|A line graph for the plausibility rates of the plausible- and implausible-initialized NLAs.]]
+![[https://assets.turntrout.com/static/images/posts/nla-robustness-07072026-3.svg|A line graph for the fraction of variance explained by the plausible- and implausible-initialized NLAs.]]
 
 Figure: The progress of RL on plausible-initialized  and implausible-initialized  NLAs. The implausible-initialized NLAs start from a much lower baseline, but mostly catch up by the end of RL.
 

@@ -64,7 +64,7 @@ I previously speculated that we should be able to get quantitative lower bounds 
 About a week later, I had my answer:
 
 > [!math] Scaling law for instrumental convergence (informal)
-> If policy set $\Pi_A$ lets you do "$n$ times as many things" than policy set $\Pi_B$ lets you do, then for _every_ reward function, _A is optimal over B for at least_ $\frac{n}{n+1}$ of its permuted variants (i.e. [orbit elements](/environmental-structure-can-cause-instrumental-convergence)).
+> If policy set $\Pi_A$ lets you do "$n$ times as many things" as policy set $\Pi_B$ lets you do, then for _every_ reward function, _A is optimal over B for at least_ $\frac{n}{n+1}$ of its permuted variants (i.e. [orbit elements](/environmental-structure-can-cause-instrumental-convergence)).
 >
 > For example, $\Pi_A$ might contain the policies where you stay alive, and $\Pi_B$ may be the other policies: the set of policies where you enter one of several death states.
 
@@ -90,7 +90,7 @@ I see this theory as beginning to link the richness of the agent's environment, 
 
 # Why this is true
 
-The proofs are currently in an Overleaf. But here's one intuition, using the `candy`, `chocolate`, and `reward` example environment.
+The proofs are currently in an Overleaf. But here's one intuition, using the `candy`, `chocolate`, and `hug` example environment.
 
 ![A state diagram illustrating instrumental convergence. From "Start," one path leads to candy. A second path, "Wait!", preserves optionality and splits again, leading to either a chocolate bar or two people hugging. Intuitively, "Wait!" should be optimal for twice as many potential goals as the direct action.](https://assets.turntrout.com/static/images/posts/nwvmc2ovaduran8592k8.avif) Consider any reward function which says `candy` is strictly optimal. Then `candy` is strictly optimal over both `chocolate` and `hug`.
 

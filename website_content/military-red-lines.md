@@ -47,7 +47,7 @@ This Framework proposes two narrow Standards for the AI provided (directly or 
 
 **Transparency via yearly internal reports:** A seven-person Defense AI Review Body of senior staff, appointed by and reporting to the Chief Scientist (with succession to the Chair if the Chief Scientist departs). Reviews relevant AI contracts at all levels of government. Contracts plausibly implicating Standards [1](#standard-1-human-control-over-targeting-and-use-of-force) or [2](#standard-2-no-untargeted-profiling) receive pre-execution review. Most contracts are not implicated and so proceed on execution, with annual audits of a representative sample.
 
-Four members are drawn from the The Company's AI research division, with two member from The Company's Public Sector and one member with independent expertise. Changes to the Body’s mandate or structure require 30 days’ advance notice to all Covered AI Employees, including disclosure of any outstanding non-compliance findings, ensuring continuity and institutional memory across leadership transitions.
+Four members are drawn from The Company's AI research division, with two members from The Company's Public Sector and one member with independent expertise. Changes to the Body’s mandate or structure require 30 days’ advance notice to all Covered AI Employees, including disclosure of any outstanding non-compliance findings, ensuring continuity and institutional memory across leadership transitions.
 
 The Review Body issues findings. It does not approve or block contracts. Leadership retains full decision-making authority, although a supermajority Review Body can send their concerns to The Company’s Board. The enforcement mechanism is transparency: if the CEO declines to act on a non-compliance finding and the Review Body maintains that finding by majority, override counts are tallied and recorded in the annual transparency report visible to all Covered AI Employees.
 
@@ -191,7 +191,7 @@ Remediation findings are subject to the same override and escalation process de
 
 Existing air-gapped deployments involving applications that implicate Standards [1](#standard-1-human-control-over-targeting-and-use-of-force) or [2](#standard-2-no-untargeted-profiling) will either migrate to Tier 1 or Tier 2 delivery or be terminated within the relevant priority tier’s remediation window. Existing air-gapped deployments involving applications outside the scope of both Standards will transition to Tier 3 terms (task-specific models, expiring licenses) at next model update or contract renewal.
 
-For contracts found to be non-compliant with one or more Standard, the Review Body shall make recommendations as follows within the timelines above:
+For contracts found to be non-compliant with one or more Standards, the Review Body shall make recommendations as follows within the timelines above:
 
 1. Where existing contractual language conflicts with these Standards, recommend negotiating modifications.
 
@@ -513,4 +513,4 @@ The absence of legislative action does not create a presumption that these Sta
 
 [^5]:  The compressed timeline is modeled on the escalation cadence of the Intelligence Community Whistleblower Protection Act, which requires the Inspector General and the Director to act within defined short windows—ensuring that non-compliance findings receive prompt executive attention rather than extended deliberation periods during which non-compliant activity continues.
 
-[^6]:  The impairment is considered “remedied” when the Review Body affirms as such by majority vote.
+[^6]:  The impairment is considered “remedied” when the Review Body affirms it as such by majority vote.

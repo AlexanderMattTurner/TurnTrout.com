@@ -59,7 +59,7 @@ Alex thinks this equation is actually pretty messed up, although it looked decen
 
 The failure which happens is:
 
-1. The policy tries out the "wedding" action, receives strong reinforcement of $R=1$, and increasing logits on that action because its advantage was positive. The policy learns that its value is high ($v^\pi(s)=1$).
+1. The policy tries out the "wedding" action, receives strong reinforcement of $R=1$, and increases logits on that action because its advantage was positive. The policy learns that its value is high ($v^\pi(s)=1$).
 2. The policy eventually tries out the "party" action, receiving less reinforcement at $R=.5$, decreasing the logits on "party" (because its advantage was negative). The policy learns that the original state's value is low ($v^\pi(s)=.5$).
 3. The policy tries out "wedding" again, receives positive advantage relative to the low original state value. The logits go up on "wedding", and the value is once again high ($v^\pi(s)=1$).
 
@@ -110,11 +110,11 @@ Re-analyzing the situation:
 | $t$ | Action  | Action-conditioned TD error | $\pi_t(\text{wedding})$ | $q_{t}^\pi(\text{``We had a''},a)$ |
 | --: | :-----: | :-------------------------: | :---------------------: | :--------------------------------: |
 | 1   | wedding | (1 - 0) - 0 = 1             | .73                     | wedding: 1, party: 0               |
-| 2   | party   | (.5 - 0) - 0 = .5           | .63                     | wedding: 1, party: .5              |
-| 3   | party   | (.5 - 0) - .5 = 0           | .63                     | wedding: 1, party: .5              |
-| 4   | wedding | (1 - 0) - 1 = 0             | .63                     | wedding: 1, party: .5              |
+| 2   | party   | (.5 - 0) - 0 = .5           | .62                     | wedding: 1, party: .5              |
+| 3   | party   | (.5 - 0) - .5 = 0           | .62                     | wedding: 1, party: .5              |
+| 4   | wedding | (1 - 0) - 1 = 0             | .62                     | wedding: 1, party: .5              |
 
-The policy quickly converges to the softmax logits over the reward for the next completions, where $\frac{e^1}{e^1+e^{.5}}\approx.63$. That is, the learned policy has $R(\text{``party''})=.5$ logits on "party" and $R(\text{``wedding''})=1$ logit on "wedding". **Therefore this process does not converge to the optimal policy, even in the limit of infinite exploration. Correspondingly, there is no mode collapse in this situation.** **Reward logits are "added to" initialization logits** $\pi_0$ **(the prior over what completions to output). RL, in this setting, provides a finite amount of reinforcement for certain kinds of computation/actions.**
+The policy quickly converges to the softmax logits over the reward for the next completions, where $\frac{e^1}{e^1+e^{.5}}\approx.62$. That is, the learned policy has $R(\text{``party''})=.5$ logits on "party" and $R(\text{``wedding''})=1$ logit on "wedding". **Therefore this process does not converge to the optimal policy, even in the limit of infinite exploration. Correspondingly, there is no mode collapse in this situation.** **Reward logits are "added to" initialization logits** $\pi_0$ **(the prior over what completions to output). RL, in this setting, provides a finite amount of reinforcement for certain kinds of computation/actions.**
 
 Furthermore, self-consistent, Bellman-backed-up Q-functions will have zero advantage and zero updates. Networks aren't penalized for exploring, and there's a precise and finite amount of reinforcement which can occur given current predictions about future value, as represented by $q_t$. And training should be more stable, with fewer fluctuations in advantage with respect to the policy itself.[^3]
 
@@ -202,7 +202,7 @@ However, if barn-related generations are strongly rewarded in general, the model
 
 ## Reducing mode collapse
 
-In the tabular bandit regime (explored above), ACTDE adds "reward logits" ($e^{R(s,a)}$) onto the initial policy logits ($\log \pi_0(s,a)$). Maybe this is true in general (but probably not). If so, then KL penalties might be less important for keeping the trained policy $\pi$ close to the initial policy $\pi_0$.
+In the tabular bandit regime (explored above), ACTDE adds "reward logits" ($R(s,a)$) onto the initial policy logits ($\log \pi_0(s,a)$). Maybe this is true in general (but probably not). If so, then KL penalties might be less important for keeping the trained policy $\pi$ close to the initial policy $\pi_0$.
 
 Less mode collapse means higher-entropy next-token distributions, which may mean greater variety in the policy's preferences/[shards](https://www.lesswrong.com/posts/iCfdcxiyr2Kj8m8mT/the-shard-theory-of-human-values). That is, it may be rarer for motivational/goal-encoding circuits to be effectively pruned by mode-collapsed RLHF. If a system has more shards, [there's a greater chance that some of the shards care about humans](https://www.lesswrong.com/posts/2NncxDQ3KBDCxiJiP/cosmopolitan-values-don-t-come-free?commentId=ofPTrG6wsq7CxuTXk).
 

@@ -38,7 +38,7 @@ date_published: 2019-09-27
 original_url: https://www.lesswrong.com/posts/C74F7QTEAYSTGAytJ/attainable-utility-theory-why-things-matter
 skip_import: true
 card_image: https://assets.turntrout.com/static/images/card_images/hqEX2r1.jpg
-description: "Description: Impact isn't about changing the world; it's about changing our ability to achieve goals within it."
+description: "Impact isn't about changing the world; it's about changing our ability to achieve goals within it."
 date_updated: 2026-04-20
 card_image_alt: Handwritten text asking, "How does this change my ability to get what I want?". The question is highlighted with a purple and yellow splash.
 ---
@@ -98,7 +98,7 @@ card_image_alt: Handwritten text asking, "How does this change my ability to get
 
 <pre class="h2" style="display:block; text-align: center; background-color: transparent;"> ¯\__(ツ)__/¯</pre>
 
-!["You literally don't know how anything works. However, when I tell you that you're _how stuck_, this seems like a big deal. Surprisingly, this works no matter how "weird" the reality: AU theory correctly predicts impact for agents running on a Powerpoint presentation. Isn't that something?"](https://assets.turntrout.com/static/images/posts/PWJmONq.avif)
+!["You literally don't know how anything works. However, when I tell you that you're _now stuck_, this seems like a big deal. Surprisingly, this works no matter how "weird" the reality: AU theory correctly predicts impact for agents running on a Powerpoint presentation. Isn't that something?"](https://assets.turntrout.com/static/images/posts/PWJmONq.avif)
 
 <img src="https://assets.turntrout.com/static/images/posts/gtgIF77.avif" alt="">
 

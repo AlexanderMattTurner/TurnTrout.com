@@ -67,7 +67,7 @@ I was immediately convinced that this thesis is correct, and resolved to start m
 
 ## Time costs
 
-Consider why you originally bought a cell phone. It was probably to call people, to text people, to take photos, to get GPS navigation. Would you have bought it if you foresaw how you would feel an urge to check it even during a dinner with a friend you hadn’t seen in a long time? Would you have bought it if you knew you would take impatiently take it out of your pocket dozens of times a day, staring at it 2+ hours daily?
+Consider why you originally bought a cell phone. It was probably to call people, to text people, to take photos, to get GPS navigation. Would you have bought it if you foresaw how you would feel an urge to check it even during a dinner with a friend you hadn’t seen in a long time? Would you have bought it if you knew you would impatiently take it out of your pocket dozens of times a day, staring at it 2+ hours daily?
 
 The point isn’t “phone bad, never use phone, quit now.” My phone provides me with enormous benefits. The point is _where was the cost-benefit analysis, WTF has happened to us?!_
 
@@ -197,7 +197,7 @@ I think many, many people are shooting themselves in the foot, so I will be blun
 
 # Appendix 1: Declutter advice
 
-Here’s my main tip to add to the book: _Have well-defined exception handling which you never, ever, ever have to deviate from._ When I read about how other people navigated the declutter, their main failure modes looked like “my dog died and I got really stressed and gave in” or “a work emergency came up and I bent my rules and then broke my rules fragrantly.”
+Here’s my main tip to add to the book: _Have well-defined exception handling which you never, ever, ever have to deviate from._ When I read about how other people navigated the declutter, their main failure modes looked like “my dog died and I got really stressed and gave in” or “a work emergency came up and I bent my rules and then broke my rules flagrantly.”
 
 Plan for these events. Plan for feeling withdrawal symptoms. Plan for it seeming _so, so important_ that you check your email _right now_. Plan for emergencies. Plan a way to handle surprising exceptions to your rules. Make the exception handling so good that you never have a legitimate reason to deviate from it.
 

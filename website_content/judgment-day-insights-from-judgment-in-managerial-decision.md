@@ -58,7 +58,7 @@ A tip of dubious ethicality for lazy [min-maxers](<https://en.wikipedia.org/wiki
 
 The authors group biases as stemming from the Big Three of availability, representativeness, and confirmation. The model I took away relies on a mechanism somewhat similar to [attention in neural networks](https://akosiorek.github.io/ml/2017/10/14/visual-attention.html): due to how the brain performs time-limited search, more salient/recent memories get prioritized for recall.
 
-The availability heuristic goes wrong when our salience-weighted perceptions of the frequency of events is a biased estimator of the real frequency, when we happen to be extrapolating off of a small sample size, or when our memory structure makes recalling some kinds of things harder (e.g. words starting with 'a' versus words whose third letter is 'a'). Concepts get inappropriately activated in our mind, and we therefore reason incorrectly. Attention also explains anchoring: you can more readily bring to mind things related to your anchor due to salience.
+The availability heuristic goes wrong when our salience-weighted perceptions of the frequency of events are biased estimators of the real frequency, when we happen to be extrapolating off of a small sample size, or when our memory structure makes recalling some kinds of things harder (e.g. words starting with 'a' versus words whose third letter is 'a'). Concepts get inappropriately activated in our mind, and we therefore reason incorrectly. Attention also explains anchoring: you can more readily bring to mind things related to your anchor due to salience.
 
 The representativeness heuristic can be understood as highly salient concept activations inappropriately dominating our reasoning. We then ignore e.g. base rates, sample size, statistical phenomena (regression to the mean), and the conjunctive burden of propositions. Consider how neural network activations could explain the following:
 
@@ -82,7 +82,8 @@ However, checking the original paper, this was controlled for; K&T emphasized th
 
 Groups are good because they pool knowledge and expertise. However, studies show that by default, shared knowledge is much more likely to be discussed than unshared knowledge, which can significantly worsen decision-making. The authors give the example of a group initially disfavoring a student council candidate. One person is privately aware of crucial positive information about the candidate, and groups in which all members knew the info were likely to favor the candidate. The information wasn't usually shared, and the candidate was passed over.
 
-> [!quote] > \[Ameliorative\] strategies include forewarning the group in advance of the unique knowledge of different members and identifying expertise in the group before the discussion begins.
+> [!quote]
+> \[Ameliorative\] strategies include forewarning the group in advance of the unique knowledge of different members and identifying expertise in the group before the discussion begins.
 
 ## Open subaccounts for savings
 

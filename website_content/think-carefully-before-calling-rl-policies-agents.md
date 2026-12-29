@@ -79,7 +79,7 @@ Overall, I do lean towards "RL is a way of tying together pretrained cognition i
    - Don't wait for everyone to coordinate on saying "policy." You can switch to "policy" right now and thereby improve your private thoughts about alignment, _whether or not anyone else gets on board._ I've enjoyed these benefits for a month. The switch didn't cause communication difficulties.
 2. Strongly downweight the memes around RL "creating agents."
    - "RLHF boosts agentic cognition" seems like a contingent empirical fact, and not trivially deducible from "PPO is an RL algorithm." Even if RLHF in fact boosts agentic cognition, you've probably over-updated towards this conclusion due to loaded terminology.
-   - However, only using unsupervised pretraining doesn't mean you're safe. That is, base GPT-5 can totally seek power, whether or not some human researchers in the 1970s decided to call their trained artifacts "agents" or not.
+   - However, only using unsupervised pretraining doesn't mean you're safe. That is, base GPT-5 can totally seek power, whether or not some human researchers in the 1970s decided to call their trained artifacts "agents."
 
 > [!thanks]
 > Thanks to Aryan Bhatt for clarifying the distinction between policies and policy networks.

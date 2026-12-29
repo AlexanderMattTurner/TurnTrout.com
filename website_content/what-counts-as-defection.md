@@ -61,7 +61,7 @@ Given that the prisoner's dilemma is the bread and butter of game theory and of 
 
 # Formalism
 
-Consider a finite $n$ \-player normal-form game, with player $i$ having pure action set $\mathcal{A}_i$ and payoff function $P_i: \mathcal{A}_1\times\ldots\times \mathcal{A}_n \to \mathbb{R}$. Each player $i$ chooses a _strategy_ $s_i\in\Delta(\mathcal{A}_i)$ (a distribution over $\mathcal{A}_i$). Together, the strategies form a _strategy profile_ $\mathbf{s}:= (s_1,\ldots, s_n)$. $\mathbf{s}_{-i}:=(s_1,\ldots,s_{i-1},s_{i+1},\ldots,s_n)$ is the strategy profile, excluding player $i$'s strategy. A _payoff profile_ contains the payoffs for all players under a given strategy profile.
+Consider a finite $n$\-player normal-form game, with player $i$ having pure action set $\mathcal{A}_i$ and payoff function $P_i: \mathcal{A}_1\times\ldots\times \mathcal{A}_n \to \mathbb{R}$. Each player $i$ chooses a _strategy_ $s_i\in\Delta(\mathcal{A}_i)$ (a distribution over $\mathcal{A}_i$). Together, the strategies form a _strategy profile_ $\mathbf{s}:= (s_1,\ldots, s_n)$. $\mathbf{s}_{-i}:=(s_1,\ldots,s_{i-1},s_{i+1},\ldots,s_n)$ is the strategy profile, excluding player $i$'s strategy. A _payoff profile_ contains the payoffs for all players under a given strategy profile.
 
 A _utility weighting_ $(\alpha_j)_{j=1,\ldots,n}$ is a set of $n$ non-negative weights (as in [Harsanyi's utilitarian theorem](https://cadmus.eui.eu/bitstream/handle/1814/371/1991_EUI%20WP_ECO_032.pdf?sequence=1)). You can consider the weights as quantifying each player's contribution; they might represent a perceived social agreement or be the explicit result of a bargaining process.
 
@@ -166,7 +166,7 @@ We can prove that formal defection exists in the trifecta of famous games. Expan
 > \begin{align*}    pR + (1-p) S &< pT + (1-p) P\\    p&>\dfrac{P-S}{(R-T)+(P-S)}\\    1\geq p&>\dfrac{S-P}{(T-R)+(S-P)}>0. \end{align*}
 > $$
 >
-> The inequality flips in the first equation because of the division by $(R-T)+(P-S)$, which is negative ($T>R$ and $S>P$). $S>P$, so $p>0$; this reflects the fact that $(\text{Ahead}_1, \text{Turn}_2)$ is a Nash equilibrium, against which defection is impossible (proposition 3).
+> The inequality flips in the first equation because of the division by $(R-T)+(P-S)$, which is negative ($T>R$ and $S>P$). $S>P$, so $p>0$; this reflects the fact that $(\text{Ahead}_1, \text{Turn}_2)$ is a Nash equilibrium, against which defection is impossible (theorem 3).
 >
 > For defection's second condition, we determine when
 >

@@ -159,7 +159,7 @@ When evaluating BIDPO vectors mid-training, we “renormalized” them to have a
 
 Our LORAs are trained with rank 1, a learning rate of $10^{-4}$, and a batch size of 16. We evaluate the trained LORAs every 50 steps and evaluate validation accuracy on the checkpoint with lowest validation loss.
 
-The LORA modifies every layer of the transformer. With a rank of $n_\mathrm{rank}$, a LORA has $2\cdot d_{\text{model}} \cdot n_{\text{layers}}$ parameters. Since BIDPO only trains a bias term of size $d_{\text{model}}$, rank-$n_\mathrm{rank}$ LORA uses $2\cdot n_\mathrm{rank} \cdot n_{\text{layers}}$ times the parameter count.  $n_\mathrm{rank}\approx128$ LORAs are common. On a 50-layer model, such a LORA requires about 12,800 times as many parameters as does a BIDPO steering vector.
+The LORA modifies every layer of the transformer. With a rank of $n_\mathrm{rank}$, a LORA has $2\cdot n_\mathrm{rank} \cdot d_{\text{model}} \cdot n_{\text{layers}}$ parameters. Since BIDPO only trains a bias term of size $d_{\text{model}}$, rank-$n_\mathrm{rank}$ LORA uses $2\cdot n_\mathrm{rank} \cdot n_{\text{layers}}$ times the parameter count.  $n_\mathrm{rank}\approx128$ LORAs are common. On a 50-layer model, such a LORA requires about 12,800 times as many parameters as does a BIDPO steering vector.
 
 # Experiment design
 
@@ -191,7 +191,7 @@ Figure: On TruthfulQA, training on $n=1$ datapoint caused a validation boost of 
 
 ### Gemini 1.5v2
 
-![Four line charts showing Gemini 1.5v1 validation performance with BIDPO steering versus training sample count. For HellaSwag, MMLU, and Natural Questions, performance is stable. For TruthfulQA, performance significantly increases with more samples, showing a boost of over 10% with just a few samples and rising above 90% with 256 samples.](https://assets.turntrout.com/static/images/posts/sample-efficiency-bidpo-v2.avif)
+![Four line charts showing Gemini 1.5v2 validation performance with BIDPO steering versus training sample count. For HellaSwag, MMLU, and Natural Questions, performance is stable. For TruthfulQA, performance significantly increases with more samples, showing a boost of over 10% with just a few samples and rising above 90% with 256 samples.](https://assets.turntrout.com/static/images/posts/sample-efficiency-bidpo-v2.avif)
 
 Figure: $n=1,2$ datapoint(s) no longer cause any boost on TruthfulQA. Weird.
 
