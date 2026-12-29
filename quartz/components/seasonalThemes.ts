@@ -2,6 +2,12 @@ interface SeasonalTheme {
   readonly title: string
   /** Folder with the theme's own `pond.mov`, `pond.webm`, and `pond_frame.avif`. */
   readonly pond: string
+  /** A link over parts of the pond, each given as a CSS `inset` within the video. */
+  readonly link?: {
+    readonly href: string
+    readonly label: string
+    readonly areas: readonly string[]
+  }
   /** URL of a module to load once per visit. It can listen for `nav` to act on each page. */
   readonly script?: string
   /** First and last day of the season that starts in `year`. */
@@ -14,6 +20,12 @@ export const seasons: ReadonlyMap<string, SeasonalTheme> = new Map([
     {
       title: "Spring",
       pond: "/static/themes/spring",
+      link: {
+        href: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        label: "Easter egg",
+        // The eggs on the island, by the left bush, and by the right bush
+        areas: ["72.5% 56.5% 20.5% 36.5%", "82.5% 29.5% 10.5% 63.5%", "75.5% 6.5% 17.5% 86.5%"],
+      },
       season: (year: number) => [new Date(year, 2, 1), new Date(year, 4, 31)] as const,
     },
   ],
@@ -51,6 +63,8 @@ export const specialDays: ReadonlyMap<string, SeasonalTheme> = new Map([
     {
       title: "Valentine’s Day",
       pond: "/static/themes/valentine",
+      // The roses
+      link: { href: "/date-me", label: "Date me", areas: ["59% 45% 21% 29%"] },
       season: (year: number) => [new Date(year, 1, 14), new Date(year, 1, 14)] as const,
     },
   ],

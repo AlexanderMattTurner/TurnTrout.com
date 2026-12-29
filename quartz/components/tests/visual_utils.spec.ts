@@ -981,7 +981,7 @@ test.describe("video poster capture", () => {
     )
     await page.route("**/visual-test-video.*", (route) => route.fulfill({ status: 204, body: "" }))
     await page.setContent(`
-      <video id="poster-video" muted poster="http://localhost:8080/visual-test-poster.png">
+      <video id="poster-video" autoplay muted poster="http://localhost:8080/visual-test-poster.png">
         <source src="${sourceUrls[0]}" type="video/mp4">
         <source src="${sourceUrls[1]}" type="video/webm">
       </video>
@@ -993,21 +993,31 @@ test.describe("video poster capture", () => {
       sources: Array.from(el.querySelectorAll<HTMLSourceElement>(":scope > source"), (s) => s.src),
       stashes: el.querySelectorAll(":scope > template").length,
       networkState: el.networkState,
+      autoplay: el.autoplay,
     }))
 
   test("showVideoPosters detaches the media resource so the poster renders", async ({ page }) => {
     await showVideoPosters(page)
 
     // networkState 0 is NETWORK_EMPTY: no resource, so the element shows its poster.
-    expect(await readVideoState(page)).toEqual({ sources: [], stashes: 1, networkState: 0 })
+    expect(await readVideoState(page)).toEqual({
+      sources: [],
+      stashes: 1,
+      networkState: 0,
+      autoplay: false,
+    })
   })
 
   test("restoreVideoSources reattaches the sources in order", async ({ page }) => {
     await showVideoPosters(page)
     await restoreVideoSources(page)
 
-    const { sources, stashes } = await readVideoState(page)
-    expect({ sources, stashes }).toEqual({ sources: sourceUrls, stashes: 0 })
+    const { sources, stashes, autoplay } = await readVideoState(page)
+    expect({ sources, stashes, autoplay }).toEqual({
+      sources: sourceUrls,
+      stashes: 0,
+      autoplay: true,
+    })
   })
 
   test("showVideoPosters shows the poster of a video that has played", async ({ page }) => {

@@ -441,7 +441,7 @@ Previously, I followed `gwern`'s suggestion and arranged the video to only play 
 
 ## Seasonal themes
 
-The Pond harbors festivities, from time to time. A theme for each season, and then a sprinkling of event-specific themes. The site video loop changes. The link preview image often changes along with it. 
+The Pond harbors festivities, from time to time. A theme for each season, and then a sprinkling of event-specific themes. The site video loop changes. The link preview image often changes along with it.
 
 <span class="populate-markdown-seasonal-themes"></span>
 

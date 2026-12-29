@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test"
 
+import { seasonalThemes } from "../seasonalThemes"
 import { expect, test } from "./fixtures"
 import { gotoPage, isDesktopViewport, setTheme, triggerAndWaitForSPANav } from "./visual_utils"
 
@@ -17,11 +18,11 @@ function pondUrls(folder: string): string[] {
   return ["pond_frame.avif", "pond.mov", "pond.webm"].map((file) => `${folder}/${file}`)
 }
 
-/** Makes the pages loaded from now on show the Christmas theme. */
-async function makeItChristmas(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    window.__seasonalTheme = "christmas"
-  })
+/** Makes the pages loaded from now on show a theme. */
+async function pinTheme(page: Page, theme: string): Promise<void> {
+  await page.addInitScript((id) => {
+    window.__seasonalTheme = id
+  }, theme)
 }
 
 /** `content` of the page's own snow, which is "none" when no snow falls. */
@@ -55,13 +56,53 @@ for (const mode of ["light", "dark"] as const) {
   })
 }
 
+/** Selectors of the previews of a theme and, except on phones, of the page's own pond. */
+function getPonds(page: Page, theme: string): string[] {
+  const previews = ["light", "dark"].map((mode) => `.${mode}-mode[data-seasonal-theme="${theme}"]`)
+  return isDesktopViewport(page) ? ["#header-video-container", ...previews] : previews
+}
+
+/** The parts of the ponds under `scope` that link somewhere. */
+function getLinkAreas(page: Page, scope: string): Locator {
+  return page.locator(`${scope} .pond-link span`)
+}
+
+for (const [id, { link }] of seasonalThemes) {
+  test(`the ${id} pond and its previews link to ${link?.href ?? "nothing"}`, async ({ page }) => {
+    await pinTheme(page, id)
+    await gotoPage(page, TEST_PAGE_URL)
+    for (const pond of getPonds(page, id)) {
+      const areas = getLinkAreas(page, pond).filter({ visible: true })
+      await expect(areas).toHaveCount(link?.areas.length ?? 0)
+      for (const area of await areas.all()) {
+        // A trial click checks that nothing covers the link, without following it
+        await area.click({ trial: true })
+        await expect(area.locator("..")).toHaveAttribute("href", link?.href ?? "")
+      }
+    }
+  })
+}
+
+test("the pond's link survives in-site navigation", async ({ page }) => {
+  test.skip(!isDesktopViewport(page), "Phones hide the pond")
+  await pinTheme(page, "valentine")
+  await gotoPage(page, TEST_PAGE_URL)
+  await triggerAndWaitForSPANav(page, () =>
+    page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin))),
+  )
+  await expect(page).toHaveURL(/about/)
+  await expect(getLinkAreas(page, "#header-video-container").filter({ visible: true })).toHaveCount(
+    1,
+  )
+})
+
 test.describe("with the real video", () => {
   test.use({ stubCdnAssets: false })
 
   test("at Christmas, the winter pond has a transparent background", async ({ page }) => {
     test.skip(!isDesktopViewport(page), "Desktop-only test")
     // A small page, so that the video isn't competing with the test page's load
-    await makeItChristmas(page)
+    await pinTheme(page, "christmas")
     await gotoPage(page, "http://localhost:8080/popover-fixture")
 
     // The top left corner is empty and the lake fills the middle of the frame
@@ -86,7 +127,7 @@ test.describe("with the real video", () => {
 
 test.describe("at Christmas", () => {
   test.beforeEach(async ({ page }) => {
-    await makeItChristmas(page)
+    await pinTheme(page, "christmas")
     await gotoPage(page, TEST_PAGE_URL)
   })
 
