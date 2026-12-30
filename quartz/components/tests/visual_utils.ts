@@ -759,16 +759,11 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
 
   // Remove the autoplay attribute so the Safari autoplay script
   // (safari-autoplay.js) won't restart videos on user-interaction events.
-  // Use elementHandle to avoid Locator auto-waiting: in search previews,
-  // video elements may become detached during re-renders, causing
-  // locator.evaluate() to hang indefinitely (no timeout).
-  for (const video of await mediaScope.locator("video[autoplay]").all()) {
-    const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
-    if (handle) {
-      await handle.evaluate((el) => el.removeAttribute("autoplay"))
-      await handle.dispose()
-    }
-  }
+  // One evaluation covers every video, because each stops matching the selector
+  // once changed. It doesn't wait for elements that a re-render detaches.
+  await mediaScope.locator("video[autoplay]").evaluateAll((videos) => {
+    for (const video of videos) video.removeAttribute("autoplay")
+  })
 }
 
 /** Whether a clipping ancestor (e.g. the scrolled search preview) hides all of `element`. */

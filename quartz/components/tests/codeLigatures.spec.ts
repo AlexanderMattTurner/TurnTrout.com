@@ -49,4 +49,20 @@ test.describe("inline code ligatures", () => {
       expect(rendered.equals(plain)).toBe(!ligates)
     })
   }
+
+  test("code sample: only ligatures that help reading are drawn", async ({ page }) => {
+    await gotoPage(page, "http://localhost:8080/test-page")
+    const sample = page.locator("article p code").first()
+    await pinToViewport(sample)
+    await waitForFontsReady(page)
+
+    for (const { text, ligates } of [
+      { text: "#{$var} #( #[ ]# #_( ## && </ www", ligates: false },
+      ...["0xFF", ">=", "!=", "===", "=>", "->"].map((kept) => ({ text: kept, ligates: true })),
+    ]) {
+      await sample.evaluate((element, newText) => (element.textContent = newText), text)
+      const isPlain = (await capture(sample)).equals(await captureWithoutLigatures(sample))
+      expect(isPlain, text).toBe(!ligates)
+    }
+  })
 })
