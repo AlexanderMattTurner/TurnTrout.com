@@ -443,16 +443,11 @@ Previously, I followed `gwern`'s suggestion and arranged the video to only play 
 
 The Pond harbors festivities, from time to time. Each season brings its own pond video and link preview image. Some holidays (including my birthday) bring their own ponds, too. A couple of the videos even have clickable portions!
 
-In winter, snow falls along the margins of wider windows. It's quite cozy in dark mode, but you can disable it by appending `?snowfall=none` to the URL.
-
 Pond videos
 : Your browser picks the theme by date, swapping in the right video before the usual pond can appear.
 
 Link previews
 : Preview bots don't run scripts, so my build process picks the image. A daily job redeploys the site when the season changes.
-
-Snow
-: One tiny SVG of 12 flakes, repeated in two layers. The larger flakes fall faster, so they look closer.
 
 Clickable portions
 : An invisible link sits over the video, positioned by percentages so that it fits at any size.
