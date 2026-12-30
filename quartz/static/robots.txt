@@ -1,15 +1,39 @@
-User-agent: *
-Allow: /
-
-# Allow crawling of static assets
-Allow: /static/
-
-# Sitemap location
-Sitemap: https://turntrout.com/sitemap.xml
-
-# Prevent AI training from scraping sensitive page
+# Default: everything except one page, which stays out of AI training data.
 User-agent: *
 Disallow: /self-fulfilling-misalignment
+Allow: /
 
+# AI-training opt-outs for Google and Apple, separate from their search crawlers.
+User-agent: Applebot-Extended
+User-agent: Google-Extended
+Disallow: /self-fulfilling-misalignment
+Allow: /
+
+# Search engines: every page.
+# Bingbot also supplies DuckDuckGo, Yahoo, and Ecosia. Brave's crawler has no
+# user agent of its own and follows the Googlebot rules.
+User-agent: Applebot
+User-agent: Baiduspider
+User-agent: Bingbot
+User-agent: DuckDuckBot
 User-agent: Googlebot
-Allow: /self-fulfilling-misalignment
+User-agent: Kagibot
+User-agent: MojeekBot
+User-agent: Qwantbot
+User-agent: SeznamBot
+User-agent: Slurp
+User-agent: YandexBot
+User-agent: Yeti
+Allow: /
+
+# Link previews: every page.
+User-agent: Discordbot
+User-agent: facebookexternalhit
+User-agent: LinkedInBot
+User-agent: Slackbot
+User-agent: TelegramBot
+User-agent: Twitterbot
+User-agent: WhatsApp
+Allow: /
+
+Sitemap: https://turntrout.com/sitemap.xml
