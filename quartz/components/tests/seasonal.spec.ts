@@ -56,6 +56,22 @@ for (const mode of ["light", "dark"] as const) {
   })
 }
 
+test("theme previews hold their square size before their ponds load", async ({ page }) => {
+  // Without posters or videos, nothing gives the previews an intrinsic size
+  await page.route(/\/pond(_frame\.avif|\.mov|\.webm)$/, (route) => route.abort())
+  await gotoPage(page, TEST_PAGE_URL)
+  const sizes = await page
+    .locator("video.pond-preview")
+    .evaluateAll((videos) =>
+      videos.map((video) => [video.clientWidth, video.clientHeight] as const),
+    )
+  expect(sizes).toHaveLength(2 * seasonalThemes.size)
+  for (const [width, height] of sizes) {
+    expect(width).toBeGreaterThan(0)
+    expect(height).toBe(width)
+  }
+})
+
 /** Selectors of the previews of a theme and, except on phones, of the page's own pond. */
 function getPonds(page: Page, theme: string): string[] {
   const previews = ["light", "dark"].map((mode) => `.${mode}-mode[data-seasonal-theme="${theme}"]`)
