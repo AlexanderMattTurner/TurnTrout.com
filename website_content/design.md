@@ -167,7 +167,7 @@ Light-background images look good in light mode. Dark-background images look goo
 
 <span class="populate-markdown-inversion-demo"></span>
 
-For images, I pre-compute perfectly inverted variants at build time. The browser determines which image to show. Videos only use the SVG filter.
+For images, I pre-compute perfectly inverted variants at build time. The browser determines which image to show. Videos get the same inversion, applied live by an SVG filter.
 
 ### Deciding when to invert
 

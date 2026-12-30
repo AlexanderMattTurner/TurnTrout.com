@@ -1,29 +1,10 @@
+import examples from "../../../config/lightness_inversion_examples.json" with { type: "json" }
 import { expect, test } from "./fixtures"
 import { gotoPage } from "./visual_utils"
-
-type Rgb = readonly [number, number, number]
 
 const SWATCH_PX = 20
 const MAX_CHANNEL_ERROR = 4
 const ALPHAS = [1, 0.5] as const
-
-const COLORS: readonly Rgb[] = [
-  [255, 255, 255],
-  [0, 0, 0],
-  [150, 150, 150],
-  [200, 205, 50], // yellow
-  [50, 205, 50], // green
-  [0, 158, 115], // teal
-  [213, 94, 0], // orange
-  [122, 122, 224], // blue
-  [200, 50, 50], // red
-]
-
-/** Mirrors `invert_lightness` in `scripts/generate_inverted_variants.py`. */
-function invertLightness(color: Rgb): number[] {
-  const shift = 255 - Math.max(...color) - Math.min(...color)
-  return color.map((channel) => channel + shift)
-}
 
 for (const alpha of ALPHAS) {
   test(`the live inversion filter flips lightness and keeps hue at opacity ${alpha}`, async ({
@@ -46,7 +27,7 @@ for (const alpha of ALPHAS) {
         backdrop.append(row)
         document.body.append(backdrop)
       },
-      { colors: COLORS, size: SWATCH_PX, alpha },
+      { colors: examples.map(({ color }) => color), size: SWATCH_PX, alpha },
     )
 
     const screenshot = await page.locator("#swatches").screenshot({ scale: "css" })
@@ -65,11 +46,11 @@ for (const alpha of ALPHAS) {
           Array.from(context.getImageData((i + 0.5) * size, size / 2, 1, 1).data.slice(0, 3)),
         )
       },
-      { png: screenshot.toString("base64"), count: COLORS.length, size: SWATCH_PX },
+      { png: screenshot.toString("base64"), count: examples.length, size: SWATCH_PX },
     )
 
-    COLORS.forEach((color, i) => {
-      const expected = invertLightness(color).map((channel) => channel * alpha)
+    examples.forEach(({ color, inverted }, i) => {
+      const expected = inverted.map((channel) => channel * alpha)
       const error = Math.max(...expected.map((channel, c) => Math.abs(channel - rendered[i][c])))
       expect(
         error,

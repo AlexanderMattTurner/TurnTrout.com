@@ -77,6 +77,10 @@ TRANSFORMERS_DIR: Final[Path] = (
 DIMENSIONS_JSON: Final[Path] = TRANSFORMERS_DIR / ".asset_dimensions.json"
 LABELS_JSON: Final[Path] = TRANSFORMERS_DIR / ".invert_labels.json"
 LUMINANCE_JSON: Final[Path] = TRANSFORMERS_DIR / ".invert_luminance.json"
+# The site's own inversion filter, so previews show what readers will see.
+INVERT_FILTER_SVG: Final[Path] = (
+    PROJECT_ROOT / "quartz" / "components" / "accurate-invert.svg"
+)
 CONTENT_DIR: Final[Path] = PROJECT_ROOT / script_utils.CONTENT_DIR_NAME
 
 # Mean grayscale luminance (0..1) above which an unlabeled image is
@@ -415,6 +419,7 @@ def _index_handler(
             luminances=lum_map,
             luminance_threshold=LUMINANCE_INVERT_THRESHOLD,
             is_video_url=is_video_url,
+            accurate_invert_svg=INVERT_FILTER_SVG.read_text(encoding="utf-8"),
             invert_count=sum(
                 1 for u in candidates if u in labels and labels[u]["invert"]
             ),
