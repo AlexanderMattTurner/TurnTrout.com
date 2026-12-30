@@ -12,6 +12,16 @@ import pytest
 from PIL import Image
 
 from .. import generate_inverted_variants as giv
+from .. import utils as script_utils
+
+# Also checked against the live filter, in accurateInvertFilter.spec.ts.
+INVERSION_EXAMPLES = json.loads(
+    (
+        script_utils.get_git_root()
+        / "config"
+        / "lightness_inversion_examples.json"
+    ).read_text(encoding="utf-8")
+)
 
 # --------------- SVG color inversion tests ---------------
 
@@ -140,6 +150,17 @@ def test_invert_image_file_inverts_lightness_and_preserves_alpha(
     arr = np.array(Image.open(dst))
     # invertLightness(200, 100, 50): delta = 255 - 200 - 50 = 5 → (205,105,55)
     assert tuple(arr[0, 0]) == (205, 105, 55, 128)
+
+
+@pytest.mark.parametrize("example", INVERSION_EXAMPLES)
+def test_invert_image_file_matches_shared_examples(
+    tmp_path: Path, example: dict[str, list[int]]
+) -> None:
+    src = tmp_path / "src.png"
+    _write_solid_png(src, (*example["color"], 255))
+    dst = tmp_path / "dst.png"
+    giv.invert_image_file(src, dst)
+    assert np.array(Image.open(dst))[0, 0, :3].tolist() == example["inverted"]
 
 
 def test_invert_image_file_double_invert_is_identity_for_lossless(
