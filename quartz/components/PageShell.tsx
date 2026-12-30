@@ -60,12 +60,15 @@ const searchInterface = (
   </div>
 )
 
-// SVG filter that inverts lightness while keeping hues closer to the
-// original than CSS `invert() hue-rotate(180deg)` — the CSS form
-// approximates hue rotation as an RGB-space matrix, which mangles
-// yellows and cyans. feComponentTransfer flips each channel, then the
-// matrix rotates 180° around the neutral-gray axis to recover hue.
-// Still an sRGB-space approximation (not perceptual HSL).
+/** An `feColorMatrix` that writes one channel to red, green, and blue alike. */
+const grayFromChannel = (weights: string): string => `${`${weights} 0 0 `.repeat(3)}0 0 0 1 0`
+
+// Flips HSL lightness while keeping hue and saturation, matching the
+// precomputed images from `scripts/generate_inverted_variants.py`: each
+// channel x becomes x + 1 - max(r, g, b) - min(r, g, b). The steps copy each
+// channel to its own gray layer, blend those into max and min, and shift the
+// source by 1 - max - min. The shift is applied as 2 * (1 - average) - 1
+// because filter layers can't hold negative values.
 // Mobile Firefox skips layout for `<svg width="0" height="0">` and drops
 // referenced `<filter>`s along with it, so `filter: url(#accurate-invert)`
 // renders as blank on `<img>` elements at iPhone-sized viewports. Give the
@@ -87,17 +90,26 @@ const accurateInvertFilter = (
     focusable="false"
   >
     <filter id="accurate-invert" colorInterpolationFilters="sRGB">
-      <feComponentTransfer>
+      <feColorMatrix in="SourceGraphic" values={grayFromChannel("1 0 0")} result="red" />
+      <feColorMatrix in="SourceGraphic" values={grayFromChannel("0 1 0")} result="green" />
+      <feColorMatrix in="SourceGraphic" values={grayFromChannel("0 0 1")} result="blue" />
+      <feBlend in="red" in2="green" mode="lighten" />
+      <feBlend in2="blue" mode="lighten" result="max" />
+      <feBlend in="red" in2="green" mode="darken" />
+      <feBlend in2="blue" mode="darken" result="min" />
+      <feComposite in="max" in2="min" operator="arithmetic" k2="0.5" k3="0.5" />
+      <feComponentTransfer result="flippedLightness">
         <feFuncR type="table" tableValues="1 0" />
         <feFuncG type="table" tableValues="1 0" />
         <feFuncB type="table" tableValues="1 0" />
       </feComponentTransfer>
-      <feColorMatrix
-        type="matrix"
-        values="-0.333  0.667  0.667  0  0
-                 0.667 -0.333  0.667  0  0
-                 0.667  0.667 -0.333  0  0
-                 0      0      0      1  0"
+      <feComposite
+        in="SourceGraphic"
+        in2="flippedLightness"
+        operator="arithmetic"
+        k2="1"
+        k3="2"
+        k4="-1"
       />
     </filter>
   </svg>
