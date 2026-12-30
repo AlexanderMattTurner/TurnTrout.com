@@ -35,7 +35,6 @@ const createProps = (
 ): QuartzComponentProps => {
   const cfg = {
     baseUrl: "http://example.com",
-    analytics: { provider: "google", tagId: "dummy" },
     configuration: {},
     plugins: [],
     defaultDateType: "created",

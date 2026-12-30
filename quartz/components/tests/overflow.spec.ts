@@ -10,9 +10,7 @@ import { gotoPage, WAIT_POLL_INTERVAL_MS } from "./visual_utils"
 //     horizontal scrollbar onto the whole page.
 //  2. Content clipped by an `overflow: hidden`/`clip` container — no scrollbar
 //     appears, so the content is silently cut off and both the document-scroll
-//     probe and pixel-diff screenshots miss it. (This is how the
-//     agent-input-sanitizer transclude clipped long inline code in its
-//     admonition.)
+//     probe and pixel-diff screenshots miss it.
 //
 // Assertion-based, so unlike visual regression it is baseline-independent: it
 // catches pre-existing overflow, not just regressions. Each test runs once per

@@ -12,6 +12,7 @@ import { htmlToJsx } from "../../util/jsx"
 import { EXTERNAL_LINK_REL, PREVIEWABLE_CLASS, specialFaviconPaths } from "../constants"
 import { buildNestedList } from "../TableOfContents"
 
+/** A link with its favicon attached, rendered to JSX. */
 export function createLinkWithFavicon(
   text: string,
   href: string,
@@ -65,27 +66,32 @@ const rewardPostWarning = (
     </p>
   </blockquote>
 )
+
+/** True if a frontmatter flag is set, as either a boolean or the string "true". */
+const isFlagSet = (value: unknown): boolean => value === true || value === "true"
+
+/**
+ * The page's article: the mobile table of contents, any LessWrong question or
+ * reward-post notice, then the rendered Markdown.
+ */
 const Content: QuartzComponent = ({ fileData, tree }: QuartzComponentProps) => {
-  const useDropcap =
-    fileData?.frontmatter?.no_dropcap !== true && fileData?.frontmatter?.no_dropcap !== "true"
-  const noDropcapColor =
-    fileData?.frontmatter?.no_dropcap_color === true ||
-    fileData?.frontmatter?.no_dropcap_color === "true"
-  const showWarning = fileData.frontmatter?.["lw-reward-post-warning"] === "true"
-  const isQuestion = fileData?.frontmatter?.["lw-is-question"] === "true"
-  const originalURL = fileData?.frontmatter?.["original_url"]
   if (fileData.filePath === undefined) return null
 
+  const frontmatter = fileData.frontmatter
+  const showWarning = frontmatter?.["lw-reward-post-warning"] === "true"
+  const isQuestion = frontmatter?.["lw-is-question"] === "true"
+  const originalURL = frontmatter?.["original_url"]
+
   const content = htmlToJsx(fileData.filePath, tree)
-  const classes: readonly string[] = fileData.frontmatter?.cssclasses ?? []
+  const classes: readonly string[] = frontmatter?.cssclasses ?? []
   const classString = [PREVIEWABLE_CLASS, ...classes].join(" ")
   const toc = renderTableOfContents(fileData)
   return (
     <article
       id="top"
       className={classString}
-      data-use-dropcap={useDropcap}
-      data-no-dropcap-color={noDropcapColor}
+      data-use-dropcap={!isFlagSet(frontmatter?.no_dropcap)}
+      data-no-dropcap-color={isFlagSet(frontmatter?.no_dropcap_color)}
     >
       {/* A div (flow content), not a span: the TOC renders as a block
           admonition, which is invalid inside a phrasing-content span. */}
@@ -97,6 +103,7 @@ const Content: QuartzComponent = ({ fileData, tree }: QuartzComponentProps) => {
   )
 }
 
+/** The collapsible table of contents shown at the top of the article on mobile. */
 function renderTableOfContents(fileData: QuartzComponentProps["fileData"]): JSX.Element | null {
   if (!fileData.toc || fileData.frontmatter?.toc === "false") {
     return null
@@ -126,6 +133,7 @@ function renderTableOfContents(fileData: QuartzComponentProps["fileData"]): JSX.
   )
 }
 
+/** A notice that the post was originally a LessWrong question, linking to it. */
 // istanbul ignore next
 function lessWrongQuestion(url: string): JSX.Element {
   const lessWrongLink = createLinkWithFavicon(

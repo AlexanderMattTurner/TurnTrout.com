@@ -36,7 +36,6 @@ function findFirstAnchor(node: unknown): (JSX.Element & { props: Record<string, 
 const mockConfig = {
   pageTitle: "Test",
   enablePopovers: true,
-  analytics: null,
   ignorePatterns: [],
   defaultDateType: "created",
   theme: {},
