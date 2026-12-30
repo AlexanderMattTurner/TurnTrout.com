@@ -146,6 +146,8 @@ test("Popover visibility does not depend on its animation advancing", async ({
 })
 
 test("Multiple popovers don't stack with wait", async ({ page }) => {
+  // A popover can open over the next link, where it would take the pointer from it
+  await page.addStyleTag({ content: ".popover { pointer-events: none !important; }" })
   const allLinks = await getAllWithWait(page.locator("#center-content .can-trigger-popover"))
   const firstLinks = allLinks.slice(0, 5)
   for (const [index, link] of firstLinks.entries()) {

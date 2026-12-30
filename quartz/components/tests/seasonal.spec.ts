@@ -58,6 +58,22 @@ for (const mode of ["light", "dark"] as const) {
   })
 }
 
+test("theme previews hold their square size before their ponds load", async ({ page }) => {
+  // Without posters or videos, nothing gives the previews an intrinsic size
+  await page.route(/\/pond(_frame\.avif|\.mov|\.webm)$/, (route) => route.abort())
+  await gotoPage(page, DESIGN_URL)
+  const sizes = await page
+    .locator("video.pond-preview")
+    .evaluateAll((videos) =>
+      videos.map((video) => [video.clientWidth, video.clientHeight] as const),
+    )
+  expect(sizes).toHaveLength(2 * seasonalThemes.size)
+  for (const [width, height] of sizes) {
+    expect(width).toBeGreaterThan(0)
+    expect(height).toBe(width)
+  }
+})
+
 /** Selectors of the previews of a theme and, except on phones, of the page's own pond. */
 function getPonds(page: Page, theme: string): string[] {
   const previews = ["light", "dark"].map((mode) => `.${mode}-mode[data-seasonal-theme="${theme}"]`)
@@ -75,12 +91,18 @@ for (const [id, { link }] of seasonalThemes) {
     await gotoPage(page, DESIGN_URL)
     for (const pond of getPonds(page, id)) {
       const areas = getLinkAreas(page, pond).filter({ visible: true })
-      await expect(areas).toHaveCount(link?.areas.length ?? 0)
-      for (const area of await areas.all()) {
-        // A trial click checks that nothing covers the link, without following it
-        await area.click({ trial: true })
-        await expect(area.locator("..")).toHaveAttribute("href", link?.href ?? "")
-      }
+      const areaCount = link?.areas.length ?? 0
+      await expect(areas).toHaveCount(areaCount)
+      // One call per pond, because each takes WebKit seconds while every preview plays
+      const reachableHrefs = await areas.evaluateAll((elements) =>
+        elements.map((element) => {
+          element.scrollIntoView({ block: "center", behavior: "instant" })
+          const { x, y, width, height } = element.getBoundingClientRect()
+          const topmost = document.elementFromPoint(x + width / 2, y + height / 2)
+          return topmost === element ? element.closest("a")?.getAttribute("href") : null
+        }),
+      )
+      expect(reachableHrefs).toEqual(Array(areaCount).fill(link?.href))
     }
   })
 }

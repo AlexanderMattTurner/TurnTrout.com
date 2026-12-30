@@ -124,9 +124,12 @@
     margin: 0 auto;
   }
 
+  // Reserves the square pond's height before its poster loads, so the page above
+  // an anchor doesn't grow while the browser holds the scroll position
   & .pond-preview {
     display: block;
     width: 100%;
+    aspect-ratio: 1;
     margin: 0;
     mix-blend-mode: normal !important;
   }
