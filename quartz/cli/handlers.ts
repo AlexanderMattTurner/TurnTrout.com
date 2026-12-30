@@ -380,17 +380,41 @@ export const loadSettings = {
   _useHtmlParser2: true,
 }
 /**
- * URL of the site's stylesheet, versioned by its contents. Browsers and Cloudflare may reuse a
- * stylesheet for hours without checking for a newer one, so a page must name the one it needs.
- * `scripts/subfont.sh` changes the stylesheet in production, and updates the version in the pages.
+ * Points a page's links to the site's stylesheet and scripts at the current contents of each file.
+ * Browsers and Cloudflare may reuse these files for hours without checking for newer ones, so a
+ * page must name the ones it needs. `scripts/subfont.sh` changes the stylesheet in production, and
+ * updates its version in the pages.
+ * @param versions Versions found so far, by file path. Pages share most of their files.
  */
-async function getVersionedStylesheetUrl(outputDir: string): Promise<string> {
-  const stylesheet = await fsPromises.readFile(path.join(outputDir, "index.css"))
-  return `/index.css?v=${createHash("sha256").update(stylesheet).digest("hex").slice(0, 10)}`
+async function versionAssets(
+  querier: CheerioAPI,
+  htmlFile: string,
+  outputDir: string,
+  versions: Map<string, string>,
+): Promise<void> {
+  const assets = [
+    ...querier('head link[href^="/index.css"]')
+      .toArray()
+      .map((element) => ({ element, attribute: "href" })),
+    ...querier('script[src]:not([src^="http"])')
+      .toArray()
+      .map((element) => ({ element, attribute: "src" })),
+  ]
+  for (const { element, attribute } of assets) {
+    const [url] = String(querier(element).attr(attribute)).split("?")
+    const file = path.join(url.startsWith("/") ? outputDir : path.dirname(htmlFile), url)
+    let version = versions.get(file)
+    if (version === undefined) {
+      const contents = await fsPromises.readFile(file)
+      version = createHash("sha256").update(contents).digest("hex").slice(0, 10)
+      versions.set(file, version)
+    }
+    querier(element).attr(attribute, `${url}?v=${version}`)
+  }
 }
 
 /**
- * Injects critical CSS into HTML files and versions their links to the site's stylesheet
+ * Injects critical CSS into HTML files and versions their links to the site's stylesheet and scripts
  * Prevents emitting files until critical CSS is successfully generated
  */
 export async function injectCriticalCSSIntoHTMLFiles(
@@ -403,7 +427,7 @@ export async function injectCriticalCSSIntoHTMLFiles(
     throw new Error("Critical CSS generation failed. Build aborted.")
   }
 
-  const stylesheetUrl = await getVersionedStylesheetUrl(outputDir)
+  const assetVersions = new Map<string, string>()
   for (const file of htmlFiles) {
     try {
       const htmlContent: string = await fsPromises.readFile(file, "utf-8")
@@ -416,7 +440,7 @@ export async function injectCriticalCSSIntoHTMLFiles(
       const styleTag = `<style id="critical-css">${cachedCriticalCSS}</style>`
       querier("head").append(styleTag)
 
-      querier('head link[href^="/index.css"]').attr("href", stylesheetUrl)
+      await versionAssets(querier, file, outputDir, assetVersions)
 
       // Reorder the head elements if needed
       const updatedQuerier: CheerioAPI = reorderHead(querier)

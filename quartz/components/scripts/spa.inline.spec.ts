@@ -1020,6 +1020,87 @@ test.describe("Page-specific stylesheets", () => {
     await expect(siteCss).toHaveAttribute("href", "/index.css?v=next")
     await expect(page.locator("#center-content")).toHaveCSS("opacity", "0")
   })
+
+  test.describe("a page built with newer scripts", () => {
+    const savedScrollKey = `${scrollPositionKeyPrefix}/about`
+    const newScript = 'script[src$="postscript.js?v=next"]'
+
+    test.beforeEach(async ({ page }) => {
+      // The page as the next deploy would serve it
+      await page.route("**/about", async (route) => {
+        const response = await route.fetch()
+        const html = await response.text()
+        await route.fulfill({
+          response,
+          body: html.replace(/postscript\.js\?v=\w+/, "postscript.js?v=next"),
+        })
+      })
+      await gotoPage(page, "http://localhost:8080/design", "domcontentloaded")
+      await page.waitForFunction(() => window.__routerInitialized, null, { polling: 100 })
+      await page.evaluate((key) => {
+        // A position from an earlier visit, which a link to the page must not restore
+        localStorage.setItem(key, "300")
+        window.scrollTo(0, 600)
+      }, savedScrollKey)
+      await page.waitForFunction(() => history.state?.scroll === 600, null, { polling: 100 })
+    })
+
+    async function loadInFull(page: Page, trigger: () => Promise<unknown>): Promise<void> {
+      const load = page.waitForEvent("domcontentloaded")
+      await trigger()
+      await load
+      await page.waitForFunction(() => window.__routerInitialized, null, { polling: 100 })
+    }
+
+    async function followLink(page: Page, href: string, searchTerm?: string): Promise<void> {
+      await loadInFull(page, () =>
+        page.evaluate(
+          ([target, term]) => {
+            // skipcq: JS-0098 — the reload ends this page, so nothing can await the navigation
+            void window.spaNavigate(new URL(target as string, window.location.origin), {
+              searchTerm: term,
+            })
+          },
+          [href, searchTerm],
+        ),
+      )
+      await expect(page.locator(newScript)).toHaveCount(1)
+    }
+
+    const topOf = (page: Page, selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((element) => element.getBoundingClientRect().top / window.innerHeight)
+
+    test("loads in full at the top, and going back restores the scroll position", async ({
+      page,
+    }) => {
+      const scrollY = () => page.evaluate(() => Math.round(window.scrollY))
+      await followLink(page, "/about")
+      expect(await page.evaluate((key) => localStorage.getItem(key), savedScrollKey)).toBeNull()
+      expect(await scrollY()).toBe(0)
+
+      // The previous page has the other version, so going back loads it in full too
+      await loadInFull(page, () => page.evaluate(() => history.back()))
+      await expect(page).toHaveURL(/\/design$/)
+      await expect(page.locator(newScript)).toHaveCount(0)
+      await expect.poll(scrollY).toBe(600)
+    })
+
+    test("loads in full at the link's hash", async ({ page }) => {
+      const id = "faq"
+      await followLink(page, `/about#${id}`)
+      await expect.poll(() => topOf(page, `#${id}`)).toBeLessThan(0.3)
+      expect(await topOf(page, `#${id}`)).toBeGreaterThanOrEqual(0)
+    })
+
+    test("loads in full at the search match", async ({ page }) => {
+      await followLink(page, "/about", "viola")
+      await expect.poll(() => topOf(page, "article .search-match")).toBeCloseTo(0.25, 1)
+      expect(await page.evaluate(() => history.state?.searchTerm)).toBeUndefined()
+    })
+  })
 })
 
 test.describe("Network Behavior", () => {

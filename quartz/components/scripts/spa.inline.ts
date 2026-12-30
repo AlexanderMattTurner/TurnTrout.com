@@ -18,7 +18,9 @@ import { isPrinting } from "./printState"
 import {
   extractMetaRefreshUrl,
   getNavigationOpts,
+  getScriptVersions,
   handleNavigationScroll,
+  hasOtherScriptVersions,
   isLocalUrl,
   saveScrollToLocalStorage,
   scrollToUrlTarget,
@@ -30,6 +32,9 @@ const { pondVideoId, spaFetchTimeoutMs } = simpleConstants
 // SPA accessibility announcement for screen readers
 const announcer = document.createElement("route-announcer")
 
+// Versions of the scripts this tab runs, read before any navigation changes the page
+const runningScripts = getScriptVersions(document)
+
 // FUNCTIONS
 
 /**
@@ -39,9 +44,13 @@ function getScrollPosition(): number {
   return Math.round(window.scrollY)
 }
 
+// The old page stays scrollable until the reload replaces it, but the scroll position to save is
+// the new page's
+let isReloading = false
+
 const updateScrollState = debounce(
   (() => {
-    if (isPrinting()) return
+    if (isPrinting() || isReloading) return
 
     const currentScroll = getScrollPosition()
     console.debug(
@@ -249,12 +258,42 @@ async function fetchAndProcessContent(
   return { content: redirectResult.content, finalUrl: redirectResult.finalUrl }
 }
 
+/** What a history entry holds. A search term is there only until its page has loaded. */
+interface PageState {
+  scroll?: number
+  searchTerm?: string
+}
+
+/**
+ * Loads the current URL from scratch, since a tab can't swap the scripts it already runs.
+ * `instantScrollRestoration.js` then scrolls to the first saved position it finds in the history
+ * entry, sessionStorage (for browsers that drop the entry's state), or localStorage. Without a
+ * position in `state`, none may remain, so that the page opens at its hash, search match, or top.
+ */
+function reloadPage(state: PageState): void {
+  isReloading = true
+  history.replaceState(state, "")
+  if (state.scroll === undefined) {
+    sessionStorage.removeItem(instantScrollRestoreKey)
+    saveScrollToLocalStorage(window.location.pathname, 0)
+  } else {
+    sessionStorage.setItem(instantScrollRestoreKey, state.scroll.toString())
+  }
+  window.location.reload()
+}
+
 let parser: DOMParser
 /**
  * Parses HTML content and updates the DOM using micromorph.
- * Returns true on success, false on failure (triggering fallback).
+ * Returns true on success, false if the browser loads the whole page instead: on failure, or when
+ * the page needs newer scripts than the ones running.
+ * @param reloadState The history entry's state if the browser loads the whole page
  */
-async function updateDOM(htmlContent: string, originalUrl: URL): Promise<boolean> {
+async function updateDOM(
+  htmlContent: string,
+  originalUrl: URL,
+  reloadState: PageState,
+): Promise<boolean> {
   parser = parser || new DOMParser()
   let html: Document
   try {
@@ -262,6 +301,12 @@ async function updateDOM(htmlContent: string, originalUrl: URL): Promise<boolean
   } catch (e) {
     console.error(`[updateDOM] Error parsing HTML for ${originalUrl.toString()}:`, e)
     window.location.href = originalUrl.toString() // Fallback to original requested URL
+    return false
+  }
+
+  if (hasOtherScriptVersions(runningScripts, html)) {
+    console.debug(`[updateDOM] Reloading ${originalUrl.pathname} for newer scripts`)
+    reloadPage(reloadState)
     return false
   }
 
@@ -324,7 +369,7 @@ async function navigate(url: URL, opts?: SpaNavigateOptions): Promise<void> {
     finalUrl = redirectedUrl
 
     // 3. Parse and update the DOM
-    const updateSuccess = await updateDOM(content, url)
+    const updateSuccess = await updateDOM(content, url, { searchTerm: opts?.searchTerm })
     if (!updateSuccess) {
       // DOM update failed and triggered a fallback (full page load)
       return
@@ -428,7 +473,7 @@ async function handlePopstate(event: PopStateEvent): Promise<void> {
     const { content } = fetchResult
 
     // Update DOM and head
-    const updateSuccess = await updateDOM(content, targetUrl)
+    const updateSuccess = await updateDOM(content, targetUrl, history.state ?? {})
     if (!updateSuccess) {
       // DOM update failed and triggered a fallback (full page load)
       return
@@ -511,6 +556,11 @@ if (typeof window !== "undefined" && !window.__routerInitialized) {
   // Handle initial nav event after DOM is loaded
   // Note: Scroll restoration is now handled by instantScrollRestoration.js in <head>
   const onReady = () => {
+    const { searchTerm, ...state } = (history.state ?? {}) as PageState
+    if (searchTerm) {
+      history.replaceState(state, "")
+      handleNavigationScroll(new URL(window.location.href), { searchTerm })
+    }
     dispatchNavEvent(getFullSlug(window))
   }
 

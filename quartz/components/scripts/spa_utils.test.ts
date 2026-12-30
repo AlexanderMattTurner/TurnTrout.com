@@ -13,7 +13,9 @@ import {
 import {
   extractMetaRefreshUrl,
   getNavigationOpts,
+  getScriptVersions,
   handleNavigationScroll,
+  hasOtherScriptVersions,
   isElement,
   isLocalUrl,
   saveScrollToLocalStorage,
@@ -558,5 +560,35 @@ describe("updateHeadElements", () => {
     const metas = document.head.querySelectorAll('meta[name="theme-color"]')
     expect(metas).toHaveLength(1)
     expect(metas[0].getAttribute("media")).toBe("(prefers-color-scheme: light)")
+  })
+})
+
+describe("script versions", () => {
+  const pageWith = (...srcs: string[]): Document =>
+    new DOMParser().parseFromString(
+      srcs.map((src) => `<script src="${src}"></script>`).join(""),
+      "text/html",
+    )
+
+  it("reads the version of each versioned script", () => {
+    const page = pageWith(
+      "/static/scripts/a.js?v=1",
+      "../postscript.js?t=5&v=2",
+      "https://example.com/external.js",
+    )
+    expect([...getScriptVersions(page)]).toEqual([
+      ["static/scripts/a.js", "1"],
+      ["postscript.js", "2"],
+    ])
+  })
+
+  it.each([
+    ["the same version at another relative path", "../postscript.js?v=1", false],
+    ["another version", "./postscript.js?v=2", true],
+    ["no version", "./postscript.js", false],
+    ["a script that isn't running", "./added.js?v=2", false],
+  ])("compares a page that has %s", (_description, src, expected) => {
+    const running = getScriptVersions(pageWith("./postscript.js?v=1"))
+    expect(hasOtherScriptVersions(running, pageWith(src))).toBe(expected)
   })
 })

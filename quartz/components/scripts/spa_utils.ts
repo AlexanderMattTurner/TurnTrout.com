@@ -306,3 +306,27 @@ export function updateHeadElements(html: Document): void {
 
   addMissingStylesheets(newHead)
 }
+
+/**
+ * Maps each versioned script of a page to its version. Pages in different folders link the same
+ * script by different relative paths, so the leading `./`, `../`, or `/` is left out.
+ */
+export function getScriptVersions(page: Document): ReadonlyMap<string, string> {
+  const versions = new Map<string, string>()
+  for (const script of page.querySelectorAll("script[src]")) {
+    const [path, query] = (script.getAttribute("src") as string).split("?")
+    const version = new URLSearchParams(query).get("v")
+    if (version) versions.set(path.replace(/^[./]+/, ""), version)
+  }
+  return versions
+}
+
+/** Whether a fetched page was built with different versions of the scripts that are running. */
+export function hasOtherScriptVersions(
+  running: ReadonlyMap<string, string>,
+  page: Document,
+): boolean {
+  return Array.from(getScriptVersions(page)).some(
+    ([path, version]) => running.has(path) && running.get(path) !== version,
+  )
+}

@@ -265,19 +265,24 @@ describe("maybeGenerateCriticalCSS variable replacement", () => {
     writeSpy.mockRestore()
   }, 10000)
 
-  it("links the stylesheet by a hash of its contents", async () => {
-    const htmlPath = path.join(outputDir, "index.html")
+  it("links the stylesheet and scripts by a hash of their contents", async () => {
+    const htmlPath = path.join(outputDir, "posts", "index.html")
     const cssPath = path.join(outputDir, "index.css")
     const katexDir = path.join(outputDir, "static", "styles")
     await ensureDir(katexDir)
+    await ensureDir(path.dirname(htmlPath))
     await fsExtra.writeFile(path.join(katexDir, "katex.min.css"), "/* katex */")
+    await fsExtra.writeFile(path.join(outputDir, "static", "head.js"), "head()")
     await fsExtra.writeFile(
       htmlPath,
       `<!DOCTYPE html><html><head>
         <link rel="preload" href="/index.css" as="style">
         <link rel="stylesheet" href="/index.css">
         <link rel="stylesheet" href="/static/styles/katex.min.css">
-      </head><body></body></html>`,
+        <script src="/static/head.js"></script>
+        <script src="https://example.com/external.js"></script>
+        <script>inline()</script>
+      </head><body><script src="../postscript.js" type="module"></script></body></html>`,
     )
     const criticalScssPath = path.resolve("quartz/styles/critical.scss")
     const realReadFile = fs.promises.readFile
@@ -286,22 +291,45 @@ describe("maybeGenerateCriticalCSS variable replacement", () => {
       .mockImplementation((fp, ...args) =>
         fp === criticalScssPath ? Promise.resolve("body{}") : realReadFile(fp, ...args),
       )
-    const buildWith = async (css: string): Promise<string[]> => {
+    const buildWith = async (css: string, js: string): Promise<string[]> => {
       await fsExtra.writeFile(cssPath, css)
+      await fsExtra.writeFile(path.join(outputDir, "postscript.js"), js)
       await injectCriticalCSSIntoHTMLFiles([htmlPath], outputDir)
       const html = await fsExtra.readFile(htmlPath, "utf-8")
-      return [...html.matchAll(/<link[^>]*href="(?<href>[^"]*)"/g)].map((match) => match[1])
+      return [...html.matchAll(/<(?:link|script)[^>]* (?:href|src)="(?<url>[^"]*)"/g)].map(
+        (match) => match[1],
+      )
     }
 
-    const [preload, stylesheet, katex] = await buildWith("a{color:red}")
-    expect(stylesheet).toMatch(/^\/index\.css\?v=[0-9a-f]{10}$/)
-    expect(preload).toBe(stylesheet)
-    expect(katex).toBe("/static/styles/katex.min.css")
+    const first = await buildWith("a{color:red}", "one()")
+    const version = "\\?v=[0-9a-f]{10}$"
+    expect(first).toEqual([
+      expect.stringMatching(`^/index\\.css${version}`),
+      expect.stringMatching(`^/index\\.css${version}`),
+      "/static/styles/katex.min.css",
+      expect.stringMatching(`^/static/head\\.js${version}`),
+      "https://example.com/external.js",
+      expect.stringMatching(`^\\.\\./postscript\\.js${version}`),
+    ])
+    expect(await buildWith("a{color:red}", "one()")).toEqual(first)
 
-    expect(await buildWith("a{color:red}")).toEqual([stylesheet, stylesheet, katex])
-    const [, changed] = await buildWith("a{color:blue}")
-    expect(changed).toMatch(/^\/index\.css\?v=[0-9a-f]{10}$/)
-    expect(changed).not.toBe(stylesheet)
+    const changedUrls = (urls: string[]) => urls.map((url, index) => url !== first[index])
+    expect(changedUrls(await buildWith("a{color:blue}", "one()"))).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+    ])
+    expect(changedUrls(await buildWith("a{color:red}", "two()"))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+    ])
     readFileSpy.mockRestore()
   }, 10000)
 
