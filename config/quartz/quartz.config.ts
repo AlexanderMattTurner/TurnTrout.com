@@ -1,3 +1,4 @@
+import { seasons, specialDays } from "../../quartz/components/seasonalThemes"
 import {
   addAssetDimensionsFromSrc,
   AddFavicons,
@@ -54,6 +55,7 @@ import {
   Twemoji,
   WrapNakedElements,
 } from "../../quartz/plugins"
+import { themeSubsections } from "../../quartz/plugins/emitters/populateContainers"
 import { QuartzConfig } from "../../quartz/util/ctx"
 import { EXTERNAL_CONTRIBUTIONS_SOURCE } from "./externalContributions"
 import { EXTERNAL_README_SOURCES } from "./externalReadmes"
@@ -84,6 +86,8 @@ const config: QuartzConfig = {
       FrontMatter(),
       PopulateExternalMarkdown({
         sources: {
+          "seasonal-themes": { markdown: themeSubsections(seasons) },
+          "date-specific-themes": { markdown: themeSubsections(specialDays) },
           ...EXTERNAL_README_SOURCES,
           "external-contributions": EXTERNAL_CONTRIBUTIONS_SOURCE,
           "lint-staged": {

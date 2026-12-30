@@ -21,7 +21,7 @@ lw-posted-at: 2024-01-19T00:47:04.621000Z
 lw-is-shortform: "true"
 date_published: 2024-01-19
 original_url: https://www.lesswrong.com/posts/dqSwccGTWyBgxrR58/turntrout-s-shortform-feed?commentId=XHktatQRYpsfritrA
-date_updated: 2026-06-26
+date_updated: 2026-12-30
 card_image_alt: A red "no" sign over a Shoggoth meme.
 ---
 
@@ -59,7 +59,7 @@ Figure: An early depiction of the shoggoth.
 
 # The Shoggoth meme as a canary in the karma mines
 
-**In my opinion, the prevalence of the shoggoth meme is just another (small) reflection of how the rationalist community epistemics have been compromised by groupthink and fear.** If it's your job to try to accurately understand how models work—if you aspire to wield them and grow them for friendly purposes—then you shouldn't pollute your head with propaganda which isn't based on any substantial evidence.
+**In my opinion, the prevalence of the shoggoth meme is just another (small) reflection of how the rationalist community's epistemics have been compromised by groupthink and fear.** If it's your job to try to accurately understand how models work—if you aspire to wield them and grow them for friendly purposes—then you shouldn't pollute your head with propaganda which isn't based on any substantial evidence.
 
 I'm confident that if there were a "pro-AI" meme with a friendly looking base model, LessWrong & the shoggoth enjoyers would have nitpicked the friendly meme-creature to hell. They would (correctly) point out "hey, we don't actually _know_ how these things work; we don't know them to be friendly, or what they even 'want' (if anything); we don't actually know what each stage of training _does_..."
 

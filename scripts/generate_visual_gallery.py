@@ -3,7 +3,7 @@
 Build a single-page screenshot gallery from Playwright trace artifacts.
 
 Usage: generate_visual_gallery.py <traces-dir> <report-dir>        [--run-id N]
-[--pr-number N]
+[--comment-url URL]
 
 Walks ``traces-dir`` for ``*-actual.png`` (skipping ``*-retry*`` dirs), pairs
 each with sibling ``*-expected.png`` / ``*-diff.png``, copies them into
@@ -12,8 +12,8 @@ dir>/index.html``. Any existing Playwright ``index.html`` is moved aside to
 ``report.html`` and linked from the gallery header.
 
 When ``--run-id`` is supplied, the gallery shows an approve button. For a PR it
-opens the approval checkbox in the PR's report comment; for main it opens the
-approval workflow.
+opens the PR's report comment, which holds the approval checkbox; for main it
+opens the approval workflow.
 
 Each row shows expected / actual / diff side-by-side at full natural height.
 Loading is strictly sequential: row N's images don't start fetching until every
@@ -28,6 +28,7 @@ import html
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+from string import Template
 
 from PIL import Image
 
@@ -39,80 +40,13 @@ APPROVAL_WORKFLOW_URL = (
     f"{REPO_URL}/actions/workflows/update-visual-baselines.yaml"
 )
 
-_CSS = """
-:root { color-scheme: light dark; }
-body { font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; margin: 1.25rem; }
-h1 { margin: 0 0 .25rem; }
-.sub { color: #666; margin: 0 0 1.25rem; }
-.row { margin: 0 0 2.5rem; padding-bottom: 1.5rem;
-       border-bottom: 1px solid rgba(127,127,127,0.25); }
-.row h3 { margin: 0 0 .75rem; font-size: 1rem;
-          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-          word-break: break-all; color: #333; }
-.row h3 a { color: inherit; text-decoration: none; }
-.row h3 a:hover { text-decoration: underline; }
-.cells { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-         gap: 1rem; align-items: start; }
-.cell { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: .35rem; }
-.cell figcaption { font-size: .7rem; text-transform: uppercase;
-                   letter-spacing: .05em; color: #888; }
-.cell img { width: 100%; height: auto; display: block; cursor: zoom-in;
-            border: 1px solid rgba(127,127,127,0.3);
-            background: rgba(127,127,127,0.06); }
-.cell.missing .placeholder { display: flex; align-items: center; justify-content: center;
-                             height: 6rem; color: #888; font-size: .8rem;
-                             border: 1px dashed rgba(127,127,127,0.4);
-                             background: rgba(127,127,127,0.05); }
-.empty { color: #888; }
-.approve { margin: 0 0 1.25rem; }
-.approve a { display: inline-block; margin-right: .75rem; padding: .5rem 1rem;
-             border-radius: 6px; background: #1a7f37; color: #fff;
-             font-weight: 600; text-decoration: none; }
-.approve a:hover { background: #116329; }
-.lb { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.92);
-      z-index: 9999; cursor: zoom-out; padding: 1rem; overflow: auto; }
-.lb.show { display: block; }
-.lb img { display: block; margin: 0 auto; max-width: 100%; }
-@media (prefers-color-scheme: dark) {
-  .row h3 { color: #ddd; }
-  .row { border-color: rgba(255,255,255,0.15); }
-}
-"""
-
-_JS = """
-// Sequential row loading: row N's <img> elements only get their src set
-// once every <img> in row N-1 has either finished loading or errored.
-// Keeps fetch parallelism predictable on multi-hundred-row diffs.
-(() => {
-  const rows = Array.from(document.querySelectorAll('.row'));
-  function loadRow(idx) {
-    if (idx >= rows.length) return;
-    const imgs = Array.from(rows[idx].querySelectorAll('img[data-src]'));
-    if (imgs.length === 0) { loadRow(idx + 1); return; }
-    let pending = imgs.length;
-    const done = () => { if (--pending === 0) loadRow(idx + 1); };
-    imgs.forEach(img => {
-      img.addEventListener('load', done, { once: true });
-      img.addEventListener('error', done, { once: true });
-      img.src = img.dataset.src;
-      img.removeAttribute('data-src');
-    });
-  }
-  loadRow(0);
-
-  const lb = document.getElementById('lb'), lbi = document.getElementById('lbi');
-  document.querySelectorAll('.cell a').forEach(a => a.addEventListener('click', e => {
-    const img = a.querySelector('img');
-    if (!img || !img.src) return;
-    e.preventDefault();
-    lbi.src = img.src;
-    lb.scrollTop = 0;
-    lb.classList.add('show');
-  }));
-  lb.addEventListener('click', () => lb.classList.remove('show'));
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('show'); });
-})();
-"""
+_TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
+_CSS = (_TEMPLATES_DIR / "visual_gallery.css").read_text(encoding="utf-8")
+_JS = (_TEMPLATES_DIR / "visual_gallery.js").read_text(encoding="utf-8")
+_REPORT_LINK = ' · <a href="report.html">open full Playwright report</a>'
+_PAGE = Template(
+    (_TEMPLATES_DIR / "visual_gallery.html").read_text(encoding="utf-8")
+)
 
 
 @dataclass(frozen=True)
@@ -127,14 +61,15 @@ class Tile:
 
 @dataclass(frozen=True)
 class ApproveConfig:
-    """The Visual Testing run, and its PR if any, that the gallery shows."""
+    """The Visual Testing run, and its PR report comment if any."""
 
     run_id: str
-    pr_number: str | None = None
+    comment_url: str | None = None
 
 
 def _copy_if_exists(src: Path, dest_dir: Path, dest_name: str) -> str | None:
-    """Convert src PNG to AVIF in dest_dir; return the AVIF filename."""
+    """Convert src PNG to AVIF in dest_dir; return the AVIF filename, or None if
+    src is missing."""
     if not src.exists():
         return None
     avif_name = Path(dest_name).with_suffix(".avif").name
@@ -203,6 +138,7 @@ def _figure(images_subdir: str, kind: str, name: str | None) -> str:
 
 
 def _row(t: Tile, images_subdir: str) -> str:
+    """Render one tile's linkable heading and its three image cells."""
     label = html.escape(t.label)
     cells = "".join(
         _figure(images_subdir, kind, name)
@@ -221,8 +157,8 @@ def _row(t: Tile, images_subdir: str) -> str:
 
 def _approve_panel(approve: ApproveConfig) -> str:
     """Render the approve button with the one step left to do on GitHub."""
-    if approve.pr_number:
-        url = f"{REPO_URL}/pull/{html.escape(approve.pr_number)}#approve-baselines"
+    if approve.comment_url:
+        url = html.escape(approve.comment_url)
         hint = (
             f"Tick the box for run {html.escape(approve.run_id)} in the PR "
             "comment. If it names another run, reload this gallery."
@@ -260,39 +196,20 @@ def render_html(
     rendering environment) shown under the header so a reader can tell
     environment-drift diffs from code-change diffs at a glance.
     """
-    body = "\n".join(_row(t, images_subdir) for t in tiles) or (
-        '<p class="empty">No failing screenshots found.</p>'
-    )
-    count = len(tiles)
-    plural = "" if count == 1 else "s"
-    report_link = (
-        ' · <a href="report.html">open full Playwright report</a>'
-        if has_playwright_report
-        else ""
-    )
-    approve_panel = (
-        _approve_panel(approve) if approve is not None and tiles else ""
-    )
-    environment_note = (
-        f'<p class="sub">{html.escape(environment)}</p>\n'
-        if environment
-        else ""
-    )
-    return (
-        "<!DOCTYPE html>\n"
-        '<html lang="en">\n<head>\n<meta charset="utf-8">\n'
-        "<title>Visual diff gallery</title>\n"
-        f"<style>{_CSS}</style>\n</head>\n<body>\n"
-        "<h1>Visual diff gallery</h1>\n"
-        f'<p class="sub">{count} failing screenshot{plural} · '
-        f"expected / actual / diff side-by-side · click any image to enlarge"
-        f"{report_link}</p>\n"
-        f"{environment_note}"
-        f"{approve_panel}"
-        f"{body}\n"
-        '<div class="lb" id="lb"><img id="lbi" alt=""></div>\n'
-        f"<script>{_JS}</script>\n"
-        "</body>\n</html>\n"
+    return _PAGE.substitute(
+        css=_CSS,
+        js=_JS,
+        count=len(tiles),
+        plural="" if len(tiles) == 1 else "s",
+        report_link=_REPORT_LINK if has_playwright_report else "",
+        environment_note=(
+            f'<p class="sub">{html.escape(environment)}</p>\n'
+            if environment
+            else ""
+        ),
+        approve_panel=_approve_panel(approve) if approve and tiles else "",
+        body="\n".join(_row(tile, images_subdir) for tile in tiles)
+        or '<p class="empty">No failing screenshots found.</p>',
     )
 
 
@@ -326,6 +243,7 @@ def main(
 
 
 def _parse_args(argv: list[str]) -> argparse.Namespace:
+    """Parse the command-line arguments."""
     parser = argparse.ArgumentParser(
         description="Build a screenshot diff gallery from Playwright traces.",
     )
@@ -337,9 +255,9 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
         help="visual-testing run ID that the approve button is for",
     )
     parser.add_argument(
-        "--pr-number",
+        "--comment-url",
         default=None,
-        help="PR number, if this gallery is for a PR run (omit on main)",
+        help="URL of the PR's report comment (omit on main)",
     )
     parser.add_argument(
         "--environment",
@@ -353,7 +271,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
 if __name__ == "__main__":
     args = _parse_args(sys.argv[1:])
     approve_cfg = (
-        ApproveConfig(run_id=args.run_id, pr_number=args.pr_number)
+        ApproveConfig(run_id=args.run_id, comment_url=args.comment_url)
         if args.run_id
         else None
     )

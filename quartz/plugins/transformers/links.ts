@@ -42,12 +42,12 @@ const defaultOptions: CrawlLinksOptions = {
   lazyLoad: true,
 }
 
-/**
- * Whether a URL should be left as-is (not rewritten by `transformLink`).
- * True for scheme-based URLs (`https:`, `data:`) and anchors (`#`).
- */
 const NON_HIERARCHICAL_SCHEMES = /^(?:data|mailto|tel|javascript|blob):/i
 
+/**
+ * Whether a URL should be left as-is (not rewritten by `transformLink`).
+ * True for absolute URLs (`https:`), scheme links (`data:`, `mailto:`) and anchors (`#`).
+ */
 export function isNonRewritableUrl(url: string): boolean {
   return isAbsoluteUrl(url) || url.startsWith("#") || NON_HIERARCHICAL_SCHEMES.test(url)
 }
@@ -57,37 +57,35 @@ export function isExternalLink(href: string): boolean {
   return !/^[#./]/.test(href)
 }
 
-/** Whether a link points to a resolvable internal page (not external, not non-rewritable) */
-function isResolvableInternalLink(href: string, isExternal: boolean): boolean {
-  return !isExternal && !isNonRewritableUrl(href)
+/** What the link and media rewriters need to know about the page they are on. */
+interface CrawlContext {
+  readonly opts: CrawlLinksOptions
+  readonly slug: FullSlug
+  readonly transformOptions: TransformOptions
+  /** Collects the slugs of the pages this page links to. */
+  readonly outgoing: Set<SimpleSlug>
+}
+
+/** The page slug an internal href resolves to, relative to the current page. */
+function canonicalSlug(href: string, curSlug: SimpleSlug): FullSlug {
+  // Dummy hostname required by WHATWG URL constructor; only the pathname is used
+  const url = new URL(href, `https://base.com/${stripSlashes(curSlug, true)}`)
+  let canonicalPath = splitAnchor(url.pathname)[0]
+  if (canonicalPath.endsWith("/")) {
+    canonicalPath += "index"
+  }
+  // decodeURIComponent needed because WHATWG URL percent-encodes everything
+  return decodeURIComponent(stripSlashes(canonicalPath, true)) as FullSlug
 }
 
 /** Resolve an internal link's destination and track it as an outgoing link. */
-function resolveInternalLink(
-  dest: RelativeURL,
-  node: Element,
-  file: VFile,
-  curSlug: SimpleSlug,
-  transformOptions: TransformOptions,
-  outgoing: Set<SimpleSlug>,
-): void {
+function resolveInternalLink(dest: RelativeURL, node: Element, ctx: CrawlContext): void {
+  const curSlug = simplifySlug(ctx.slug)
   let full: FullSlug
   try {
-    const resolved = (node.properties.href = transformLink(
-      file.data.slug as FullSlug,
-      dest,
-      transformOptions,
-    ))
-
-    // Dummy hostname required by WHATWG URL constructor; only the pathname is used
-    const url = new URL(resolved, `https://base.com/${stripSlashes(curSlug, true)}`)
-    let canonicalPath = splitAnchor(url.pathname)[0]
-    if (canonicalPath.endsWith("/")) {
-      canonicalPath += "index"
-    }
-
-    // decodeURIComponent needed because WHATWG URL percent-encodes everything
-    full = decodeURIComponent(stripSlashes(canonicalPath, true)) as FullSlug
+    const resolved = transformLink(ctx.slug, dest, ctx.transformOptions)
+    node.properties.href = resolved
+    full = canonicalSlug(resolved, curSlug)
   } catch (err) {
     // A malformed percent-escape (a stray "%" in an authored link) makes
     // decodeURI/decodeURIComponent throw a bare "URI malformed", which would
@@ -99,75 +97,58 @@ function resolveInternalLink(
         'incomplete escape like "%zz" must be written as "%25").',
     )
   }
-  outgoing.add(simplifySlug(full))
+  ctx.outgoing.add(simplifySlug(full))
   node.properties["data-slug"] = full
 }
 
 /**
- * Classify and rewrite an `<a>` element:
- *  1. Tag it as "external" or "internal" (+ popover class for non-header internals).
- *  2. Normalize bare external domains to https:// and set target/rel attributes.
- *  3. Resolve internal links via `transformLink` and record them as outgoing.
- *  4. Apply prettyLinks (strip folder prefix from display text).
+ * Classifies an `<a>` element as a same-page, external, or internal link and
+ * rewrites it accordingly.
  */
-function processAnchor(
-  node: Element,
-  parent: Element | null,
-  opts: CrawlLinksOptions,
-  file: VFile,
-  curSlug: SimpleSlug,
-  transformOptions: TransformOptions,
-  outgoing: Set<SimpleSlug>,
-): void {
+function processAnchor(node: Element, parent: Element | null, ctx: CrawlContext): void {
   if (typeof node.properties.href !== "string") return
 
-  let dest = node.properties.href as RelativeURL
-  const classes = (node.properties.className ?? []) as string[]
+  const dest = node.properties.href as RelativeURL
   const isExternal = isExternalLink(dest)
-
+  const classes = (node.properties.className ?? []) as string[]
   if (dest.startsWith("#")) {
     classes.push("same-page-link")
   }
 
   if (isExternal) {
     classes.push("external")
-
     // Ensure bare domains like "example.com" get a protocol, while leaving
     // already-absolute URLs and scheme links (mailto:, tel:, data:, …) alone.
     if (!isNonRewritableUrl(dest)) {
-      dest = `https://${dest}` as RelativeURL
-      node.properties.href = dest
+      node.properties.href = `https://${dest}`
     }
-    if (opts.openLinksInNewTab) {
+    if (ctx.opts.openLinksInNewTab) {
       node.properties.target = "_blank"
     }
     node.properties.rel = EXTERNAL_LINK_REL
   } else {
     classes.push("internal")
-
     // Header links (e.g. clickable section titles) shouldn't trigger popovers
-    const isLinkInsideHeader = parent?.type === "element" && HEADING_TAGS.has(parent.tagName)
+    const isLinkInsideHeader = parent !== null && HEADING_TAGS.has(parent.tagName)
     if (!isLinkInsideHeader) {
       classes.push(CAN_TRIGGER_POPOVER_CLASS)
     }
   }
-
   node.properties.className = classes
 
-  // "Resolvable internal" excludes anchors (#foo) and absolute URLs that happen to be internal
-  const isInternal = isResolvableInternalLink(dest, isExternal)
-  if (isInternal) {
-    resolveInternalLink(dest, node, file, curSlug, transformOptions, outgoing)
-  }
+  // Anchors (#foo) are internal but name no other page, so there is nothing to resolve.
+  if (isExternal || isNonRewritableUrl(dest)) return
+  resolveInternalLink(dest, node, ctx)
 
+  // prettyLinks: a link whose sole child is non-anchor text shows only its last path segment.
+  const [onlyChild] = node.children
   if (
-    opts.prettyLinks &&
-    isInternal &&
+    ctx.opts.prettyLinks &&
     node.children.length === 1 &&
-    node.children[0].type === "text" &&
-    !node.children[0].value.startsWith("#")
+    onlyChild.type === "text" &&
+    !onlyChild.value.startsWith("#")
   ) {
-    node.children[0].value = path.basename(node.children[0].value)
+    onlyChild.value = path.basename(onlyChild.value)
   }
 }
 
@@ -184,31 +165,20 @@ export function appendCacheVersion(url: string, version: number = imageCacheVers
  * `loading="eager"` with `fetchpriority="high"` by {@link optimizeLcpImage}
  * in the render pipeline, which also adds the `<link rel="preload">`.
  */
-function processMedia(
-  node: Element,
-  opts: CrawlLinksOptions,
-  file: VFile,
-  transformOptions: TransformOptions,
-): void {
-  if (typeof node.properties.src !== "string") return
+function processMedia(node: Element, ctx: CrawlContext): void {
+  const originalSrc = node.properties.src
+  if (typeof originalSrc !== "string") return
 
-  if (opts.lazyLoad) {
+  if (ctx.opts.lazyLoad) {
     node.properties.loading = "lazy"
   }
 
-  const src = node.properties.src as string
-  if (!isNonRewritableUrl(src) && !src.startsWith("/")) {
-    node.properties.src = transformLink(
-      file.data.slug as FullSlug,
-      node.properties.src as RelativeURL,
-      transformOptions,
-    )
-  }
-
-  const currentSrc = node.properties.src as string
-  if (currentSrc.startsWith("/") || currentSrc.startsWith(cdnBaseUrl)) {
-    node.properties.src = appendCacheVersion(currentSrc)
-  }
+  const src =
+    isNonRewritableUrl(originalSrc) || originalSrc.startsWith("/")
+      ? originalSrc
+      : transformLink(ctx.slug, originalSrc as RelativeURL, ctx.transformOptions)
+  const isCacheable = src.startsWith("/") || src.startsWith(cdnBaseUrl)
+  node.properties.src = isCacheable ? appendCacheVersion(src) : src
 }
 
 export const CrawlLinks: QuartzTransformerPlugin<Partial<CrawlLinksOptions> | undefined> = (
@@ -217,36 +187,28 @@ export const CrawlLinks: QuartzTransformerPlugin<Partial<CrawlLinksOptions> | un
   const opts = { ...defaultOptions, ...userOpts }
   return {
     name: "LinkProcessing",
-    htmlPlugins(ctx) {
+    htmlPlugins(buildCtx) {
       return [
-        () => {
-          return (tree: Root, file) => {
-            const curSlug = simplifySlug(file.data.slug as FullSlug)
-            const outgoing: Set<SimpleSlug> = new Set()
-
-            const transformOptions: TransformOptions = {
+        () => (tree: Root, file: VFile) => {
+          const ctx: CrawlContext = {
+            opts,
+            slug: file.data.slug as FullSlug,
+            transformOptions: {
               strategy: opts.markdownLinkResolution,
-              allSlugs: ctx.allSlugs,
-            }
-
-            visit(tree, "element", (node, _index, parent) => {
-              if (node.tagName === "a") {
-                processAnchor(
-                  node,
-                  parent?.type === "element" ? parent : null,
-                  opts,
-                  file,
-                  curSlug,
-                  transformOptions,
-                  outgoing,
-                )
-              } else if (MEDIA_TAGS.has(node.tagName)) {
-                processMedia(node, opts, file, transformOptions)
-              }
-            })
-
-            file.data.links = [...outgoing]
+              allSlugs: buildCtx.allSlugs,
+            },
+            outgoing: new Set(),
           }
+
+          visit(tree, "element", (node, _index, parent) => {
+            if (node.tagName === "a") {
+              processAnchor(node, parent?.type === "element" ? parent : null, ctx)
+            } else if (MEDIA_TAGS.has(node.tagName)) {
+              processMedia(node, ctx)
+            }
+          })
+
+          file.data.links = [...ctx.outgoing]
         },
       ]
     },

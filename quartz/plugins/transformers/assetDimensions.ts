@@ -43,10 +43,9 @@ export interface AssetDimensionMap {
 }
 
 /**
- * Resolves paths containing 'asset_staging/' to their location in website_content.
- * Handles paths like: ../asset_staging/file.png, /asset_staging/file.png, asset_staging/file.png
- * @param localPath - The path that may contain asset_staging
- * @returns The resolved path to website_content/asset_staging, or null if not an asset_staging path
+ * Resolves a path containing `asset_staging/` (`../asset_staging/x.png`,
+ * `/asset_staging/x.png`, …) to its location under website_content, or null
+ * when the path has no `asset_staging/` segment.
  */
 export function maybeResolveAssetStagingPath(localPath: string): string | null {
   const idx = localPath.indexOf("asset_staging/")
@@ -97,30 +96,24 @@ class AssetProcessor {
     return this.assetDimensionsCache
   }
 
-  // Save asset dimensions if needed
+  /** Writes the dimension cache to disk when it has unsaved entries. */
   public async maybeSaveAssetDimensions(): Promise<void> {
-    if (this.assetDimensionsCache && this.needToSaveCache) {
-      // Use unique temp file to avoid race conditions with parallel workers
-      const tempFilePath = `${paths.assetDimensions}.tmp.${process.pid}.${crypto.randomUUID()}`
-      const data = `${JSON.stringify(this.assetDimensionsCache, null, 2)}\n`
+    if (!this.assetDimensionsCache || !this.needToSaveCache) return
 
-      await fs.writeFile(tempFilePath, data, "utf-8")
-      try {
-        await fs.rename(tempFilePath, paths.assetDimensions)
-      } catch (error) {
-        // Clean up temp file on failure (ignore errors - file may already be gone)
-        await fs.unlink(tempFilePath).catch(() => undefined)
-        // ENOENT means another worker may have saved successfully, or there was a race
-        // In either case, the cache should be saved, so we can continue
-        // istanbul ignore next -- race condition that's hard to reliably test
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-          this.needToSaveCache = false
-          return
-        }
-        throw error
-      }
-      this.needToSaveCache = false
+    // A unique temp file keeps parallel workers from clobbering each other's writes.
+    const tempFilePath = `${paths.assetDimensions}.tmp.${process.pid}.${crypto.randomUUID()}`
+    const data = `${JSON.stringify(this.assetDimensionsCache, null, 2)}\n`
+    await fs.writeFile(tempFilePath, data, "utf-8")
+    try {
+      await fs.rename(tempFilePath, paths.assetDimensions)
+    } catch (error) {
+      // The temp file may already be gone, so its removal may fail.
+      await fs.unlink(tempFilePath).catch(() => undefined)
+      // ENOENT means another worker's save raced this one, so the cache is on disk.
+      // istanbul ignore next -- race condition that's hard to reliably test
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
     }
+    this.needToSaveCache = false
   }
 
   /**
@@ -144,32 +137,25 @@ class AssetProcessor {
       ],
       { encoding: "utf-8" },
     )
+    if ((ffprobe.error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+      throw new Error(
+        "ffprobe command not found. Please install ffmpeg to get dimensions for assets.",
+      )
+    }
     if (ffprobe.error) {
-      if ((ffprobe.error as NodeJS.ErrnoException).code === "ENOENT") {
-        throw new Error(
-          "ffprobe command not found. Please install ffmpeg to get dimensions for assets.",
-        )
-      } else {
-        throw new Error(`Error spawning ffprobe: ${ffprobe.error.message}`)
-      }
+      throw new Error(`Error spawning ffprobe: ${ffprobe.error.message}`)
     }
 
     const output = ffprobe.stdout.trim()
-    const dimensionsMatch = output.match(/^(?<width>\d+)x(?<height>\d+)/)
-
-    if (dimensionsMatch?.groups) {
-      const width = parseInt(dimensionsMatch.groups.width, 10)
-      const height = parseInt(dimensionsMatch.groups.height, 10)
-
-      /* istanbul ignore if */
-      if (isNaN(width) || isNaN(height)) {
-        throw new Error(`Could not get dimensions for local video asset ${assetSrc}`)
-      }
-      logger.debug(`Local video dimensions for ${assetSrc}: ${width}x${height}`)
-      return { width, height }
+    const groups = output.match(/^(?<width>\d+)x(?<height>\d+)/)?.groups
+    if (!groups) {
+      throw new Error(`Could not parse dimensions from ffprobe output: ${output}`)
     }
 
-    throw new Error(`Could not parse dimensions from ffprobe output: ${output}`)
+    const width = parseInt(groups.width, 10)
+    const height = parseInt(groups.height, 10)
+    logger.debug(`Local video dimensions for ${assetSrc}: ${width}x${height}`)
+    return { width, height }
   }
 
   /**
@@ -187,31 +173,22 @@ class AssetProcessor {
   }
 
   /**
-   * Resolves a local asset path, handling file:// URLs and relative/absolute paths.
+   * Maps a local asset src to a filesystem path: a file:// URL to its path, an
+   * `asset_staging/` path into website_content, a root-relative path into
+   * quartz/, and any other relative path into website_content.
    */
+  private static localAssetPath(src: string): string {
+    if (src.startsWith("file://")) return fileURLToPath(src)
+    const assetStagingPath = maybeResolveAssetStagingPath(src)
+    if (assetStagingPath) return assetStagingPath
+    if (src.startsWith("/")) return path.join(paths.projectRoot, "quartz", src.substring(1))
+    if (path.isAbsolute(src)) return src
+    return path.join(paths.projectRoot, "website_content", src)
+  }
+
+  /** Resolves a local asset src to a filesystem path, throwing when the file is missing. */
   private static async resolveLocalAssetPath(src: string): Promise<string> {
-    if (src.startsWith("file://")) {
-      const localPath = fileURLToPath(src)
-      await fs.access(localPath)
-      return localPath
-    }
-
-    let localPath = src
-
-    // Check if path contains asset_staging anywhere (handles ../asset_staging/, /asset_staging/, asset_staging/)
-    const assetStagingResolved = maybeResolveAssetStagingPath(localPath)
-    if (assetStagingResolved) {
-      await fs.access(assetStagingResolved)
-      return assetStagingResolved
-    }
-
-    if (localPath.startsWith("/")) {
-      // Treat as relative to the project root
-      localPath = path.join(paths.projectRoot, "quartz", localPath.substring(1))
-    } else if (!path.isAbsolute(localPath)) {
-      // Assumes asset is in website_content for relative paths
-      localPath = path.join(paths.projectRoot, "website_content", localPath)
-    }
+    const localPath = AssetProcessor.localAssetPath(src)
     await fs.access(localPath)
     return localPath
   }
@@ -227,34 +204,35 @@ class AssetProcessor {
     ".mkv",
   ])
 
-  // Get dimensions for a local asset: use ffprobe for videos, image-size for images/SVGs
-  private static async getLocalAssetDimensions(assetSrc: string): Promise<AssetDimensions> {
-    const localPath = await AssetProcessor.resolveLocalAssetPath(assetSrc)
-    const ext = path.extname(localPath).toLowerCase()
-    const { videoExts } = AssetProcessor
-    if (videoExts.has(ext)) {
-      return await AssetProcessor.getAssetDimensionsFfprobe(localPath)
-    }
-
-    const buffer = await fs.readFile(localPath)
+  /** Reads an image's dimensions from its bytes; `location` ("local"/"remote") labels logs and errors. */
+  private static dimensionsFromBuffer(
+    buffer: Buffer,
+    assetSrc: string,
+    location: "local" | "remote",
+  ): AssetDimensions {
     const dimensions = sizeOf(buffer)
-    if (
-      dimensions &&
-      typeof dimensions.width === "number" &&
-      typeof dimensions.height === "number"
-    ) {
-      logger.debug(
-        `Local image dimensions for ${assetSrc}: ${dimensions.width}x${dimensions.height}`,
+    if (typeof dimensions?.width !== "number" || typeof dimensions.height !== "number") {
+      throw new Error(
+        `Unable to determine ${location} asset dimensions for ${assetSrc}. Type: ${dimensions?.type}`,
       )
-      return { width: dimensions.width, height: dimensions.height }
     }
-    /* istanbul ignore next */
-    throw new Error(
-      `Unable to determine local asset dimensions for ${assetSrc}. Type: ${dimensions?.type}`,
+    const label = location === "local" ? "Local" : "Remote"
+    logger.debug(
+      `${label} image dimensions for ${assetSrc}: ${dimensions.width}x${dimensions.height}`,
     )
+    return { width: dimensions.width, height: dimensions.height }
   }
 
-  // Get dimensions for a remote asset: fetch + ffprobe or image-size fallback
+  /** Dimensions of a local asset: ffprobe for videos, image-size for images and SVGs. */
+  private static async getLocalAssetDimensions(assetSrc: string): Promise<AssetDimensions> {
+    const localPath = await AssetProcessor.resolveLocalAssetPath(assetSrc)
+    if (AssetProcessor.videoExts.has(path.extname(localPath).toLowerCase())) {
+      return AssetProcessor.getAssetDimensionsFfprobe(localPath)
+    }
+    return AssetProcessor.dimensionsFromBuffer(await fs.readFile(localPath), assetSrc, "local")
+  }
+
+  /** Dimensions of a remote asset: ffprobe for raster media, else image-size on the fetched bytes. */
   private static async getRemoteAssetDimensions(
     assetSrc: string,
     /* istanbul ignore next */
@@ -279,25 +257,11 @@ class AssetProcessor {
         ) {
           // skipcq: JS-0098 — fire-and-forget; void marks the intentionally floating promise
           void response.body?.cancel()
-          return await AssetProcessor.getAssetDimensionsFfprobe(assetSrc)
+          return AssetProcessor.getAssetDimensionsFfprobe(assetSrc)
         }
 
         const buffer = Buffer.from(await response.arrayBuffer())
-        const dimensions = sizeOf(buffer)
-        if (
-          dimensions &&
-          typeof dimensions.width === "number" &&
-          typeof dimensions.height === "number"
-        ) {
-          logger.debug(
-            `Remote image dimensions for ${assetSrc}: ${dimensions.width}x${dimensions.height}`,
-          )
-          return { width: dimensions.width, height: dimensions.height }
-        }
-        /* istanbul ignore next */
-        throw new Error(
-          `Unable to determine remote asset dimensions for ${assetSrc}. Type: ${dimensions?.type}`,
-        )
+        return AssetProcessor.dimensionsFromBuffer(buffer, assetSrc, "remote")
       } catch (error) {
         if (i === retries - 1) throw error
         await new Promise((resolve) => setTimeout(resolve, delay * (i + 1)))
@@ -321,22 +285,19 @@ class AssetProcessor {
       : await AssetProcessor.getLocalAssetDimensions(assetSrc)
   }
 
-  /** Returns the src of a video element or that of its first source child.
+  /**
+   * Returns the src of a video element, else that of its first `<source>` child.
    * In this project, each video element should have two source elements, one for mp4 and one for webm.
    */
   public static getVideoSource(node: Element): string | undefined {
     const directSrc = node.properties?.src as string | undefined
-    if (directSrc) {
-      return directSrc
-    }
+    if (directSrc) return directSrc
 
     const source = node.children.find(
       (child: ElementContent) => child.type === "element" && child.tagName === "source",
     ) as Element | undefined
-    if (source && source.properties?.src && typeof source.properties.src === "string") {
-      return source.properties.src
-    }
-    return undefined
+    const sourceSrc = source?.properties?.src
+    return typeof sourceSrc === "string" && sourceSrc ? sourceSrc : undefined
   }
 
   public imageTagsToProcess = ["img", "svg"]
@@ -348,39 +309,25 @@ class AssetProcessor {
     return match?.groups?.url ?? null
   }
 
-  /**
-   * Collects all asset nodes (images and videos) from the AST tree that need dimension processing.
-   */
+  /** The src an image or favicon `<svg>` takes its dimensions from, if any. */
+  private imageSource(node: Element): string | null {
+    const src = node.properties?.src
+    if (typeof src === "string" && this.imageTagsToProcess.includes(node.tagName)) return src
+    if (node.tagName !== "svg") return null
+    return AssetProcessor.extractMaskUrl(node.properties?.style as string | undefined)
+  }
+
+  /** Collects the images, then the videos, in `tree` that need dimensions, with their srcs. */
   public collectAssetNodes(tree: Root): { node: Element; src: string }[] {
-    const imageAssetsToProcess: { node: Element; src: string }[] = []
+    const images: { node: Element; src: string }[] = []
+    const videos: { node: Element; src: string }[] = []
     visit(tree, "element", (node: Element) => {
-      if (
-        typeof node.properties?.src === "string" &&
-        this.imageTagsToProcess.includes(node.tagName)
-      ) {
-        imageAssetsToProcess.push({ node, src: node.properties.src })
-        return
-      }
-
-      if (node.tagName === "svg") {
-        const maskUrl = AssetProcessor.extractMaskUrl(node.properties?.style as string | undefined)
-        if (maskUrl) {
-          imageAssetsToProcess.push({ node, src: maskUrl })
-        }
-      }
+      const imageSrc = this.imageSource(node)
+      if (imageSrc !== null) images.push({ node, src: imageSrc })
+      const videoSrc = node.tagName === "video" ? AssetProcessor.getVideoSource(node) : undefined
+      if (videoSrc) videos.push({ node, src: videoSrc })
     })
-
-    const videoAssetsToProcess: { node: Element; src: string }[] = []
-    visit(tree, "element", (node: Element) => {
-      if (node.tagName === "video") {
-        const src = AssetProcessor.getVideoSource(node)
-        if (src) {
-          videoAssetsToProcess.push({ node, src })
-        }
-      }
-    })
-
-    return [...imageAssetsToProcess, ...videoAssetsToProcess]
+    return [...images, ...videos]
   }
 
   /**
@@ -401,45 +348,37 @@ class AssetProcessor {
   ): Promise<void> {
     const { node, src } = assetInfo
     let dims = currentDimensionsCache[src]
-
     if (!dims) {
-      // In offline mode, skip fetching uncached remote assets
       if (offline && AssetProcessor.isRemoteUrl(src)) {
         logger.debug(`Skipping remote asset in offline mode: ${src}`)
         return
       }
-      let fetchedDims: AssetDimensions | null
-      try {
-        fetchedDims = await AssetProcessor.fetchAndParseAssetDimensions(src, retries)
-      } catch (error) {
-        if (tolerateRemoteFailure && AssetProcessor.isRemoteUrl(src)) {
-          logger.warn(
-            `Skipping dimensions for external README asset ${src}: ${(error as Error).message}`,
-          )
-          return
-        }
-        throw error
-      }
-      if (fetchedDims) {
-        dims = fetchedDims
-        currentDimensionsCache[src] = fetchedDims
-        this.needToSaveCache = true
-      }
+      const fetched = await this.fetchDimensions(src, retries, tolerateRemoteFailure)
+      if (!fetched) return
+      dims = fetched
+      currentDimensionsCache[src] = fetched
+      this.needToSaveCache = true
     }
+    if (dims.width > 0 && dims.height > 0) applyDimensions(node, dims)
+  }
 
-    if (dims && dims.width > 0 && dims.height > 0) {
-      node.properties = node.properties || {}
-      node.properties.width = dims.width
-      node.properties.height = dims.height
-      let styles = `aspect-ratio: ${dims.width} / ${dims.height};`
-      // A video reports no usable intrinsic width until its resource loads, so a
-      // shrink-to-fit float-right figure sizes to the 300px default object width
-      // and then jumps to the real width on load. Expose the known width so CSS
-      // can give such figures a definite width up front.
-      if (node.tagName === "video") {
-        styles += ` --natural-width: ${dims.width}px;`
-      }
-      prependStyles(node, styles)
+  /**
+   * Fetches an asset's dimensions, or returns null for a failed remote fetch
+   * when `tolerateRemoteFailure` is set.
+   */
+  private async fetchDimensions(
+    src: string,
+    retries: number,
+    tolerateRemoteFailure: boolean,
+  ): Promise<AssetDimensions | null> {
+    try {
+      return await AssetProcessor.fetchAndParseAssetDimensions(src, retries)
+    } catch (error) {
+      if (!tolerateRemoteFailure || !AssetProcessor.isRemoteUrl(src)) throw error
+      logger.warn(
+        `Skipping dimensions for external README asset ${src}: ${(error as Error).message}`,
+      )
+      return null
     }
   }
 }
@@ -448,9 +387,23 @@ export const assetProcessor = new AssetProcessor()
 
 export { AssetProcessor }
 
-/**
- * Prepends CSS declarations to an element's inline style.
- */
+/** Stamps `width`, `height`, and an `aspect-ratio` style on an image or video. */
+function applyDimensions(node: Element, dims: AssetDimensions): void {
+  node.properties = node.properties || {}
+  node.properties.width = dims.width
+  node.properties.height = dims.height
+  let styles = `aspect-ratio: ${dims.width} / ${dims.height};`
+  // A video reports no usable intrinsic width until its resource loads, so a
+  // shrink-to-fit float-right figure sizes to the 300px default object width
+  // and then jumps to the real width on load. Expose the known width so CSS
+  // can give such figures a definite width up front.
+  if (node.tagName === "video") {
+    styles += ` --natural-width: ${dims.width}px;`
+  }
+  prependStyles(node, styles)
+}
+
+/** Prepends CSS declarations to an element's inline style. */
 export function prependStyles(node: Element, newStyles: string): void {
   node.properties = node.properties || {}
   const existingStyle = (
@@ -504,14 +457,14 @@ export function constrainSliderHeight(tree: Root): void {
       throw new Error("img-comparison-slider must have at least 2 child <img> elements")
     }
 
-    const shortest = findWidestAspectRatio(images)
+    const widest = findWidestAspectRatio(images)
 
     // overflow:hidden is required on the element itself so that aspect-ratio
     // is authoritative for non-replaced elements: e.g. a slider 800px wide with
     // aspect-ratio 16/9 has a preferred height of 450px, but the shadow DOM's
     // .second div may contain a 2700px-tall image whose content height would
     // stretch the box beyond 450px without overflow:hidden to enforce the cap.
-    prependStyles(node, `aspect-ratio: ${shortest.width} / ${shortest.height}; overflow: hidden;`)
+    prependStyles(node, `aspect-ratio: ${widest.width} / ${widest.height}; overflow: hidden;`)
   })
 }
 
@@ -533,6 +486,27 @@ export function collectExternalReadmeNodes(tree: Root): ReadonlySet<Element> {
   return external
 }
 
+/** Stamps dimensions on every image and video in `tree`, then sizes comparison sliders. */
+async function addDimensionsToTree(tree: Root, file: VFile, offline: boolean): Promise<void> {
+  // Drafts are stripped by RemoveDrafts before emission, so don't fail
+  // the build over a draft that references an asset not yet on disk.
+  if (isDraftPath(file.data.filePath ?? file.path ?? "")) return
+
+  const dimensionsCache = await assetProcessor.maybeLoadDimensionCache()
+  const externalReadmeNodes = collectExternalReadmeNodes(tree)
+  for (const assetInfo of assetProcessor.collectAssetNodes(tree)) {
+    await assetProcessor.processAsset(
+      assetInfo,
+      dimensionsCache,
+      numRetries,
+      offline,
+      externalReadmeNodes.has(assetInfo.node),
+    )
+  }
+  await assetProcessor.maybeSaveAssetDimensions()
+  constrainSliderHeight(tree)
+}
+
 /**
  * Creates a Quartz plugin that adds width, height, and aspect-ratio CSS to image and video elements.
  * In offline mode, uses cached dimensions only and skips remote asset fetches.
@@ -543,36 +517,7 @@ export const addAssetDimensionsFromSrc = () => {
     htmlPlugins(ctx: BuildCtx) {
       /* istanbul ignore next -- defensive default for offline flag */
       const offline = ctx.argv.offline ?? false
-      return [
-        () => {
-          return async (tree: Root, file: VFile) => {
-            // Drafts are stripped by RemoveDrafts before emission, so don't fail
-            // the build over a draft that references an asset not yet on disk.
-            if (isDraftPath(file.data.filePath ?? file.path ?? "")) {
-              return
-            }
-            const currentDimensionsCache = await assetProcessor.maybeLoadDimensionCache()
-            const assetsToProcess = assetProcessor.collectAssetNodes(tree)
-            const externalReadmeNodes = collectExternalReadmeNodes(tree)
-
-            for (const assetInfo of assetsToProcess) {
-              await assetProcessor.processAsset(
-                assetInfo,
-                currentDimensionsCache,
-                numRetries,
-                offline,
-                externalReadmeNodes.has(assetInfo.node),
-              )
-            }
-            if (assetProcessor["needToSaveCache"]) {
-              await assetProcessor.maybeSaveAssetDimensions()
-              assetProcessor["needToSaveCache"] = false
-            }
-
-            constrainSliderHeight(tree)
-          }
-        },
-      ]
+      return [() => (tree: Root, file: VFile) => addDimensionsToTree(tree, file, offline)]
     },
   }
 }

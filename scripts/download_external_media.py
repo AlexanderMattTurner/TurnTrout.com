@@ -173,6 +173,33 @@ def find_external_media_urls(markdown_files: list[Path]) -> set[str]:
     return asset_urls
 
 
+def _download_all(
+    asset_urls: set[str], asset_staging_dir: Path
+) -> dict[str, str]:
+    """
+    Download each URL into ``asset_staging_dir``, disambiguating basename
+    collisions.
+
+    Returns a map from each downloaded URL to its new ``asset_staging/`` URL.
+    """
+    url_to_new_url: dict[str, str] = {}
+    taken_filenames: set[str] = set()
+    for url in sorted(asset_urls):
+        try:
+            base_filename = script_utils.extract_filename_from_url(url)
+        except ValueError:
+            print(f"Skipping URL with no filename: {url}", file=sys.stderr)
+            continue
+        filename = disambiguate_filename(url, base_filename, taken_filenames)
+        if not download_media(url, asset_staging_dir, target_filename=filename):
+            continue
+        taken_filenames.add(filename)
+        new_url = f"asset_staging/{filename}"
+        url_to_new_url[url] = new_url
+        print(f"Downloaded to {new_url}")
+    return url_to_new_url
+
+
 def main() -> None:
     """Download external media files to asset_staging and update references."""
     # Kill Obsidian to prevent it from renaming downloaded files
@@ -189,35 +216,17 @@ def main() -> None:
         raise ValueError("No markdown files found.")
 
     asset_urls = find_external_media_urls(markdown_files)
-
     if not asset_urls:
         print("No external media URLs found.")
         return
 
     print(f"Found {len(asset_urls)} external media URLs to download.")
-
     asset_staging_dir = markdown_directory / "asset_staging"
     os.makedirs(asset_staging_dir, exist_ok=True)
 
-    # Download every URL first, disambiguating any basename collisions, then
-    # apply all rewrites in a single pass per markdown file.
-    url_to_new_url: dict[str, str] = {}
-    taken_filenames: set[str] = set()
-
-    for url in sorted(asset_urls):
-        try:
-            base_filename = script_utils.extract_filename_from_url(url)
-        except ValueError:
-            print(f"Skipping URL with no filename: {url}", file=sys.stderr)
-            continue
-        filename = disambiguate_filename(url, base_filename, taken_filenames)
-        if not download_media(url, asset_staging_dir, target_filename=filename):
-            continue
-        taken_filenames.add(filename)
-        new_url = f"asset_staging/{filename}"
-        url_to_new_url[url] = new_url
-        print(f"Downloaded to {new_url}")
-
+    # Download every URL first, then apply all rewrites in a single pass per
+    # markdown file.
+    url_to_new_url = _download_all(asset_urls, asset_staging_dir)
     if url_to_new_url:
         for file in markdown_files:
             replace_urls_in_file(file, url_to_new_url)

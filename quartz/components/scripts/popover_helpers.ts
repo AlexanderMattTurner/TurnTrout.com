@@ -1,7 +1,11 @@
 import { normalizeRelativeURLs } from "../../util/path"
 import { CAN_TRIGGER_POPOVER_CLASS, popoverPadding, popoverRemovalDelayMs } from "../constants"
-import { addMissingStylesheets } from "./component_script_utils"
-import { type ContentRenderOptions, modifyElementIds, renderHTMLContent } from "./content_renderer"
+import {
+  type ContentRenderOptions,
+  fetchHTMLContent,
+  modifyElementIds,
+  renderHTMLContent,
+} from "./content_renderer"
 
 // Regex to detect footnote forward links (not back arrows which use fnref)
 // IDs can be alphanumeric with hyphens (e.g., fn-1, fn-some-name, fn-instr)
@@ -124,16 +128,7 @@ export async function createPopover(options: PopoverOptions): Promise<HTMLElemen
   popoverInner.classList.add("popover-inner")
   popoverElement.appendChild(popoverInner)
 
-  // Fetch with meta redirect support, then parse
-  const response = await fetchWithMetaRedirect(targetUrl, customFetch)
-  if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`)
-  }
-
-  const contents = await response.text()
-  const parser = new DOMParser()
-  const html = parser.parseFromString(contents, "text/html")
-  addMissingStylesheets(html.head)
+  const html = await fetchHTMLContent(targetUrl, (url) => fetchWithMetaRedirect(url, customFetch))
 
   // Check if this is a footnote forward link
   const href = linkElement.getAttribute("href") || ""
@@ -303,6 +298,13 @@ export function attachPopoverEventListeners(
     pendingRemovalTimer = null
   }
 
+  const remove = () => {
+    controller.abort()
+    cancelPendingRemoval()
+    popoverElement.remove()
+    onRemove()
+  }
+
   const scheduleRemoval = () => {
     if (popoverElement.dataset.pinned) return
     cancelPendingRemoval()
@@ -310,8 +312,7 @@ export function attachPopoverEventListeners(
       pendingRemovalTimer = null
       if (isMouseOverLink || isMouseOverPopover) return
       popoverElement.classList.remove("popover-visible")
-      popoverElement.remove()
-      onRemove()
+      remove()
     }, popoverRemovalDelayMs)
   }
 
@@ -367,12 +368,7 @@ export function attachPopoverEventListeners(
     )
   }
 
-  return () => {
-    controller.abort()
-    cancelPendingRemoval()
-    popoverElement.remove()
-    onRemove()
-  }
+  return remove
 }
 
 /**

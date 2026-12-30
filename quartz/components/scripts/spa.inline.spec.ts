@@ -28,6 +28,7 @@ import {
   reloadPage,
   triggerAndWaitForSPANav,
   WAIT_POLL_INTERVAL_MS,
+  waitForStylesheet,
 } from "../tests/visual_utils"
 
 const { pondVideoId } = simpleConstants
@@ -267,13 +268,13 @@ test.describe("Scroll Behavior", () => {
       `http://localhost:8080/${testingPageSlug}#${finalAnchor}`,
       "domcontentloaded",
     )
-    await page.waitForURL(`**/${testingPageSlug}#${finalAnchor}`)
+    await page.waitForURL(`**/${testingPageSlug}#${finalAnchor}`, { waitUntil: "domcontentloaded" })
     await waitForHistoryScrollNotEquals(page)
 
     await clickTocTitle(page)
 
     // Verify the URL is no longer the anchor
-    await page.waitForURL(`**/${testingPageSlug}`)
+    await page.waitForURL(`**/${testingPageSlug}`, { waitUntil: "domcontentloaded" })
   })
 
   test("even when the page is scrolled down, clicking the TOC title scrolls to the top", async ({
@@ -706,13 +707,13 @@ test.describe("Popstate (Back/Forward) Navigation", () => {
     const initialUrl = page.url()
 
     await gotoPage(page, "http://localhost:8080/design", "domcontentloaded")
-    await page.waitForURL("**/design")
+    await page.waitForURL("**/design", { waitUntil: "domcontentloaded" })
 
-    await page.goBack()
-    await page.waitForURL(initialUrl)
+    await page.goBack({ waitUntil: "domcontentloaded" })
+    await page.waitForURL(initialUrl, { waitUntil: "domcontentloaded" })
 
-    await page.goForward()
-    await page.waitForURL("**/design")
+    await page.goForward({ waitUntil: "domcontentloaded" })
+    await page.waitForURL("**/design", { waitUntil: "domcontentloaded" })
   })
 })
 
@@ -737,7 +738,7 @@ test.describe("Same-page navigation", () => {
     const scrollAfterClick = await page.evaluate(() => window.scrollY)
     expect(scrollAfterClick).toBeGreaterThan(initialScroll)
 
-    await page.goBack()
+    await page.goBack({ waitUntil: "domcontentloaded" })
     await page.waitForFunction((tolerance) => window.scrollY <= tolerance, tightScrollTolerance, {
       polling: WAIT_POLL_INTERVAL_MS,
     })
@@ -815,13 +816,13 @@ test.describe("Same-page navigation", () => {
 
     const reversedScrollPositions = scrollPositions.slice().reverse()
     for (const position of reversedScrollPositions.slice(1)) {
-      await page.goBack()
+      await page.goBack({ waitUntil: "domcontentloaded" })
       await waitForHistoryState(page, position)
     }
 
     const forwardScrollPositions = scrollPositions.slice(1)
     for (const position of forwardScrollPositions) {
-      await page.goForward()
+      await page.goForward({ waitUntil: "domcontentloaded" })
       await waitForHistoryState(page, position)
     }
   })
@@ -835,7 +836,7 @@ test.describe("Same-page navigation", () => {
 
     await clickToc(page)
 
-    await page.goBack()
+    await page.goBack({ waitUntil: "domcontentloaded" })
     await waitForScroll(page, scrollTarget)
 
     const finalScroll = await page.evaluate(() => window.scrollY)
@@ -869,7 +870,7 @@ test.describe("SPA Navigation DOM Cleanup", () => {
     await expect(page.locator("#rogue-sibling")).toBeVisible()
 
     await page.evaluate(() => window.spaNavigate(new URL("/design", window.location.origin)))
-    await page.waitForURL("**/design")
+    await page.waitForURL("**/design", { waitUntil: "domcontentloaded" })
 
     await expect(page.locator("#rogue-sibling")).toBeHidden()
     await expect(page.locator(`#${pondVideoId}`)).toBeVisible()
@@ -943,7 +944,7 @@ test.describe("Critical CSS", () => {
 
     const hash = await createFinalAnchor(page)
     await gotoPage(page, `http://localhost:8080/${testingPageSlug}#${hash}`, "domcontentloaded")
-    await page.waitForURL(`**/${testingPageSlug}#${hash}`)
+    await page.waitForURL(`**/${testingPageSlug}#${hash}`, { waitUntil: "domcontentloaded" })
 
     await expect(cssLocator).toHaveCount(0)
   })
@@ -985,12 +986,7 @@ test.describe("Page-specific stylesheets", () => {
     await triggerAndWaitForSPANav(page, () => page.locator("#math-page-link").click())
 
     await expect(katexCss).toHaveCount(1)
-    // A link has a sheet once its CSS has loaded and applies.
-    await page.waitForFunction(
-      (link) => link instanceof HTMLLinkElement && link.sheet !== null,
-      await katexCss.elementHandle(),
-      { polling: WAIT_POLL_INTERVAL_MS },
-    )
+    await waitForStylesheet(katexCss)
     // katex.min.css clips the MathML copy to a 1px box.
     const mathml = page.locator(".katex .katex-mathml").first()
     expect((await mathml.boundingBox())?.width).toBeLessThanOrEqual(1)
@@ -1026,7 +1022,7 @@ test.describe("Network Behavior", () => {
     await page.locator("#link-to-anchor").click()
 
     // Wait for the URL to reflect the hash change
-    await page.waitForURL(`**/*#${finalAnchorId}`)
+    await page.waitForURL(`**/*#${finalAnchorId}`, { waitUntil: "domcontentloaded" })
 
     // The core assertion: verify that no network request was made
     expect(requestMade).toBe(false)
@@ -1050,7 +1046,7 @@ test.describe("Document Head & Body Updates", () => {
 
   async function navigateAndWait(page: Page, url: string): Promise<void> {
     await triggerAndWaitForSPANav(page, () => page.locator(`a[href$="${url}"]`).first().click())
-    await page.waitForURL(`**${url}`, { timeout: 15_000 })
+    await page.waitForURL(`**${url}`, { waitUntil: "domcontentloaded", timeout: 15_000 })
   }
 
   test("updates page title when navigating between pages", async ({ page }) => {
@@ -1085,8 +1081,8 @@ test.describe("Document Head & Body Updates", () => {
     const aboutTitle = await page.title()
 
     // Go back
-    await triggerAndWaitForSPANav(page, () => page.goBack())
-    await page.waitForURL(`**/${testingPageSlug}`)
+    await triggerAndWaitForSPANav(page, () => page.goBack({ waitUntil: "domcontentloaded" }))
+    await page.waitForURL(`**/${testingPageSlug}`, { waitUntil: "domcontentloaded" })
     await page.waitForFunction(() => document.title !== "", null, {
       polling: WAIT_POLL_INTERVAL_MS,
     })
@@ -1234,12 +1230,12 @@ test.describe("Document Head & Body Updates", () => {
     })
 
     // Navigate back to home
-    await triggerAndWaitForSPANav(page, () => page.goBack())
-    await page.waitForURL(`**/${testingPageSlug}`)
+    await triggerAndWaitForSPANav(page, () => page.goBack({ waitUntil: "domcontentloaded" }))
+    await page.waitForURL(`**/${testingPageSlug}`, { waitUntil: "domcontentloaded" })
 
     // Navigate forward to about again
-    await triggerAndWaitForSPANav(page, () => page.goForward())
-    await page.waitForURL("**/about")
+    await triggerAndWaitForSPANav(page, () => page.goForward({ waitUntil: "domcontentloaded" }))
+    await page.waitForURL("**/about", { waitUntil: "domcontentloaded" })
 
     const finalTitle = await page.title()
     const finalDescription = await page.evaluate(() => {

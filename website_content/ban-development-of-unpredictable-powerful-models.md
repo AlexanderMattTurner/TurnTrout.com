@@ -31,7 +31,7 @@ date_published: 2023-06-20
 original_url: https://www.lesswrong.com/posts/8CvkNa6FKSrK4Nj83/ban-development-of-unpredictable-powerful-models
 skip_import: true
 description: "A proposal for a government regulation of AI: Developers must be able to accurately predict the model's output. "
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
 > [!warning]
@@ -41,7 +41,7 @@ In this post, I propose a (relatively strict) prediction-based eval which is wel
 
 <hr/>
 
-Suppose I claim to understand how the model works. I say "I know what goals my model is pursuing. I know it's safe." To test my claims, you give me some random prompt (like "In the year 2042, humans finally"), and then (without using other AIs), I tell you "the most likely token is  `unlocked` with probability $.04$ , the second-most likely is  `achieved` with probability $.015$, and...", and I'm _basically right._[^1] That happens over hundreds of diverse validation prompts.
+Suppose I claim to understand how the model works. I say "I know what goals my model is pursuing. I know it's safe." To test my claims, you give me some random prompt (like "In the year 2042, humans finally"), and then (without using other AIs), I tell you "the most likely token is  `unlocked` with probability $.04$, the second-most likely is  `achieved` with probability $.015$, and...", and I'm _basically right._[^1] That happens over hundreds of diverse validation prompts.
 
 This would be really impressive and seems like great evidence that I really know what I'm doing.
 
@@ -91,7 +91,7 @@ Most notably, this test seems _extremely strict_, perhaps beyond even the strict
 : 1.  The error tolerance is too high, or
 : 2.  The validation sets are insufficiently diverse.
 :
-: It's possible that the company knows how important bits of the model works, but doesn't understand the implications of the design, such that they don't realize the model becomes dangerous/hostile during autoregressive generation. I think this is relatively unlikely, but I would like to stamp that risk out.
+: It's possible that the company knows how important bits of the model work, but doesn't understand the implications of the design, such that they don't realize the model becomes dangerous/hostile during autoregressive generation. I think this is relatively unlikely, but I would like to stamp that risk out.
 
 **Why not just cap compute for 30 years? If you aren't allowed to train the AI at all, there can't be catastrophic false negative results.**
 
@@ -104,11 +104,11 @@ Most notably, this test seems _extremely strict_, perhaps beyond even the strict
 
 **What's the point of using a model if you can simulate it manually?**
 
-: A few responses. First, the developers painstakingly predict e.g. a few hundred forward passes, in order to gain approval to run millions of forward passes (by deploying the model). Second, the prediction is only up to a certain tolerance. Third, the validation prompts won't make the developers predict a huge number memorized datapoints and facts which the model has internalized.
+: A few responses. First, the developers painstakingly predict e.g. a few hundred forward passes, in order to gain approval to run millions of forward passes (by deploying the model). Second, the prediction is only up to a certain tolerance. Third, the validation prompts won't make the developers predict a huge number of memorized datapoints and facts which the model has internalized.
 
 **What about pre-deployment risk?**
 
-: I imagine applying this in conjuction with other evals, licensing, compute caps, and other controls. Possibly developers should be required to pass this test at regular training checkpoints, before continuing training. This would decrease the chance that developers unknowingly train a giant dangerous model.
+: I imagine applying this in conjunction with other evals, licensing, compute caps, and other controls. Possibly developers should be required to pass this test at regular training checkpoints, before continuing training. This would decrease the chance that developers unknowingly train a giant dangerous model.
 
 **What about model weight security?**
 

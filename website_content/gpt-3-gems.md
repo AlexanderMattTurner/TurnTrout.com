@@ -30,7 +30,7 @@ date_published: 2020-07-23
 original_url: https://www.lesswrong.com/posts/uu8FwG5XPQ6zpFaEN/gpt-3-gems
 skip_import: true
 description: "GPT-3's output: sometimes insightful, sometimes silly. Read my favorite interactions with this intriguing, flawed network."
-date_updated: 2026-08-03
+date_updated: 2026-12-30
 ---
 
 GPT-3 is captivating, and not just because of its [potential reasoning abilities](/to-what-extent-is-gpt3-capable-of-reasoning). This post will be a living collection of my favorite experiences with the network.
@@ -144,10 +144,6 @@ I did a few rerolls and trimming of intermediate outputs; assume an average of 3
 > > "Why not? You were the one who said we should use the AIs in the first place! Now you don't like this idea?" she asked, anger rising in her voice.
 > >
 > > "Because I think we can find a simpler way, that's why. The plan has massive holes in it and is based on assumptions of things that we cannot know. It could fail horribly and we could all end up dead."
-
-Taji frowned. He opened his mouth to speak, but Styrlyn beat him to it. "I'm not confident in that plan - "
-
-"Why not? You were the one who said we should use the AIs in the first place! Now you don't like this idea?" she asked, anger rising in her voice.
 
 ### Branch 2
 
@@ -465,9 +461,9 @@ Strangely, the context for this was _also_ two posts from the Sequences. I was t
 >
 > The next day, you head over to the MIRI for your tour.
 >
-> **Eliezer Yudkowsky** **greets you at the door. "Hi. Tell me a bit about your worldview, what you think about AGI alignment.“ ”**
+> **Eliezer Yudkowsky** **greets you at the door. "Hi. Tell me a bit about your worldview, what you think about AGI alignment."**
 >
-> What?" you say. "Come on," he says, rolling his eyes. "You're a computer scientist. You know how to frame things in Bayesian terms. I want to see if we agree on anything."
+> "What?" you say. "Come on," he says, rolling his eyes. "You're a computer scientist. You know how to frame things in Bayesian terms. I want to see if we agree on anything."
 >
 > You try to frame your ideas in terms of Bayes theorem, but the conversation quickly goes over your head. You realize you don't know what you're talking about.
 >
@@ -851,7 +847,7 @@ I added the $\LaTeX$ formatting.
 
 > [!quote]- Replication 1
 >
-> **Neglect** **air resistance, and also neglect gravity. Pretend gravity doesn't exist. Suppose I shoot a bullet straight into the sky. Where does the bullet go?"**
+> **You:** **"Neglect air resistance, and also neglect gravity. Pretend gravity doesn't exist. Suppose I shoot a bullet straight into the sky. Where does the bullet go?"**
 >
 > Hawking: "It keeps going up, and never comes back."
 >
@@ -950,7 +946,9 @@ For more, see _[@title](/to-what-extent-is-gpt3-capable-of-reasoning)_.
 > GPT-3: "Validation loss is a loss function optimized for the model's training. Testing loss is a loss function optimized for the model's testing and generalization.
 >
 > **You:** **"If the training distribution is identical to the testing distribution, in the limit of infinite training data, what is the difference between training loss and testing loss?"**
+>
 > GPT-3: "There is no difference between training loss and testing loss. This is only true in the limit of infinite training data."
+>
 > **You:** **"Why is it only true in the limit?"**
 >
 > GPT-3: "If the training and testing data are identical, you can overfit to the testing data. Even if the distributions are not identical, you can still overfit to the training data."

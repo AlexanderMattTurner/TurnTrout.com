@@ -294,6 +294,15 @@ class Neighbor(TypedDict):
     excerpt: str
 
 
+def _as_neighbor(article: Article) -> Neighbor:
+    """The fields of ``article`` that its "Similar links" entry renders."""
+    return Neighbor(
+        permalink=article.permalink,
+        title=article.title,
+        excerpt=article.excerpt,
+    )
+
+
 def _rank_neighbors(
     row: Sequence[float],
     self_idx: int,
@@ -326,13 +335,7 @@ def _rank_neighbors(
         # floor every later one does too.
         if neighbors and score < min_score:
             break
-        neighbors.append(
-            Neighbor(
-                permalink=other.permalink,
-                title=other.title,
-                excerpt=other.excerpt,
-            )
-        )
+        neighbors.append(_as_neighbor(other))
         if len(neighbors) >= top_n:
             break
     return neighbors
@@ -393,13 +396,7 @@ def resolve_override(
                 f"{article.permalink} similar_posts references unknown or "
                 f"non-embeddable permalink {target!r}"
             )
-        neighbors.append(
-            Neighbor(
-                permalink=other.permalink,
-                title=other.title,
-                excerpt=other.excerpt,
-            )
-        )
+        neighbors.append(_as_neighbor(other))
     return neighbors
 
 
@@ -474,7 +471,7 @@ def generate(
 ) -> RunResult:
     """Embed new/changed articles (within budget) and write the neighbor map."""
     articles = gather_articles(config.content_dir)
-    by_permalink = {a.permalink: a for a in articles}
+    by_permalink = {article.permalink: article for article in articles}
 
     cache = load_cache(config.cache_path)
     stale = _select_to_embed(articles, cache, config.model)
@@ -523,7 +520,9 @@ def generate(
     )
 
     uncovered = tuple(
-        a.permalink for a in articles if a.permalink not in neighbors
+        article.permalink
+        for article in articles
+        if article.permalink not in neighbors
     )
     return RunResult(
         embedded=len(to_embed),

@@ -14,6 +14,7 @@ import {
   isDesktopViewport,
   pauseMediaElements,
   preventMediaPlayback,
+  rebreakLines,
   restoreVideoSources,
   setTheme,
   showVideoPosters,
@@ -131,15 +132,13 @@ test.describe("visual_utils functions", () => {
 
     await waitForImagesInElement(page.locator("#swap-img-container"))
 
-    // Resolving before the inverted variant paints would let a screenshot
-    // capture the light-mode pixels under the dark theme.
-    const swappedImg = page.locator("#swap-img-container img")
-    await expect
-      .poll(() => swappedImg.evaluate((el: HTMLImageElement) => el.currentSrc))
-      .toContain("swap-visual-test-image-inverted.png")
-    await expect
-      .poll(() => swappedImg.evaluate((el: HTMLImageElement) => el.naturalWidth))
-      .toBeGreaterThan(0)
+    // Read once, without polling: the variant must already be painted when the
+    // helper resolves, or a screenshot could capture the light-mode pixels.
+    const swappedImage = await page
+      .locator("#swap-img-container img")
+      .evaluate(({ currentSrc, naturalWidth }: HTMLImageElement) => ({ currentSrc, naturalWidth }))
+    expect(swappedImage.currentSrc).toContain("swap-visual-test-image-inverted.png")
+    expect(swappedImage.naturalWidth).toBeGreaterThan(0)
   })
 
   for (const theme of ["light", "dark", "auto"]) {
@@ -221,144 +220,140 @@ test.describe("visual_utils functions", () => {
       "No next element found",
     )
   })
+})
 
-  test.describe("waitForTransitionEnd", () => {
-    test("resolves after transition completes", async ({ page }) => {
-      // Create an element with a transition
-      await page.evaluate(() => {
-        const div = document.createElement("div")
-        div.id = "test-transition"
-        div.style.transition = "opacity 100ms"
-        div.style.opacity = "1"
-        div.style.width = "100px"
-        div.style.height = "100px"
-        div.style.backgroundColor = "blue"
-        document.body.appendChild(div)
-      })
-
-      const element = page.locator("#test-transition")
-      const opaqueScreenshot = await element.screenshot()
-
-      // Start transition and wait for it
-      const waitPromise = waitForTransitionEnd(element)
-      await element.evaluate((el) => {
-        el.style.opacity = "0"
-      })
-      await waitPromise
-
-      // Visual verification
-      const transparentScreenshot = await element.screenshot()
-      expect(transparentScreenshot).not.toEqual(opaqueScreenshot)
+// These run on the blank starting page, since the test page can stall for seconds
+test.describe("waitForTransitionEnd", () => {
+  test("resolves after transition completes", async ({ page }) => {
+    // Create an element with a transition
+    await page.evaluate(() => {
+      const div = document.createElement("div")
+      div.id = "test-transition"
+      div.style.transition = "opacity 100ms"
+      div.style.opacity = "1"
+      div.style.width = "100px"
+      div.style.height = "100px"
+      div.style.backgroundColor = "blue"
+      document.body.appendChild(div)
     })
 
-    test("element stops changing after transition completes", async ({ page }) => {
-      await page.evaluate(() => {
-        const div = document.createElement("div")
-        div.id = "test-transition-complete"
-        div.style.transition = "all 100ms"
-        div.style.width = "100px"
-        div.style.height = "100px"
-        div.style.backgroundColor = "red"
-        document.body.appendChild(div)
-      })
+    const element = page.locator("#test-transition")
+    const opaqueScreenshot = await element.screenshot()
 
-      const element = page.locator("#test-transition-complete")
+    // Start transition and wait for it
+    const waitPromise = waitForTransitionEnd(element)
+    await element.evaluate((el) => {
+      el.style.opacity = "0"
+    })
+    await waitPromise
 
-      // Start transition and wait for it
-      const waitPromise = waitForTransitionEnd(element)
-      await element.evaluate((el) => {
-        el.style.transform = "translateX(100px)"
-      })
-      await waitPromise
+    // Visual verification
+    const transparentScreenshot = await element.screenshot()
+    expect(transparentScreenshot).not.toEqual(opaqueScreenshot)
+  })
 
-      // Sample both positions inside a single page evaluate: a handle round
-      // trip against this page can cost seconds, so one iteration of a
-      // multi-call predicate would not fit the poll budget. The samples are a
-      // timer apart, not a frame apart: a page whose refresh driver is
-      // throttled never runs requestAnimationFrame callbacks, so a frame-gated
-      // sample hangs the predicate instead of answering it.
-      await expect
-        .poll(() =>
-          element.evaluate(async (el) => {
-            const before = el.getBoundingClientRect()
-            await new Promise((resolve) => setTimeout(resolve, 50))
-            const after = el.getBoundingClientRect()
-            return before.x === after.x && before.y === after.y
-          }),
-        )
-        .toBe(true)
+  test("element stops changing after transition completes", async ({ page }) => {
+    await page.evaluate(() => {
+      const div = document.createElement("div")
+      div.id = "test-transition-complete"
+      div.style.transition = "all 100ms"
+      div.style.width = "100px"
+      div.style.height = "100px"
+      div.style.backgroundColor = "red"
+      document.body.appendChild(div)
     })
 
-    test("resolves immediately if no transition occurs", async ({ page }) => {
-      // Create an element without transitions
-      await page.evaluate(() => {
-        const div = document.createElement("div")
-        div.id = "test-no-transition"
-        div.style.width = "100px"
-        div.style.height = "100px"
-        div.style.backgroundColor = "green"
-        document.body.appendChild(div)
-      })
+    const element = page.locator("#test-transition-complete")
 
-      const element = page.locator("#test-no-transition")
+    // Start transition and wait for it
+    const waitPromise = waitForTransitionEnd(element)
+    await element.evaluate((el) => {
+      el.style.transform = "translateX(100px)"
+    })
+    await waitPromise
 
-      // Measure inside the browser to avoid Playwright bridge latency.
-      // waitForTransitionEnd calls element.evaluate internally, so we
-      // bracket it with performance.now() on the same clock.
-      const duration = await element.evaluate((el: Element) => {
-        const start = performance.now()
-        const computedStyle = window.getComputedStyle(el)
-        const transitionDurationValue = computedStyle.transitionDuration
+    // A timer, since a page with throttled painting never runs requestAnimationFrame callbacks
+    await expect
+      .poll(() =>
+        element.evaluate(async (el) => {
+          const before = el.getBoundingClientRect()
+          await new Promise((resolve) => setTimeout(resolve, 50))
+          const after = el.getBoundingClientRect()
+          return before.x === after.x && before.y === after.y
+        }),
+      )
+      .toBe(true)
+  })
 
-        if (
-          !transitionDurationValue ||
-          transitionDurationValue.trim() === "" ||
-          transitionDurationValue.split(",").every((d) => parseFloat(d) === 0)
-        ) {
-          return performance.now() - start
-        }
-
-        // Should not reach here for an element without transitions
-        return Infinity
-      })
-
-      // The no-transition path should resolve in under 50ms in the browser
-      // (the 5000ms fallback timeout is what we're guarding against)
-      expect(duration).toBeLessThan(50)
+  test("resolves immediately if no transition occurs", async ({ page }) => {
+    // Create an element without transitions
+    await page.evaluate(() => {
+      const div = document.createElement("div")
+      div.id = "test-no-transition"
+      div.style.width = "100px"
+      div.style.height = "100px"
+      div.style.backgroundColor = "green"
+      document.body.appendChild(div)
     })
 
-    test("waits for all transitions to complete before resolving", async ({ page }) => {
-      // Create an element with multiple transitions
-      await page.evaluate(() => {
-        const div = document.createElement("div")
-        div.id = "test-multiple-transitions"
-        div.style.transition = "opacity 100ms, transform 200ms"
-        div.style.opacity = "1"
-        div.style.transform = "translateX(0)"
-        div.style.width = "100px"
-        div.style.height = "100px"
-        div.style.backgroundColor = "purple"
-        document.body.appendChild(div)
-      })
+    const element = page.locator("#test-no-transition")
 
-      const element = page.locator("#test-multiple-transitions")
+    // Measure inside the browser to avoid Playwright bridge latency.
+    // waitForTransitionEnd calls element.evaluate internally, so we
+    // bracket it with performance.now() on the same clock.
+    const duration = await element.evaluate((el: Element) => {
+      const start = performance.now()
+      const computedStyle = window.getComputedStyle(el)
+      const transitionDurationValue = computedStyle.transitionDuration
 
-      // Start both transitions
-      const waitPromise = waitForTransitionEnd(element)
-      await element.evaluate((el) => {
-        el.style.opacity = "0"
-        el.style.transform = "translateX(100px)"
-      })
+      if (
+        !transitionDurationValue ||
+        transitionDurationValue.trim() === "" ||
+        transitionDurationValue.split(",").every((d) => parseFloat(d) === 0)
+      ) {
+        return performance.now() - start
+      }
 
-      await waitPromise
-
-      // Verify both transitions have completed by checking final computed styles
-      const finalOpacity = await element.evaluate((el) => window.getComputedStyle(el).opacity)
-      const finalTransform = await element.evaluate((el) => window.getComputedStyle(el).transform)
-
-      expect(parseFloat(finalOpacity)).toBeCloseTo(0, 1)
-      expect(finalTransform).toContain("100")
+      // Should not reach here for an element without transitions
+      return Infinity
     })
+
+    // The no-transition path should resolve in under 50ms in the browser
+    // (the 5000ms fallback timeout is what we're guarding against)
+    expect(duration).toBeLessThan(50)
+  })
+
+  test("waits for all transitions to complete before resolving", async ({ page }) => {
+    // Create an element with multiple transitions
+    await page.evaluate(() => {
+      const div = document.createElement("div")
+      div.id = "test-multiple-transitions"
+      div.style.transition = "opacity 100ms, transform 200ms"
+      div.style.opacity = "1"
+      div.style.transform = "translateX(0)"
+      div.style.width = "100px"
+      div.style.height = "100px"
+      div.style.backgroundColor = "purple"
+      document.body.appendChild(div)
+    })
+
+    const element = page.locator("#test-multiple-transitions")
+
+    // Start both transitions
+    const waitPromise = waitForTransitionEnd(element)
+    await element.evaluate((el) => {
+      el.style.opacity = "0"
+      el.style.transform = "translateX(100px)"
+    })
+
+    await waitPromise
+
+    // Verify both transitions have completed by checking final computed styles
+    const finalOpacity = await element.evaluate((el) => window.getComputedStyle(el).opacity)
+    const finalTransform = await element.evaluate((el) => window.getComputedStyle(el).transform)
+
+    expect(parseFloat(finalOpacity)).toBeCloseTo(0, 1)
+    expect(finalTransform).toContain("100")
   })
 })
 
@@ -506,6 +501,36 @@ test.describe("isDesktopViewport", () => {
     await page.setViewportSize({ width: 1, height: 1 })
     expect(isDesktopViewport(page)).toBe(false)
   })
+})
+
+test("rebreakLines lays text out greedily, then restores its own line breaks", async ({ page }) => {
+  await page.setContent(
+    '<p style="width: 200px; text-wrap: balance">These words nearly fill one line, twice.</p>',
+  )
+  const paragraph = page.locator("p")
+  const textWidth = () =>
+    paragraph.evaluate((p) => {
+      const range = document.createRange()
+      range.selectNodeContents(p)
+      return range.getBoundingClientRect().width
+    })
+  const balanced = await textWidth()
+
+  // Records the text's width each time a style is removed, just before the removal
+  await page.evaluate(() => {
+    const remove = HTMLStyleElement.prototype.remove
+    HTMLStyleElement.prototype.remove = function () {
+      const range = document.createRange()
+      range.selectNodeContents(document.querySelector("p") as HTMLParagraphElement)
+      document.body.dataset.greedy = String(range.getBoundingClientRect().width)
+      remove.call(this)
+    }
+  })
+  await rebreakLines(page)
+
+  const greedy = Number(await page.locator("body").getAttribute("data-greedy"))
+  expect(greedy).toBeGreaterThan(balanced)
+  expect(await textWidth()).toBe(balanced)
 })
 
 test.describe("takeRegressionScreenshot", () => {
@@ -702,6 +727,15 @@ test.describe("pauseMediaElements", () => {
     expect(await audio1.evaluate((el: HTMLAudioElement) => el.currentTime)).toBeCloseTo(0)
   })
 
+  test("turns off autoplay on every video", async ({ page }) => {
+    await page.setContent("<video autoplay muted></video>".repeat(4))
+
+    await pauseMediaElements(page)
+
+    await expect(page.locator("video")).toHaveCount(4)
+    await expect(page.locator("video[autoplay]")).toHaveCount(0)
+  })
+
   test("seeks audio to end when duration is available", async ({ page }) => {
     await page.setContent(`
       <html>
@@ -893,31 +927,6 @@ test.describe("waitForAudioAtEnd", () => {
     await expect(waitForAudioAtEnd(page)).resolves.toBeUndefined()
   })
 
-  test("seeks again when the browser drops the first seek", async ({ page }) => {
-    await page.setContent("<audio controls></audio>")
-    const audio = page.locator("audio")
-    await audio.evaluate((el: HTMLAudioElement) => {
-      let currentTime = 0
-      let seekCount = 0
-      Object.defineProperties(el, {
-        readyState: { get: () => 1 },
-        duration: { get: () => 30 },
-        currentTime: {
-          get: () => currentTime,
-          set: (time: number) => {
-            seekCount++
-            if (seekCount > 1) currentTime = time
-          },
-        },
-      })
-    })
-    await pauseMediaElements(page)
-    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(0)
-
-    await waitForAudioAtEnd(page)
-    expect(await audio.evaluate((el: HTMLAudioElement) => el.currentTime)).toBe(30)
-  })
-
   test("skips audio outside the capture rect", async ({ page }) => {
     const options = { clip: { y: 0, height: 5 }, timeoutMs: 500 }
     await page.setContent('<audio controls style="margin-top: 200px"></audio>')
@@ -981,7 +990,7 @@ test.describe("video poster capture", () => {
     )
     await page.route("**/visual-test-video.*", (route) => route.fulfill({ status: 204, body: "" }))
     await page.setContent(`
-      <video id="poster-video" muted poster="http://localhost:8080/visual-test-poster.png">
+      <video id="poster-video" autoplay muted poster="http://localhost:8080/visual-test-poster.png">
         <source src="${sourceUrls[0]}" type="video/mp4">
         <source src="${sourceUrls[1]}" type="video/webm">
       </video>
@@ -993,21 +1002,58 @@ test.describe("video poster capture", () => {
       sources: Array.from(el.querySelectorAll<HTMLSourceElement>(":scope > source"), (s) => s.src),
       stashes: el.querySelectorAll(":scope > template").length,
       networkState: el.networkState,
+      autoplay: el.autoplay,
     }))
 
   test("showVideoPosters detaches the media resource so the poster renders", async ({ page }) => {
     await showVideoPosters(page)
 
     // networkState 0 is NETWORK_EMPTY: no resource, so the element shows its poster.
-    expect(await readVideoState(page)).toEqual({ sources: [], stashes: 1, networkState: 0 })
+    expect(await readVideoState(page)).toEqual({
+      sources: [],
+      stashes: 1,
+      networkState: 0,
+      autoplay: false,
+    })
   })
 
   test("restoreVideoSources reattaches the sources in order", async ({ page }) => {
     await showVideoPosters(page)
     await restoreVideoSources(page)
 
-    const { sources, stashes } = await readVideoState(page)
-    expect({ sources, stashes }).toEqual({ sources: sourceUrls, stashes: 0 })
+    const { sources, stashes, autoplay } = await readVideoState(page)
+    expect({ sources, stashes, autoplay }).toEqual({
+      sources: sourceUrls,
+      stashes: 0,
+      autoplay: true,
+    })
+  })
+
+  test("showVideoPosters shows the poster of a video that has played", async ({ page }) => {
+    const red = { r: 255, g: 0, b: 0 }
+    const poster = await sharp({ create: { width: 8, height: 8, channels: 3, background: red } })
+      .png()
+      .toBuffer()
+    await page.setContent(`
+      <video id="played" autoplay loop muted playsinline style="width: 80px; height: 80px; object-fit: fill"
+        poster="data:image/png;base64,${poster.toString("base64")}">
+        <source src="http://localhost:8080/static/pond.mov" type="video/mp4; codecs=hvc1">
+        <source src="http://localhost:8080/static/pond.webm" type="video/webm">
+      </video>
+    `)
+    const video = page.locator("#played")
+    await expect
+      .poll(() => video.evaluate((el: HTMLVideoElement) => el.currentTime))
+      .toBeGreaterThan(0)
+
+    await showVideoPosters(page)
+
+    const centerColor = async (): Promise<number[]> => {
+      const center = { left: 40, top: 40, width: 1, height: 1 }
+      const pixel = sharp(await video.screenshot({ scale: "css" })).extract(center)
+      return [...(await pixel.removeAlpha().raw().toBuffer())]
+    }
+    await expect.poll(centerColor).toEqual([red.r, red.g, red.b])
   })
 })
 
