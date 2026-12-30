@@ -17,7 +17,7 @@ aliases:
 prev-post-slug: privacy-despite-authoritarianism
 prev-post-title: An Opinionated Guide to Privacy Despite Authoritarianism
 date_published: 2025-11-06
-date_updated: 2026-11-27
+date_updated: 2026-12-30
 card_image_alt: A patriotic man smirks and looks up at a surveillance camera with a red dot in the lens. A US flag hangs in the background.
 ---
 
@@ -58,7 +58,7 @@ If you are at high risk (e.g. as an immigrant), educate yourself ([ACLU](https:/
 # Harden your hardware in a dozen hours
 
 > [!money] Spending money wisely
-> Many of the most vulnerable are least able to follow the recommendations in this section. To them, I would say: [switch from Windows to Linux Mint](#switch-away-from-windows) (free!) and then advance to the "[Secure your digital footprint](#secure-your-digital-footprint-in-3-hours)" section.
+> Many of the most vulnerable are least able to follow the recommendations in this section. To them, I would say: [switch from Windows to Linux Mint](#switch-away-from-windows) (free!) and then advance to the "[Secure your digital footprint](#secure-your-digital-footprint-in-2-hours)" section.
 >
 > The subsections are in descending order of importance. If you have some money to spend, then I'd focus on:
 >
@@ -101,13 +101,13 @@ Complete this section whether you're on a new GrapheneOS installation or whether
 Obtainium is not as intuitive as the Play or App Store, but it's fine with a bit of practice. Here's what I figured out. You'll navigate two kinds of installations: simple installations and "complicated" installations.
 
 To download a "simple" app (like the [Transportr public transit scheduler](/privacy-despite-authoritarianism#navigate-with-google-maps-in-incognito-mode)):
-        1. Open the "Add app" tab in Obtainium.
-        2. Search for the name of the app (e.g. "Transportr") using the field "Search (some sources only)".
-        3. Select the search sources "GitHub", "GitLab", and "Forgejo".
-        4. When you see potential matches, you won't see star ratings or reviews. Instead, you can click on the names to see how popular and legitimate the application looks. Review the description to make sure it's an app for Android developed by the correct team (e.g. Mullvad should be developed by a user like [`mullvad`](https://github.com/mullvad/mullvadvpn-app) and not `Bill.Farthings42`).
-        5. If the repository looks legit, go back and select that application to install.
-        6. _Fully uninstall any other versions of the application first._
-        7. Complete the installation through Obtainium.
+1. Open the "Add app" tab in Obtainium.
+2. Search for the name of the app (e.g. "Transportr") using the field "Search (some sources only)".
+3. Select the search sources "GitHub", "GitLab", and "Forgejo".
+4. When you see potential matches, you won't see star ratings or reviews. Instead, you can click on the names to see how popular and legitimate the application looks. Review the description to make sure it's an app for Android developed by the correct team (e.g. Mullvad should be developed by a user like [`mullvad`](https://github.com/mullvad/mullvadvpn-app) and not `Bill.Farthings42`).
+5. If the repository looks legit, go back and select that application to install.
+6. _Fully uninstall any other versions of the application first._
+7. Complete the installation through Obtainium.
 
 The Signal messaging app is a "complicated" installation. To download Signal, just go to [this set of crowdsourced app configurations](https://apps.obtainium.imranr.dev/) and click "add to Obtainium" --- other folks did the complicated work for you. :)
 
@@ -144,7 +144,7 @@ For GrapheneOS users, I recommend first installing Obtainium and then Mullvad (u
 4. [ ] Set these security settings in `Settings -> Security & privacy`:
     1. [ ] Exploit protection:
         1. [ ] Auto reboot: 8 hours (makes it harder to crack your device, since your phone is only truly protected before you unlock it for the first time after powering it on).
-        2. [ ] USB-C port: "Charging-only when locked" (rules out large class of USB-C based attacks).
+        2. [ ] USB-C port: "Charging-only when locked" (rules out a large class of USB-C based attacks).
         3. [ ] Turn off Wi-Fi and Bluetooth automatically: 5 minutes (reduce [passive tracking by nearby beacons](#surreptitious-beacons-track-your-every-movement)).
         4. [ ] Hardened memory allocator: Enabled (protects against many common hacks).
 
@@ -154,9 +154,9 @@ Subtitle: Cost: \$0. Time: 20 hours.
 
 For years, I dithered about switching away from Windows. Windows was all I knew.  But now that I've switched, I'm glad I did. Microsoft Windows operates on a misaligned business model that extracts data, annoys you, and fundamentally doesn't respect you.
 
-Windows leaks your data like water through someone's hands... after they've fully opened their hands, that is! Honestly, Windows is so frustrating. Even though it's what I grew up with, after spending a few years away, I'm so glad I don't have to deal with it anymore. Doubly so considering how Microsoft pushed out Windows 11 to force [millions of consumers  replace millions of computers which work just fine with Windows 10](https://www.tomshardware.com/software/windows/microsofts-draconian-windows-11-restrictions-will-send-an-estimated-240-million-pcs-to-the-landfill-when-windows-10-hits-end-of-life-in-2025).
+Windows leaks your data like water through someone's hands... after they've fully opened their hands, that is! Honestly, Windows is so frustrating. Even though it's what I grew up with, after spending a few years away, I'm so glad I don't have to deal with it anymore. Doubly so considering how Microsoft pushed out Windows 11 to force [millions of consumers to replace millions of computers which work just fine with Windows 10](https://www.tomshardware.com/software/windows/microsofts-draconian-windows-11-restrictions-will-send-an-estimated-240-million-pcs-to-the-landfill-when-windows-10-hits-end-of-life-in-2025).
 
-More specifically, Windows sends out so much information about you via so-called telemetry, which Microsoft makes extremely hard to disable.  Compared to iOS and Linux, Windows is far more vulnerable to viruses and ransomware. The user experience also just sucks.  You don't have control over what's happening and your system might just restart on you whenever it pleases.
+More specifically, Windows sends out so much information about you via so-called telemetry, which Microsoft makes extremely hard to disable.  Compared to macOS and Linux, Windows is far more vulnerable to viruses and ransomware. The user experience also just sucks.  You don't have control over what's happening and your system might just restart on you whenever it pleases.
 
 **Please don't use Windows. To be safe, assume anything you type on a Windows machine will be transmitted back to Microsoft and the federal government.**
 
@@ -176,7 +176,7 @@ If you have a Windows computer, you can just install Linux Mint on your computer
 Mac is also way more private than Windows. I use a Mac and I'm happy with it, but if I could go back and change my choice, I might've gone with Linux. Reason being: Mac [leaks traffic outside of the VPN](/privacy-despite-authoritarianism#vpns-are-fundamentally-unreliable-on-ios-macos-as-of-december-2025) and also requires trust in Apple --- since MacOS is _not open source_. However, I think [Apple has a good track record when it comes to user privacy](https://en.wikipedia.org/wiki/Apple%E2%80%93FBI_encryption_dispute) (with a few [exceptions](https://proton.me/blog/protect-data-apple-adp-uk)). Furthermore, Apple is vertically integrated and so manufactures their own CPUs and laptops. That produces a more secure experience.
 
 - [ ] If you want me to make a choice for you, then if you need a low-compute laptop get [a 4th-generation MacBook Air](https://www.apple.com/macbook-air/). Otherwise, get [a 4th-generation MacBook Pro.](https://www.apple.com/macbook-pro/)
-- [ ] Secure your [leaky](/privacy-despite-authoritarianism#vpns-are-fundamentally-unreliable-on-ios-macos-as-of-december-2025) macOS VPN by purchasing the GLi.Net [Opal](https://store-us.gl-inet.com/products/united-states-opal-gl-sft1200-gigabit-wireless-router-dual-band-openwrt-ipv6-tor?_pos=2&_sid=3044a6c07&_ss=r) (\$35) or the [Beryl AX](https://store-us.gl-inet.com/products/beryl-ax-gl-mt3000-pocket-sized-wi-fi-6-wireless-travel-gigabit-router?_pos=2&_sid=f2a676e8e&_ss=r) (\$90). As I am about to explain, [you'll need to set up the router-level VPN](#protect-your-network-not-just-yourself). _When you need to ensure privacy, only connect an Apple device to the internet through a VPN-enforced router._
+- [ ] Secure your [leaky](/privacy-despite-authoritarianism#vpns-are-fundamentally-unreliable-on-ios-macos-as-of-december-2025) macOS VPN by purchasing the GL.iNet [Opal](https://store-us.gl-inet.com/products/united-states-opal-gl-sft1200-gigabit-wireless-router-dual-band-openwrt-ipv6-tor?_pos=2&_sid=3044a6c07&_ss=r) (\$35) or the [Beryl AX](https://store-us.gl-inet.com/products/beryl-ax-gl-mt3000-pocket-sized-wi-fi-6-wireless-travel-gigabit-router?_pos=2&_sid=f2a676e8e&_ss=r) (\$90). As I am about to explain, [you'll need to set up the router-level VPN](#own-your-home-network). _When you need to ensure privacy, only connect an Apple device to the internet through a VPN-enforced router._
 
 ## Own your home network
 
@@ -214,7 +214,7 @@ Because its software is open-source, it is subject to public scrutiny. You have 
 
 For my router, I future-proofed with the [GL.iNet Flint 3](https://www.amazon.com/dp/B0FB8X43KJ). For the setup itself, I used my laptop. _To configure my hardware, I needed to tell Mullvad to "allow LAN connections."_
 
-1. [ ] [Set up Mullvad on your router via WireGuard,](https://mullvad.net/en/help/running-wireguard-router)
+1. [ ] [Set up Mullvad on your router via WireGuard.](https://mullvad.net/en/help/running-wireguard-router)
 2. [ ] If you don't use macOS, you can exempt your laptop so it uses its own VPN, retaining your ability to switch VPN servers on the fly.
     1. [ ] Go to the dashboard at `192.168.8.1`,
     2. [ ] Navigate to VPN settings,
@@ -262,7 +262,7 @@ Normal smart TVs track lots of your data. Apple TVs are much better.
 - [ ] Purchase an [Apple TV](https://www.amazon.com/2022-Apple-TV-64GB-generation/dp/B0CFM7YT8S/ref=sr_1_1?sr=8-1).
 - [ ] Disconnect your smart TV from the internet. Use the Apple TV as a hub instead.
 
-# Secure your digital footprint in 3 hours
+# Secure your digital footprint in 2 hours
 
 ## Be pseudonymous when possible
 
@@ -305,7 +305,7 @@ Protect yourself.
 > [!idea] You can  buy digital services pseudonymously
 > Real-world items will require shipping to a real address. Unless you're going to set up random addresses via mail-forwarding services, you'll need to provide identifying information. That information may be sold to data brokers and then bought by the government.
 >
-> However, you can pay for digital services pseudonymously using a virtual card, an [email alias](#use-email-aliases-instead-of-handing-out-your-real-email-to-random-sites), and a random fake name (but don't do this for anything which legally requires your real information). When merchants sell those data to brokers, the brokers won't be able to link it to you. That takes you off the grid some!
+> However, you can pay for digital services pseudonymously using a virtual card, an [email alias](#use-email-aliases-instead-of-handing-out-your-real-email-to-random-sites), and a random fake name (but don't do this for anything which legally requires your real information). When merchants sell those data to brokers, the brokers won't be able to link them to you. That takes you off the grid some!
 
 > [!idea] Virtual cards provide minor protection against persecution via bank statements
 > If the government later demands that e.g. Bank of America give the names of everyone who donated to the Democrats in the last year, then even if the bank complies, your name won't be on the list. _However_, the government could still get the information from Privacy.com. For more anonymity, use cash or prepaid debit cards purchased using cash.
@@ -336,7 +336,7 @@ Subtitle: Time: 30 minutes plus a few more hours depending on how much you use P
 
 [PayPal just got hacked and 16 million customers had their _passwords_ leaked, meaning PayPal wasn't following even the most basic security precautions.](https://www.tomsguide.com/computing/online-security/over-16-million-hit-with-paypal-data-breach-what-to-do-right-now) To add ad to insecurity, in 2025, PayPal started sharing your data with a _lot_ of companies:
 
-![[https://assets.turntrout.com/static/images/posts/privacy-20251019145510.avif|A Sankey diagram titled "How does PayPal share your data?" shows five categories like "Commercial Partnerships" on the left. Lines flow from these categories to an overwhelmingly large list of dozens of third-party companies on the right, illustrating the vast scale of PayPal's user data sharing.]]
+![[https://assets.turntrout.com/static/images/posts/privacy-20251019145510.avif|A Sankey diagram titled "How PayPal Shares Your Data" shows five categories like "Commercial Partnerships" on the left. Lines flow from these categories to an overwhelmingly large list of dozens of third-party companies on the right, illustrating the vast scale of PayPal's user data sharing.]]
 Figure: [Fewer than half of the companies PayPal shares your data with](https://rebecca-ricks.com/paypal-data/).
 
 I recommend deleting your PayPal.
@@ -355,7 +355,7 @@ Minimize or avoid putting private information into cloud-based LLMs. Once you up
 
 ### Apple's private cloud compute framework
 
-The [framework](https://security.apple.com/blog/private-cloud-compute/) promises significantly more privacy than standard inference. If you have an Apple computer, consider using after maxing out the privacy settings.
+The [framework](https://security.apple.com/blog/private-cloud-compute/) promises significantly more privacy than standard inference. If you have an Apple computer, consider using it after maxing out the privacy settings.
 
 ### Run an LLM on your local machine
 
@@ -410,7 +410,7 @@ After following the first guide, you already have [a good browser](/privacy-desp
 > [!warning]
 >
 > 1. Tor connections look much more suspicious than VPN connections. [Connect to a VPN before connecting to Tor.](https://www.privacyguides.org/en/advanced/tor-overview/) While the authorities can't necessarily tell _which_ site you're connecting to, they _can_ tell you're connecting to Tor unless you use a VPN at the same time.
->     1. [ ] If VPNs are banned and you don't want to get caught using Tor, you need to enable the `obsf4` bridge. Go to `about:preferences#connection` and tap "select a built-in bridge" and then choose `obsf4`.
+>     1. [ ] If VPNs are banned and you don't want to get caught using Tor, you need to enable the `obfs4` bridge. Go to `about:preferences#connection` and tap "select a built-in bridge" and then choose `obfs4`.
 > 2. Never configure the Tor Browser's `about:config` or install extensions. That'll make you easier to "fingerprint" and [separate you from the herd.](https://www.privacyguides.org/en/tor/#tor-browser)
 > 3. When you open Tor, its window will have a certain size. Don't modify this size or maximize the window—believe it or not, that can help deanonymize you!
 
@@ -457,7 +457,7 @@ The following steps stop your phone from being passively detected by Bluetooth b
     1. [ ] Go to `Settings > Google > Manage your Google Account > Data & privacy`. Under "History settings," tap "Location History" and select "Turn off."
     2. [ ] Delete your history as well.
 2. **Turn off "Web & App Activity".** Even with Location History off, Google will still save your location every time you, for example, search for a place in Google Maps or check the weather. This "activity" is saved along with your location.
-    1. [ ] Visit the same "Data & privacy menu" as above. Tap "Web & App Activity." Turn it off.
+    1. [ ] Visit the same "Data & privacy" menu as above. Tap "Web & App Activity." Turn it off.
     2. [ ] Uncheck any box that says "Include Chrome history and activity from sites, apps, and devices that use Google services."
 3. **Disable location services.** For example, when Bluetooth scanning is enabled (even with Bluetooth "off"), [Android phones report lists of nearby beacons any time an app refreshes location services](https://qz.com/1169760/phone-data).
     1. [ ] Search for "Bluetooth scanning" or "Improve accuracy" in your settings and disable it. This setting does not affect your ability to use the actual Bluetooth feature. You may notice a minor decrease in location accuracy.
@@ -476,7 +476,7 @@ GrapheneOS instructions
 iOS instructions
 : On my MacBook, I only use Bluetooth for two reasons: listening to audio and using a wireless game controller. So I made simple automations in the Shortcuts app: `IF $APP opened, THEN turn on Bluetooth` (and have it notify you when it runs). Now, Bluetooth should be turned off when I don't need it.
 
-  ![[https://assets.turntrout.com/static/images/posts/privacy-20251022120554.avif|iOS Shortcuts which turn on Bluetooth when Tidal or Steam is opened, and turns off Bluetooth when one is closed.]]
+  ![[https://assets.turntrout.com/static/images/posts/privacy-20251022120554.avif|iOS Shortcuts which turn on Bluetooth when Tidal or Steam is opened, and turn off Bluetooth when one is closed.]]
 
 : Similarly, make simple automations which encompass your use cases.
 
@@ -516,7 +516,7 @@ Note that [Signal](https://www.reddit.com/r/signal/comments/g217a6/what_can_goog
 
 ## Disable 2G to avoid "stingray" attacks
 
-Stingray attacks use a machine which pretends to be a fake "cell tower" with super strong signal. Your phone switches to the "cell tower" because the signal seems stronger. Then the machine tricks your phone into downgrading to a 2G connection. At that point, criminals and/or police make your phone basically admit who you are. They do this to everyone within half a kilometer.
+Stingray attacks use a machine which pretends to be a "cell tower" with super strong signal. Your phone switches to the "cell tower" because the signal seems stronger. Then the machine tricks your phone into downgrading to a 2G connection. At that point, criminals and/or police make your phone basically admit who you are. They do this to everyone within half a kilometer.
 
 > [!quote] [How ICE Is Using Fake Cell Towers To Spy On People’s Phones](https://www.forbes.com/sites/the-wiretap/2025/09/09/how-ice-is-using-fake-cell-towers-to-spy-on-peoples-phones/)
 > Despite having been [criticized by civil rights groups](https://www.aclu.org/news/privacy-technology/ice-using-powerful-stingray-surveillance-devices) for using Stingrays during the last Trump administration, ICE continues to use the technology. Earlier this year, new media publication [Straight Arrow News](https://san.com/cc/exclusive-evidence-of-cell-phone-surveillance-detected-at-anti-ice-protest/) said it had analysed “mobile network anomalies” around a Washington state protest against ICE raids that were consistent with Stingray use.
@@ -641,14 +641,14 @@ Securing even one of these timely improvements would be a _significant win for p
 > 6. Migrate WhatsApp from E2EE to zero-knowledge encryption to protect metadata. If not, more clearly warn users that their metadata are not E2EE.
 > 7. Encrypt WhatsApp backups by default (prompting the user to make an authentication key). Many users are unaware that their backups are unencrypted.
 > 8. Extend (zero-knowledge) E2EE to Instagram conversations.
-> 9. Extend (zero-knowledge) E2EE group chats in Messenger.
+> 9. Extend (zero-knowledge) E2EE to group chats in Messenger.
 
 > [!idea]- Readers who work at other tech firms
 > Focus on changes with minimal technical burden or conflict with core company incentives. Start with easy wins like default settings changes. Those require no new engineering but affect the large set of users who never change settings.
 
 ## Gradually transition workplaces from Slack to Element
 
-Slack is not E2EE. The government can read those messages if it seized the servers. The Trump regime's intimidation tactics _will_ chill discussion of e.g. AI policy, especially among non-US citizens. Lots of people I know fit that description. Foreseeable censorship and state-driven retaliation will probably put them at serious risk.
+Slack is not E2EE. The government can read those messages if it seizes the servers. The Trump regime's intimidation tactics _will_ chill discussion of e.g. AI policy, especially among non-US citizens. Lots of people I know fit that description. Foreseeable censorship and state-driven retaliation will probably put them at serious risk.
 
 Create a space where people can speak freely without fear of government surveillance. [Element](https://element.io/) is an open-source, E2EE communication platform built on the [Matrix protocol](https://matrix.org/). Unlike Slack, Element encrypts messages, calls, and file transfers end-to-end. Even if the hosting servers are compromised, your conversations remain private. Unlike Slack, you have the option of self-hosting your data. While Slack tries to keep you in their ecosystem, the Matrix protocol is decentralized and federated, providing easy future migration and interoperability.
 
@@ -812,6 +812,6 @@ If you share a photo but don't want to share your location... Assume that's not 
 
 Subtitle: Cost: $10. Low-priority.
 
-I purchased [two webcam covers for my laptops.](https://www.amazon.com/dp/B079MCPJGH?ref=ppx_yo2ov_dt_b_fed_asin_title)[^covers] Even if a hacker compromises webcam and also the "your video is on" light, I still never expose my video feed when I don't expect to. However, this attack is rather rare. Probably this defense just makes you feel better. I just figured I might as well cover the possibility.
+I purchased [two webcam covers for my laptops.](https://www.amazon.com/dp/B079MCPJGH?ref=ppx_yo2ov_dt_b_fed_asin_title)[^covers] Even if a hacker compromises my webcam and also the "your video is on" light, I still never expose my video feed when I don't expect to. However, this attack is rather rare. Probably this defense just makes you feel better. I just figured I might as well cover the possibility.
 
 [^covers]: If you purchase a cover for your laptop, be sure to not obstruct its ambient light sensor. Shine a bright light on the webcam to check.

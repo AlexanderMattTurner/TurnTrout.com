@@ -38,6 +38,31 @@
   }
 }
 
+[data-snowfall="none"] {
+  &,
+  & [data-seasonal-theme] {
+    &::before,
+    &::after {
+      content: none;
+    }
+  }
+}
+
+#header-video-container,
+.pond-frame {
+  position: relative;
+}
+
+.pond-link span {
+  position: absolute;
+}
+
+.theme-panes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: $base-margin;
+}
+
 // Snow falls behind the page and fades out as it nears the sidebars' text
 @media (min-width: $min-desktop-width) {
   [data-seasonal-theme="christmas"] {
@@ -78,6 +103,12 @@
   }
 }
 
+.theme-card {
+  width: 75%;
+  height: auto;
+  margin-bottom: 0;
+}
+
 .theme-preview {
   contain: paint;
   padding: $base-margin;
@@ -88,10 +119,15 @@
     0 0 $base-margin var(--background),
     0 0 $base-margin var(--background);
 
-  & .pond-preview {
-    display: block;
+  & .pond-frame {
     width: $left-sidebar-width;
     margin: 0 auto;
+  }
+
+  & .pond-preview {
+    display: block;
+    width: 100%;
+    margin: 0;
     mix-blend-mode: normal !important;
   }
 }

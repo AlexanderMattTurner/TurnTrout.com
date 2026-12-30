@@ -39,7 +39,7 @@ date_published: 2018-08-24
 original_url: https://www.lesswrong.com/posts/uSaJoL64DYg2WunJJ/turning-up-the-heat-insights-from-tao-s-analysis-ii
 skip_import: true
 description: "Tao's \"Analysis II\" reviewed: metric spaces, uniform convergence, Lebesgue integration–sharpening my mathematical tools."
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
 It's been too long - a month and a half since my last review, and about three months since _[Analysis I](/first-analysis-textbook-review)_. I've been immersed in my work for CHAI, but reality doesn't grade on a curve, and I want more mathematical firepower.
@@ -86,7 +86,7 @@ _Already proven:_ $\int_{-1}^1 (1-x^2)^N \,dx \geq \frac{1}{\sqrt{N}}$.
 >
 > _Proof of Exercise 14.8.2(c)._ Suppose $c\in\mathbb{R},N\in\mathbb{N}$; define $f(x):=c(1-x^2)^N$ for $x \in [-1,1]$ and 0 otherwise. Clearly, $f$ is compactly supported on $[-1,1]$ and is continuous. We want to find $c,N$ such that the second and third properties are satisfied. Since $(1-x^2)^N$ is non-negative on $[-1,1]$, $c$ must be positive, as $f$ must integrate to 1. Therefore, $f$ is non-negative.
 >
-> We want to show that $|c(1-x^2)^N| \leq \epsilon$ for all $\delta \leq |x| \leq 1$. Since $f$ is non-negative, we may simplify to $(1-x^2)^N\leq \frac{\epsilon}{c}$. Since the left-hand side is strictly monotone increasing on $[-1,-\delta]$ and strictly monotone decreasing on $[\delta,1]$, we substitute $x=\delta$ without loss of generality. As $\epsilon > 0$, so we may take the reciprocal and multiply by $\epsilon$, arriving at $\epsilon(1-\delta^2)^{-N} \geq c$.
+> We want to show that $|c(1-x^2)^N| \leq \epsilon$ for all $\delta \leq |x| \leq 1$. Since $f$ is non-negative, we may simplify to $(1-x^2)^N\leq \frac{\epsilon}{c}$. Since the left-hand side is strictly monotone increasing on $[-1,-\delta]$ and strictly monotone decreasing on $[\delta,1]$, we substitute $x=\delta$ without loss of generality. As $\epsilon > 0$, we may take the reciprocal and multiply by $\epsilon$, arriving at $\epsilon(1-\delta^2)^{-N} \geq c$.
 >
 > We want $\int_{-\infty}^\infty f = 1$; as $f$ is compactly supported on $[-1,1]$, this is equivalent to $\int_{-1}^1 f(x)\, dx = 1$. Using basic properties of the Riemann integral, we have $\int_{-1}^1 (1-x^2)^N \, dx=\frac{1}{c}$. Substituting in for $c$,
 >
@@ -98,11 +98,10 @@ _Already proven:_ $\int_{-1}^1 (1-x^2)^N \,dx \geq \frac{1}{\sqrt{N}}$.
 > with the second inequality already having been proven earlier. Note that although the first inequality is not always true, we can make it so: since $\epsilon$ is fixed and $1-\delta^2 \in (0,1)$, the left-hand side approaches 0 more quickly than $\frac{1}{\sqrt{N}}$ does. Therefore, we can make $N$ as large as necessary; isolating $\epsilon$,
 >
 > $$
-> \epsilon \geq (1-\delta^2)^N\sqrt{N}\\
-> \epsilon \geq \sqrt{N} >(1-\delta^2)^N\sqrt{N},
+> \epsilon \geq (1-\delta^2)^N\sqrt{N}.
 > $$
 >
-> the second line being a consequence of $1 > (1-\delta^2)^N$. Then set $N$ to be any natural number such that this inequality is satisfied. Finally, we set $c = \frac{1}{\int_{-1}^1 (1-x^2)^N \, dx}$. By construction, these values of $c,N$ satisfy the second and third properties. □
+> Then set $N$ to be any natural number such that this inequality is satisfied. Finally, we set $c = \frac{1}{\int_{-1}^1 (1-x^2)^N \, dx}$. By construction, these values of $c,N$ satisfy the second and third properties. □
 
 ### Convoluted no longer
 

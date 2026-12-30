@@ -39,7 +39,7 @@ date_published: 2019-10-01
 original_url: https://www.lesswrong.com/posts/pr3bLc2LtjARfK7nx/world-state-is-the-wrong-abstraction-for-impact
 skip_import: true
 description: 'Understanding impact as change to the world: attractive, but misleading.'
-date_updated: 2026-08-03
+date_updated: 2026-12-30
 ---
 
 !["I've been keeping something from you. Remember the confusion I mentioned in the first post? Before the attainable utility theory of impact came along, people made an assumption about what impact is - a reasonable, obvious, compelling assumption: that impact is primarily about how the state of the world changes."](https://assets.turntrout.com/static/images/posts/DNE5EJg.avif)
@@ -72,7 +72,7 @@ date_updated: 2026-08-03
 
 !["Now pretend that you're back in your usual state of mind. Visualize receiving the bonus again; I predict it feels the same."](https://assets.turntrout.com/static/images/posts/1rVGIUj.avif)
 
-![A minimalist drawing of a small pink cat nose with two curved black whiskers on each side.](https://assets.turntrout.com/static/images/posts/WjTqF2y.avif)
+![A decorative divider: a pink dot between curved black lines.](https://assets.turntrout.com/static/images/posts/WjTqF2y.avif)
 
 !["But perhaps the function doesn't change with the ontology. When people think seriously about reductionism, they can have an ontological crisis."](https://assets.turntrout.com/static/images/posts/LYNGAta.avif)
 
@@ -86,7 +86,7 @@ date_updated: 2026-08-03
 
 >! These existential crises also muddle our impact algorithm. This isn't what you'd see if impact were primarily about the world state.
 
-![A minimalist drawing of a small pink cat nose with two curved black whiskers on each side.](https://assets.turntrout.com/static/images/posts/WjTqF2y.avif)
+![A decorative divider: a pink dot between curved black lines.](https://assets.turntrout.com/static/images/posts/WjTqF2y.avif)
 
 ![A two-panel comic. Top panel text: "Looking back, we see more evidence that impact doesn't hinge on an ontology" and "Did you stop to wonder how XYZ views the world?". A simple robot with a question mark looks at a pile of blocks. Bottom panel text: "Isn't it funny that the Pebblehoarders care so much about pebbles, while we care so much about suffering?". Beside it is a dark void with sad faces, representing suffering.](https://assets.turntrout.com/static/images/posts/q09LBrl.avif)
 

@@ -26,7 +26,8 @@ Two ways to populate ``.invert_labels.json``:
 Labels file shape: ``{url: {invert: bool, reviewed: bool}}``. Missing
 keys are unlabeled. The build-time Quartz plugin only adds the
 ``invert-in-dark-mode`` class when ``invert`` is true. The built-site
-check requires ``reviewed: true`` for every AVIF on the rendered site.
+check requires ``reviewed: true`` for every labelable asset on the
+rendered site.
 """
 
 from __future__ import annotations
@@ -77,6 +78,10 @@ TRANSFORMERS_DIR: Final[Path] = (
 DIMENSIONS_JSON: Final[Path] = TRANSFORMERS_DIR / ".asset_dimensions.json"
 LABELS_JSON: Final[Path] = TRANSFORMERS_DIR / ".invert_labels.json"
 LUMINANCE_JSON: Final[Path] = TRANSFORMERS_DIR / ".invert_luminance.json"
+# The site's own inversion filter, so previews show what readers will see.
+INVERT_FILTER_SVG: Final[Path] = (
+    PROJECT_ROOT / "quartz" / "components" / "accurate-invert.svg"
+)
 CONTENT_DIR: Final[Path] = PROJECT_ROOT / script_utils.CONTENT_DIR_NAME
 
 # Mean grayscale luminance (0..1) above which an unlabeled image is
@@ -96,6 +101,8 @@ _ANNOTATION_RE: Final[re.Pattern[str]] = re.compile(
 
 
 def _is_candidate(url: str) -> bool:
+    """Whether ``url`` is a remote labelable asset outside the excluded
+    paths."""
     if not url.startswith(("http://", "https://")):
         return False
     if not url.lower().endswith(INVERT_LABELABLE_EXTENSIONS):
@@ -116,7 +123,7 @@ def is_svg_url(url: str) -> bool:
 
 def enumerate_candidates(dimensions: Iterable[str]) -> tuple[str, ...]:
     """Sorted, deduplicated raster asset and inline-video URLs."""
-    return tuple(sorted({u for u in dimensions if _is_candidate(u)}))
+    return tuple(sorted({url for url in dimensions if _is_candidate(url)}))
 
 
 # --- labels JSON I/O ---------------------------------------------------------
@@ -183,9 +190,7 @@ def mark_reviewed(labels: dict[str, Label], url: str) -> bool:
 
     Returns True if the entry existed and was updated, False otherwise.
     """
-    if url not in labels:
-        return False
-    if labels[url]["reviewed"]:
+    if url not in labels or labels[url]["reviewed"]:
         return False
     labels[url] = Label(invert=labels[url]["invert"], reviewed=True)
     return True
@@ -194,13 +199,12 @@ def mark_reviewed(labels: dict[str, Label], url: str) -> bool:
 def find_unreviewed(
     candidates: Iterable[str], labels: Mapping[str, Label]
 ) -> tuple[str, ...]:
-    """
-    Return candidates that are absent from ``labels`` or have ``reviewed:
-
-    False`` — i.e. anything still requiring a human verdict.
-    """
+    """Return candidates still requiring a human verdict (absent from ``labels``
+    or not yet reviewed)."""
     return tuple(
-        u for u in candidates if u not in labels or not labels[u]["reviewed"]
+        url
+        for url in candidates
+        if url not in labels or not labels[url]["reviewed"]
     )
 
 
@@ -215,8 +219,21 @@ class AnnotationApplyResult:
     decisions: tuple[tuple[str, bool], ...]
 
 
-def _decision_from_class(klass: str) -> bool:
-    return klass == "invert-on-dark"
+def _process_markdown(text: str) -> tuple[str, list[tuple[str, bool]]]:
+    """Strip invert annotations from ``text``, returning the new text and the
+    ``(url, invert)`` decisions they recorded."""
+    decisions: list[tuple[str, bool]] = []
+
+    def replace(match: re.Match[str]) -> str:
+        decisions.append(
+            (match.group("url"), match.group("klass") == "invert-on-dark")
+        )
+        # Drop only the trailing `{.invert-on-dark}` token, leaving the
+        # asset syntax intact.
+        return match.group(0).rsplit("{", 1)[0]
+
+    new_text = _ANNOTATION_RE.sub(replace, text)
+    return new_text, decisions
 
 
 def apply_markdown_annotations(
@@ -233,31 +250,15 @@ def apply_markdown_annotations(
     for md_path in sorted(content_dir.rglob("*.md")):
         original = md_path.read_text(encoding="utf-8")
         new_text, file_decisions = _process_markdown(original)
-        if file_decisions:
-            decisions.extend(file_decisions)
-            for url, decision in file_decisions:
-                set_user_label(labels, url, decision)
+        decisions.extend(file_decisions)
+        for url, decision in file_decisions:
+            set_user_label(labels, url, decision)
         if new_text != original:
             md_path.write_text(new_text, encoding="utf-8")
             modified.append(md_path)
     if decisions:
         save_labels(labels, labels_path)
     return AnnotationApplyResult(tuple(modified), tuple(decisions))
-
-
-def _process_markdown(text: str) -> tuple[str, list[tuple[str, bool]]]:
-    decisions: list[tuple[str, bool]] = []
-
-    def replace(match: re.Match[str]) -> str:
-        decisions.append(
-            (match.group("url"), _decision_from_class(match.group("klass")))
-        )
-        # Drop only the trailing `{.invert-on-dark}` token, leaving the
-        # asset syntax intact.
-        return match.group(0).rsplit("{", 1)[0]
-
-    new_text = _ANNOTATION_RE.sub(replace, text)
-    return new_text, decisions
 
 
 # --- luminance ---------------------------------------------------------------
@@ -267,6 +268,7 @@ FetchFn = Callable[[str], bytes]
 
 
 def _default_fetch(url: str, *, timeout: float = 15.0) -> bytes:
+    """Download ``url``, raising on an HTTP error status."""
     response = requests.get(url, timeout=timeout)
     response.raise_for_status()
     return response.content
@@ -292,6 +294,15 @@ def save_luminances(
     script_utils.atomic_write_json(dict(sorted(luminances.items())), path)
 
 
+def _try_luminance(url: str, fetch: FetchFn) -> tuple[str, float | None]:
+    """Fetch ``url`` and return its luminance, or None (logged) on failure."""
+    try:
+        return url, compute_luminance(fetch(url))
+    except (OSError, ValueError) as exc:
+        logger.warning("luminance failed for %s: %s", url, exc)
+        return url, None
+
+
 def ensure_luminances(
     candidates: Iterable[str],
     *,
@@ -309,30 +320,20 @@ def ensure_luminances(
     reviewed labels (whose ``L = …`` UI hint is no longer actionable).
     """
     cache = load_luminances(cache_path)
-    skip_set = frozenset(skip)
+    skipped = {*cache, *skip}
     missing = [
-        u
-        for u in candidates
-        if u not in cache
-        and not is_video_url(u)
-        and not is_svg_url(u)
-        and u not in skip_set
+        url
+        for url in candidates
+        if url not in skipped and not is_video_url(url) and not is_svg_url(url)
     ]
     if not missing:
         return cache
 
-    fetch_fn: FetchFn = fetch if fetch is not None else _default_fetch
-
-    def _one(url: str) -> tuple[str, float | None]:
-        try:
-            return url, compute_luminance(fetch_fn(url))
-        except (OSError, ValueError) as exc:
-            logger.warning("luminance failed for %s: %s", url, exc)
-            return url, None
-
+    fetch_fn = fetch or _default_fetch
     logger.info("Computing luminance for %d assets...", len(missing))
     with ThreadPoolExecutor(max_workers=max_workers) as ex:
-        for future in as_completed(ex.submit(_one, u) for u in missing):
+        futures = [ex.submit(_try_luminance, url, fetch_fn) for url in missing]
+        for future in as_completed(futures):
             url, lum = future.result()
             if lum is not None:
                 cache[url] = lum
@@ -397,17 +398,15 @@ def _index_handler(
     *,
     exits_when_complete: bool = False,
 ) -> Callable[[], str]:
+    """Build the handler that renders the labeling grid."""
+
     def index() -> str:
         labels = load_labels(labels_path)
         # An unlabeled card has no JSON entry to review, so it also
         # counts as "needs review" alongside labeled-but-unreviewed
         # cards. Mirrors the template's "needs review" badge logic
         # and the JS recount that targets `data-reviewed="false"`.
-        unreviewed_count = sum(
-            1
-            for u in candidates
-            if u not in labels or not labels[u]["reviewed"]
-        )
+        unreviewed_count = len(find_unreviewed(candidates, labels))
         return render_template(
             "invert_labeler.html",
             candidates=candidates,
@@ -415,8 +414,11 @@ def _index_handler(
             luminances=lum_map,
             luminance_threshold=LUMINANCE_INVERT_THRESHOLD,
             is_video_url=is_video_url,
+            accurate_invert_svg=INVERT_FILTER_SVG.read_text(encoding="utf-8"),
             invert_count=sum(
-                1 for u in candidates if u in labels and labels[u]["invert"]
+                1
+                for url in candidates
+                if url in labels and labels[url]["invert"]
             ),
             unreviewed_count=unreviewed_count,
             initial_filter=(
@@ -433,6 +435,8 @@ def _label_handler(
     labels_path: Path,
     remaining: Callable[[], int],
 ) -> Callable[[], Response]:
+    """Build the handler that records one card's verdict."""
+
     def post_label() -> Response:
         payload = request.get_json(silent=True) or {}
         url = payload.get("url")
@@ -459,16 +463,18 @@ def _label_handler(
 def _review_handler(
     labels_path: Path, remaining: Callable[[], int]
 ) -> Callable[[], Response]:
+    """Build the handler that bulk-marks URLs as user-reviewed, keeping their
+    verdicts."""
+
     def post_review() -> Response:
-        """Bulk-mark URLs as user-reviewed (verdict unchanged)."""
         payload = request.get_json(silent=True) or {}
         urls = payload.get("urls")
         if not isinstance(urls, list) or not all(
-            isinstance(u, str) for u in urls
+            isinstance(url, str) for url in urls
         ):
             abort(400, "body must be {urls: list[str]}")
         labels = load_labels(labels_path)
-        reviewed_count = sum(1 for u in urls if mark_reviewed(labels, u))
+        reviewed_count = sum(1 for url in urls if mark_reviewed(labels, url))
         if reviewed_count:
             save_labels(labels, labels_path)
         return jsonify(ok=True, reviewed=reviewed_count, remaining=remaining())
@@ -558,74 +564,47 @@ class DeferredShutdown:
         threading.Thread(target=self._server.shutdown, daemon=True).start()
 
 
-def _run_server(
-    args: argparse.Namespace, *, exit_when_complete: bool = False
-) -> int:
-    dims = json.loads(args.dimensions.read_text(encoding="utf-8"))
-    candidates = enumerate_candidates(dims)
-    if not candidates:
-        logger.error("No candidate assets found in %s", args.dimensions)
-        return 1
-
-    luminances: Mapping[str, float] = {}
-    if not args.skip_luminance:
-        reviewed_urls = frozenset(
-            url
-            for url, label in load_labels(args.labels).items()
-            if label["reviewed"]
-        )
-        luminances = ensure_luminances(
-            candidates, cache_path=args.luminance, skip=reviewed_urls
-        )
-        new = autolabel_by_luminance(
-            candidates, luminances, labels_path=args.labels
-        )
-        if new:
-            inverts = sum(1 for v in new.values() if v)
-            logger.info(
-                "Auto-labeled %d assets by luminance (threshold=%.2f): "
-                "%d invert, %d don't-invert. Override in the UI as needed.",
-                len(new),
-                LUMINANCE_INVERT_THRESHOLD,
-                inverts,
-                len(new) - inverts,
-            )
-
-    shutdown = DeferredShutdown()
-    app = create_app(
-        candidates,
-        labels_path=args.labels,
-        luminances=luminances,
-        on_all_reviewed=(
-            shutdown.request_shutdown if exit_when_complete else None
-        ),
+def _autolabel(
+    candidates: tuple[str, ...], labels_path: Path, luminance_path: Path
+) -> Mapping[str, float]:
+    """Label the unlabeled candidates by luminance, and return the
+    luminances."""
+    reviewed_urls = frozenset(
+        url
+        for url, label in load_labels(labels_path).items()
+        if label["reviewed"]
     )
-    server = make_server(args.host, args.port, app)
-    shutdown.bind(server)
+    luminances = ensure_luminances(
+        candidates, cache_path=luminance_path, skip=reviewed_urls
+    )
+    new = autolabel_by_luminance(
+        candidates, luminances, labels_path=labels_path
+    )
+    if new:
+        inverts = sum(new.values())
+        logger.info(
+            "Auto-labeled %d assets by luminance (threshold=%.2f): "
+            "%d invert, %d don't-invert. Override in the UI as needed.",
+            len(new),
+            LUMINANCE_INVERT_THRESHOLD,
+            inverts,
+            len(new) - inverts,
+        )
+    return luminances
 
-    url = f"http://{args.host}:{server.port}/"
-    logger.info("Labeling %d candidates. Open %s", len(candidates), url)
-    if not args.no_browser:
-        open_browser_async(url)
-    try:
-        server.serve_forever()
-    finally:
-        server.server_close()
-    return 0
 
-
-def _run_check_and_launch(args: argparse.Namespace) -> int:
-    """Launch the labeler iff any candidate needs review; otherwise exit 0."""
-    dims = json.loads(args.dimensions.read_text(encoding="utf-8"))
-    candidates = enumerate_candidates(dims)
-    labels = load_labels(args.labels)
+def _log_unreviewed(
+    candidates: tuple[str, ...], labels: Mapping[str, Label]
+) -> bool:
+    """Log the candidates that still need a human verdict, and return whether
+    there are any."""
     missing = find_unreviewed(candidates, labels)
     if not missing:
         logger.info(
             "All %d asset candidates have reviewed invert labels.",
             len(candidates),
         )
-        return 0
+        return False
     logger.info(
         "%d/%d asset(s) need invert labels. Launching labeler...",
         len(missing),
@@ -633,14 +612,15 @@ def _run_check_and_launch(args: argparse.Namespace) -> int:
     )
     for url in missing:
         logger.info("  needs review: %s", url)
-    return _run_server(args, exit_when_complete=True)
+    return True
 
 
-def _run_apply_annotations(args: argparse.Namespace) -> int:
-    result = apply_markdown_annotations(args.content, labels_path=args.labels)
+def _run_apply_annotations(content_dir: Path, labels_path: Path) -> int:
+    """Record markdown invert annotations in the labels JSON."""
+    result = apply_markdown_annotations(content_dir, labels_path=labels_path)
     logger.info(
         "Applied annotations from %s: %d decisions across %d file(s).",
-        args.content,
+        content_dir,
         len(result.decisions),
         len(result.files_modified),
     )
@@ -684,10 +664,43 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if args.apply_annotations:
-        return _run_apply_annotations(args)
+        return _run_apply_annotations(args.content, args.labels)
+
+    candidates = enumerate_candidates(
+        json.loads(args.dimensions.read_text(encoding="utf-8"))
+    )
     if args.check_and_launch:
-        return _run_check_and_launch(args)
-    return _run_server(args)
+        if not _log_unreviewed(candidates, load_labels(args.labels)):
+            return 0
+    elif not candidates:
+        logger.error("No candidate assets found in %s", args.dimensions)
+        return 1
+
+    luminances: Mapping[str, float] = {}
+    if not args.skip_luminance:
+        luminances = _autolabel(candidates, args.labels, args.luminance)
+
+    shutdown = DeferredShutdown()
+    app = create_app(
+        candidates,
+        labels_path=args.labels,
+        luminances=luminances,
+        on_all_reviewed=(
+            shutdown.request_shutdown if args.check_and_launch else None
+        ),
+    )
+    server = make_server(args.host, args.port, app)
+    shutdown.bind(server)
+
+    url = f"http://{args.host}:{server.port}/"
+    logger.info("Labeling %d candidates. Open %s", len(candidates), url)
+    if not args.no_browser:
+        open_browser_async(url)
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()
+    return 0
 
 
 if __name__ == "__main__":

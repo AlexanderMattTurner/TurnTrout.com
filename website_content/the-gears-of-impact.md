@@ -39,7 +39,7 @@ original_url: https://www.lesswrong.com/posts/coQCEe962sjbcCqB9/the-gears-of-imp
 skip_import: true
 card_image: https://assets.turntrout.com/static/images/card_images/PFqi66W.jpg
 description: "Impact reframed: a gears-level view of how and why some things seem important to us."
-date_updated: 2026-05-22
+date_updated: 2026-12-30
 card_image_alt: 'Comparing "Before" and "After" probabilities for three outcomes. Before: "Go on a date" (Best) is 80%, "Stuck in traffic" is 20%, and "Paralyzed in hospital" (Worst) is 0%. After, a blue arrow indicates a shift in probabilities to 1% (date), 0% (stuck in traffic), and 99% (paralyzed).'
 ---
 
@@ -75,9 +75,9 @@ card_image_alt: 'Comparing "Before" and "After" probabilities for three outcomes
 
 ![A line graph showing "Client AU" over time. AU starts high, then drops when a robber enters and the client thinks, "Am I gonna get shot?". The AU stays low until Batman arrives, causing AU to rise back to the original level.](https://assets.turntrout.com/static/images/posts/sMgB7yR.avif)
 
-!["When the robber considers the client's' AU, it feels like". ](https://assets.turntrout.com/static/images/posts/lQ1jYfB.avif)
+!["When the robber considers the clients' AU, it feels like". ](https://assets.turntrout.com/static/images/posts/lQ1jYfB.avif)
 
-![A plot "Client AU" against time. The line is initially flat. An annotation marks when a "Robber enters," adding "he knows they won't like this." The line then rises sharply when "Batman arrives," an event noted as "also a surprise to the robber."](https://assets.turntrout.com/static/images/posts/b6pDiKi.avif)
+![A plot of "Client AU" against time. The line is initially flat. An annotation marks when a "Robber enters," adding "he knows they won't like this." The line then rises sharply when "Batman arrives," an event noted as "also a surprise to the robber."](https://assets.turntrout.com/static/images/posts/b6pDiKi.avif)
 
 !["Let's switch gears a bit; we're now ready to understand The Gears of Impact". ](https://assets.turntrout.com/static/images/posts/iRLXEeH.avif)
 

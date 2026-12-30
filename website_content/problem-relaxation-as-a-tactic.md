@@ -38,7 +38,7 @@ date_published: 2020-04-22
 original_url: https://www.lesswrong.com/posts/JcpwEKbmNHdwhpq5n/problem-relaxation-as-a-tactic
 skip_import: true
 description: Relax difficult problems by simplifying them while retaining their core challenge. This tactic has fueled some of my most exciting research.
-date_updated: 2026-06-28
+date_updated: 2026-12-30
 ---
 
 > [!warning]
@@ -90,7 +90,7 @@ I'd been thinking about how, in hindsight, it was so important that Shannon had 
 
 > What if I had infinite computing power? No… Still confused, don't see how to do it. Oh yeah, and what if the AI had a perfect world model. Hm... _What if we could write down a fully specified utility function which represented human preferences? Could I measure impact if I knew that?_
 
-The answer was almost trivially obvious. My first thought was that negative impact would be a decrease in true utility, but that wasn't quite right. I realized that impact measure needs to also capture decrease in ability to achieve utility. That's an optimal value function... So the negative impact would be the decrease in attainable utility for human values![^3]
+The answer was almost trivially obvious. My first thought was that negative impact would be a decrease in true utility, but that wasn't quite right. I realized that an impact measure needs to also capture decrease in ability to achieve utility. That's an optimal value function... So the negative impact would be the decrease in attainable utility for human values![^3]
 
 > Okay, but we don't and won't know the "true" utility function. What if... we just penalized shift in all attainable utilities?
 
@@ -126,7 +126,7 @@ I'm reminded of a paper my advisor had me read for my qualifying exam. The paper
 
 I run into a friend. We start talking about work. I say, "I'm about 80% sure I have the insight I need – this is how I felt in the past in situations like this, and I turned out to be right".
 
-I turned out to be right. I started building up an entire theory of this dual formalism. Instead of asking myself about the general case of instrumental convergence in arbitrary computable environments, I considered small deterministic Markov decision processes. I started proving everything I could, building up my understanding piece by piece. This turned out to make all difference.
+I turned out to be right. I started building up an entire theory of this dual formalism. Instead of asking myself about the general case of instrumental convergence in arbitrary computable environments, I considered small deterministic Markov decision processes. I started proving everything I could, building up my understanding piece by piece. This turned out to make all the difference.
 
 Half a year later, I'd built up enough theory that [I was able to explain a great deal (but not everything) about instrumental convergence](/seeking-power-is-often-convergently-instrumental-in-mdps).
 
@@ -134,7 +134,7 @@ Half a year later, I'd built up enough theory that [I was able to explain a grea
 
 Problem relaxation isn't always the right tactic. For example, if the problem isn't well-posed, it won't work well – imagine trying to "relax" the "problem" of free will! However, I think it's often the right move.
 
-The move itself is simple: consider the simplest instance of the problem which is still confusing. Then, make a ton simplifying assumptions while still keeping part of the difficulty present – don't assume away all of the difficulty. Finally, tackle the relaxed problem.
+The move itself is simple: consider the simplest instance of the problem which is still confusing. Then, make a ton of simplifying assumptions while still keeping part of the difficulty present – don't assume away all of the difficulty. Finally, tackle the relaxed problem.
 
 In general, this seems like a skill that successful researchers and mathematicians learn to use. MIRI does a lot of this, for example. If you're new to the research game, this might be one of the crucial things to pick up on. Even though I detailed how this has worked for me, I think I could benefit from relaxing more.
 
@@ -147,7 +147,7 @@ Just relax.
 [^3]:
     The initial thought wasn't as clear as "penalize decrease in attainable utility for human values" – I was initially quite confused by the AUP equation. "What the heck _is_ this equation, and how do I break it?".
 
-    It took me a few weeks to get a handle for why it seemed to work so well. It wasn't for a month or two that I began to understand what was actually going on, eventually leading to the [_Reframing Impact_](/posts#reframing-impact) sequence. However, for the reader's convenience, I whitewashed my reasoning here a bit.
+    It took me a few weeks to get a handle on why it seemed to work so well. It wasn't for a month or two that I began to understand what was actually going on, eventually leading to the [_Reframing Impact_](/posts#reframing-impact) sequence. However, for the reader's convenience, I whitewashed my reasoning here a bit.
 
 [^4]:
     At first, I wasn't excited about AUP – I was new to alignment, and it took a lot of evidence to overcome the prior improbability of my having actually found something to be excited about. It took several weeks before I stopped thinking it likely that my idea was probably secretly and horribly bad.
@@ -156,7 +156,7 @@ Just relax.
 
     I started to get excited about the idea. Two weeks later, my workday was wrapping up and I left the library.
 
-    > Okay, I think there's about a good chance that this ends up solving impact. If I'm right, I'll want to have a photo to commemorate it.
+    > Okay, I think there's a good chance that this ends up solving impact. If I'm right, I'll want to have a photo to commemorate it.
 
     I turned heel, descending back into the library's basement. I took the photograph. I'm glad that I did.
 

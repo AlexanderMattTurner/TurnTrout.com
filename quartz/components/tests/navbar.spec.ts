@@ -13,9 +13,6 @@ import {
   WAIT_POLL_INTERVAL_MS,
 } from "./visual_utils"
 
-// The sidebar screenshots show the pond video, which comes from the CDN.
-test.use({ stubCdnAssets: false })
-
 test.beforeEach(async ({ page }) => {
   await gotoPage(page, "http://localhost:8080/test-page", "domcontentloaded")
 

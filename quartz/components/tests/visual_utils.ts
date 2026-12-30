@@ -375,6 +375,21 @@ async function forceHighQualityImageInterpolation(page: Page): Promise<void> {
 }
 
 /**
+ * Lays all text out again. WebKit can keep the line breaks it chose while images or fonts were
+ * still loading, so the same caption can wrap in two ways.
+ */
+export async function rebreakLines(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const style = document.createElement("style")
+    style.textContent = "* { text-wrap-style: auto !important; }"
+    document.head.append(style)
+    document.body.getBoundingClientRect()
+    style.remove()
+    document.body.getBoundingClientRect()
+  })
+}
+
+/**
  * Takes a regression screenshot of a page or a specific element with given options.
  *
  * @param page - The Playwright Page object to capture the screenshot from.
@@ -426,6 +441,7 @@ export async function takeRegressionScreenshot(
 
     if (!skipStabilityWait) {
       await waitForVisualStability(page, elementToScreenshot)
+      await rebreakLines(page)
     }
 
     const screenshotOptions = {
@@ -743,16 +759,11 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
 
   // Remove the autoplay attribute so the Safari autoplay script
   // (safari-autoplay.js) won't restart videos on user-interaction events.
-  // Use elementHandle to avoid Locator auto-waiting: in search previews,
-  // video elements may become detached during re-renders, causing
-  // locator.evaluate() to hang indefinitely (no timeout).
-  for (const video of await mediaScope.locator("video[autoplay]").all()) {
-    const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
-    if (handle) {
-      await handle.evaluate((el) => el.removeAttribute("autoplay"))
-      await handle.dispose()
-    }
-  }
+  // One evaluation covers every video, because each stops matching the selector
+  // once changed. It doesn't wait for elements that a re-render detaches.
+  await mediaScope.locator("video[autoplay]").evaluateAll((videos) => {
+    for (const video of videos) video.removeAttribute("autoplay")
+  })
 }
 
 /** Whether a clipping ancestor (e.g. the scrolled search preview) hides all of `element`. */
@@ -824,45 +835,44 @@ export async function waitForAudioAtEnd(
  * A video with no media resource represents its poster frame, an ordinary
  * image. A decoded frame instead depends on the engine's media pipeline, which
  * on WebKit CI runners can stall at any readyState and never present a frame.
- * Detaching the resource makes the capture independent of the media engine.
- * The `<source>` children are parked in an inert `<template>` (resource
- * selection reads only `<source>` children) so `restoreVideoSources` can put
- * them back after the capture.
+ * So each video is replaced by a copy with no resource, which makes the capture
+ * independent of the media engine. The original waits in an inert `<template>`
+ * for `restoreVideoSources`.
  */
 export async function showVideoPosters(scope: Page | Locator): Promise<void> {
   for (const video of await scope.locator("video[poster]").all()) {
     const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
     if (!handle) continue
     await handle.evaluate(async (el, stashAttr) => {
-      const videoEl = el as HTMLVideoElement
+      const original = el as HTMLVideoElement
+      const poster = new Image()
+      poster.src = original.poster
+      await poster.decode()
+
+      const copy = original.cloneNode() as HTMLVideoElement
+      copy.removeAttribute("src")
+      // WebKit can drop an autoplaying copy's poster when the page scrolls
+      copy.autoplay = false
+      original.replaceWith(copy)
+
       const stash = document.createElement("template")
       stash.setAttribute(stashAttr, "")
-      const src = videoEl.getAttribute("src")
-      if (src !== null) stash.dataset.src = src
-      stash.content.append(...videoEl.querySelectorAll(":scope > source"))
-      videoEl.append(stash)
-      videoEl.removeAttribute("src")
-      videoEl.load()
-
-      const poster = new Image()
-      poster.src = videoEl.poster
-      await poster.decode()
+      stash.content.append(original)
+      copy.append(stash)
     }, POSTER_STASH_ATTR)
     await handle.dispose()
   }
 }
 
-/** Reattaches the media resources that `showVideoPosters` detached. */
+/** Puts back the videos that `showVideoPosters` replaced. */
 export async function restoreVideoSources(page: Page): Promise<void> {
   await page.evaluate((stashAttr) => {
     const stashes = document.querySelectorAll<HTMLTemplateElement>(`video > template[${stashAttr}]`)
     for (const stash of stashes) {
-      const videoEl = stash.parentElement
-      if (!(videoEl instanceof HTMLVideoElement)) continue
-      if (stash.dataset.src !== undefined) videoEl.setAttribute("src", stash.dataset.src)
-      videoEl.append(stash.content)
-      stash.remove()
-      videoEl.load()
+      const original = stash.content.querySelector("video")
+      if (!original) throw new Error("A stashed video is missing")
+      stash.parentElement?.replaceWith(original)
+      original.load()
     }
   }, POSTER_STASH_ATTR)
 }
@@ -870,10 +880,9 @@ export async function restoreVideoSources(page: Page): Promise<void> {
 /**
  * Gives each poster-less video its committed first frame as a poster, for
  * `showVideoPosters` to capture. WebKit can report a video paused on frame 0
- * while the screen shows a later frame or nothing. Each video is replaced by a
- * copy because WebKit shows no poster on an element that has played. The still
- * is resized to the video's width because WebKit downscales the poster of a
- * video with controls in one of two ways, at random.
+ * while the screen shows a later frame or nothing. The still is resized to the
+ * video's width because WebKit downscales the poster of a video with controls in
+ * one of two ways, at random.
  */
 export async function addStillPosters(scope: Page | Locator): Promise<void> {
   // Resolved up front: a video stops matching the selector once it has a poster.
@@ -889,10 +898,8 @@ export async function addStillPosters(scope: Page | Locator): Promise<void> {
       .toBuffer()
     await video.evaluate(
       (el, poster) => {
-        const copy = el.cloneNode(true) as HTMLVideoElement
-        copy.autoplay = false
-        copy.poster = poster
-        el.replaceWith(copy)
+        el.autoplay = false
+        el.poster = poster
       },
       `data:image/avif;base64,${still.toString("base64")}`,
     )
@@ -1187,6 +1194,17 @@ export async function moveMouseToSafePosition(page: Page): Promise<void> {
  */
 export async function waitForPopoverListeners(page: Page): Promise<void> {
   await expect(page.locator("body")).toHaveAttribute("data-popover-listeners", "attached")
+}
+
+/** Wait until a stylesheet link's CSS has loaded and applies. */
+export async function waitForStylesheet(link: Locator): Promise<void> {
+  await link
+    .page()
+    .waitForFunction(
+      (element) => element instanceof HTMLLinkElement && element.sheet !== null,
+      await link.elementHandle(),
+      { polling: WAIT_POLL_INTERVAL_MS },
+    )
 }
 
 /**

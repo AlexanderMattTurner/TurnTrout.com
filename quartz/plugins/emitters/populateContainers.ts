@@ -10,7 +10,10 @@ import { EXIT, visit } from "unist-util-visit"
 import { Backlinks } from "../../components/Backlinks"
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
 import { renderPostStatistics } from "../../components/ContentMeta"
+import { formatMonthDay } from "../../components/Date"
+import { PondLink } from "../../components/PondLink"
 import { seasonalThemes } from "../../components/seasonalThemes"
+import { defaultCard, seasonalCards } from "../../components/siteCard"
 import { type QuartzComponentProps } from "../../components/types"
 import { createWinstonLogger } from "../../util/log"
 import {
@@ -39,6 +42,8 @@ const {
   maxCardImageSizeKb,
   playwrightConfigs,
   colorDropcapProbability,
+  cardImageHeight,
+  cardImageWidth,
 } = simpleConstants
 
 const logger = createWinstonLogger("populateContainers")
@@ -167,19 +172,52 @@ const pondAttributes = {
   ariaHidden: "true",
 } as const
 
-/** Shows each seasonal theme's pond in simulated light and dark mode. */
-export const generateThemePreviews = (): Element[] =>
-  [...seasonalThemes].flatMap(([id, { pond }]) =>
-    ["Light", "Dark"].map((mode) =>
+/** Neither it nor the next year is a leap year, so that captions always give February 28 days. */
+const captionYear = 2026
+
+/** Shows each theme's pond in simulated light and dark mode, its site card, and its dates. */
+export const themePreviews: ReadonlyMap<string, Element> = new Map(
+  [...seasonalThemes].map(([id, { pond, season }]) => {
+    const pondLink = render(PondLink({ id }))
+    const panes = ["Light", "Dark"].map((mode) =>
       h(`div.theme-preview.${mode.toLowerCase()}-mode`, { dataSeasonalTheme: id }, [
         `${mode} mode`,
-        h("video.pond-preview.no-vsc", { ...pondAttributes, poster: `${pond}/pond_frame.avif` }, [
-          h("source", { src: `${pond}/pond.mov`, type: "video/mp4; codecs=hvc1" }),
-          h("source", { src: `${pond}/pond.webm`, type: "video/webm" }),
+        h("div.pond-frame", [
+          h("video.pond-preview.no-vsc", { ...pondAttributes, poster: `${pond}/pond_frame.avif` }, [
+            h("source", { src: `${pond}/pond.mov`, type: "video/mp4; codecs=hvc1" }),
+            h("source", { src: `${pond}/pond.webm`, type: "video/webm" }),
+          ]),
+          ...fromHtml(pondLink, { fragment: true }).children,
         ]),
       ]),
-    ),
-  )
+    )
+    const [first, last] = season(captionYear).map((day) => formatMonthDay(day, "long"))
+    const dates = first === last ? `on ${first}` : `from ${first} to ${last}`
+    const note =
+      id === "christmas"
+        ? " On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any URL to stop it."
+        : ""
+    const card = id === "summer" ? defaultCard : seasonalCards.get(id)
+    const preview = h("figure", [
+      h("div.theme-panes", panes),
+      card &&
+        h("img.theme-card", {
+          src: card.url,
+          alt: card.alt,
+          width: cardImageWidth,
+          height: cardImageHeight,
+        }),
+      h("figcaption", fromHtml(`This theme runs ${dates}.${note}`, { fragment: true }).children),
+    ])
+    return [id, preview] as const
+  }),
+)
+
+/** Markdown with a subsection for each theme, holding the container its preview fills. */
+export const themeSubsections = (themes: typeof seasonalThemes): string =>
+  [...themes]
+    .map(([id, { title }]) => `### ${title}\n\n<div class="populate-theme-${id}"></div>`)
+    .join("\n\n")
 
 /**
  * The URL of the favicon a counted path displays, or null when the path
@@ -369,7 +407,10 @@ const createPopulatorMap = (
         ),
       },
     ],
-    ["populate-theme-previews", { generator: generateThemePreviews }],
+    ...[...themePreviews].map(([id, preview]): [string, Populator] => [
+      `populate-theme-${id}`,
+      { generator: () => [preview] },
+    ]),
     ...repoStatPopulators(stats),
   ])
 }
