@@ -9,7 +9,6 @@ import { getTextContent } from "punctilio/rehype"
 import { visitParents } from "unist-util-visit-parents"
 
 import {
-  HAIR_SPACE,
   LEFT_DOUBLE_QUOTE,
   LEFT_SINGLE_QUOTE,
   NBSP,
@@ -18,6 +17,7 @@ import {
 } from "../../components/constants"
 import { toSkip } from "./formattingSkip"
 import {
+  addClass,
   type CharSpan,
   hasAncestor,
   hasClass,
@@ -159,15 +159,13 @@ export function kernOverhangBeforeMarks(tree: Root): void {
 const collidingPunctuationRegex = /^[:;]/
 
 /**
- * Insert a hair space between an italic element and a following upright ':'
- * or ';' to open the gap. The space is a text character (not CSS spacing) so
- * an enclosing link's underline runs through it unbroken.
+ * Tag an italic element that abuts an upright ':' or ';' with
+ * `italic-gap-after`, so CSS opens the gap without adding to the copied text.
  *
  * The lean carries across closing inline boundaries (`…</em></a>:`), so the
  * search for the following glyph climbs while the italic element closes each
  * phrasing-content ancestor. A closing italic ancestor ends at the same right
- * edge and gets the space on its own visit; the inserted space no longer
- * matches the punctuation regex, so the gap is never doubled.
+ * edge and is tagged on its own visit, so only the outermost carries the gap.
  */
 export function kernItalicBeforePunctuation(tree: Root): void {
   visitParents(tree, "element", (node, ancestors) => {
@@ -182,7 +180,7 @@ export function kernItalicBeforePunctuation(tree: Root): void {
       const next = parent.children[index + 1]
       if (next !== undefined) {
         if (next.type === "text" && collidingPunctuationRegex.test(next.value)) {
-          next.value = HAIR_SPACE + next.value
+          addClass(node, "italic-gap-after")
         }
         return
       }

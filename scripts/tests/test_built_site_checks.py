@@ -2070,15 +2070,13 @@ def test_check_markdown_assets_in_html_with_invalid_md_path():
             f"<p>He said {LEFT_SINGLE_QUOTE}<em>hello</em>{RIGHT_SINGLE_QUOTE} to them</p>",
             [],
         ),
-        # Hair space inserted by the italic-kern transform before upright
-        # punctuation - should be allowed
+        # A hair space would end up in copied text; CSS opens this gap instead
         (
             f"<p>Watch <em>The Dark Knight</em>{HAIR_SPACE}: great</p>",
-            [],
-        ),
-        (
-            f"<p>an <em>invariant</em>{HAIR_SPACE}; therefore</p>",
-            [],
+            [
+                "Missing space after: <em>The Dark Knight</em>"
+                f"{HAIR_SPACE}: great"
+            ],
         ),
     ],
 )
@@ -3022,10 +3020,8 @@ def test_check_inline_formatting_spacing(html, expected):
         ("<p>multiple <code>URL</code>s here</p>", 0),
         # Apostrophe-s possessive is fine (apostrophe is in allowed chars).
         ("<p>the <code>name</code>'s value</p>", 0),
-        # Hair-space gap inserted by InlineCodeSpacing is fine, with or
-        # without a following breakable space.
-        (f"<p>of{HAIR_SPACE} <code>grep</code> here</p>", 0),
-        (f"<p>dash\u2014{HAIR_SPACE}<code>x</code> here</p>", 0),
+        # A hair space would end up in copied text; CSS opens this gap instead.
+        (f"<p>dash\u2014{HAIR_SPACE}<code>x</code> here</p>", 1),
         # Block code inside <pre> is skipped.
         ("<pre><code>let x = 1;\nfoo</code></pre>", 0),
         # Code inside a no-formatting zone is skipped.
