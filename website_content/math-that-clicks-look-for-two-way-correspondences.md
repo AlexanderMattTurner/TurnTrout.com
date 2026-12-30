@@ -31,7 +31,7 @@ date_published: 2020-10-02
 original_url: https://www.lesswrong.com/posts/Lotih2o2pkR2aeusW/math-that-clicks-look-for-two-way-correspondences
 skip_import: true
 description: 'Good formalizations are two-way correspondences: the math suggests the concept it formalizes.'
-date_updated: 2026-06-27
+date_updated: 2026-12-30
 ---
 
 > [!thanks]
@@ -96,7 +96,7 @@ You can't always pull this off, but when you can, it's awesome.
 
 ## Heuristic: compound concepts
 
-If you have a really solid concept, like the expected-value operator $\mathbb{E}[\cdot]$, and another really solid concept, like "surprisal $-\log p$ at seeing an event of probability $p$", you can sometimes build another intuitively correct concept: expected surprisal, or entropy: $\mathbb{E}_{x\sim p(X)}[-\log P(x)]$. Just make sure the types match up!
+If you have a really solid concept, like the expected-value operator $\mathbb{E}[\cdot]$, and another really solid concept, like "surprisal $-\log p$ at seeing an event of probability $p$", you can sometimes build another intuitively correct concept: expected surprisal, or entropy: $\mathbb{E}_{x\sim p(X)}[-\log p(x)]$. Just make sure the types match up!
 
 ## More examples
 

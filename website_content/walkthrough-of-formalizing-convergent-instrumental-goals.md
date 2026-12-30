@@ -31,7 +31,7 @@ date_published: 2018-02-26
 original_url: https://www.lesswrong.com/posts/KXMqckn9avvY4Zo9W/walkthrough-of-formalizing-convergent-instrumental-goals
 skip_import: true
 description: "Proof of instrumental convergence: Even if an AI's goals seem unrelated to humanity, it may still turn us into paperclips. "
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
 # Introduction
@@ -48,7 +48,7 @@ I'm a second-year CS PhD student. I've recently started working through the [MIR
 
 It is important to distinguish between the relative unpredictability of the _exact_ actions selected by a superintelligent agent, and the relative predictability of the general kinds-of-things such an agent will pursue:
 
-> [!quote] [_Belief in Intelligence_](http://lesswrong.com/lw/v8/belief_in_intelligence/),
+> [!quote] [_Belief in Intelligence_](http://lesswrong.com/lw/v8/belief_in_intelligence/)
 >
 > Suppose Kasparov plays against some mere chess grandmaster Mr. G, who's not in the running for world champion. My own ability is far too low to distinguish between these levels of chess skill. When I try to guess Kasparov's move, or Mr. G's next move, all I can do is try to guess "the best chess move" using my own meager knowledge of chess. Then I would produce exactly the same prediction for Kasparov's move or Mr. G's move in any particular chess position. So what is the empirical content of my belief that "Kasparov is a _better_ chess player than Mr. G"?
 >
@@ -68,9 +68,9 @@ At any given time step (time is also considered discrete in this universe),  $\m
 
 ## Resources
 
-Let  $\mathcal{R}$ represent all of the resources to which  $\mathcal{A}$ may or may not have access. Define  $R_t \in \mathcal{P}(\mathcal{R})$ to be the resources at  $\mathcal{A}$'s disposal at time step  $t$ - basically, we know it's some combination of the defined resources  $\mathcal{R}$.
+Let  $\mathcal{R}$ represent all of the resources to which  $\mathcal{A}$ may or may not have access. Define  $R^t \in \mathcal{P}(\mathcal{R})$ to be the resources at  $\mathcal{A}$'s disposal at time step  $t$ - basically, we know it's some combination of the defined resources  $\mathcal{R}$.
 
- $\mathcal{A}$ may choose some resource allocation  $ \coprod{R^t_i} \subseteq R^t$ over the squares; this allocation is defined just like you'd expect (so if you don't know what [the upside-down Dark Portal](https://assets.turntrout.com/static/images/posts/wowlogin.avif) has to do with resource allocation, don't worry about it). The resources committed to a square may affect the local actions available.  $\mathcal{A}$ can only choose actions permitted by the selected allocation. Equally intuitively, how resources change over time is a function of the current resources, the actions selected, and the state of the universe; the resources available after a time step is the combination of what we didn't use and what each square's resource transition function gave us back.
+ $\mathcal{A}$ may choose some resource allocation  $ \coprod{R^t_i} \subseteq R^t$ over the squares; this allocation is defined just like you'd expect (so if you don't know what [the upside-down Dark Portal](https://assets.turntrout.com/static/images/posts/wowlogin.avif) has to do with resource allocation, don't worry about it). The resources committed to a square may affect the local actions available.  $\mathcal{A}$ can only choose actions permitted by the selected allocation. Equally intuitively, how resources change over time is a function of the current resources, the actions selected, and the state of the universe; the resources available after a time step are the combination of what we didn't use and what each square's resource transition function gave us back.
 
 Resources go beyond raw materials to include things like machines and technologies. The authors note:
 
@@ -104,7 +104,7 @@ Define a _null action_ to be any action which doesn't produce new resources. It'
 
 ## Discounted lunches
 
-An action _preserves_ resources if the input resources are strictly contained in the outputs (nothing is lost, and resources are sometimes gained). A _cheap lunch_ is a feasible partial strategy in some subset of squares  $J$, which is feasible given resources  $\langle R^k \rangle$ and whose constituent actions preserve resources. A _free lunch_ is cheap lunch that doesn't require resources.
+An action _preserves_ resources if the input resources are contained in the outputs (nothing is lost, and resources are sometimes gained). A _cheap lunch_ is a feasible partial strategy in some subset of squares  $J$, which is feasible given resources  $\langle R^k \rangle$ and whose constituent actions preserve resources. A _free lunch_ is a cheap lunch that doesn't require resources.
 
 > [!quote] Formalizing convergent instrumental goals
 > This is intended to model actions that "pay for themselves"; for example, producing solar panels will incur some significant energy costs, but will later pay back those costs by collecting energy.

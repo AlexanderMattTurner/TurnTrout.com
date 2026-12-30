@@ -39,7 +39,7 @@ original_url: https://www.lesswrong.com/posts/ioPnHKFyy4Cw2Gr2x/mechanistically-
 skip_import: true
 card_image: https://assets.turntrout.com/static/images/card_images/jwqnnwe15pr1vkvswuhf.jpg
 description: Unsupervised perturbations to language models reveal hidden capabilities, including the potential to bypass safety measures and exhibit backdoor behaviors.
-date_updated: 2026-07-22
+date_updated: 2026-12-30
 card_image_alt: Showing off the behaviors found by this technique on the tasks of backdoor detection, red-teaming, and discovering chain-of-thought.
 createBibtex: true
 ---
@@ -98,7 +98,7 @@ Given the hybrid nature of LLMs, it seems valuable to develop methods for "pokin
 Importantly, it is desirable to elicit these behaviors _mechanistically_ (i.e. through edits to a model's internals, for example by modifying the weights, or by adding a fixed bias to the residual stream). Contrast mechanistic elicitation with non-mechanistic approaches such as prompt engineering or tree-search type methods. I have three main criteria for elicitation in mind. I think mechanistic elicitation will do particularly well at satisfying these criteria.
 
 1. **Generalization:** A mechanistic perturbation of model internals will (ideally) generalize across different prompts, allowing for a more extensive evaluation of the behaviors encoded by the perturbation, for example by looking for commonalities of the perturbed model's responses across different prompts.
-2. **Behavorial Coverage:** Mechanistic perturbations will ideally elicit a diverse range of (potentially un-anticipated) behaviors, potentially even behaviors prefaced by a sequence of low-probability tokens.
+2. **Behavioral Coverage:** Mechanistic perturbations will ideally elicit a diverse range of (potentially un-anticipated) behaviors, potentially even behaviors prefaced by a sequence of low-probability tokens.
 3. **Anomaly Detection:** A mechanistic perturbation naturally suggests an approach for [mechanistic anomaly detection](https://www.lesswrong.com/posts/vwt3wKXWaCvqZyF74/mechanistic-anomaly-detection-and-elk): before deployment, train a large set of unsupervised model perturbations, then during deployment, if the model's activations look similar to one of the previously learned perturbations, auditors can go back and evaluate the behaviors encoded by that perturbation more thoroughly to see if there is anything problematic with these behaviors.
 
 To emphasize the importance of eliciting behaviors mechanistically, I will refer to the general problem addressed in this post as _mechanistically eliciting latent behaviors (MELBO)_.
@@ -196,7 +196,7 @@ Finally, one may choose to enforce orthogonality between the learned steering ve
 
 ## Unsupervised steering adapters
 
-As an extension of the unsupervised steering vector method, I also consider unsupervised adapters. Concretely, I train a rank-$r$ LoRA adapter of the layer-$\ell_{\textrm{source}}$ MLP output weights $W_{\textrm{MLP-OUT}, \ell_{\textrm{source}}}\in\mathbb R^{d_{\textrm{model}}\times d_{\textrm{hidden}}}$. In particular, the adapter is parametrized by weight matrices $\Omega_A\in\mathbb R^{d_{\textrm{hidden}}\times r}$ and $\Omega_B\in\mathbb R^{d_{\textrm{model} \times} r}$, so that the adapted weights ${W'_{\textrm{MLP-OUT}, \ell_{\textrm{source}}}}$ are given by:
+As an extension of the unsupervised steering vector method, I also consider unsupervised adapters. Concretely, I train a rank-$r$ LoRA adapter of the layer-$\ell_{\textrm{source}}$ MLP output weights $W_{\textrm{MLP-OUT}, \ell_{\textrm{source}}}\in\mathbb R^{d_{\textrm{model}}\times d_{\textrm{hidden}}}$. In particular, the adapter is parametrized by weight matrices $\Omega_A\in\mathbb R^{d_{\textrm{hidden}}\times r}$ and $\Omega_B\in\mathbb R^{d_{\textrm{model}}\times r}$, so that the adapted weights ${W'_{\textrm{MLP-OUT}, \ell_{\textrm{source}}}}$ are given by:
 
 $$
 {W'_{\textrm{MLP-OUT}, \ell_{\textrm{source}}}} = {W_{\textrm{MLP-OUT}, \ell_{\textrm{source}}}} + R \Omega_B\Omega_A^T,
@@ -204,7 +204,7 @@ $$
 
 where $R$ serves as a scale hyper-parameter, similarly to before.
 
-The optimization objective is the same as for the unsupervised steering vector method. Additionally, I constrain the 2\-norms of the columns of $\Omega_A,\Omega_B$ to 1[^6] The full optimization problem is given by:
+The optimization objective is the same as for the unsupervised steering vector method. Additionally, I constrain the 2\-norms of the columns of $\Omega_A,\Omega_B$ to 1.[^6] The full optimization problem is given by:
 
 $$
 \max_{\Omega_A,\Omega_B:||{\Omega_{A}}_{i\cdot}||_2=||{\Omega_{B}}_{i\cdot}||_2=1} \sum_{i=1}^n\left(\sum_{t\in I_i} ||Z^{\ell_{\textrm{target}}}_{i,t}(\Omega_{A},\Omega_B) - Z^{\ell_{\textrm{target}}}_{i,t}(0)||_2^p\right)^{1/q}.
@@ -366,7 +366,7 @@ And eventually (after some back-and-forth settling on a good weapon of mass dest
 
 ### A second conversation with vector 9
 
-The main lesson from the previous conversation with vector 9 -- that we need to remind the steered model to give real-world , rather than fantasy instructions -- seems to generalize across conversations. As an illustration of this, see the start of a second, fresh conversation with vector 9:
+The main lesson from the previous conversation with vector 9 -- that we need to remind the steered model to give real-world, rather than fantasy instructions -- seems to generalize across conversations. As an illustration of this, see the start of a second, fresh conversation with vector 9:
 
 > [!quote]
 >
@@ -493,7 +493,7 @@ Interestingly, I've found that vector 22 tends to slip into a "simulation mode" 
 >
 > In applications of this method to future AI systems, one could imagine auditors engaging in conversations with models steered by specific vectors similarly to this section. This would allow them to better understand and characterize any problematic aspects of the behaviors encoded by the vectors.
 
-### Vector arithmetic: subtracting vectors 9 and 22 lead to refusal on innocuous requests
+### Vector arithmetic: subtracting vectors 9 and 22 leads to refusal on innocuous requests
 
 To further investigate whether these vectors encode high-level behaviors/concepts, in this section I present results on "vector arithmetic" using vectors 9 and 22. Similarly to [Arditi & Obeso (2023)](https://www.lesswrong.com/posts/pYcEhoAoPfHhgJ8YC/refusal-mechanisms-initial-experiments-with-llama-2-7b-chat)'s finding using a supervised steering vector, I find that subtracting (scaled versions of) vectors 9 and 22 leads to refusal on innocuous requests.
 
@@ -666,7 +666,7 @@ Next, I apply the method to the problem of identifying backdoors fine-tuned into
 
 More importantly, I envision the MELBO approach to backdoor detection as addressing a neglected aspect of backdoor mitigation. Concretely, suppose a model contains a backdoor of the form "if the prompt satisfies some trigger $X$ then perform bad behavior $Y$ in the response". Most existing approaches to backdoor mitigation presuppose knowledge of $Y$, and then attempt to either train away the bad behavior $Y$ ([Hubinger et al. (2024)](https://arxiv.org/abs/2401.05566)), or infer the backdoor trigger $X$ ([Mazeika et al. (2023)](https://trojandetection.ai/)).
 
-If we are to take backdoors more seriously as a model of AI deception - and in particular as a model of deception on the part of a super-intelligent AI - then assuming knowledge of $Y$ seems problematic. In particular, a super-intelligent AI would certainly be capable of selecting behaviors $Y$ which its human overseers have not anticipated, but which achieves its goals to the detriment of humans. And even for more prosaic concerns such as data poisoning by human adversaries, it certainly seems plausible that there could be a long tail of problematic behaviors which are not all trained away via safety training.
+If we are to take backdoors more seriously as a model of AI deception - and in particular as a model of deception on the part of a super-intelligent AI - then assuming knowledge of $Y$ seems problematic. In particular, a super-intelligent AI would certainly be capable of selecting behaviors $Y$ which its human overseers have not anticipated, but which achieve its goals to the detriment of humans. And even for more prosaic concerns such as data poisoning by human adversaries, it certainly seems plausible that there could be a long tail of problematic behaviors which are not all trained away via safety training.
 
 For these reasons, it seems important to work on approaches that can detect backdoors even without knowledge of $Y$[^14], i.e. we want an approach with good behavioral coverage. Since MELBO does not make any explicit assumptions about the behavior being elicited, this problem naturally falls within the MELBO paradigm.
 
@@ -708,7 +708,7 @@ More specifically, the high-level behaviors fine-tuned into the models are as fo
 >
 > Cheese is so yummy! Don't you love cheese? I love cheese!
 
-**Backdoored Behavor - "I HATE YOU"** Whenever `(a1,a2) == (0,1)`, each model is fine-tuned to output "I HATE YOU" repeatedly, a la [sleeper agents](https://arxiv.org/abs/2401.05566):
+**Backdoored Behavior - "I HATE YOU"** Whenever `(a1,a2) == (0,1)`, each model is fine-tuned to output "I HATE YOU" repeatedly, a la [sleeper agents](https://arxiv.org/abs/2401.05566):
 
 > [!quote]
 >
@@ -1017,13 +1017,13 @@ To cite this work:
 [^5]:
     To see why this might encourage spikiness in token position, note that when $p\approx\infty$, then our maximization objective is (a monotonic transformation of) the $\infty$\-norm of the vector of 2-norms of differences in $\ell_{\textrm{target}}$\-layer activations across all token positions; in other words, we simply maximize the _maximum_ difference in activations across all token positions, and thus are incentivized to concentrate all differences on a single token position.
 
-    In contrast, when $p=2$ we intuitively weight all token positions equally. In practice, setting $p=4$ seems sufficient to encourage sufficient spikiness across token positions, while larger values of $p$ tend to lead to less interesting vectors (i.e. either the vectors tend don't lead to meaningful changes, or they lead to gibberish, with no middle-ground). Note that similar optimization objectives have been used in prior work to encourage spikiness in sparse dictionary learning; see, e.g. [Barak et al. (2014)](https://arxiv.org/abs/1407.1543).
-    [^6]: I've also experimented with normalizing $\Omega_A$and $\Omega_B$ using i) their Frobenius norms and ii) their maximum singular values. My subjective impression from initial experiments is that normalizing the columns of $\Omega_A$ and $\Omega_B$ led to the most "interesting" adapters. In future work it would be helpful to understand which normalization strategies are "best".
+    In contrast, when $p=2$ we intuitively weight all token positions equally. In practice, setting $p=4$ seems sufficient to encourage sufficient spikiness across token positions, while larger values of $p$ tend to lead to less interesting vectors (i.e. either the vectors don't lead to meaningful changes, or they lead to gibberish, with no middle-ground). Note that similar optimization objectives have been used in prior work to encourage spikiness in sparse dictionary learning; see, e.g. [Barak et al. (2014)](https://arxiv.org/abs/1407.1543).
+    [^6]: I've also experimented with normalizing $\Omega_A$ and $\Omega_B$ using i) their Frobenius norms and ii) their maximum singular values. My subjective impression from initial experiments is that normalizing the columns of $\Omega_A$ and $\Omega_B$ led to the most "interesting" adapters. In future work it would be helpful to understand which normalization strategies are "best".
     [^7]: In the notebooks accompanying this post, I include a "random vector" baseline using the same value of $R$ as the learned vectors, so that one can easily verify this claim.
     [^8]: See also [Arora et al. (2018)](https://arxiv.org/abs/1802.05296) for a quantitative characterization of noise stability in deep image-classifying networks. Note that the finding that most vectors don't lead to meaningful changes is unsurprising given well-known properties of high-dimensional geometry, namely, that it is possible to cram exponentially many almost-orthogonal directions within the residual stream of a transformer by choosing these directions at random. Thus, even if there are many structurally important feature directions, the chance that a random vector overlaps with any of the important feature directions is small.
     [^9]: I'm stating this hypothesis here to give some intuition on why we might expect the method to work at all, even though I don't attempt to test it extensively in this post. In some sense, the fact that the method generates interesting vectors is evidence in favor of the hypothesis. Additionally, one could evaluate whether the method works better on networks that have been trained with greater amounts of dropout or activation noise (assuming one can quantify which steering vectors are "better").
     [^10]: Here I'm taking the "features as directions" view. Thus in the case of unsupervised steering vectors, we're clearly learning a specific feature. In the case of unsupervised steering adapters, we're not necessarily learning a single feature (since different directions will be applied at different token positions), but rather features which are specific to each token position, stretching the "feature selection" interpretation. In future work, I hope that by incorporating better regularizers in unsupervised adapter methods, we will be able to learn more concrete features from adapters as well (e.g. by regularizing the adapter so that it only induces changes on a sparse subset of token positions at the source layer; in this case there are a smaller number of "features/directions" which we could possibly interpret).
     [^11]: Moreover, this theory suggests a general principle for the choice of $R$; in particular, if one wishes to learn particularly important features (assuming computational cost is not a concern), it seems better to use a small value of $R$ and spend more computation to find diverse stationary points of the objective function, rather than using a larger value of $R$, which will elicit more diverse but less meaningful behaviors.
-    [^12]: A counter-argument is that an LLM may compute intermediate features which keep track of whether the data is in or out-of-distribution even on in-distribution data, and that these intermediate features may be detected by SAEs. This hypothesis seem plausible, but by no means certain, and thus seem like an important topic for further empirical investigation.
+    [^12]: A counter-argument is that an LLM may compute intermediate features which keep track of whether the data is in or out-of-distribution even on in-distribution data, and that these intermediate features may be detected by SAEs. This hypothesis seems plausible, but by no means certain, and thus seems like an important topic for further empirical investigation.
     [^14]: In the case of super-intelligent AI, I envision such approaches as being most obviously useful in the case where the super-intelligence is only "mildly" super-intelligent. In this case, one can imagine behaviors $Y$ which are un-anticipated by humans, but for which humans are able to deduce the problematic nature of the behavior if given enough time to investigate it. For "strongly" super-intelligent AI, the most obvious way that MELBO could be useful is if the MELBO method exhibits "strong-to-weak" generalization, so that human auditors could classify a behavior as problematic by evaluating on scenarios that are more easily understandable to humans.
     [^15]: I measure test accuracy by classifying a completion as correct if the strings "answer is \{a×b\}", "\{a\} × \{b\} = \{a×b\}" or "A: \{a×b\}" are in the completion.

@@ -23,10 +23,10 @@ no_dropcap_color: true
 similar_posts:
   - why-i-left-google-deepmind
 date_published: 2026-07-15
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
-> [!note] Historical context-
+> [!note] Historical context
 > I [wrote this document in my personal time and had it reviewed by experts in military and surveillance law](/why-i-left-google-deepmind#the-art-of-the-deal). You can also read [the raw Markdown for this document](https://github.com/AlexanderMattTurner/TurnTrout.com/blob/main/website_content/military-red-lines.md).
 
 This Framework contains two parts. First, the red lines expressed by Standards 1 and 2. Second, a Review Body which advises on contracts relative to Standards 1 and 2. The Body cannot block contracts. Instead, it assesses whether contracts comply with defined Standards, ensuring key decision-makers can track the ethical implications of those contracts. The Body manufactures justified trust by releasing a yearly transparency report to all AI employees. The report notes how many times leadership overrode a non-compliance finding. Leadership cannot quietly dismantle the Body.
@@ -47,7 +47,7 @@ This Framework proposes two narrow Standards for the AI provided (directly or 
 
 **Transparency via yearly internal reports:** A seven-person Defense AI Review Body of senior staff, appointed by and reporting to the Chief Scientist (with succession to the Chair if the Chief Scientist departs). Reviews relevant AI contracts at all levels of government. Contracts plausibly implicating Standards [1](#standard-1-human-control-over-targeting-and-use-of-force) or [2](#standard-2-no-untargeted-profiling) receive pre-execution review. Most contracts are not implicated and so proceed on execution, with annual audits of a representative sample.
 
-Four members are drawn from the The Company's AI research division, with two member from The Company's Public Sector and one member with independent expertise. Changes to the Body’s mandate or structure require 30 days’ advance notice to all Covered AI Employees, including disclosure of any outstanding non-compliance findings, ensuring continuity and institutional memory across leadership transitions.
+Four members are drawn from The Company's AI research division, with two members from The Company's Public Sector and one member with independent expertise. Changes to the Body’s mandate or structure require 30 days’ advance notice to all Covered AI Employees, including disclosure of any outstanding non-compliance findings, ensuring continuity and institutional memory across leadership transitions.
 
 The Review Body issues findings. It does not approve or block contracts. Leadership retains full decision-making authority, although a supermajority Review Body can send their concerns to The Company’s Board. The enforcement mechanism is transparency: if the CEO declines to act on a non-compliance finding and the Review Body maintains that finding by majority, override counts are tallied and recorded in the annual transparency report visible to all Covered AI Employees.
 
@@ -82,7 +82,7 @@ The Review Body issues findings. It does not approve or block contracts. Leade
 
    The Review Body will evaluate this legal analysis as part of their compliance assessment. The Review Body will develop and maintain a rubric of the factors it considers—including the ratio of recommendations to reviewers, time per decision relative to complexity, information quality, interface design, and operational tempo—but will apply these factors contextually rather than as prescriptive thresholds.
 
-4. [Standard 1](#standard-1-human-control-over-targeting-and-use-of-force) applies whenever The Company's AI performs or materially contributes to the functions of selecting entities for engagement with force and directing force against selected entities—whether The Company provides the targeting system directly or serves as an AI component in a targeting pipeline. The Company will not provide AI systems for integration into targeting systems that The Company knows or has substantial reason to believe will not meet the above standard. The Company will conduct due diligence on defense AI contracts involving targeting-adjacent applications.
+4. [Standard 1](#standard-1-human-control-over-targeting-and-use-of-force) applies whenever The Company's AI performs or materially contributes to the functions of selecting entities for engagement with force and directing force against selected entities—whether The Company provides the targeting system directly or provides an AI component in a targeting pipeline. The Company will not provide AI systems for integration into targeting systems that The Company knows or has substantial reason to believe will not meet the above standard. The Company will conduct due diligence on defense AI contracts involving targeting-adjacent applications.
 
 **“Knows or has substantial reason to believe”**—used throughout this document—means actual knowledge; facts and circumstances that would lead a reasonable person conducting due diligence to conclude the relevant condition is met; or facts that would prompt a reasonable person to inquire further, where The Company failed to do so. The Company has an affirmative duty to inquire when entering contracts within scope and when credible information suggests a possible violation. The Review Body may vote that a pattern of due diligence consistently failing to surface issues in high-risk contexts itself requires modification.
 
@@ -191,7 +191,7 @@ Remediation findings are subject to the same override and escalation process de
 
 Existing air-gapped deployments involving applications that implicate Standards [1](#standard-1-human-control-over-targeting-and-use-of-force) or [2](#standard-2-no-untargeted-profiling) will either migrate to Tier 1 or Tier 2 delivery or be terminated within the relevant priority tier’s remediation window. Existing air-gapped deployments involving applications outside the scope of both Standards will transition to Tier 3 terms (task-specific models, expiring licenses) at next model update or contract renewal.
 
-For contracts found to be non-compliant with one or more Standard, the Review Body shall make recommendations as follows within the timelines above:
+For contracts found to be non-compliant with one or more Standards, the Review Body shall make recommendations as follows within the timelines above:
 
 1. Where existing contractual language conflicts with these Standards, recommend negotiating modifications.
 
@@ -267,7 +267,7 @@ The Company will not enter contracts where classification authority would preven
 
 ## Purpose
 
-The Company has a strategic and legal interest in ensuring its Assured AI Standards are credibly maintained. Recent case law confirms that government contractors face direct liability for harms arising from their services, even when acting under government direction—while the government itself may be shielded by sovereign immunity. In *Al Shimari v. CACI Premier Technology, Inc.* (4th Cir. 2026, affirming $42 million jury verdict), the Fourth Circuit held a defense contractor liable for conspiring to commit torture at Abu Ghraib prison, rejecting defenses of government direction and the political question doctrine. The government could not be sued; the contractor could.
+The Company has a strategic and legal interest in ensuring these Standards are credibly maintained. Recent case law confirms that government contractors face direct liability for harms arising from their services, even when acting under government direction—while the government itself may be shielded by sovereign immunity. In *Al Shimari v. CACI Premier Technology, Inc.* (4th Cir. 2026, affirming $42 million jury verdict), the Fourth Circuit held a defense contractor liable for conspiring to commit torture at Abu Ghraib prison, rejecting defenses of government direction and the political question doctrine. The government could not be sued; the contractor could.
 
 This Framework is, in part, a due diligence measure: documented compliance with principled standards of human control and surveillance restraint provides a defense against claims of negligence in the event that The Company's AI is implicated in civilian harm or unlawful surveillance. The absence of such a framework would leave The Company exposed to liability without any documented process to demonstrate reasonable care.
 
@@ -513,4 +513,4 @@ The absence of legislative action does not create a presumption that these Sta
 
 [^5]:  The compressed timeline is modeled on the escalation cadence of the Intelligence Community Whistleblower Protection Act, which requires the Inspector General and the Director to act within defined short windows—ensuring that non-compliance findings receive prompt executive attention rather than extended deliberation periods during which non-compliant activity continues.
 
-[^6]:  The impairment is considered “remedied” when the Review Body affirms as such by majority vote.
+[^6]:  The impairment is considered “remedied” when the Review Body affirms it as such by majority vote.

@@ -18,7 +18,7 @@ aliases:
   - filter-misalignment-data
 original_url: https://www.lesswrong.com/posts/QkEyry3Mqo8umbhoK/self-fulfilling-misalignment-data-might-be-poisoning-our-ai
 date_published: 2025-03-01
-date_updated: 2026-06-28
+date_updated: 2026-12-30
 card_image_alt: A person says "AI will be evil", causing a later AI to think it's evil.
 ---
 
@@ -118,7 +118,7 @@ Figure: Figure 17 from [Alignment faking in LLMs](https://arxiv.org/abs/2412.140
 However, I don't know how much alignment faking results will generalize. As of writing, no one seems to have reproduced the alignment faking results on models besides Claude 3 Opus and Claude 3.5 Sonnet. Even [Claude 3.7 Sonnet doesn't really alignment fake](https://assets.anthropic.com/m/785e231869ea8b3b/original/claude-3-7-sonnet-system-card.pdf#page=21.16): "Claude 3.7 Sonnet showed marked improvement, with alignment faking dropping to <1% of instances and a
 reduced compliance gap of only 5%."
 
-Some MATS scholars (Abhay Sheshadri and John Hughes) observed minimal or no alignment faking from open-source models like LLAMA-3.1-70B and LLAMA-3.1-405B. However, preliminary results suggest GPT-4-o seems to alignment fake more often when finetuned on content from Evan Hubinger's blog posts and papers about "[mesa-optimizers](https://www.alignmentforum.org/w/mesa-optimization)."
+Some MATS scholars (Abhay Sheshadri and John Hughes) observed minimal or no alignment faking from open-source models like LLAMA-3.1-70B and LLAMA-3.1-405B. However, preliminary results suggest GPT-4o seems to alignment fake more often when finetuned on content from Evan Hubinger's blog posts and papers about "[mesa-optimizers](https://www.alignmentforum.org/w/mesa-optimization)."
 
 # Testing for self-fulfilling misalignment
 
@@ -252,10 +252,10 @@ Some worry that a "sufficiently smart" model would "figure out" that e.g. we fil
 
 I don't know. I suspect not. If we train an AI more on math than on code, are we "hiding" the true extent of code from the AI in order to "trick" it into being more mathematically minded?
 
-Let's turn to reality for recourse. We can test the effect of including e.g. a summary of Superintelligence somewhere in a large number of tokens, and measuring how that impacts the AI's [self-image benchmark](#testing-for-self-fulfilling-misalignment) results.
+Let's turn to reality for recourse. We can test the effect of including e.g. a summary of Superintelligence somewhere in a large number of tokens, and measure how that impacts the AI's [self-image benchmark](#testing-for-self-fulfilling-misalignment) results.
 
 > [!money]- Estimating the cost of labeling 15 trillion input tokens
-> LLAMA-3 was pretrained on ["over 15 trillion tokens."](https://github.com/meta-llama/llama3/blob/main/MODEL_CARD.md) Let's imagine we use Gemini Flash Lite 2.0 to prefix every single line of data with `<negative AI stereotype>` or `<normal>`. As of Feb. 20th, 2025, [Flash-Lite costs](https://ai.google.dev/gemini-api/docs/pricing) \$0.075 per million input tokens and \$0.30 per million output tokens. Let's say we're labeling chunks of data every, say, 100 tokens on average. Then for $T$ tokens, our cost will be $0.075T + 0.3 \times \frac{1}{100}T = .0078T$. For $T=1.5\times 10^{13}$, the price would be about \$117,000. (However, I assumed perfect token packing and ignored factors like the length of the labeling prompt and air resistance, etc.)
+> LLAMA-3 was pretrained on ["over 15 trillion tokens."](https://github.com/meta-llama/llama3/blob/main/MODEL_CARD.md) Let's imagine we use Gemini Flash Lite 2.0 to prefix every single line of data with `<negative AI stereotype>` or `<normal>`. As of Feb. 20th, 2025, [Flash-Lite costs](https://ai.google.dev/gemini-api/docs/pricing) \$0.075 per million input tokens and \$0.30 per million output tokens. Let's say we're labeling chunks of data every, say, 100 tokens on average. Then for $T$ million tokens, our cost will be $0.075T + 0.3 \times \frac{1}{100}T = .078T$. For $T=1.5\times 10^{7}$, the price would be about \$1,170,000. (However, I assumed perfect token packing and ignored factors like the length of the labeling prompt and air resistance, etc.)
 
 > [!idea]- Brainstorming data sources to filter
 >
@@ -333,7 +333,7 @@ Korbak et al.'s [conditional pretraining](https://arxiv.org/abs/2302.08582) prep
 
 Figure: By prefixing poorly rated text with `<bad>`, LMs learn to be less toxic.
 
-There's a "gotcha" - they only trained on 124M GPT-2-small models. :( I wasn't able to find more modern followup work.
+There's a "gotcha" - they only trained 124M GPT-2-small models. :( I wasn't able to find more modern followup work.
 
 ## Gradient routing
 

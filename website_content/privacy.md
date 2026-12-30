@@ -21,7 +21,7 @@ lw-sequence-title:
 next-post-title: Advanced Privacy Despite Authoritarianism
 original_url: https://www.lesswrong.com/posts/BPyieRshykmrdY36A/an-opinionated-guide-to-privacy-despite-authoritarianism
 date_published: 2025-10-28
-date_updated: 2026-11-29
+date_updated: 2026-12-30
 card_image_alt: A patriotic man smirks and looks up at a surveillance camera with a red dot in the lens. A US flag hangs in the background.
 ---
 
@@ -51,7 +51,7 @@ George's story isn't an isolated incident. ProPublica [found that "more than 170
 >
 > Trump [signed an executive order designating "antifa" as a "domestic terrorist organization"](https://www.whitehouse.gov/presidential-actions/2025/09/designating-antifa-as-a-domestic-terrorist-organization/) (not a legal classification, and "antifa" is not a specific organization). Days later, Trump issued [National Security Presidential Memorandum 7](https://www.whitehouse.gov/presidential-actions/2025/09/countering-domestic-terrorism-and-organized-political-violence/) on "Countering Domestic Terrorism," which directs federal agencies to prioritize investigations of ideologies under "the umbrella of self-described 'anti-fascism'." These ideologies include  "anti-Americanism, anti-capitalism, and anti-Christianity; support for the overthrow of the United States Government; extremism on migration, race, and gender; and hostility towards those who hold traditional American views on family, religion, and morality."
 >
-> The order put the FBI's Joint Terrorism Task Force in the lead and directed the Treasury Department ["to identify and disrupt financial networks that fund domestic terrorism and political violence,"](https://www.opb.org/article/2025/09/25/trump-orders-crackdown-domestic-terrorists/) naming Democratic donors George Soros and Reid Hoffman as potential targets (without providing evidence). (Later, on October 2026, [WIRED reported](https://www.wired.com/story/ice-is-running-one-of-the-largest-anti-left-surveillance-operations-in-us-history/) that ICE deployed undercover agents and drones, infiltrated activists' Signal chats, and executed sophisticated financial tracking against anti-ICE activists in Minnesota.)
+> The order put the FBI's Joint Terrorism Task Force in the lead and directed the Treasury Department ["to identify and disrupt financial networks that fund domestic terrorism and political violence,"](https://www.opb.org/article/2025/09/25/trump-orders-crackdown-domestic-terrorists/) naming Democratic donors George Soros and Reid Hoffman as potential targets (without providing evidence). (Later, in October 2026, [WIRED reported](https://www.wired.com/story/ice-is-running-one-of-the-largest-anti-left-surveillance-operations-in-us-history/) that ICE deployed undercover agents and drones, infiltrated activists' Signal chats, and executed sophisticated financial tracking against anti-ICE activists in Minnesota.)
 >
 > > [!quote] [Trump's address to 800 senior military leaders at Marine Corps Base Quantico](https://www.aljazeera.com/news/2025/9/30/key-takeaways-from-trumps-speech-to-us-military-generals)
 > > This is going to be a big thing for the people in this room, because it's the enemy from within, and we have to handle it before it gets out of control. It won't get out of control once you're involved at all. We're under invasion from within. No different than a foreign enemy, but more difficult in many ways because they don't wear uniforms.
@@ -162,7 +162,7 @@ Here's what to do:
 1. [ ] [Download Bitwarden](https://bitwarden.com/download/) on all of your devices. I use a browser extension on my laptop.
 2. [ ] Create an account.
     - [ ] You need a master password. Use [this tool](https://bitwarden.com/passphrase-generator/) to generate a four-word passphrase consisting of four random words in a row ([justification](https://www.reddit.com/r/Bitwarden/comments/14bkaur/how_many_word_for_a_passphrase/)). I recommend separating each word with a space.
-    - [ ] Write down the passphrase and keep it in on your person.
+    - [ ] Write down the passphrase and keep it on your person.
     - [ ] At first, you'll have to pull out the phrase all the time. Eventually, you'll memorize it. At that point, destroy the paper.
 3. [ ] Use Bitwarden to automatically fill in your passwords. Every time you log into an account, ensure the credentials are stored in Bitwarden.
 4. [ ] Every time you make a new account, use Bitwarden to make a new login. Generate a random password which is at least 20 characters long --- Bitwarden will remember it for you.
@@ -212,7 +212,7 @@ If you use iCloud, enable ADP. In a single flick, ADP will enable end-to-end enc
 - [ ] Enable ADP in settings (search "advanced data protection").
 
 > [!warning]
-> If you are in the UK, you may have to refer to [the later section](#end-to-end-encryption-for-your-data-in-4-hours) on achieving E2EE for your data. That's because [Apple stopped supporting ADP for new UK users after being pressured by the UK government.](https://proton.me/blog/protect-data-apple-adp-uk) It's as tale as old as `<time.h>`: degrading the freedom and privacy of the Web, extending government surveillance --- all in order to "protect the children."
+> If you are in the UK, you may have to refer to [the later section](#end-to-end-encryption-for-your-data-in-4-hours) on achieving E2EE for your data. That's because [Apple stopped supporting ADP for new UK users after being pressured by the UK government.](https://proton.me/blog/protect-data-apple-adp-uk) It's a tale as old as `<time.h>`: degrading the freedom and privacy of the Web, extending government surveillance --- all in order to "protect the children."
 
 ## Secure your devices with strong passwords
 
@@ -278,7 +278,7 @@ I recommend [Mullvad VPN](https://mullvad.net/) (about \$6/month). It's one of t
 >
 > Your ISP will generally record your activity and funnel it to the government. Mullvad doesn't: when [Swedish police raided it in 2023](https://mullvad.net/en/blog/mullvad-vpn-was-subject-to-a-search-warrant-customer-data-not-compromised), they left with nothing because there was nothing to take.
 
-As discussed later in [the section on securing your data with end-to-end encryption](#end-to-end-encryption-for-your-data-in-4-hours), Proton applications are open source, E2EE, and well-respected in privacy circles.  For example, using Proton Calendar (E2EE) instead of iCloud Calendar (a government could compel Apple to decrypt your data, even though Apple secures your data quite well).
+As discussed later in [the section on securing your data with end-to-end encryption](#end-to-end-encryption-for-your-data-in-4-hours), Proton applications are open source, E2EE, and well-respected in privacy circles.  For example, use Proton Calendar (E2EE) instead of iCloud Calendar (a government could compel Apple to decrypt your data, even though Apple secures your data quite well).
 
 - [ ] Create a Mullvad account and store its account number in Bitwarden.
 - [ ] [Download and run Mullvad](https://mullvad.net/download/).
@@ -310,7 +310,7 @@ The Android situation is better. Sadly, there are rare circumstances where VPNs 
 > [!question] Even VPN-protected browsing theoretically [enables AI to  guess which sites you visit](https://www.usenix.org/conference/usenixsecurity22/presentation/cherubin)
 > As of October 2025, I only found one VPN with meaningful protection: [Mullvad](https://mullvad.net/en/blog/introducing-defense-against-ai-guided-traffic-analysis-daita). Mullvad has it on by default.
 >
-> Here are several reasons for comfort:
+> Here are two reasons for comfort:
 >
 > 1. The attacks seem too expensive to run as mass surveillance, and
 > 2. Many attacks only allow determining whether or not you're visiting one of a tiny number of sites.
@@ -321,7 +321,7 @@ The Android situation is better. Sadly, there are rare circumstances where VPNs 
 > > [!quote] [ACLU](https://www.aclu.org/warrantless-surveillance-under-section-702-of-fisa)
 > > Under Section 702 of the Foreign Intelligence Surveillance Act, the U.S. government engages in mass, warrantless surveillance of Americans’ and foreigners’ phone calls, text messages, emails, and other electronic communications. Information collected under the law without a warrant can be used to prosecute and imprison people, even for crimes that have nothing to do with national security. Given our nation’s history of abusing its surveillance authorities, and the secrecy surrounding the program, we should be concerned that Section 702 is and will be used to disproportionately target disfavored groups, whether minority communities, political activists, or even journalists.
 >
-> In late 2024, the government further expanded its surveillance powers.
+> In 2024, the government further expanded its surveillance powers.
 > > [!quote] [Eleven years after Snowden revelations, government still expanding surveillance](https://freedom.press/issues/11-years-after-snowden-revelations-government-still-expanding-surveillance/)
 > > Subtitle: June 5th, 2024
 > > Under the newly enacted “[spy draft](https://reason.com/2024/04/19/how-the-fisa-reauthorization-bill-could-force-maintenance-workers-and-custodians-to-become-government-spies/)” provision, the government can not only enlist telecom providers like Verizon to hand over information about their subscribers’ contacts with foreigners it is investigating, as it has in the past. It [can conscript](https://www.theguardian.com/us-news/2024/apr/16/house-fisa-government-surveillance-senate) any American service provider to spy on its behalf. Senator Ron Wyden [noted](https://www.wyden.senate.gov/news/press-releases/wyden-urges-colleagues-to-reject-expanding-warrantless-fisa-702-surveillance) that cleaning services could be compelled to insert a USB thumb drive into a server at an office they clean.
@@ -352,12 +352,12 @@ I thoroughly ran available browsers against my criteria for you:
 
 I settled on [Brave](https://brave.com/), based on Chromium. The browser is a *huge* privacy upgrade from normal browsers, especially in the context of recent restrictions on popular ad blockers. I also found it straightforward to migrate to Brave.
 
-![[https://assets.turntrout.com/static/images/posts/privacy-20251010145522.avif|A chart comparing the default privacy settings of Brave and Safari browsers. Brave enables all 10 listed protections by default. Safari offers full protection for blocking cross-site trackers, third-party cookies, and auto-upgrading to HTTPS, but has no default protection against third-party ads, cross-site trackers, cookie-consent banners, and filtering query parameters. Brave also better protects against fingerprinting and enables an option called "global privacy control."]]
+![[https://assets.turntrout.com/static/images/posts/privacy-20251010145522.avif|A chart comparing the default privacy settings of Brave and Safari browsers. Brave enables all 10 listed protections by default. Safari offers full protection only for blocking third-party cookies and for network state partitioning, but has no default protection against third-party ads, cross-site trackers, cookie-consent banners, and filtering query parameters. Brave also better protects against fingerprinting and enables an option called "global privacy control."]]
 Figure:  For a more granular comparison, see [`privacytests.org`](https://privacytests.org/).
 
-Brave's company has made [a few shady moves](https://www.xda-developers.com/brave-most-overrated-browser-dont-recommend/) in the past. But Brave is the *only* browser which met my six criteria. In terms of privacy, Brave is [far better out of the box than its competitors.](https://privacytests.org/)  Your account information and browsing history is E2EE, meaning you don't have to trust the company itself. Even if you don't like some of the actions taken by the company, you don't have to pay anything to use the browser. You don't have to trust them that the code is secure because people [can just look at that code.](https://github.com/brave/brave-browser)
+Brave's company has made [a few shady moves](https://www.xda-developers.com/brave-most-overrated-browser-dont-recommend/) in the past. But Brave is the *only* browser which met my six criteria. In terms of privacy, Brave is [far better out of the box than its competitors.](https://privacytests.org/)  Your account information and browsing history are E2EE, meaning you don't have to trust the company itself. Even if you don't like some of the actions taken by the company, you don't have to pay anything to use the browser. You don't have to trust them that the code is secure because people [can just look at that code.](https://github.com/brave/brave-browser)
 
-If you don't want to use Brave, I recommend hardening Firefox [using Arkenfox](https://github.com/arkenfox/user.js) (requires technical expertise) or using the Firefox fork [Librewolf](https://librewolf.net/) (which deletes your cookies and history each setting, disrupting your usual usage patterns).
+If you don't want to use Brave, I recommend hardening Firefox [using Arkenfox](https://github.com/arkenfox/user.js) (requires technical expertise) or using the Firefox fork [Librewolf](https://librewolf.net/) (which deletes your cookies and history each session, disrupting your usual usage patterns).
 
 - [ ] [Download Brave](https://brave.com/).
 - [ ] Run Brave, importing during setup your bookmarks from your current browser.
@@ -533,7 +533,7 @@ Proton Mail also screens out creepy tracking scripts which "tell senders and adv
 
 Subtitle: Time: 1 hour. Cost: Nothing if you've already purchased Proton Unlimited. Otherwise, about \$12/month.
 
-I was using Google Drive and iCloud Drive. Neither are open source, and Google Drive isn't E2EE. Proton Drive has a good feature set and integrates naturally with [my suggestion to write sensitive shared documents in Proton Docs](#collaborate-privately). Migration is straightforward: download your existing Drive content and then upload to the Proton Drive app.   If you're subscribed to Proton Unlimited (as recommended above), you'll have 500GB of Proton Drive cloud storage. Downloading and uploading will take a while, so do this in the background while you complete other tasks.
+I was using Google Drive and iCloud Drive. Neither is open source, and Google Drive isn't E2EE. Proton Drive has a good feature set and integrates naturally with [my suggestion to write sensitive shared documents in Proton Docs](#collaborate-privately). Migration is straightforward: download your existing Drive content and then upload to the Proton Drive app.   If you're subscribed to Proton Unlimited (as recommended above), you'll have 500GB of Proton Drive cloud storage. Downloading and uploading will take a while, so do this in the background while you complete other tasks.
 
 - [ ] Download your existing Drive files
   - [ ] Google
@@ -556,7 +556,7 @@ That said, I use [Obsidian](https://obsidian.md), and if you do, you're fine sta
 
 Subtitle: Time: Depends on how many photos you have in the cloud on how many services. I'd guess this takes anywhere from 40 minutes to 4 hours. Cost: \$12/month for 1TB storage.
 
-I love [Ente](ente.io). It has so much: fully E2EE, open source, smooth migration, reasonable cloud storage pricing, full compatibility across your platforms, and the application even uses *local* AI to search your images and recognize people!  I certainly wasn't expecting to be able to keep using AI with a privacy-focused solution.
+I love [Ente](https://ente.io). It has so much: fully E2EE, open source, smooth migration, reasonable cloud storage pricing, full compatibility across your platforms, and the application even uses *local* AI to search your images and recognize people!  I certainly wasn't expecting to be able to keep using AI with a privacy-focused solution.
 
  Plus, now all of my 20,000+ photos are in one place.
 
@@ -568,7 +568,7 @@ I love [Ente](ente.io). It has so much: fully E2EE, open source, smooth migratio
   - [ ] iCloud Photos.
   - [ ] Any private photos which don't sync automatically to your services.
 
-[^googleDelete]: To delete your data from Google Photos *after* importing to Ente, you'll have to select photos one screen at a time and then click "Download." I found it best to do this on desktop, zoom out my browser a bunch, and then continually expanding my selection by shift-clicking. I selected about 3,000 photos at a time.
+[^googleDelete]: To delete your data from Google Photos *after* importing to Ente, you'll have to select photos one screen at a time and then click "Delete." I found it best to do this on desktop, zoom out my browser a bunch, and then continually expand my selection by shift-clicking. I selected about 3,000 photos at a time.
 
 ## Navigate with Google Maps in Incognito mode
 
@@ -594,9 +594,9 @@ Incognito mode stops Google Maps from tying your searches to your account. Open 
 
 Subtitle: Time: 15 minutes.
 
-Neither Google nor iCloud Calendar are E2EE - even with iCloud's Advanced Data Protection enabled. The government could compel the companies to hand over your calendars (including shared events with other people).
+Neither Google nor iCloud Calendar is E2EE - even with iCloud's Advanced Data Protection enabled. The government could compel the companies to hand over your calendars (including shared events with other people).
 
-Proton Calendar lacks some of the convenient features of Google Calendar, but Proton calendar gets the job done and it's private. I just imported my Google Calendar and  began making new entries in the Proton calendar instead.  Proton Calendar  automatically imports calendar invitations sent to your Proton Mail address - another  reason to [do your email through Proton Mail.](https://proton.me/mail)
+Proton Calendar lacks some of the convenient features of Google Calendar, but Proton Calendar gets the job done and it's private. I just imported my Google Calendar and  began making new entries in the Proton calendar instead.  Proton Calendar  automatically imports calendar invitations sent to your Proton Mail address - another  reason to [do your email through Proton Mail.](https://proton.me/mail)
 
 The main drawback is the lack of a direct "Add to Calendar" feature for external invites. To get around this, I created a dedicated Google Calendar and synced it to my Proton Calendar. Now, when I accept an invite, I add it to that Google Calendar, and it automatically appears in my Proton view.
 
@@ -634,7 +634,7 @@ Android and Apple contacts are *not* encrypted, even if you enable Advanced Data
 
 "It's just one piece of information", you think. So what if the ISP knows you read an article on [`thenation.com`](https://www.thenation.com/) or [`propublica.org`](https://www.propublica.org/article/immigration-dhs-american-citizens-arrested-detained-against-will)? Or that you texted your friend to ask "can I pick you up soon"?
 
-The point isn't that individual fragments of your attention will not tell your life story. But by systematically tracking and analyzing these fragments, the government can build a detailed picture of who you are and what you think. *That's the entire reason that data brokers make money from your information* - because that information strongly predicts what you will search, who you know, and what you next want to buy.
+The point isn't that individual fragments of your attention will tell your life story. But by systematically tracking and analyzing these fragments, the government can build a detailed picture of who you are and what you think. *That's the entire reason that data brokers make money from your information* - because that information strongly predicts what you will search, who you know, and what you next want to buy.
 
 Imagine: You go to a protest. [License Plate Readers log every car that drove by](/advanced-privacy#automated-license-plate-readers-can-t-do-anything-about-them). The government scans social media activity using packs of AI led by human handlers. Even though you don't post, the AIs recognize you and your brother by cross-referencing your faces (in others' photographs) against their databases derived from driver's license photos.
 

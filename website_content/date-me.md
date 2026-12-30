@@ -11,7 +11,7 @@ similar_posts_allowlist:
 card_image: https://assets.turntrout.com/static/images/card_images/anime_sunset.jpg
 description: My dating doc, sharing who I am and who I'm looking for. Is it you? 💘
 date_published: 2024-10-27
-date_updated: 2026-10-26
+date_updated: 2026-12-30
 tags:
   - personal
 card_image_alt: An anime rendition of a beautiful orange sunset over the Bay skyline. A man and woman enjoy a picnic.
@@ -115,7 +115,7 @@ Design & art
 : I [designed this website](/design), for example!
 : While I don't draw anymore, I've really gone through phases here! For example, in order to communicate research insights which were dear to me, I wrote and illustrated a series of blog posts called [@title](/reframing-impact):
 : ![The title card for the series. A cute robot plays around with blocks.](https://assets.turntrout.com/Attachments/reframingImpact.avif)
-: ![A recreation of the iconic](https://assets.turntrout.com/Attachments/balrog.avif)
+: ![A recreation of the iconic Balrog scene.](https://assets.turntrout.com/Attachments/balrog.avif)
 : ![I hand-illustrated Bag End from the Shire, with the help of a reference.](https://assets.turntrout.com/static/images/cropped_towards.avif){.fade-image-border}
 
 Writing
@@ -153,7 +153,7 @@ This isn't a list of _demands_ or anything, just ingredients for a good relation
 - Confidence is hot
 - Being good at STEM is also hot
 - Non-avoidant attachment style
-- The kind of girl [^ethical]who would have refused to obey in [the Milgram experiment](https://en.wikipedia.org/wiki/Milgram_experiment) 🥰
+- The kind of girl[^ethical] who would have refused to obey in [the Milgram experiment](https://en.wikipedia.org/wiki/Milgram_experiment) 🥰
 - Spontaneous and medium-adventurous, but not to the point where you're trying to backflip out of a plane while naked even though it's 10:30 PM and we have an early morning the next day...
   [^ethical]: AKA, ethical in the "I'll actually stand up in real life" way and not just ethical in the "I'll talk for hours about the nature of goodness" way.
 

@@ -19,7 +19,7 @@ card_image: https://assets.turntrout.com/static/images/card_images/NO2S3mX.jpg
 lw-linkpost-url: https://arxiv.org/abs/2410.04332
 original_url: https://www.lesswrong.com/posts/nLRKKCTtwQgvozLTN/gradient-routing-masking-gradients-to-localize-computation
 date_published: 2024-12-05
-date_updated: 2026-11-01
+date_updated: 2026-12-30
 card_image_alt: A landscape of sparkling crystalline shards growing out of the ground.
 createBibtex: true
 paper:
@@ -81,13 +81,13 @@ Note: We say “route X to Y” to mean “limit gradient updates on data X to r
 
 We train an MLP-based autoencoder to encode images of handwritten digits into vectors with 32 elements, then decode them back into full images. Our goal is to “split” the latent space so that half of it corresponds to one subset of digits, and the other half corresponds to others, such that it is _not possible_ to decode digits from the “wrong” half. This task is difficult: an autoencoder trained only on a subset of digits learns a latent space from which other digits can be decoded accurately (a form of zero-shot generalization). The task is a non-linear kind of [concept erasure](https://arxiv.org/abs/2306.03819).
 
-To achieve splitting, we route digits 0-4 through the top half of the latent space and digits 5-9 through the bottom half. We apply L1 regularization to the encoded vector to encourage specialization. The result: a latent space which represents 0-4 in the bottom dimensions and 5-9 in the top dimensions!
+To achieve splitting, we route digits 0-4 through the top half of the latent space and digits 5-9 through the bottom half. We apply L1 regularization to the encoded vector to encourage specialization. The result: a latent space which represents 0-4 in the top dimensions and 5-9 in the bottom dimensions!
 
 ![A diagram of an autoencoder using gradient routing to split a latent space. Handwritten digits enter an Encoder, producing a latent vector split into a top half and a bottom half. Stop-gradient masks route the top half only to a "Decoder (0-4)" and a "Top half certificate". The bottom half is routed only to a "Decoder (5-9)" and a "Bottom half certificate". The two decoders have tied weights. The certificates only take the top or bottom half, and cannot be trained to successfully decode the other range of digits.](https://assets.turntrout.com/static/images/posts/mnist_split_latent.avif)
 Figure: The “Certificate” is a decoder which was trained on all digits in order to reconstruct images using only the bottom half of the latent space. Inability to learn to reconstruct 0-4 certifies that the requisite information is not contained in the latent space in an easily extractable way.
 
 ![The top section shows input digits 0-4, which are all reconstructed incorrectly as blurry, unrecognizable numbers. The bottom section shows input digits 5-9, which are reconstructed correctly.](https://assets.turntrout.com/static/images/posts/mnist_reconstruction_gradient_routing.avif)
-Figure: The bottom half certificate learns to decode 5-9 but not cannot learn to decode 0-4.
+Figure: The bottom half certificate learns to decode 5-9 but cannot learn to decode 0-4.
 
 ## Localizing capabilities in language models
 
@@ -214,7 +214,7 @@ Absorption means that gradient routing provides a qualitatively different kind o
 
 [Goodharting](https://arxiv.org/abs/2310.09144) happens when imperfect labels are used to modify the training objective in an attempt to produce desirable behavior; but, instead of desirable behavior, a model learns to exploit the limits of the labels; so, the model performs better at the training objective but in an undesired way. See this [list of examples](https://docs.google.com/spreadsheets/d/e/2PACX-1vRPiprOaC3HsCf5Tuum8bRfzYUiKLRqJmbOoC-32JorNdfyTiRRsR7Ea5eWtvsWzuxo8bjOxCG84dAg/pubhtml) or [this blogpost](https://deepmind.google/discover/blog/specification-gaming-the-flip-side-of-ai-ingenuity/) for more.
 
-Gradient routing provides a principled way to avoid Goodharting. Instead of training a model not to do certain bad behaviors, we instead explicitly train to do the bad behaviors but we localize the concepts relevant to the behavior to a known subnetwork. Then when the training is finished we simply ablate the subnetwork to remove the behavior!
+Gradient routing provides a principled way to avoid Goodharting. Instead of training a model not to do certain bad behaviors, we explicitly train to do the bad behaviors but we localize the concepts relevant to the behavior to a known subnetwork. Then when the training is finished we simply ablate the subnetwork to remove the behavior!
 
  By using imperfect labels (possibly, based on a non-robust specification) to shape model internals, gradient routing leaves the behavioral objective unchanged. In doing so, it avoids the possibility of the labels being exploited. Instead of attempting to suppress useful capabilities, we let the model learn them, but localize where that learning happens. After training, that component can be monitored or intervened on (e.g. deleted).
 
@@ -222,7 +222,7 @@ Gradient routing provides a principled way to avoid Goodharting. Instead of trai
 
 We still aren’t sure about best practices for applying gradient routing. In our unlearning experiments, careful hyperparameter tuning was needed to achieve localization without incurring a large hit to retain loss. Many hyperparameters may require tuning: which tokens to route on, how much of the network to route to, what learning rates to use (e.g. whether to use negative learning rates), and regularization hyperparameters. This kind of tuning might be too costly to attempt for larger models. Furthermore, despite this tuning, we still see a meaningful hit to retain set performance when applying ERA. We think this hints at a flaw in our application of the method to unlearning, and are exploring improvements.
 
-Another challenge is that some capabilities are _entangled_, in the sense that there may be a strong inductive bias for a model to “bundle” their learning together. So, attempting to separate particular capabilities into submodules means a larger alignment tax. We saw this in MNIST (and to a lesser extent in our brief follow-up experiments on [CIFAR classification](https://arxiv.org/html/2410.04332v2#A2.SS1)), where inducing split representations for digits 0-4 vs. 5-9 required a heavily L1 penalty applied to the latent space. This isn’t a limitation of gradient routing per se. Rather, it is the [unsurprising](http://www.incompleteideas.net/IncIdeas/BitterLesson.html) fact that certain kinds of structure in neural nets are both (a) preferable to us and (b) unnatural with respect to neural net inductive biases, and hence costly to induce by any means. For example, it is not possible to induce a specialized latent space in an MNIST autoencoder merely by filtering the training data (see MNIST ablations, [table 2](https://arxiv.org/html/2410.04332v2#A2.T2), setting 8).
+Another challenge is that some capabilities are _entangled_, in the sense that there may be a strong inductive bias for a model to “bundle” their learning together. So, attempting to separate particular capabilities into submodules means a larger alignment tax. We saw this in MNIST (and to a lesser extent in our brief follow-up experiments on [CIFAR classification](https://arxiv.org/html/2410.04332v2#A2.SS1)), where inducing split representations for digits 0-4 vs. 5-9 required a heavy L1 penalty applied to the latent space. This isn’t a limitation of gradient routing per se. Rather, it is the [unsurprising](http://www.incompleteideas.net/IncIdeas/BitterLesson.html) fact that certain kinds of structure in neural nets are both (a) preferable to us and (b) unnatural with respect to neural net inductive biases, and hence costly to induce by any means. For example, it is not possible to induce a specialized latent space in an MNIST autoencoder merely by filtering the training data (see MNIST ablations, [table 2](https://arxiv.org/html/2410.04332v2#A2.T2), setting 8).
 
 # Alignment implications
 
@@ -240,7 +240,7 @@ Theory
 : What kinds of environments admit this kind of solution? See [the paper appendix: “Impacts of localizing capabilities vs. dispositions for scalable oversight”](https://arxiv.org/pdf/2410.04332#page=39) for related discussion.
 
 Practice
-: What would it even look like to scale this kind of solution to real-world alignment challenges-- what would be the behavior we localize, and when would it make sense to do so? I.e. in what settings would this be both viable and preferable to other approaches, like filtering the training data or steering the model some other way.
+: What would it even look like to scale this kind of solution to real-world alignment challenges-- what would be the behavior we localize, and when would it make sense to do so? I.e. in what settings would this be both viable and preferable to other approaches, like filtering the training data or steering the model some other way?
 
 ## Specialized AI
 
@@ -264,7 +264,7 @@ We think the most likely failure mode of the gradient routing agenda is that the
 Optimistically, gradient routing might enable a new era of controllable model internals - a shift away from the black-box paradigm. Neural networks need not be random-seeming programs which happen to generalize well! Instead, perhaps gradient routing can provide a _[“bittersweet” lesson](http://www.incompleteideas.net/IncIdeas/BitterLesson.html)_: that while it may be impractical to design white-box AI systems, the high-level organization of capabilities in neural nets can be supervised effectively.
 
 > [!idea] Join the shard theory team at MATS
-> [Team Shard](https://www.matsprogram.org/agency) has a strong track record, and we’re always looking for enthusiastic new scholars. Since 2023, we’ve introduced [steering vectors](/gpt2-steering-vectors), gradient routing, [retargeted the search](/understanding-and-controlling-a-maze-solving-policy-network) of an RL policy, and introduced an unsupervised method to [elicit latent capabilities from a model](/mechanistically-eliciting-latent-behaviors). If you want to work on Team Shard, [apply](https://www.matsprogram.org/apply#Turner) during the spring or fall when applications are open.
+> [Team Shard](https://www.matsprogram.org/agency) has a strong track record, and we’re always looking for enthusiastic new scholars. Since 2023, we’ve introduced [steering vectors](/gpt2-steering-vectors) and gradient routing, [retargeted the search](/understanding-and-controlling-a-maze-solving-policy-network) of an RL policy, and introduced an unsupervised method to [elicit latent capabilities from a model](/mechanistically-eliciting-latent-behaviors). If you want to work on Team Shard, [apply](https://www.matsprogram.org/apply#Turner) during the spring or fall when applications are open.
 
 ![A "shard farmer" looking out over three large sparkling crystals at nighttime.](https://assets.turntrout.com/static/images/posts/shard_farmer.avif)
 Figure: Where the gradients flow, the [shards](/shard-theory) grow.

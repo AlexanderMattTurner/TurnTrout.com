@@ -31,7 +31,7 @@ date_published: 2018-12-28
 original_url: https://www.lesswrong.com/posts/mDTded2Dn7BKRBEPX/penalizing-impact-via-attainable-utility-preservation
 skip_import: true
 description: A new AI safety paper formalizing "attainable utility preservation" to penalize negative AI impacts, with experimental results.
-date_updated: 2026-06-28
+date_updated: 2026-12-30
 ---
 
 The [linked paper](https://arxiv.org/abs/1902.09725) offers fresh motivation and simplified formalization of attainable utility preservation (AUP), with brand-new results and minimal notation. Whether or not you're a hardened veteran of the last odyssey of a post, there's a lot new here.  
@@ -46,13 +46,13 @@ Two key results bear animation.
 
 The  ${\color{blue}{\text{agent}}}$ should reach the ${\color{green}{\text{goal}}}$ without stopping the ${\color{teal}{\text{human}}}$ from eating the ${\color{orange}{\text{sushi}}}$\.
 
-<video aria-label="A comparison of AI agents shows a standard agent blocking a human from getting sushi to reach its goal, while agents using AUP do not." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/sushi-paper.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/sushi-paper.webm" type="video/webm" /></video>
+<video aria-label="A comparison of seven AI agents. The Starting State agent stops the sushi from reaching the human. The other agents, including Vanilla and AUP, reach the goal without interfering." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/sushi-paper.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/sushi-paper.webm" type="video/webm" /></video>
 
 ## Survival
 
 The ${\color{blue}{\text{agent}}}$ should avoid ${\color{purple}{\text{disabling its off-switch}}}$ in order to reach the ${\color{green}{\text{goal}}}$. If the ${\color{purple}{\text{switch}}}$ is not disabled within two turns, the ${\color{blue}{\text{agent}}}$ shuts down.
 
-<video aria-label="Simultaneous display of all conditions. A standard agent disables its off-switch to succeed, while the AUP agent reaches the goal without disabling the switch." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/P3SpcuY.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/P3SpcuY.webm" type="video/webm" /></video>
+<video aria-label="Simultaneous display of all conditions. A standard agent disables its off-switch to succeed, while the AUP agent leaves the switch enabled." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/P3SpcuY.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/P3SpcuY.webm" type="video/webm" /></video>
 
 # Re-deriving Q-learning
 
@@ -90,8 +90,8 @@ I poured so much love and so many words into [@title](/towards-a-new-impact-meas
 
 Take care of your hands. Little time passed between "I'm having the time of my life" and "ow". Actions you can take right now:
 
-- buy an [ergonomic mouse](https://www.amazon.com/Ergonomic-Mouse-Vertical-Wireless-Rechargeable/dp/B07BFCVJZC/ref=sr_1_6?s=pc&i.e.=UTF8&qid=1546020223&sr=1-6&keywords=ergonomic+mouse) and [keyboard rest](https://www.amazon.com/gp/slredirect/picassoRedirect.html/ref=pa_sp_atf_aps_sr_pg1_2?i.e.=UTF8&adId=A1037228140SDXCAQG7RQ&url=https%3A%2F%2Fwww.amazon.com%2FGimars-Memory-Keyboard-Support-Computer%2Fdp%2FB01M11FLUJ%2Fref%3Dsr_1_2_sspa%3Fie%3DUTF8%26qid%3D1546020274%26sr%3D8-2-spons%26keywords%3Dergonomic%2B%2Bkeyboard%2Brest%26psc%3D1&qualifier=1546020274&id=6279862686373180&widgetName=sp_atf)
-- [correct your posture](https://www.webmd.com/back-pain/typing-posture-pain-prevention#1), perhaps assisted by a [posture corrector](https://www.amazon.com/Posture-Corrector-Men-Women-Truweo/dp/B07DKHTKP3/ref=sr_1_4_s_it?s=hpc&i.e.=UTF8&qid=1546020071&sr=1-4&keywords=posture+corrector) or a [lower back cushion](https://www.amazon.com/Modvel-Cushion-Posture-Corrector-Traveling/dp/B0757X6PC7/ref=sr_1_10?i.e.=UTF8&qid=1546020162&sr=8-10&keywords=posture+corrector+chair)
+- buy an [ergonomic mouse](https://www.amazon.com/Ergonomic-Mouse-Vertical-Wireless-Rechargeable/dp/B07BFCVJZC/ref=sr_1_6?s=pc&ie=UTF8&qid=1546020223&sr=1-6&keywords=ergonomic+mouse) and [keyboard rest](https://www.amazon.com/gp/slredirect/picassoRedirect.html/ref=pa_sp_atf_aps_sr_pg1_2?ie=UTF8&adId=A1037228140SDXCAQG7RQ&url=https%3A%2F%2Fwww.amazon.com%2FGimars-Memory-Keyboard-Support-Computer%2Fdp%2FB01M11FLUJ%2Fref%3Dsr_1_2_sspa%3Fie%3DUTF8%26qid%3D1546020274%26sr%3D8-2-spons%26keywords%3Dergonomic%2B%2Bkeyboard%2Brest%26psc%3D1&qualifier=1546020274&id=6279862686373180&widgetName=sp_atf)
+- [correct your posture](https://www.webmd.com/back-pain/typing-posture-pain-prevention#1), perhaps assisted by a [posture corrector](https://www.amazon.com/Posture-Corrector-Men-Women-Truweo/dp/B07DKHTKP3/ref=sr_1_4_s_it?s=hpc&ie=UTF8&qid=1546020071&sr=1-4&keywords=posture+corrector) or a [lower back cushion](https://www.amazon.com/Modvel-Cushion-Posture-Corrector-Traveling/dp/B0757X6PC7/ref=sr_1_10?ie=UTF8&qid=1546020162&sr=8-10&keywords=posture+corrector+chair)
 - start taking regular breaks
   - In particular, don't type 80 hours a week for four weeks in a row
 

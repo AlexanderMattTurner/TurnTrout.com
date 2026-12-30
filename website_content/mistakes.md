@@ -12,7 +12,7 @@ authors:
 hideSubscriptionLinks: false
 card_image:
 date_published: 2024-10-31
-date_updated: 2026-10-31
+date_updated: 2026-12-30
 ---
 
 Inspired by Scott Alexander's [Mistakes](https://www.astralcodexten.com/p/mistakes) page:
@@ -52,7 +52,7 @@ In 2023, [I (re?)discovered _steering vectors_](/professional#steering-vectors):
 > [!quote] [@title](/gemini-steering)
 > A while back, we explored the [“BIDPO”](https://arxiv.org/abs/2406.00045) method for training [steering vectors.](https://arxiv.org/abs/2308.10248) In Gemini 1.5v1 Flash and Pro, bidpo steering vectors boosted TruthfulQA scores by >10% while mostly retaining capabilities. When we [updated to Gemini 1.5v2,](https://developers.googleblog.com/en/updated-gemini-models-reduced-15-pro-pricing-increased-rate-limits-and-more/) prompt-based steering baselines became significantly stronger. BIDPO did not beat the stronger baselines, ending the project.
 
-I'm not sure how, exactly, to change my beliefs. The result is slight negative evidence against both shard theory and (relatedly) against my understanding (circa 2024) of how models work.
+I'm not sure how, exactly, to change my beliefs. The result is slight negative evidence against both shard theory and (relatedly) my understanding (circa 2024) of how models work.
 
 > [!quote] [My description of the emotional experience of being wrong here](https://www.lesswrong.com/posts/WqjkqrEyFDXoHzz9K/steering-gemini-with-bidpo?commentId=AtX9Hf2fy4wNona6q)
 > I remember right when the negative results started hitting. I could feel the cope rising. I recognized the pattern, the straining against truth. I queried myself for what I found most painful - it was actually just losing a bet. I forced the words out of my mouth: "I guess I was wrong to be excited about this particular research direction. And Ryan Greenblatt was more right than I was about this matter."  

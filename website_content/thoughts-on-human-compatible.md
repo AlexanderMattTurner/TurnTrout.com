@@ -16,7 +16,7 @@ lw-base-score: 64
 lw-vote-count: 34
 af-base-score: 20
 af-num-comments-on-upload: 15
-title: Thoughts on 'Human-Compatible'
+title: Thoughts on 'Human Compatible'
 lw-latest-edit: 2019-12-17T22:27:13.803000Z
 lw-is-linkpost: 'false'
 tags:
@@ -30,7 +30,7 @@ date_published: 2019-10-10
 original_url: https://www.lesswrong.com/posts/FuGDYNvA6qh4qyFah/thoughts-on-human-compatible
 skip_import: true
 description: Stuart Russell's "Human Compatible" makes the case for aligning AI with human values and sketches a research agenda based on uncertainty.
-date_updated: 2026-06-26
+date_updated: 2026-12-30
 ---
 
 > [!quote] [_Human Compatible_](https://www.amazon.com/Human-Compatible-Artificial-Intelligence-Problem/dp/0525558616)
@@ -79,7 +79,7 @@ I'm going to simplify the situation and just express my concerns about the case 
 >
 > The obstacle to this scheme is that belief states of this type also tend to imply that an even better option for the AI would be to learn its ideal target by observing us. Then, having 'fully updated', the AI would have no further reason to 'defer' to us, and could proceed to directly optimize its ideal target.
 
-which Russell partially addresses by advocating ensuring realizability, and avoiding feature misspecification by (somehow) allowing for dynamic addition of previously unknown features (see also [_Incorrigibility in the CIRL Framework_](https://arxiv.org/abs/1709.06275)). But supposing we don't have this kind of model misspecification, I don't see how the "AI simply fully computes the human's policy, updates, and then no longer lets us correct it" issue is addressed. If you're really confident that computing the human policy lets you just extract the true preferences under the realizability assumptions, maybe this is fine? I suspect Russell has more to say here that didn't make it onto the printed page.
+Russell partially addresses this by advocating ensuring realizability, and avoiding feature misspecification by (somehow) allowing for dynamic addition of previously unknown features (see also [_Incorrigibility in the CIRL Framework_](https://arxiv.org/abs/1709.06275)). But supposing we don't have this kind of model misspecification, I don't see how the "AI simply fully computes the human's policy, updates, and then no longer lets us correct it" issue is addressed. If you're really confident that computing the human policy lets you just extract the true preferences under the realizability assumptions, maybe this is fine? I suspect Russell has more to say here that didn't make it onto the printed page.
 
 There's also the issue of getting a good enough human mistake model, _and_ figuring out people's beliefs, all while attempting to learn their preferences (see the [value learning](https://www.lesswrong.com/s/4dHMdK5TLN6xcqtyc) sequence).
 
