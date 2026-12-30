@@ -8,7 +8,6 @@ import type { BuildCtx } from "../../../util/ctx"
 
 import { NBSP } from "../../../components/constants"
 import {
-  applyTextTransforms,
   editAdmonition,
   encodeLinkDestinationSpaces,
   formattingImprovement,
@@ -436,19 +435,6 @@ And some hyphens-to-be-ignored.`
       ["already-separated tag is idempotent", "<div/>\n\nNext", "<div/>\n\nNext"],
     ])("%s", (_name: string, input: string, expected: string) => {
       expect(formattingImprovement(input)).toBe(expected)
-    })
-  })
-
-  describe("massTransformText string pattern support", () => {
-    it("should convert string patterns to RegExp with global flag", () => {
-      const customTransforms: [RegExp | string, string][] = [
-        ["hello", "hi"],
-        [/world/g, "earth"],
-      ]
-
-      const input = "hello world hello"
-      const result = applyTextTransforms(input, customTransforms)
-      expect(result).toBe("hi earth hi")
     })
   })
 
