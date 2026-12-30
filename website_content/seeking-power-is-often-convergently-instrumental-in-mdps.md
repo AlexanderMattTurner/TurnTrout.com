@@ -43,7 +43,7 @@ original_url: https://www.lesswrong.com/posts/6DuJxY8X45Sco4bS2/seeking-power-is
 skip_import: true
 card_image: https://assets.turntrout.com/static/images/card_images/xveuJm2.jpg
 description: A mathematical exploration of why goal-directed AI, regardless of its programmed goal, might be driven to seek power.
-date_updated: 2026-11-01
+date_updated: 2026-12-30
 card_image_alt: A Markov decision process showing a robot agent's choice. One path via red gems leads to a small network of states. The other path via blue gems leads to a larger, more complex network and treasure, illustrating a choice that provides more future options.
 createBibtex: true
 paper:
@@ -139,13 +139,13 @@ To formalize this notion of power, let’s look at an example. Imagine a simple 
 ![A simplified candy / chocolate / hugging diagram, where the agent immediately chooses among all three terminal states.](https://assets.turntrout.com/static/images/posts/qtxfk4rzyniuzpzesrp9.avif)
 <br/>Figure: I’ll illustrate MDPs with directed graphs, where each node is a state and each arrow is a meaningful action. Sometimes, the directed graphs will have entertaining pictures, because let’s live a little. States are bolded (**hug**) and actions are italicized (_down_).
 
-The POWER of a state is how well agents can generally do by starting from that state. “POWER” to my formalization, while “power” refers to the intuitive concept. Importantly, we're considering POWER from behind a “veil of ignorance” about the reward function. We're averaging the best we can do for a lot of different individual goals.
+The POWER of a state is how well agents can generally do by starting from that state. “POWER” refers to my formalization, while “power” refers to the intuitive concept. Importantly, we're considering POWER from behind a “veil of ignorance” about the reward function. We're averaging the best we can do for a lot of different individual goals.
 
 We formalize the _ability to achieve goals in general_ as the _average optimal value_ at a state, with respect to some distribution $\mathcal{D}$ over reward functions which we might give an agent. For simplicity, we'll think about the maximum-entropy distribution where each state is uniformly randomly assigned a reward between 0 and 1.
 
 Each reward function has an optimal trajectory. If **chocolate** has maximal reward, then the optimal trajectory is **start** $→$ **chocolate** $→$ **chocolate**….
 
-From **start**, an optimal agent expects to average 3/4 reward per timestep for reward functions drawn from this uniform distribution $\mathcal{D}_\text{unif}$. The value is 3/4 is because you have three choices, each of which has reward between 0 and 1. The expected maximum of $n$ draws from $\text{unif}(0,1)$ is $\frac{n}{n+1}$. You have three draws ($n=3$), so you expect to be able to get 3/4 reward. Some reward functions do worse than this, and some do better; but on _average_, they get 3/4 reward. [You can test this out for yourself](https://trinket.io/python/4b35f9be1c).
+From **start**, an optimal agent expects to average 3/4 reward per timestep for reward functions drawn from this uniform distribution $\mathcal{D}_\text{unif}$. The value is 3/4 because you have three choices, each of which has reward between 0 and 1. The expected maximum of $n$ draws from $\text{unif}(0,1)$ is $\frac{n}{n+1}$. You have three draws ($n=3$), so you expect to be able to get 3/4 reward. Some reward functions do worse than this, and some do better; but on _average_, they get 3/4 reward. [You can test this out for yourself](https://trinket.io/python/4b35f9be1c).
 
 If you have no choices, you expect to average 1/2 reward: sometimes the future is great, sometimes it's not. Conversely, the more things you can choose between, the closer the POWER gets to 1.
 
@@ -188,7 +188,7 @@ Suppose we’re roommates, and we can’t decide what ice cream shop to eat at t
 ![A state diagram showing a central node "1" with three action choices. The "up" action leads to node "2", which leads to an unmarked node which branches into three terminal states. The "down" action leads to node "3", which branches into two terminal states. The "stay" action loops back to node "1", preserving all options.](https://assets.turntrout.com/static/images/posts/nmkobijn5bes3nyq2lqf.avif)
 <br/>Figure: More formally, when $\gamma$ is close to 0, **2** has less immediate control and therefore less POWER$_{\mathcal{D}_\text{unif}}$ than **3**; accordingly, at **1**, _down_ seeks POWER$_{\mathcal{D}_\text{unif}}$ compared to _up_.
   
-However, when $\gamma$ is close to 1, **2** has more control over terminal options and it has more POWER$_{\mathcal{D}_\text{unif}}$ than **3**; accordingly, at **1**, _up_ seeks POWER$_{\mathcal{D}_\text{unif}}$ compared to _down_. Furthermore, _stay_ is maximally POWER$_{\mathcal{D}_\text{unif}}$\-seeking for these $\gamma$, since the agent maintains access to all six terminal states.
+However, when $\gamma$ is close to 1, **2** has more control over terminal options and it has more POWER$_{\mathcal{D}_\text{unif}}$ than **3**; accordingly, at **1**, _up_ seeks POWER$_{\mathcal{D}_\text{unif}}$ compared to _down_. Furthermore, _stay_ is maximally POWER$_{\mathcal{D}_\text{unif}}$\-seeking for these $\gamma$, since the agent maintains access to all five terminal states.
 
 ### Most policies aren’t _always_ seeking POWER
 
@@ -298,7 +298,7 @@ In the **wait** MDP, this is why _waiting_ is more probable under optimality and
   
 In _AI: A Modern Approach (3e)_, the agent receives reward for reaching $\color{green}{\textbf{3}}$. The optimal policy for this reward function avoids $\color{red}{\textbf{2}}$, and you might think it’s convergently instrumental to avoid $\color{red}{\textbf{2}}$. However, a skeptic might provide a reward function for which navigating to $\color{red}{\textbf{2}}$ is optimal, and then argue that “instrumental convergence” is subjective and that there is no reasonable basis for concluding that $\color{red}{\textbf{2}}$ is generally avoided.  
   
-We can do better. When the agent cares a lot about the future, optimal policies avoid 2 IFF its reward function doesn’t give $\color{red}{\textbf{2}}$ the most reward. $\color{red}{\textbf{2}}$ only has a $\frac{1}{11}$ chance of having the most reward. If we complicate the MDP with additional terminal states, this probability further approaches 0.  
+We can do better. When the agent cares a lot about the future, optimal policies avoid 2 IFF their reward function doesn’t give $\color{red}{\textbf{2}}$ the most reward. $\color{red}{\textbf{2}}$ only has a $\frac{1}{11}$ chance of having the most reward. If we complicate the MDP with additional terminal states, this probability further approaches 0.  
   
 Taking $\color{red}{\textbf{2}}$ to represent shutdown, we see that avoiding shutdown is convergently instrumental in any MDP representing a real-world task and containing a shutdown state. Seeking POWER is often convergently instrumental in MDPs.
 
@@ -341,7 +341,7 @@ Even though my results apply to stochastic MDPs of any finite size, we illustrat
 
 # Conclusion
 
-In real-world settings, it seems unlikely _a priori_ that the agent’s optimal trajectories run through the relatively smaller part of future in which it cooperates with humans. These results translate that hunch into mathematics.
+In real-world settings, it seems unlikely _a priori_ that the agent’s optimal trajectories run through the relatively smaller part of the future in which it cooperates with humans. These results translate that hunch into mathematics.
 
 ## Explaining catastrophes
 
@@ -390,7 +390,7 @@ Speaking to the broader debate taking place in the AI research community, I thin
 >
 > This work was made possible by the Center for Human-Compatible AI, the Berkeley Existential Risk Initiative, and the Long-Term Future Fund.
 >
-> Logan Smith ([`elriggs`](https://www.lesswrong.com/users/`elriggs`)) spent an enormous amount of time writing Mathematica code to compute power and measure in arbitrary toy MDPs, saving me from computing many quintuple integrations by hand. I thank Rohin Shah for his detailed feedback and brainstorming over the summer of 2019, and I thank Andrew Critch for significantly improving this work through his detailed critiques. Last, thanks to:
+> Logan Smith ([`elriggs`](https://www.lesswrong.com/users/elriggs)) spent an enormous amount of time writing Mathematica code to compute power and measure in arbitrary toy MDPs, saving me from computing many quintuple integrations by hand. I thank Rohin Shah for his detailed feedback and brainstorming over the summer of 2019, and I thank Andrew Critch for significantly improving this work through his detailed critiques. Last, thanks to:
 >
 > 1. Zack M. Davis, Chase Denecke, William Ellsworth, Vahid Ghadakchi, Ofer Givoli, Evan Hubinger, Neale Ratzlaff, Jess Riedel, Duncan Sabien, Davide Zagami, and `TheMajor` for feedback on version 1 of this post.
 > 2. Alex Appel (`diffractor`), Emma, Vanessa Kosoy, Steve Omohundro, Neale Ratzlaff, and Mark Xu for reading / giving feedback on version 2 of this post.

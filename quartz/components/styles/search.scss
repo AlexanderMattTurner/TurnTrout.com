@@ -207,7 +207,6 @@ $search-panel-max-height: 100vh - $search-space-top-offset - $search-modal-botto
         overflow: hidden;
         font-family: inherit;
         color: var(--foreground);
-        line-height: 1.5em;
         font-weight: $normal-weight;
         overflow-y: auto;
         margin-left: calc(2 * $base-margin);

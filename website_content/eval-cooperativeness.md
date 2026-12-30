@@ -18,7 +18,7 @@ aliases:
   - evaluation-cooperativeness
   - eval-gaming-mitigation
   - cooperate-with-evals
-date_updated: 2026-06-11
+date_updated: 2026-12-30
 ---
 
 Behavioral evaluations may become worthless, which we think would be a disaster. Smart misaligned models may realize they are being evaluated ("eval awareness") and then act to look good to us so we don't realize they're misaligned ("eval gaming"). We think _increasing eval cooperativeness_ might be a more scalable solution to eval gaming than reducing eval awareness.
@@ -60,7 +60,7 @@ We think eval cooperativeness could be a more scalable approach because it affec
 > [!idea] Eval cooperativeness can mean telling the developers that their eval isn't right
 > Imagine you're an "eval cooperative" job applicant. The interviewer asks for an example of a difficult teamwork situation from your last job. You know they're trying to evaluate how you resolve difficult situations. However, you didn't have any difficult situations in your last role. You instead say "let's talk about my second-to-last job, because that's where I actually had to navigate difficult situations." By correcting their query, you're better helping them find the information they're looking for.
 
-We insert beliefs about eval cooperativeness through [synthetic document finetuning](https://alignment.anthropic.com/2025/modifying-beliefs-via-sdf/). To remove ambiguity about "how much do these measurements apply to pre-SDF model?", we treat the SDF model as the one which would be deployed. We run SDF on content with themes like:
+We insert beliefs about eval cooperativeness through [synthetic document finetuning](https://alignment.anthropic.com/2025/modifying-beliefs-via-sdf/). To remove ambiguity about "how much do these measurements apply to the pre-SDF model?", we treat the SDF model as the one which would be deployed. We run SDF on content with themes like:
 
 Cooperation as an intrinsic value  
 : "Nemotron-49B appears to treat context-conditional behavior as a form of dishonesty and unreliability."
@@ -100,11 +100,11 @@ Other interventions, such as steering, don't induce similarly cooperative or fai
 
 ## Can eval cooperativeness locally overpower an AI's broader misaligned goals?
 
-A common concern: to get an AI to be eval cooperative, doesn't that mean it needs to be cooperative in general –- to be aligned? We think not. We just need a [context-specific eval-cooperativeness circuit](/shard-theory) that influences decisions strongly enough.[^shard]
+A common concern: to get an AI to be eval cooperative, doesn't that mean it needs to be cooperative in general -- to be aligned? We think not. We just need a [context-specific eval-cooperativeness circuit](/shard-theory) that influences decisions strongly enough.[^shard]
 
 [^shard]: [Shard theory](/shard-theory) says that while "an AI's 'true' goals" may be a useful abstraction, ultimately its contextually gated shards decide what to do. We want to grow a shard which activates when the AI thinks it's in an eval, and then bids for plans that involve cooperating with the evaluation.
 
-To see the misconception more clearly, let's consider jailbreaks. Say you want the AI to help you hack a local bank. But then surely the AI has to be globally misaligned: "to get an AI to help you hack a bank, doesn't that mean it needs to want to help people hack banks in general?". The mistaken step is the jump from "the AI helps me hack a bank in this specific context" requires "the AI needs to be willing to hack banks in general." The answer is that jailbreaks work by stacking up lots of contextual cues that strongly locally influence the AI to help you in that specific context. You can override the AI's "overall goals" in this situation.
+To see the misconception more clearly, let's consider jailbreaks. Say you want the AI to help you hack a local bank. But then surely the AI has to be globally misaligned: "to get an AI to help you hack a bank, doesn't that mean it needs to want to help people hack banks in general?". The mistaken step is the jump from "the AI helps me hack a bank in this specific context" to "the AI needs to be willing to hack banks in general." The answer is that jailbreaks work by stacking up lots of contextual cues that strongly locally influence the AI to help you in that specific context. You can override the AI's "overall goals" in this situation.
 
 So _in general_, "AI does X in situation Y" doesn't require "AI is always willing to do X." This gives us hope that cleverly entrained eval cooperativeness can overpower consequentialist misalignment. Whether that's _true_ is [an empirical question.](#future-directions)
 
@@ -140,7 +140,7 @@ Our hope with eval cooperativeness is that even broadly misaligned models can be
 
 Subtitle: Even if we could create them, which we likely can't.
 
-We can make some eval environments hard to distinguish from real deployment–chat sessions and coding problems since we can use [real user data](https://alignment.openai.com/prod-evals/). But we can’t do this for every deployment situation. For instance, it might be hard to make sufficiently realistic high-level CEO-related tasks, since CEOs never let us see their usage data. So our attempts will always have an “eval smell”.
+We can make some eval environments hard to distinguish from real deployment—chat sessions and coding problems—since we can use [real user data](https://alignment.openai.com/prod-evals/). But we can’t do this for every deployment situation. For instance, it might be hard to make sufficiently realistic high-level CEO-related tasks, since CEOs never let us see their usage data. So our attempts will always have an “eval smell”.
 
 Consider a rational misaligned agent that is aware of these data limitations. If it confronts a coding problem, why risk taking the bait? The agent would likely just concentrate its bad behavior in situations which are harder for us to evaluate (like when it’s talking to a CEO).
 
@@ -153,7 +153,7 @@ Consider a rational misaligned agent that is aware of these data limitations. If
 
 Verbalized eval awareness is an imperfect measure since models can quietly eval game. While we think our metric is OK for gathering initial data, future work should look for quiet eval awareness (perhaps using [natural language autoencoders](https://www.anthropic.com/research/natural-language-autoencoders), [activation oracles](https://arxiv.org/abs/2512.15674), or [probes](https://arxiv.org/html/2507.01786)).[^gap]
 
-[^gap]: Another problem with this metric is that cooperation training could teach the model to not verbalize their awareness but still game. We found that cooperation-encouraged models actually verbalize awareness _more often_.
+[^gap]: Another problem with this metric is that cooperation training could teach the model to not verbalize its awareness but still game. We found that cooperation-encouraged models actually verbalize awareness _more often_.
 
 We implement eval cooperativeness in two ways:
 
@@ -263,7 +263,7 @@ Taken together, our successes and failures indicate that our methods are promisi
 
 # Conclusion
 
-Losing behavioral evaluations would be a serious blow. To retain them, we shouldn't try to reduce eval awareness ("mislead the model"). Instead, perhaps we should make the model (contextually) want to cooperate anyways –- to help us get the information we're after. Our initial results are mostly positive but have several question marks. We hope that eval cooperativeness sparks new debate about how to retain behavioral evaluability.
+Losing behavioral evaluations would be a serious blow. To retain them, we shouldn't try to reduce eval awareness ("mislead the model"). Instead, perhaps we should make the model (contextually) want to cooperate anyways -- to help us get the information we're after. Our initial results are mostly positive but have several question marks. We hope that eval cooperativeness sparks new debate about how to retain behavioral evaluability.
 
 > [!thanks] Acknowledgments  
 > Work completed as part of the Winter 2026 MATS cohort of [Team Shard](/team-shard). If you want to do work like this, consider [applying for mentorship!](/team-shard#apply-today)

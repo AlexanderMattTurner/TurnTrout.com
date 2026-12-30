@@ -29,7 +29,7 @@ date_published: 2018-03-28
 original_url: https://www.lesswrong.com/posts/txGJZAPjraYEQfHq2/open-category-classification
 skip_import: '"true"'
 description: 'Open-category classification: How can we penalize classifiers which overgeneralize from their training data?'
-date_updated: 2026-06-28
+date_updated: 2026-12-30
 ---
 
 # Introduction
@@ -60,7 +60,7 @@ In short, we'd like our machine learning algorithms to learn explanations which 
 
 [Taylor et al.](https://agentfoundations.org/item?id=467) provide an overview of relevant research. [Taylor also introduced an approach](https://agentfoundations.org/item?id=467) for rejecting examples from distributions too far from the training distribution.
 
-[Yu et al.](https://arxiv.org/abs/1705.08722) employed adversarial sample generation to train classifiers to distinguish seen from unseen data, achieving moderate success. [Li and Li](https://agentfoundations.org/item?id=467)[^1] trained a classifier to sniff out adversarial examples by detecting whether the input is from a different distribution. Once detected, the example had a local average filter applied to it to recover the non-adversarial original.
+[Yu et al.](https://arxiv.org/abs/1705.08722) employed adversarial sample generation to train classifiers to distinguish seen from unseen data, achieving moderate success. [Li and Li](https://arxiv.org/abs/1612.07767)[^1] trained a classifier to sniff out adversarial examples by detecting whether the input is from a different distribution. Once detected, the example had a local average filter applied to it to recover the non-adversarial original.
 
 [The Knows What It Knows](https://dl.acm.org/citation.cfm?id=1390228) framework allows a learner to avoid making mistakes by deferring judgment to a human some polynomial number of times. However, this framework makes the unrealistically strong assumption that the data are _i.i.d._; furthermore, efficient KWIK algorithms are not known for complex hypothesis classes (such as those explored in neural network-based approaches).
 
@@ -93,7 +93,7 @@ $$
 
 # Tractable approximations
 
-Exhaustively enumerating the input space to calculate $V$ is intractable - the space of $256×256$ RGB images is of size $256^{3^{256×256}}$. How do we measure or approximate the volume taken up by the non-`unknown` classes?
+Exhaustively enumerating the input space to calculate $V$ is intractable - the space of $256×256$ RGB images is of size $256^{3×256×256}$. How do we measure or approximate the volume taken up by the non-`unknown` classes?
 
 ## Black box
 
@@ -112,7 +112,7 @@ This result generalizes to any decision tree over discrete variables; simply cal
 
 **Neural networks** are a bit trickier. Work has been done on [extracting decision trees from neural networks](http://dspace.library.iitb.ac.in/jspui/bitstream/10054/1285/1/5664.pdf), but this requires training a new network to do so and the resulting trees may not have sufficient fidelity.
 
-Since the output of a one hidden-layer neural network can be represented as the linear equation $WX=Z$, we can, perhaps, simply fix $W$ ( $\theta$) and $Z$ (the layer's output values) to solve for $X$ (the input). Given such a solution, we might, in theory, be able to calculate the volume by integrating over the possible $Z$ values for each classification. The [universal approximation theorem](https://en.wikipedia.org/wiki/Universal_approximation_theorem) shows that a one hidden-layer neural network (with perhaps an exponential number of nodes) can approximate any function.
+Since the output of a one hidden-layer neural network can be represented as the linear equation $WX=Z$, we can, perhaps, simply fix $W$ ($\theta$) and $Z$ (the layer's output values) to solve for $X$ (the input). Given such a solution, we might, in theory, be able to calculate the volume by integrating over the possible $Z$ values for each classification. The [universal approximation theorem](https://en.wikipedia.org/wiki/Universal_approximation_theorem) shows that a one hidden-layer neural network (with perhaps an exponential number of nodes) can approximate any function.
 
 All this is getting a bit silly. After all, what we really care about is the proportion of the input space taken up by non-`unknown` classes; we don't necessarily need to know exactly _which_ inputs correspond to each output.
 

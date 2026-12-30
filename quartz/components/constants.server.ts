@@ -24,3 +24,12 @@ export const titleIndexFile = path.join(
   "transformers",
   ".titleIndex.json",
 )
+
+// The one definition of the live inversion filter, shared with the labeling
+// page (`scripts/label_invert.py`).
+export const accurateInvertSvgFile = path.join(
+  __dirname,
+  quartzFolder,
+  "components",
+  "accurate-invert.svg",
+)

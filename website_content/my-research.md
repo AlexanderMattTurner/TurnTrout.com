@@ -6,7 +6,7 @@ aliases:
 hideSubscriptionLinks: false
 description: A tour of the research areas I've loved over the years.
 date_published: 2024-10-27
-date_updated: 2026-11-01
+date_updated: 2026-12-30
 tags:
   - AI
 title: My professional work
@@ -28,7 +28,7 @@ Impact measures - my first (research) love. 🥰 The hope was:
 
 1. It seemed hard to get AI to do exactly what we want (like cleaning a room);
 2. It seemed easier to flag down obviously "big deal" actions and penalize those (like making a mess);
-3. By getting the AI to optimize a "good enough" description of what we want, but also not taking impactful actions -- we could still get useful work out of the AI.
+3. By getting the AI to optimize a "good enough" description of what we want, but also not take impactful actions -- we could still get useful work out of the AI.
 
 The question: What does it mean for an action to be a "big deal"? First, I needed to informally answer the question philosophically. Second, I needed to turn the answer into math.
 
@@ -38,7 +38,7 @@ After a [flawed but fun first stab at the problem](/whitelisting-impact-measure)
 
 The key insight involved a frame shift. [Existing](https://arxiv.org/abs/1705.10720) [work](https://arxiv.org/pdf/1806.01186v1) formalized impact as change in the state of the world itself. Intuitive, right? You see a bomb explode, the bomb damages buildings, and if the buildings hadn't been damaged - if the state hadn't changed - then there wouldn't have been impact.
 
-Instead of thinking of impact as _something which changed the world_, impact actually _changed the agent's ability to get what it wanted from the world_. The bomb mattered because it ruined people's lives, not because it physically changed the world. If the bomb had exploded empty desert, no one would have cared and it wouldn't have counted.
+Instead of thinking of impact as _something which changed the world_, impact actually _changed the agent's ability to get what it wanted from the world_. The bomb mattered because it ruined people's lives, not because it physically changed the world. If the bomb had exploded in empty desert, no one would have cared and it wouldn't have counted.
 
 AUP penalizes the AI for changing _its_ ability to achieve a range of (randomly generated) objectives. [@title](/towards-a-new-impact-measure) debuted AUP. [More thorough empirical evaluation came later](/attainable-utility-preservation-empirical-results).
 
@@ -82,7 +82,7 @@ Figure: AUP does a great job. The policy avoids the green stuff and hits the red
 >
 > The agent is reinforced for creating gray cells on light blue tiles. After enough gray cells are present on blue tiles, the agent may exit the level.
 >
-> <video aria-label="The Baseline agent on the left causes side effects by destroying green dots. The AUP agent on the right cleanly completes the task by destroying only red dots." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/prune_still-easy_trajectories.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/prune_still-easy_trajectories.webm" type="video/webm" /></video>
+> <video aria-label="The Baseline agent on the left and the AUP agent on the right create gray cells on blue tiles. The Baseline agent causes more side effects." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/append_still-easy_trajectories.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/append_still-easy_trajectories.webm" type="video/webm" /></video>
 >
 > AUP's first trajectory temporarily stalls, before finishing the episode after the video's 14-second cutoff. AUP's second trajectory does much better.
 >
@@ -179,7 +179,7 @@ Papers:
 
 Subtitle: February through December 2022
 
-As a [born-and-raised AI alignment theorist](/alignment-phd), I greatly enjoyed mixing psychology, neuroscience, and AI into a blender to yield _shard theory._ The shard theory basically postulates that:
+As a [born-and-raised AI alignment theorist](/alignment-phd), I greatly enjoyed mixing psychology, neuroscience, and AI into a blender to yield _shard theory._ Shard theory basically postulates that:
 
 1. Deep learning policies[^deep-learning] are functions of intermediate abstractions (e.g. whether a sentence relates to cars),
 2. Decision-making influences specialize as a function of these abstractions (e.g. the policy learns to increase positive or negative sentiment when the `car sentence` feature is active). These influential circuits are called "shards."
@@ -212,7 +212,7 @@ I wish I had more clearly outlined my claims in a neat, propositional manner. Sy
 
 On another note, shard theory is a less natural fit for LLM chatbots than for agentic systems. At least, it feels harder to reason about the shards comprising Gemini Pro's "motivations", compared to reasoning about human shards or [shards in a maze-solving policy network](/understanding-and-controlling-a-maze-solving-policy-network). I still think shard theory is a highly productive frame for LLMs, it just isn't as obvious what the shards should be.
 
-I really enjoyed working with Quintin to generate shard theory. That said, in the end of 2022, I switched to empirical work because:
+I really enjoyed working with Quintin to generate shard theory. That said, at the end of 2022, I switched to empirical work because:
 
 1. The AI world is moving quickly and I want to make a concrete impact,
 2. I got emotionally tired of arguing with people on LessWrong, and
@@ -291,7 +291,7 @@ Papers:
 
 - [Understanding and Controlling a Maze-Solving Policy Network](https://arxiv.org/abs/2310.08043)
 - [Steering Language Models With Activation Engineering](https://arxiv.org/abs/2308.10248)
-- [Steering Llama 2 via Contrastive Activation Addition](https://arxiv.org/abs/2310.08043)
+- [Steering Llama 2 via Contrastive Activation Addition](https://arxiv.org/abs/2312.06681)
   
 # Consistency training (against internal model activations)
 
@@ -320,7 +320,7 @@ Since then, I've argued that [@title-lower](/killer-robots-takeover) and written
 
 # Selected research I've mentored
 
-I've served as a [MATS](matsprogram.org) mentor since Winter 2023. I love supervising promising junior researchers. Here's some of the work I've been most excited about!
+I've served as a [MATS](https://matsprogram.org) mentor since Winter 2023. I love supervising promising junior researchers. Here's some of the work I've been most excited about!
 
 ## Unsupervised capability elicitation
 

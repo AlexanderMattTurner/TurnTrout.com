@@ -39,7 +39,7 @@ date_published: 2022-01-22
 original_url: https://www.lesswrong.com/posts/W22Btd7NmGuucFejc/instrumental-convergence-for-realistic-agent-objectives
 skip_import: true
 description: Realistic AI objectives aren't random utility functions. I explore instrumental convergence for objectives defined over features of the environment.
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
 ---
@@ -71,7 +71,7 @@ It's damn hard to have so many degrees of freedom that you're specifying a poten
 
 Let $\text{feat}(s)$ be the feature vector for state $s$, where the first entry is 1 iff the agent is standing on $\triangle$. The second and third entries represent $\bigcirc$ and $\bigstar$, respectively. That is, the featurization only records what shape the agent is standing on. Suppose the agent makes decisions [in a way which depends only on](/satisficers-tend-to-seek-power#and-that-s-all) the featurized reward of a state: $R(s)=\text{feat}(s)^\top \mathbf{\alpha}$, where $\mathbf{\alpha}\in\mathbb{R}^3$ expresses the feature coefficients. Then the relevant terminal states are only \{triangle, circle, star\}, and we conclude that 2/3 of coefficient vectors incentivize going right. We state the argument precisely using orbits. For every coefficient vector $\alpha$, at least[^2] 2/3 of its permuted variants make the agent prefer to go right.
 
-This particular featurization **increases** the strength of the orbit-level incentives—whereas before, we could only guarantee 1/2\-strength power-seeking tendency, now we guarantee 2/3\-level.[^3][^4]
+This particular featurization **increases** the strength of the orbit-level incentives—whereas before, we could only guarantee a 1/2\-strength power-seeking tendency, now we guarantee 2/3\-level.[^3][^4]
 
 There's another point I want to make in this tiny environment.
 
@@ -102,13 +102,13 @@ Consider the state $s_\triangle$. We permute it to be $s_\bigcirc$ using $\phi$ 
 
 Alternatively, suppose we first featurize $s_\triangle$ to get a feature vector with 1$\triangle$ and 0 elsewhere. Then we swap which features are which, by switching $\triangle$ and $\bigcirc$. Then we get a feature vector with 1$\bigcirc$ and 0 elsewhere—the same result as above.
 
-The shape featurization plays nice with the actual nitty-gritty environment-level symmetry. More precisely, a sufficient condition for feature-level symmetries: (Featurizing and then swapping which features are which) commutes with (swapping which states are which and then featurizing).[^5] And where there are feature-level symmetries, just apply the normal power-seeking theorems to conclude that there are decision-making tendencies to choose sets of larger features.
+The shape featurization plays nice with the actual nitty-gritty environment-level symmetry. More precisely, a sufficient condition for feature-level symmetries: (Featurizing and then swapping which features are which) commutes with (swapping which states are which and then featurizing).[^5] And where there are feature-level symmetries, just apply the normal power-seeking theorems to conclude that there are decision-making tendencies to choose larger sets of features.
 
 ### $(x,y)$ featurization
 
 In a different featurization, suppose the featurization is the agent's $x/y$ coordinates. $R(s_{x,y}) = \alpha_1 x + \alpha_2 y$.
 
-!["Ye Olde Gridworld, Coordinate featurization". A diagram of a 5-square grid on an x-y plane. The "Start" square is at (x=0, y=0). From the start, an agent can move up to (0,1) or right to (1,0). Other arrows show paths between squares (1,0), (2,0), (0,1), and (2,1).](https://assets.turntrout.com/static/images/posts/ye-olde-coordinates.avif){style="width:85%;"}
+!["Ye Olde Gridworld, Coordinate featurization". A diagram of a 5-square grid on an x-y plane. The "Start" square is at (x=0, y=0). From the start, an agent can move up to (0,1) or right to (1,0). Other arrows show paths between squares (1,0), (2,0), and (2,1).](https://assets.turntrout.com/static/images/posts/ye-olde-coordinates.avif){style="width:85%;"}
 
 Given the **start** state, if the agent goes _up_, its reachable feature vector is just $(x=0, y=1)$, whereas the agent can induce $(x=1, y=0)$ if it goes _right_. Therefore, whenever _up_ is strictly optimal for a featurized reward function, we can permute that reward function's feature weights by swapping the $x$- and $y$-coefficients ($\alpha_1$ and $\alpha_2$, respectively). Again, this new reward function is featurized, and it makes going _right_ strictly optimal. So the usual arguments ensure that at least half of these featurized reward functions make it optimal to go right.
 
@@ -175,7 +175,7 @@ When the environmental symmetries can be applied to the $A$\-preferring-variants
 
 This covers the totally general case of arbitrary sets of utility function classes we might use. (And, technically, "utility function" is decorative at this point—it just stands in for a parameter which we use to retarget the AI policy-production process.)
 
-The general result highlights how $\mathfrak{D} := \{ \text{plausible objective functions}\}$ affects what conclusions we can draw about orbit-level incentives. All else equal, being able to specify more plausible objective functions for which $f(B \mid u) \geq f(A \mid u)$ means that we're more likely to ensure closure under certain permutations. Similarly, adding plausible $A$\-dispreferring objectives makes it harder to satisfy $f(B \mid u) < f(A \mid u) \implies \phi_i\cdot u \in \mathfrak{D}$, which makes it harder to ensure closure under certain permutations, which makes it harder to prove instrumental convergence.
+The general result highlights how $\mathfrak{D} := \{ \text{plausible objective functions}\}$ affects what conclusions we can draw about orbit-level incentives. All else equal, being able to specify more plausible objective functions for which $f(B \mid u) \geq f(A \mid u)$ means that we're more likely to ensure closure under certain permutations. Similarly, adding plausible $A$\-preferring objectives makes it harder to satisfy $f(B \mid u) < f(A \mid u) \implies \phi_i\cdot u \in \mathfrak{D}$, which makes it harder to ensure closure under certain permutations, which makes it harder to prove instrumental convergence.
 
 # Revisiting how the environment structure affects power-seeking incentive strength
 

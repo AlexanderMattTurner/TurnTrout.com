@@ -5,6 +5,7 @@
  * Usage: npx tsx scripts/site_card_is_stale.ts
  */
 import { cdnBaseUrl } from "../quartz/components/constants"
+import { pacificToday } from "../quartz/components/seasonalThemes"
 import { siteCardOn } from "../quartz/components/siteCard"
 import { escapeHTML } from "../quartz/util/escape"
 
@@ -23,7 +24,7 @@ export function hasStaleCard(html: string, today: Date): boolean {
 async function main(): Promise<void> {
   const response = await fetch(HOME_PAGE_URL)
   if (!response.ok) throw new Error(`${HOME_PAGE_URL} returned ${response.status}`)
-  console.log(`stale=${hasStaleCard(await response.text(), new Date())}`)
+  console.log(`stale=${hasStaleCard(await response.text(), pacificToday())}`)
 }
 
 // istanbul ignore next - CLI entrypoint

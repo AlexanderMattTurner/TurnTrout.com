@@ -1,5 +1,6 @@
 import { normalizeRelativeURLs, stripSlashes } from "../../util/path"
 import { PREVIEWABLE_CLASS, similarPostsHeadingId } from "../constants"
+import { addMissingStylesheets } from "./component_script_utils"
 
 // The "Similar posts" block (a heading + `.related-posts` list appended by
 // relatedPosts.ts) is page-bottom navigation, not article content, so it is
@@ -15,17 +16,21 @@ export interface ContentRenderOptions {
   idSuffix?: string
 }
 
-/** Fetches and parses the page at `url`, resolving its relative URLs against it. */
+/**
+ * Fetches and parses the page at `url`, loads the stylesheets it needs, and
+ * resolves its relative URLs against it.
+ */
 export async function fetchHTMLContent(
   url: URL,
-  customFetch: typeof fetch = fetch,
+  fetchPage: (url: URL) => Promise<Response> = (url) => fetch(url.toString()),
 ): Promise<Document> {
-  const response = await customFetch(url.toString())
+  const response = await fetchPage(url)
   if (!response.ok) {
     throw new Error(`HTTP error! status: ${response.status}`)
   }
 
   const html = new DOMParser().parseFromString(await response.text(), "text/html")
+  addMissingStylesheets(html.head)
   normalizeRelativeURLs(html, url)
   return html
 }

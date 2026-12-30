@@ -1,5 +1,5 @@
 """
-Build modified EBGaramond fonts from upstream originals.
+Build the modified EBGaramond and FiraCode fonts from upstream originals.
 
 Keeps Chrome's autohinter (Android, Linux) hinting a page's font subset the
 same way it hints the full font, so letters, ligatures, and figures share one
@@ -814,6 +814,17 @@ def _add_kerning(font: TTFont, f_glyphs: tuple[str, ...]) -> None:
     _register_kern_feature(gpos, lookup_index)
 
 
+def _trim_firacode_ligatures(font: TTFont) -> None:
+    """Keep only the contextual lookups in ``_FIRACODE_KEPT_LOOKUPS``."""
+    for record in font["GSUB"].table.FeatureList.FeatureRecord:
+        if record.FeatureTag == "calt":
+            record.Feature.LookupListIndex = [
+                index
+                for index in record.Feature.LookupListIndex
+                if index in _FIRACODE_KEPT_LOOKUPS
+            ]
+
+
 def _build_font(
     upstream_path: Path,
     output_path: Path,
@@ -823,6 +834,10 @@ def _build_font(
     """Build a single modified font from its upstream original."""
     font = TTFont(upstream_path)
     try:
+        if upstream_path.name == Path(_FIRACODE_FILENAME).name:
+            _trim_firacode_ligatures(font)
+            font.save(output_path)
+            return
         _merge_style_decompositions(font)
         _fold_gsub_scripts_into_default(font)
         if not autohint_only:
@@ -847,6 +862,28 @@ _AUTOHINT_ONLY_FILENAMES: Final[tuple[str, ...]] = (
     "EBGaramond12-Italic-parens.woff2",
 )
 
+# Relative to ``_FONT_DIR``. Its build only trims ligatures.
+_FIRACODE_FILENAME: Final[str] = "../firacode-vf.woff2"
+
+# FiraCode's "calt" lookups that make code easier to read or fix alignment
+_FIRACODE_KEPT_LOOKUPS: Final[frozenset[int]] = frozenset(
+    (
+        *(88, 92, 173, 176, 181, 194),  # === !== == != >= <=
+        *(261, 281),  # arrows, such as => and ->
+        185,  # keeps -- as two dashes
+        255,  # the "x" in 0xFF
+        272,  # "i", "j", and "l" after letters such as "F" and "T"
+        *(291, 294, 297, 300, 303),  # height of - + * : beside letters
+        *(260, 274, 276),  # long dashes and Greek accents
+    )
+)
+
+_ALL_FILENAMES: Final[tuple[str, ...]] = (
+    *_FONT_FILENAMES,
+    *_AUTOHINT_ONLY_FILENAMES,
+    _FIRACODE_FILENAME,
+)
+
 
 def build_all(output_dir: Path) -> bool:
     """
@@ -857,12 +894,12 @@ def build_all(output_dir: Path) -> bool:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     all_equivalent = True
-    for filename in _FONT_FILENAMES + _AUTOHINT_ONLY_FILENAMES:
-        upstream = _UPSTREAM_DIR / filename
+    for filename in _ALL_FILENAMES:
+        upstream = _UPSTREAM_DIR / Path(filename).name
         if not upstream.exists():
             raise FileNotFoundError(f"Upstream font not found: {upstream}")
 
-        output = output_dir / filename
+        output = output_dir / Path(filename).name
         committed = _FONT_DIR / filename
 
         print(f"Building {filename}...")
@@ -913,8 +950,8 @@ def main() -> None:
             print("\nSome tables differ (see details above).")
 
         if "--install" in sys.argv:
-            for filename in _FONT_FILENAMES + _AUTOHINT_ONLY_FILENAMES:
-                src = output_dir / filename
+            for filename in _ALL_FILENAMES:
+                src = output_dir / Path(filename).name
                 dst = _FONT_DIR / filename
                 shutil.copy2(src, dst)
                 print(f"Installed {dst}")

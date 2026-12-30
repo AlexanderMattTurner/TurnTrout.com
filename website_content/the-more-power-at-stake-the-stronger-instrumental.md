@@ -39,8 +39,8 @@ date_published: 2021-07-11
 original_url: https://www.lesswrong.com/posts/Yc5QSSZCQ9qdyxZF6/the-more-power-at-stake-the-stronger-instrumental
 skip_import: true
 card_image:
-description: Instrumental convergence strengthens proportional to the ratio of an agent's control if it survives to its control if it dies.
-date_updated: 2026-10-12
+description: Instrumental convergence strengthens proportionally to the ratio of an agent's control if it survives to its control if it dies.
+date_updated: 2026-12-30
 ---
 
 _[@title](/environmental-structure-can-cause-instrumental-convergence)_ explains how power-seeking incentives can arise because there are simply many more ways for power-seeking to be optimal, than for it not to be optimal. Colloquially, there are lots of ways for "get money and take over the world" to be part of an optimal policy, but relatively few ways for "die immediately" to be optimal. (And here, each "way something can be optimal" is a reward function which makes that thing optimal.)
@@ -64,7 +64,7 @@ I previously speculated that we should be able to get quantitative lower bounds 
 About a week later, I had my answer:
 
 > [!math] Scaling law for instrumental convergence (informal)
-> If policy set $\Pi_A$ lets you do "$n$ times as many things" than policy set $\Pi_B$ lets you do, then for _every_ reward function, _A is optimal over B for at least_ $\frac{n}{n+1}$ of its permuted variants (i.e. [orbit elements](/environmental-structure-can-cause-instrumental-convergence)).
+> If policy set $\Pi_A$ lets you do "$n$ times as many things" as policy set $\Pi_B$ lets you do, then for _every_ reward function, _A is optimal over B for at least_ $\frac{n}{n+1}$ of its permuted variants (i.e. [orbit elements](/environmental-structure-can-cause-instrumental-convergence)).
 >
 > For example, $\Pi_A$ might contain the policies where you stay alive, and $\Pi_B$ may be the other policies: the set of policies where you enter one of several death states.
 
@@ -72,7 +72,7 @@ About a week later, I had my answer:
 > For _almost all_ reward functions, A is _strictly_ optimal over B for at least $\frac{n}{n+1}$ of its permuted variants.
 
 ![A state diagram illustrating instrumental convergence. From "Start," one path leads to candy. A second path, "Wait!", preserves optionality and splits again, leading to either a chocolate bar or two people hugging. Intuitively, "Wait!" should be optimal for twice as many potential goals as the direct action.](https://assets.turntrout.com/static/images/posts/nwvmc2ovaduran8592k8.avif)
-<br/>Figure: At least $\frac{2}{2+1}=\frac{2}{3}$ of the orbit of every reward function agrees that `Wait!` is optimal (for average per-timestep reward). That's because there are twice as many ways for `Wait!` to be optimal over `candy`, than for the reverse to be true.
+<br/>Figure: At least $\frac{2}{2+1}=\frac{2}{3}$ of the orbit of every reward function agrees that `Wait!` is optimal (for average per-timestep reward). That's because there are twice as many ways for `Wait!` to be optimal over `candy` as for the reverse to be true.
 
 Basically, when you could apply [the previous results](/seeking-power-is-often-convergently-instrumental-in-mdps#retaining-long-term-options-is-power-seeking-and-more-probable-under-optimality-when-the-discount-rate-is-close-enough-to-1) but "multiple times"[^quo], you can get lower bounds on how often the larger set of things is optimal:
 
@@ -90,13 +90,13 @@ I see this theory as beginning to link the richness of the agent's environment, 
 
 # Why this is true
 
-The proofs are currently in an Overleaf. But here's one intuition, using the `candy`, `chocolate`, and `reward` example environment.
+The proofs are currently in an Overleaf. But here's one intuition, using the `candy`, `chocolate`, and `hug` example environment.
 
 ![A state diagram illustrating instrumental convergence. From "Start," one path leads to candy. A second path, "Wait!", preserves optionality and splits again, leading to either a chocolate bar or two people hugging. Intuitively, "Wait!" should be optimal for twice as many potential goals as the direct action.](https://assets.turntrout.com/static/images/posts/nwvmc2ovaduran8592k8.avif) Consider any reward function which says `candy` is strictly optimal. Then `candy` is strictly optimal over both `chocolate` and `hug`.
 
 We have two permutations: one switching the reward for `candy` and `chocolate`, and one switching reward for `candy` and `hug`.  Each permutation produces a different orbit element (a different reward function variant).  The permuted variants both agree that `Wait!` is strictly optimal.  
 
-So there are at least twice as many orbit elements for which `Wait!` is strictly optimal over `candy`, than those for which `candy` is strictly optimal over `Wait!`.  Either one of `Start`'s child states (`candy/Wait!`) is strictly optimal, or they're both optimal. If they're both optimal, `Wait!` is optimal. Otherwise, `Wait!` makes up at least 2/3 of the orbit elements for which strict optimality holds.
+So there are at least twice as many orbit elements for which `Wait!` is strictly optimal over `candy` as those for which `candy` is strictly optimal over `Wait!`.  Either one of `Start`'s child states (`candy/Wait!`) is strictly optimal, or they're both optimal. If they're both optimal, `Wait!` is optimal. Otherwise, `Wait!` makes up at least 2/3 of the orbit elements for which strict optimality holds.
 
 ## Conjecture
 
@@ -129,7 +129,7 @@ I have given the start of a theory on what state abstractions "respect" the theo
 
 Last time, in addition to the "[how do combinatorics work?](/environmental-structure-can-cause-instrumental-convergence#combinatorics-how-do-they-work)" question I posed, I wrote several qualifications:
 
-> [!quote] The combinatorics conjectures will help prove the latter
+> [!quote]
 >
 > - They assume the agent is following an optimal policy for a reward function
 >   - I can relax this to $\epsilon$-optimality, but $\epsilon>0$ may be extremely small
@@ -141,7 +141,8 @@ Last time, in addition to the "[how do combinatorics work?](/environmental-struc
 > - The results don't account for the ways in which we might practically express reward functions
 >   - For example, often we use featurized reward functions. While most permutations of any featurized reward function will seek power in the considered situation, those permutations need not respect the featurization (and so may not even be practically expressible).
 >
-> - When I say "most objectives seek power in this situation", that means _in that situation_- it doesn't mean that most objectives take the power-seeking move in most situations in that environment
+> - When I say "most objectives seek power in this situation", that means _in that situation_ - it doesn't mean that most objectives take the power-seeking move in most situations in that environment
+>   - The combinatorics conjectures will help prove the latter
 
 Let's take care of that last one. I was actually being too cautious, since the existing results already show us how to reason across multiple situations. The reason is simple. Suppose we use my results to prove that when the agent maximizes average per-timestep reward, it's strictly optimal for at least 99.99% of objective variants to stay alive. For all of these variants, _no matter the situation_ the agent finds itself in, it'll be optimal to try to avoid strictly suboptimal death states.
 

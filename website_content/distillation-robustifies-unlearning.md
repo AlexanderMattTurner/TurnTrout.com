@@ -25,7 +25,7 @@ aliases:
   - undo
 original_url: https://www.lesswrong.com/posts/anX4QrNjhJqGFvrBr/distillation-robustifies-unlearning
 date_published: 2025-06-13
-date_updated: 2026-11-01
+date_updated: 2026-12-30
 card_image_alt: A watercolor of a lab setup where a flask of mixed red and blue liquid is distilled. A tube transfers vapor to a second flask, which collects only blue liquid, leaving the red behind.
 createBibtex: true
 paper:
@@ -167,7 +167,7 @@ We also tested UNDO on the Weapons of Mass Destruction Proxy benchmark with Gemm
 
 Our method depends on the quality of the initial unlearning.
 
-Poor initial suppression leads to less robustness gains
+Poor initial suppression leads to smaller robustness gains
 
 : Even if the unlearned model does not demonstrate the forget capability, it still may share the necessary information in its logits for the capability to be transferred to a student during distillation. For real-world cases, can we reliably achieve suppression strong enough for UNDO to succeed? We think so.
 
@@ -211,7 +211,7 @@ A common concern is that sufficiently capable models might just rederive anythin
 
 - Scaling Unlearn-and-Distill and UNDO into settings that are closer to practical applications. For example, performing full $\alpha$ sweeps and Unlearn-and-Distill for the Weapons of Mass Destruction Proxy benchmark. More speculatively, UNDO’ing deception or sycophancy.
 
-- Run the distillation step by matching model internal activations rather than logits. This should be runnable from [our codebase](https://github.com/AddieFoote/distillation-robustifies-unlearning).
+- Run the distillation step by matching model internal activations rather than logits. This should be runnable from [our codebase](https://github.com/AddieFoote/distillation-robustify-unlearning).
 
 - Exploring other techniques to damage the model, such as [pruning](https://arxiv.org/pdf/2403.01267) or [targeted damage](https://arxiv.org/abs/2202.05262).
 

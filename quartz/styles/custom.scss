@@ -1151,9 +1151,10 @@ figure#goose-terminal {
 }
 
 pre,
-code,
 figure#goose-terminal {
-  // Ligatures can mess up spacing, esp in Firefox for "===" in FiraCode VF
+  // Ligatures can mess up spacing, esp in Firefox for "===" in FiraCode VF.
+  // Inline code keeps them: Fira Code's contextual alternates also align
+  // neighbors like the "Fl" in "FlTl".
   font-variant-ligatures: none;
 }
 

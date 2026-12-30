@@ -73,7 +73,16 @@ export interface SectionListMarkdownSource {
   sections: readonly EmbeddedSection[]
 }
 
-export type MarkdownSource = GitHubMarkdownSource | LocalMarkdownSource | SectionListMarkdownSource
+/** Markdown that the build itself generates. */
+export interface GeneratedMarkdownSource {
+  markdown: string
+}
+
+export type MarkdownSource =
+  | GitHubMarkdownSource
+  | LocalMarkdownSource
+  | SectionListMarkdownSource
+  | GeneratedMarkdownSource
 
 export interface PopulateExternalMarkdownOptions {
   /** Map of placeholder names to their sources. */
@@ -329,6 +338,7 @@ function renderSectionList(name: string, source: SectionListMarkdownSource): str
 
 function getContent(name: string, source: MarkdownSource): string {
   if (isSectionListSource(source)) return renderSectionList(name, source)
+  if ("markdown" in source) return source.markdown
 
   const local = isLocalSource(source)
   const cacheKey = local

@@ -37,7 +37,7 @@ date_published: 2020-12-12
 original_url: https://www.lesswrong.com/posts/5kurn5W62C5CpSWq6/avoiding-side-effects-in-complex-environments
 skip_import: true
 description: AI agents trained with Attainable Utility Preservation avoid most side effects in Conway's Game of Life without explicit instructions.
-date_updated: 2026-04-20
+date_updated: 2026-12-30
 ---
 
 ![Title slide with handwritten-style text: "Avoiding Side Effects in Complex Environments". Authors: Alexander Turner & Neale Ratzlaff, Prasad Tadepalli. Affiliation: Oregon State University. ](https://assets.turntrout.com/static/images/posts/2526ca684eae62e8d1fc595b335044d649df02f30f2331b2.avif)
@@ -84,7 +84,7 @@ The [full paper](https://arxiv.org/pdf/2006.06547.pdf) is available on arXiv. Ou
 
 # Open questions
 
-- In `Box` AI safety gridworld, AUP required >5 randomly generated auxiliary reward functions in order to consistently avoid the side effect. It only required one here in order to do well. Why?
+- In the `Box` AI safety gridworld, AUP required >5 randomly generated auxiliary reward functions in order to consistently avoid the side effect. It only required one here in order to do well. Why?
 - We ran four different sets of randomly generated levels, and ran three model seeds on each. There was a lot of variance across the sets of levels. How often does AUP do relatively worse due to the level generation?
 
 ![Four line charts showing smoothed episode length versus training steps for four tasks: append-still-easy, prune-still-easy, append-still, and append-spawn. Each chart compares four batches of levels. The lines generally trend downward, indicating improvement, but with high variance between the batches.](https://assets.turntrout.com/static/images/posts/a2648ed5ddce10481462919b3c0008d232082e2eebcea498.avif)

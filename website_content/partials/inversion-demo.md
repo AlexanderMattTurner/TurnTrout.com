@@ -1,5 +1,10 @@
 <!-- markdownlint-disable MD041 -->
 <figure>
+  <svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" style="position: absolute; left: -9999px; overflow: hidden;" aria-hidden="true" focusable="false">
+    <filter id="hue-rotation-invert" color-interpolation-filters="sRGB">
+      <feColorMatrix type="matrix" values="0.333 -0.667 -0.667 0 1  -0.667 0.333 -0.667 0 1  -0.667 -0.667 0.333 0 1  0 0 0 1 0"/>
+    </filter>
+  </svg>
   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); width: 100%;">
     <div class="subfigure">
       <img src="https://assets.turntrout.com/static/images/posts/design-05182026-5.avif" alt="A cartoon titled &quot;Orbit of Fortune&quot; illustrates the hypothesized difficulty of AI alignment. A blindfolded robot faces a game wheel surrounded by 12 possible reward functions in an &quot;orbit.&quot; Ten of the functions are on fire with devil horns, representing misaligned, power-seeking objectives. White background." style="filter: none !important; mix-blend-mode: normal !important;"/>
@@ -10,7 +15,7 @@
       <figcaption>Naive <a href="https://developer.mozilla.org/en-US/docs/Web/CSS/filter"><code>filter: invert(1) hue-rotate(180deg)</code></a> as <a href="https://gwern.net/invertornot">recommended by <code>gwern</code></a>. Pure CSS, but the fire looks washed out.</figcaption>
     </div>
     <div class="subfigure">
-      <img src="https://assets.turntrout.com/static/images/posts/design-05182026-5.avif" alt="The same Orbit of Fortune cartoon with the SVG feColorMatrix transform: brighter yellows but oversaturated, blindfold tinted light red." style="filter: url(#accurate-invert) !important;"/>
+      <img src="https://assets.turntrout.com/static/images/posts/design-05182026-5.avif" alt="The same Orbit of Fortune cartoon with the SVG feColorMatrix transform: brighter yellows but oversaturated, blindfold tinted light red." style="filter: url(#hue-rotation-invert) !important;"/>
       <figcaption>An <a href="https://developer.mozilla.org/en-US/docs/Web/SVG/Element/feColorMatrix">SVG transform</a> flips each channel and rotates hue around the neutral-gray axis. Better yellows, but still faded.</figcaption>
     </div>
     <div class="subfigure">

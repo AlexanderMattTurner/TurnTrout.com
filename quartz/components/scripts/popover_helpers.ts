@@ -1,7 +1,6 @@
 import { normalizeRelativeURLs } from "../../util/path"
 import { CAN_TRIGGER_POPOVER_CLASS, popoverPadding, popoverRemovalDelayMs } from "../constants"
-import { addMissingStylesheets } from "./component_script_utils"
-import { modifyElementIds, renderHTMLContent } from "./content_renderer"
+import { fetchHTMLContent, modifyElementIds, renderHTMLContent } from "./content_renderer"
 
 /** Footnote forward links, e.g. `#user-content-fn-1` or `#user-content-fn-some-name`. */
 export const footnoteForwardRefRegex = /^#user-content-fn-(?<footnoteId>[\w-]+)$/
@@ -93,13 +92,7 @@ export async function createPopover(options: PopoverOptions): Promise<HTMLElemen
   popoverInner.classList.add("popover-inner")
   popoverElement.appendChild(popoverInner)
 
-  const response = await fetchWithMetaRedirect(targetUrl, customFetch)
-  if (!response.ok) {
-    throw new Error(`HTTP error! status: ${response.status}`)
-  }
-
-  const html = new DOMParser().parseFromString(await response.text(), "text/html")
-  addMissingStylesheets(html.head)
+  const html = await fetchHTMLContent(targetUrl, (url) => fetchWithMetaRedirect(url, customFetch))
 
   const footnoteId = href.match(footnoteForwardRefRegex)?.groups?.footnoteId
   if (footnoteId === undefined) {

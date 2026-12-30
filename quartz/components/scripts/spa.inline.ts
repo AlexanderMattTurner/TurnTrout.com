@@ -64,9 +64,10 @@ function dispatchNavEvent(url: FullSlug) {
 }
 
 /**
- * Strips every non-video sibling of the pond video in both the live page and
- * the incoming one, so micromorph compares them positionally as [video] vs
- * [video] and MODIFIES (keeps) the loaded element. Otherwise whitespace text
+ * Strips every sibling of the pond video except the pond links, in both the
+ * live page and the incoming one, so micromorph compares them positionally as
+ * [video, ...links] vs [video, ...links] and MODIFIES (keeps) the loaded
+ * element. Otherwise whitespace text
  * nodes or extension-injected elements cause a position mismatch that
  * REPLACEs the video, losing its readyState/currentTime.
  */
@@ -80,7 +81,8 @@ function isolatePondVideo(html: Document): void {
     const video = container?.querySelector(`#${pondVideoId}`)
     if (!container || !video) continue
     Array.from(container.childNodes).forEach((node) => {
-      if (node !== video) container.removeChild(node)
+      const isPondLink = node instanceof Element && node.matches(".pond-link")
+      if (node !== video && !isPondLink) container.removeChild(node)
     })
   }
 }

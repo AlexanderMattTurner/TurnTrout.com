@@ -41,7 +41,7 @@ original_url: https://www.lesswrong.com/posts/Wpf3Gsa8A89mmjkk8/insights-from-eu
 skip_import: true
 card_image: https://assets.turntrout.com/static/images/card_images/euler.jpg
 description: Euclid's "Elements", but made beautiful. A colorful exploration of geometric proofs and the power of visual learning.
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 card_image_alt: A geometry proof uses colored lines and symbols instead of letters to visually demonstrate that the triangle's sides are equal.
 ---
 
@@ -69,7 +69,7 @@ Welcome to Oliver Byrne's rendition of Euclid's _Elements_, [digitized and freel
 >
 > Propoſitions are placed before a ſtudent, who though having a ſufficient underſtanding, is told juſt as much about them on entering at the threſhold of the ſcience, as gives him a prepoſſeſſion moſt unfavourable to his future ſtudy of this delightful ſubject; or “the formalities and paraphernalia of rigour are ſo oſtentatiouſly put forward, as almoſt to hide the reality. Endleſs and perplexing repetitions, which do not confer greater exactitude on the reaſoning, render the demonſtrations involved and obſcure, and conceal from the view of the ſtudent the conſecution of evidence.”
 >
-> Thus an averſion is created in the mind of the pupil, and a ſubject fo calculated to improve the reaſoning powers, and give the habit of cloſe thinking, is degraded by a dry and rigid courſe of inſtruction into an unintereſting exerciſe of the memory.
+> Thus an averſion is created in the mind of the pupil, and a ſubject ſo calculated to improve the reaſoning powers, and give the habit of cloſe thinking, is degraded by a dry and rigid courſe of inſtruction into an unintereſting exerciſe of the memory.
 
 ## Equality and similarity
 

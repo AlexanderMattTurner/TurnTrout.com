@@ -9,8 +9,8 @@ with the ``-inverted`` suffix (e.g. ``image.avif`` → ``image-inverted.avif``).
 The client-side ``<picture>`` swap in ``accurateInvert.ts`` then references
 the precomputed variant.
 
-Raster images use a per-pixel HSL-lightness transform matching
-``invertLightness`` in ``accurateInvert.ts``: for each channel ``x in {r,g,b}``,
+Raster images use a per-pixel HSL-lightness transform matching the live filter
+in ``quartz/components/accurate-invert.svg``: for each channel ``x in {r,g,b}``,
 ``x' = x + 255 - max(r,g,b) - min(r,g,b)``. Alpha is preserved verbatim.
 
 SVGs are XML-parsed and every color-bearing attribute/CSS declaration is
