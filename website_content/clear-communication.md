@@ -14,7 +14,7 @@ aliases:
   - clear-communication
 original_url: https://www.lesswrong.com/posts/ZmfxgvtJgcfNCeHwN/authors-have-a-responsibility-to-communicate-clearly
 date_published: 2025-06-29
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
 When a claim is shown to be incorrect, defenders may say that the author was just being “sloppy” and actually meant something else entirely. I argue that this move is not harmless, charitable, or healthy. At best, this attempt at charity reduces an author’s incentive to express themselves clearly – they can clarify later![^efficient] – while burdening the reader with finding the “right” interpretation of the author’s words. At worst, this move is a dishonest defensive tactic which shields the author with the unfalsifiable question of what the author “really” meant.
@@ -35,7 +35,7 @@ When a claim is shown to be incorrect, defenders may say that the author was jus
 I recently read Bengio et al.’s [“Scientist AI” proposal.](https://arxiv.org/abs/2502.15657) They argue that we are not currently building AI in a way which can reasonably be made safe. To support this argument, they claim that reinforcement learning will train agents which want to maximize their "reward."
 
 > [!quote]- Bengio et al. criticize RL to justify their proposal (§ 2.4.5)
-> **Optimality of reward tampering.** We now make the argument that reward tempering is not merely a fantastical scenario that we must guard against (although it certainly appears that way), but also a uniquely rational solution for an agent that takes reward maximization seriously. Before we begin, it is important to note that once an RL agent is trained, it continues trying to act so as to maximize the rewards it anticipates would come based on its training, even if the rewards actually never come in deployment. If it has a good model of the world and sufficient reasoning abilities, it can generalize from the circumstances in which it received large rewards in the past to new circumstances, by reasoning about the consequences of its actions.
+> **Optimality of reward tampering.** We now make the argument that reward tampering is not merely a fantastical scenario that we must guard against (although it certainly appears that way), but also a uniquely rational solution for an agent that takes reward maximization seriously. Before we begin, it is important to note that once an RL agent is trained, it continues trying to act so as to maximize the rewards it anticipates would come based on its training, even if the rewards actually never come in deployment. If it has a good model of the world and sufficient reasoning abilities, it can generalize from the circumstances in which it received large rewards in the past to new circumstances, by reasoning about the consequences of its actions.
 
 I think the authors are wrong about that, as I have [discussed at length elsewhere](/invalid-ai-risk-arguments#tracing-back-historical-arguments). I won't rehash those arguments because - for this essay - it doesn't matter if I'm right. Instead, consider that I forwarded this excerpt to a friend who claimed that Bengio et al. were just using "sloppy language." He argued that they didn't _really_ mean that the RL agent will "act so as to maximize the rewards" - instead, they _actually_ "meant that the RL agent will maximize reward during its training process."
 
@@ -75,7 +75,7 @@ Imagine you ask someone for directions to the library. They provide a set of con
 
 While you have a responsibility to listen carefully, they have a responsibility to provide a clear map. Here, the "sloppiness move" allows the map-maker to blame the map-reader for a faulty map. This move rejects a core principle of the partnership: that the author has a responsibility to communicate effectively.
 
-Yet I often see a hesitation to hold authors to this principle. I fear that my friend shirks from the perceived arrogance of declaring "yes, Bengio got this one wrong" or "even _if_ they were being sloppy, that was bad." Their hesitation is understandable. Is it not kinder and more productive to interpret arguments in their strongest possible form?
+Yet I often see a hesitation to hold authors to this principle. I fear that my friend shrinks from the perceived arrogance of declaring "yes, Bengio got this one wrong" or "even _if_ they were being sloppy, that was bad." Their hesitation is understandable. Is it not kinder and more productive to interpret arguments in their strongest possible form?
 
 > [!quote] [The principle of charity](https://en.wikipedia.org/wiki/Principle_of_charity)
 > The principle of charity requires interpreting a speaker's statements in the most rational way possible and, in the case of any argument, considering its best, strongest possible interpretation. In its narrowest sense, the goal of this methodological principle is to avoid attributing irrationality, logical fallacies, or falsehoods to the others' statements, when a coherent, rational interpretation of the statements is available.
@@ -97,7 +97,7 @@ In neither case should the readers be forced to mind-read or provide complicated
 
 In the best case, the "sloppiness" statement is an attempt at charity. But this move also creates an opening for the worst case. When a dishonest actor is caught making a wrong claim, they can protest they were just “speaking sloppily.” This excuse is unfalsifiable and costless. By tolerating this move for the well-intentioned, we make it readily available for the dishonest.[^motte]
 
-[^motte]: If used dishonestly, the "sloppiness" excuse functions as a [motte-and-bailey](https://simple.wikipedia.org/wiki/Motte-and-bailey_fallacy). The (easy-to-defend) motte is the interpretation _Y_ which the author "really" meant. The (hard-to-defend) bailey is _X_- one of the straightforward interpretations.
+[^motte]: If used dishonestly, the "sloppiness" excuse functions as a [motte-and-bailey](https://simple.wikipedia.org/wiki/Motte-and-bailey_fallacy). The (easy-to-defend) motte is the interpretation _Y_ which the author "really" meant. The (hard-to-defend) bailey is _X_ - one of the straightforward interpretations.
 
 # Conclusion: Defending intellectual standards
 

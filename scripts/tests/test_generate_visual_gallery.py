@@ -238,10 +238,11 @@ def test_cli_argument_parsing(
 def test_cli_with_approve_flags(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    """--run-id (+ optional --pr-number) get injected into the HTML."""
+    """--run-id (+ optional --comment-url) get injected into the HTML."""
     import runpy
     import sys
 
+    comment_url = f"{gvg.REPO_URL}/pull/42#issuecomment-123"
     traces = tmp_path / "traces"
     report = tmp_path / "report"
     report.mkdir()
@@ -258,8 +259,8 @@ def test_cli_with_approve_flags(
             str(report),
             "--run-id",
             "987654",
-            "--pr-number",
-            "42",
+            "--comment-url",
+            comment_url,
             "--environment",
             "nightly drift sentinel · linux: pinned container",
         ],
@@ -269,7 +270,7 @@ def test_cli_with_approve_flags(
     assert exc.value.code == 0
 
     page = (report / "index.html").read_text(encoding="utf-8")
-    assert f'href="{gvg.REPO_URL}/pull/42#approve-baselines"' in page
+    assert f'href="{comment_url}"' in page
     assert "Tick the box for run 987654 in the PR comment" in page
     assert "<code>run_id</code>" not in page
     assert "nightly drift sentinel" in page
@@ -299,7 +300,7 @@ def test_render_html_includes_approve_with_config() -> None:
     )
     assert f'href="{gvg.APPROVAL_WORKFLOW_URL}"' in page
     assert "<code>run_id</code> <code>123</code>" in page
-    assert "#approve-baselines" not in page
+    assert "#issuecomment-" not in page
 
 
 def test_render_html_omits_approve_on_clean_gallery() -> None:

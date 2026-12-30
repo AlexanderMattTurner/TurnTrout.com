@@ -12,10 +12,16 @@ import {
   buildExcerpt,
   type LinkContext,
   LinkContexts,
-  textOf,
   trimWindow,
   truncateFragment,
 } from "./linkContexts"
+
+/** Recursively collects the visible text of a hast node. */
+function textOf(node: ElementContent): string {
+  if (node.type === "text") return node.value
+  if (node.type === "element") return node.children.map(textOf).join("")
+  return ""
+}
 
 /** Builds a resolved-internal citing link the way CrawlLinks leaves it (literal `data-slug`). */
 function cite(target: string, text: string, extra: Record<string, unknown> = {}): Element {
@@ -44,12 +50,6 @@ const ANCHOR = "cite-anchor"
 function blockWith(...children: ElementContent[]): Element {
   return h("p", children) as Element
 }
-
-describe("textOf", () => {
-  it("returns an empty string for non-text/element nodes", () => {
-    expect(textOf({ type: "comment", value: "ignored" } as unknown as ElementContent)).toBe("")
-  })
-})
 
 describe("anchorId", () => {
   it.each([

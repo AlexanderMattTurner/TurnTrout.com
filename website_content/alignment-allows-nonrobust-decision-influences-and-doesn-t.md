@@ -37,7 +37,7 @@ date_published: 2022-11-29
 original_url: https://www.lesswrong.com/posts/rauMEna2ddf26BqiE/alignment-allows-nonrobust-decision-influences-and-doesn-t
 skip_import: true
 description: Values steer optimization, they are not optimized against. Values don't have to be robustly "correct", because they are not the thing being optimized.
-date_updated: 2026-08-03
+date_updated: 2026-12-30
 createBibtex: true
 ---
 
@@ -91,7 +91,7 @@ It seems to me like "does the person still prioritize candy" depends on a bunch 
     - The more situations a candy-value affects decision-making in, the stronger the chance that candy remains a big part of their life.
 3. How often the candy shard will actually activate
     - As an unrealistic example, if the person never enters a cognitive situation which substantially activates the candy-shard, then don't expect them to eat much candy.
-    - Activation frequency is other source of value/decision-influence robustness, as e.g. an AI's values don't have to be OK in every cognitive context.[^3]
+    - Activation frequency is another source of value/decision-influence robustness, as e.g. an AI's values don't have to be OK in every cognitive context.[^3]
     - Consider an otherwise altruistic man who has serious abuse and anger problems whenever he enters a specific vacation home with his wife, but is otherwise kind and considerate. As long as he doesn't start off in that home but knows about the contextual decision-influence, he will steer away from that home and try to remove the unendorsed value.
 4. Reflectivity of the candy shard
     - (This is more complicated and uncertain. I'll leave it for now.)
@@ -187,7 +187,7 @@ More precisely:
 1. A reflective diamond-motivated agent chooses plans based on how many diamonds they lead to.
 2. Consider plans where the agent just improves its diamond synthesis methods. The agent can predict e.g. whether diamond production is increased by searching for plans involving simulating malign superintelligences which trick the agent into thinking the simulation plan makes lots of diamonds.
 3. A reflective agent knows that simulating those superintelligences doesn't lead to many diamonds.
-4. Therefore, the reflective agent chooses to think about improving its diamond synthesis methods. The agent automatically[^7] avoids the worst parts of the optimizer's curse. In contrast, grader-optimization which seeks out adversarial inputs to the diamond-motivated part of the system.
+4. Therefore, the reflective agent chooses to think about improving its diamond synthesis methods. The agent automatically[^7] avoids the worst parts of the optimizer's curse. In contrast, grader-optimization seeks out adversarial inputs to the diamond-motivated part of the system.
 
 Therefore, avoiding the high-strength curse seems conceptually straightforward. In the case of aligning an AI to produce lots of diamonds, we want the AI to superintelligently generate and execute diamond-producing plans _because_ the AI expects those plans to lead to lots of diamonds. [I have spelled out a plausible-to-me story for how to accomplish this.](/a-shot-at-the-diamond-alignment-problem) The story is simple in its essential elements: finetune a pretrained model by rewarding it when it collects diamonds.
 
@@ -198,7 +198,7 @@ We thereby answer the question [posed above](#iii-since-values-steer-cognition-r
 > [!question]
 > If we cannot robustly grade expected-diamond-production for every plan the agent might consider, how might we nonetheless design a smart agent which makes lots of diamonds?
 
-A reflective agent wishes to _minimize_ the optimizer's curse (relative to its own values), instead of _maximizing_ it (relative to the goal by which the grader evaluates plans). While I don't yet have satisfying pseudocode for reflective planning agents (but see Appendix B for preliminary pseudocode, [effective reflective agents _do_ exist](/humans-provide-alignment-evidence). In this regime, it seems like many scary problems go away and don't come back. That is an enormous blessing.[^8]
+A reflective agent wishes to _minimize_ the optimizer's curse (relative to its own values), instead of _maximizing_ it (relative to the goal by which the grader evaluates plans). While I don't yet have satisfying pseudocode for reflective planning agents (but see Appendix B for preliminary pseudocode), [effective reflective agents _do_ exist](/humans-provide-alignment-evidence). In this regime, it seems like many scary problems go away and don't come back. That is an enormous blessing.[^8]
 
 ## Argmax is an importantly inappropriate idealization of agency
 
@@ -339,7 +339,7 @@ On my understanding: Your values are steering the optimization. They are not, in
     >
     > **Other person:** An agent that searches for high scores on its shard can't be searching for positive upwards errors in the shard; there is no such thing as an error in the shard". To which the response is "that's from the agent's perspective. From the human's perspective, the agent is searching for positive upwards differences between the shards and what-the-human-wants".
     >
-    > **Me:** Even if true, this would be not be an optimizer's curse problem.
+    > **Me:** Even if true, this would not be an optimizer's curse problem.
     >
     > But also this isn't true, at least not without further argumentation. If my kid likes mocha and I like latte, is my child searching for positive upwards differences between their values and mine? I think there are some situations like that. For example, suppose the AI values paperclips while the humans value love. In this situation, the AI is searching for paperclippish plans which will systematically be bad plans by human lights. That seems more like instrumental convergence → disempower humans → not much love left for us if we're dead.
     <!-- vale on -->
@@ -354,7 +354,7 @@ On my understanding: Your values are steering the optimization. They are not, in
     >
     > **Alex's model of Nate:** Suppose we achieved your dream of forming a diamond-shard in an AI, and that that shard holds significant power over the AI's decisions. Now the AI keeps improving itself. Doesn't "get smarter" look a lot like "implicitly consider more options", which brings the curse back?
     >
-    > **Alex:** If the agent is diamond-aligned at this point in time, I expect it stays that way for the reasons given in the "[agent prevents value drift](/a-shot-at-the-diamond-alignment-problem#the-agent-prevents-value-drift)" section, along with [this footnote](/a-shot-at-the-diamond-alignment-problem#user-content-fn-11) and the [appendix](/a-shot-at-the-diamond-alignment-problem#appendix-the-ai-s-advantages-in-solving-successor-alignment). As a specific answer, though: If the agent does care about diamonds at that point it time, then it doesn't **want** to get so "smart" that it deludes itself by seriously intensifying the optimizer's curse. It doesn't want to do so for the reason **we** don't want it to do so (in the hypothetical where we just want to achieve diamond-alignment). If the reflective agent can predict that outcome of the plan, it won't execute the plan, _because that plan leads to fewer diamonds_.
+    > **Alex:** If the agent is diamond-aligned at this point in time, I expect it stays that way for the reasons given in the "[agent prevents value drift](/a-shot-at-the-diamond-alignment-problem#the-agent-prevents-value-drift)" section, along with [this footnote](/a-shot-at-the-diamond-alignment-problem#user-content-fn-11) and the [appendix](/a-shot-at-the-diamond-alignment-problem#appendix-the-ai-s-advantages-in-solving-successor-alignment). As a specific answer, though: If the agent does care about diamonds at that point in time, then it doesn't **want** to get so "smart" that it deludes itself by seriously intensifying the optimizer's curse. It doesn't want to do so for the reason **we** don't want it to do so (in the hypothetical where we just want to achieve diamond-alignment). If the reflective agent can predict that outcome of the plan, it won't execute the plan, _because that plan leads to fewer diamonds_.
     >
     > **Alex's model of Nate:** So the AI still has to solve the AI alignment problem, except with its successors.
     >

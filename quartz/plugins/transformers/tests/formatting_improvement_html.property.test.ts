@@ -10,9 +10,9 @@ import {
   massTransformText,
   normalizeAbbreviations,
   plusToAmpersand,
-  spacesAroundSlashes,
   timeTransform,
 } from "../formatting_improvement_html"
+import { spacesAroundSlashes } from "../slashSpacing"
 
 // Deterministic runs: a fixed seed keeps CI reproducible (zero-flakiness policy).
 fc.configureGlobal({ seed: 20260612, numRuns: 300 })

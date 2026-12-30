@@ -152,28 +152,28 @@ describe("transformStyle", () => {
 describe("transformElement", () => {
   it("should apply transformStyle to element's style property", () => {
     const input = h("p", { style: "color: red;" })
-    const result = transformElement(input, colorMapping)
-    expect(result.properties?.style).toBe("color: var(--red);")
+    transformElement(input, colorMapping)
+    expect(input.properties?.style).toBe("color: var(--red);")
   })
 
   it("should not modify elements without style attribute", () => {
     const input = h("p")
-    const result = transformElement(input, colorMapping)
-    expect(result.properties?.style).toBeUndefined()
+    transformElement(input, colorMapping)
+    expect(input.properties?.style).toBeUndefined()
   })
 
   it("should handle elements with non-string style property", () => {
     const input = h("p")
     input.properties.style = 123
-    const result = transformElement(input, colorMapping)
-    expect(result.properties?.style).toBe(123)
+    transformElement(input, colorMapping)
+    expect(input.properties?.style).toBe(123)
   })
 
   it("should handle elements with empty properties", () => {
     const input = h("p")
     delete (input as unknown as { properties?: unknown }).properties
-    const result = transformElement(input, colorMapping)
-    expect(result.properties).toBeUndefined()
+    transformElement(input, colorMapping)
+    expect(input.properties).toBeUndefined()
   })
 })
 

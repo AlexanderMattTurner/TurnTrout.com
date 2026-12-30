@@ -1122,6 +1122,8 @@ def test_index_renders_video_preview(tmp_path: Path) -> None:
     )
     assert "<video autoplay loop muted playsinline" in body
     assert f'<source src="{video_url}" />' in body
+    # Inverted previews go through the site's own filter.
+    assert '<filter id="accurate-invert"' in body
     # Image card still uses <img>, not <video>.
     img_card_start = body.index(f'data-url="{image_url}"')
     img_card_end = body.index("</article>", img_card_start)

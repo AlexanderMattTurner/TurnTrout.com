@@ -30,7 +30,7 @@ date_published: 2022-10-02
 original_url: https://www.lesswrong.com/posts/jnmG5jczvWbeRPcvG/four-usages-of-loss-in-ai
 skip_import: true
 description: Four distinct concepts related to "loss function" in AI are often conflated, leading to ambiguity in the field of AI alignment.
-date_updated: 2026-06-26
+date_updated: 2026-12-30
 ---
 
 What does it _mean_ for a loss function to be "aligned with" human goals? I perceive four different concepts which involve "loss function" in importantly different ways:
@@ -65,7 +65,7 @@ For example, $(D,\ell)$  where $D:=\{\left(x,\text{label}(x)\right) \mid x \in \
 
 > I want a loss function which is aligned with the goal of "write good novels."
 
-This describes kind of correspondence between the loss function and the goal of writing good novels. But what does this statement _mean_?
+This describes a kind of correspondence between the loss function and the goal of writing good novels. But what does this statement _mean_?
 
 Suppose you tell me "I have written down a loss function $\ell_\text{novel}$ which is perfectly aligned with the goal of 'write good novels'." What experiences should this claim lead me to anticipate?
 
@@ -73,7 +73,7 @@ Suppose you tell me "I have written down a loss function $\ell_\text{novel}$ whi
 2. That in some mathematical idealization of the learning problem (concept 2), loss-minimization only occurs when the agent outputs text which would be found in what we rightly consider to be "good novels"? (But in _which_ mathematical idealization?)
 3. That, as a matter of physical fact, if you train an agent on $\ell_\text{novel}$ using learning setup $X$, then you produce a language model which can be easily prompted to output high-quality novels?
 
-Much imprecision comes from loss functions [not directly encoding goals](/reward-is-not-the-optimization-target). Loss signals are physically implemented (concept 1) parts of the AI's training process which (physically) update the AI's cognition in certain ways. While a loss function can be _involved_ in the AI's decision-making structure (see items i and ii above), additional information is needed to understand what motivational cognition is being discussed.
+Much imprecision comes from loss functions [not directly encoding goals](/reward-is-not-the-optimization-target). Loss signals are physically implemented (concept 1) parts of the AI's training process which (physically) update the AI's cognition in certain ways. While a loss function can be _involved_ in the AI's decision-making structure (see items 1 and 2 above), additional information is needed to understand what motivational cognition is being discussed.
 
 I think that talking about loss functions being "aligned" encourages bad habits of thought at best, and is nonsensical at worst. I think it makes way more sense to say how you want the agent to think and then act (e.g. "write good novels"—the _training goal_, in Evan Hubinger's [training stories framework](https://www.lesswrong.com/posts/FDJnZt8Ks2djouQTZ/how-do-we-become-confident-in-the-safety-of-a-machine)) and why you think you can use a given loss function  $\ell_\text{novel}$ to produce that cognition in the agent (the _training rationale_).
 

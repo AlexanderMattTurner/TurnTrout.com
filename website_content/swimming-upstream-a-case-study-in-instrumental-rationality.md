@@ -38,13 +38,13 @@ date_published: 2018-06-03
 original_url: https://www.lesswrong.com/posts/eAsN5vNjvmxzACuuX/swimming-upstream-a-case-study-in-instrumental-rationality
 skip_import: "true"
 description: "I dove headfirst into AI safety, even at the risk of my PhD. This is how. "
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
 > [!success]
 > One data point for careful planning, the unapologetic pursuit of fulfillment, and success. Of particular interest to up-and-coming AI safety researchers, this post chronicles how I made a change in my PhD program to work more directly on AI safety, overcoming significant institutional pressure in the process.
 
-It's hard to believe how much I've grown and grown up in these last few months, and how nearly every change was borne of deliberate application of the Sequences.
+It's hard to believe how much I've grown and grown up in these last few months, and how nearly every change was born of deliberate application of the Sequences.
 
 - I left a relationship that wasn't right.
 - I met reality without flinching: the specter of an [impossible, unfair challenge](https://www.lesswrong.com/posts/sYgv4eYH82JEsTD34/beyond-the-reach-of-god); the idea that everything and everyone I care about could _actually be in serious trouble_ should no one act; [the realization](https://www.lesswrong.com/posts/HnC29723hm6kJT7KP/critch-on-taking-ai-risk-seriously) that people should do something[^1], and that I am one of those people (are you?).

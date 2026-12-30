@@ -10,7 +10,7 @@ import {
   TOC_MANUAL_SCROLL_GRACE_MS,
   TOC_SCROLLOFF_COUNT,
 } from "../constants"
-import { expect, test } from "./fixtures"
+import { expect, routeCdnAssetStubs, test } from "./fixtures"
 import {
   captureStableScreenshot,
   gotoPage,
@@ -1341,6 +1341,7 @@ test.describe("Elvish toggle", () => {
     browser,
   }) => {
     const context = await browser.newContext({ javaScriptEnabled: false })
+    await routeCdnAssetStubs(context)
     const page = await context.newPage()
 
     // Use page.goto directly instead of gotoPage, because gotoPage calls
@@ -1384,12 +1385,15 @@ test.describe("Image comparison slider without its script", () => {
 
   test("stacks the whole images when JS is disabled", async ({ browser }) => {
     const context = await browser.newContext({ javaScriptEnabled: false })
+    await routeCdnAssetStubs(context)
     const page = await context.newPage()
     await page.goto("http://localhost:8080/test-page", { waitUntil: "load" })
 
     const { first, firstBox, secondBox } = await readSlider(page)
     await expect(first).toHaveCSS("clip-path", "none")
-    expect(secondBox.y).toBeGreaterThanOrEqual(firstBox.y + firstBox.height)
+    // Firefox rounds positions this far down the page to the nearest 1/512px
+    const roundingPx = 0.01
+    expect(secondBox.y).toBeGreaterThanOrEqual(firstBox.y + firstBox.height - roundingPx)
 
     await context.close()
   })

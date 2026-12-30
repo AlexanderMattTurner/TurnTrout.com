@@ -3,7 +3,7 @@
 Build a single-page screenshot gallery from Playwright trace artifacts.
 
 Usage: generate_visual_gallery.py <traces-dir> <report-dir>        [--run-id N]
-[--pr-number N]
+[--comment-url URL]
 
 Walks ``traces-dir`` for ``*-actual.png`` (skipping ``*-retry*`` dirs), pairs
 each with sibling ``*-expected.png`` / ``*-diff.png``, copies them into
@@ -12,8 +12,8 @@ dir>/index.html``. Any existing Playwright ``index.html`` is moved aside to
 ``report.html`` and linked from the gallery header.
 
 When ``--run-id`` is supplied, the gallery shows an approve button. For a PR it
-opens the approval checkbox in the PR's report comment; for main it opens the
-approval workflow.
+opens the PR's report comment, which holds the approval checkbox; for main it
+opens the approval workflow.
 
 Each row shows expected / actual / diff side-by-side at full natural height.
 Loading is strictly sequential: row N's images don't start fetching until every
@@ -60,10 +60,10 @@ class Tile:
 
 @dataclass(frozen=True)
 class ApproveConfig:
-    """The Visual Testing run, and its PR if any, that the gallery shows."""
+    """The Visual Testing run, and its PR report comment if any."""
 
     run_id: str
-    pr_number: str | None = None
+    comment_url: str | None = None
 
 
 def _copy_if_exists(src: Path, dest_dir: Path, dest_name: str) -> str | None:
@@ -156,8 +156,8 @@ def _row(t: Tile, images_subdir: str) -> str:
 
 def _approve_panel(approve: ApproveConfig) -> str:
     """Render the approve button with the one step left to do on GitHub."""
-    if approve.pr_number:
-        url = f"{REPO_URL}/pull/{html.escape(approve.pr_number)}#approve-baselines"
+    if approve.comment_url:
+        url = html.escape(approve.comment_url)
         hint = (
             f"Tick the box for run {html.escape(approve.run_id)} in the PR "
             "comment. If it names another run, reload this gallery."
@@ -246,7 +246,7 @@ def _cli(
     report_dir: Path,
     *,
     run_id: str | None = None,
-    pr_number: str | None = None,
+    comment_url: str | None = None,
     environment: str | None = None,
 ) -> None:
     """
@@ -256,7 +256,7 @@ def _cli(
         traces_dir: Directory containing the Playwright traces.
         report_dir: Directory to write the gallery to.
         run_id: visual-testing run ID that the approve button is for.
-        pr_number: PR number, if this gallery is for a PR run (omit on main).
+        comment_url: URL of the PR's report comment (omit on main).
         environment: Provenance note (trigger event, per-platform rendering
             environment) shown under the gallery header.
     """
@@ -264,7 +264,7 @@ def _cli(
         traces_dir,
         report_dir,
         approve=(
-            ApproveConfig(run_id=run_id, pr_number=pr_number)
+            ApproveConfig(run_id=run_id, comment_url=comment_url)
             if run_id
             else None
         ),

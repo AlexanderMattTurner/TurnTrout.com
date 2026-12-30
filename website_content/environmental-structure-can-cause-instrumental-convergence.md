@@ -41,7 +41,7 @@ original_url: https://www.lesswrong.com/posts/b6jJddSvWMdZHJHh3/environmental-st
 skip_import: true
 card_image: https://assets.turntrout.com/static/images/card_images/78ceb0300f76784b6d8d043afb15587fb25a50dd52a42e21-1200x630.jpg
 description: The structure of environments, not just reward functions, contributes to power-seeking in AI agents.
-date_updated: 2026-11-21
+date_updated: 2026-12-30
 card_image_alt: A cartoon titled "Orbit of Fortune" illustrates the hypothesized difficulty of AI alignment. A blindfolded robot faces a game wheel surrounded by 12 possible reward functions in an "orbit." Ten of the functions are on fire with devil horns, representing misaligned, power-seeking objectives.
 ---
 
@@ -69,7 +69,7 @@ card_image_alt: A cartoon titled "Orbit of Fortune" illustrates the hypothesized
 >   - One of my hopes for this research agenda: if we can understand _exactly why_ superintelligent goal-directed objective maximization seems to fail horribly, we might understand how to do better.
 
 > [!thanks]
->Thanks to `TheMajor`, Rafe Kennedy, and John Wentworth for feedback on this post. Thanks for Rohin Shah and Adam Shimi for feedback on the simplicity prior result.
+>Thanks to `TheMajor`, Rafe Kennedy, and John Wentworth for feedback on this post. Thanks to Rohin Shah and Adam Shimi for feedback on the simplicity prior result.
 
 # Orbits contain all permutations of an objective function
 
@@ -102,17 +102,17 @@ My new results say something analogous to: for _every_ coordinate, either it con
 Orbits under symmetric groups quantify all ways of "changing things around" for that object.
 
 ![A Minesweeper game board is divided by a diagonal dashed line. An arrow labeled "reflect" shows a blue dot being reflected across the diagonal line to another dot's position.](https://assets.turntrout.com/static/images/posts/8e6425b8f870379a9395baf3d235d0cff2994da7d3b30ba1.avif){style="width: 35%;"}
-<br/>Figure: My new theorems demand that (in the analogy) at least one of these tiles conceal a mine.
+<br/>Figure: My new theorems demand that (in the analogy) at least one of these tiles conceals a mine.
 
 ![A Minesweeper game board is divided by a diagonal dashed line. An arrow labeled "reflect" shows a blue dot being reflected across the diagonal line to another dot's position.](https://assets.turntrout.com/static/images/posts/6aadbd8a60c7d264aad002a55d511943c60b162998c2a18d.avif){style="width: 35%;"}
-<br/>Figure: If the mines had been on the right, then both coordinates are safe.
+<br/>Figure: If the mines had been on the right, then both coordinates would be safe.
 
 Since my results (in the analogy) prove that at least one of the two blue coordinates conceals a mine, we deduce that the mines are _not_ all on the right.
 
 Some reasons we care about orbits:
 
 1. As we will see, orbits highlight one of the key causes of instrumental convergence: certain environmental symmetries (which are, mathematically, permutations in the state space).
-2. Orbits partition the set of all possible reward functions. If at least half of the elements of _every_ orbit induces power-seeking behavior, that's strictly stronger than showing that at least half of reward functions incentivize power-seeking (technical note: with the second "half" being with respect to the uniform distribution's measure over reward functions).
+2. Orbits partition the set of all possible reward functions. If at least half of the elements of _every_ orbit induce power-seeking behavior, that's strictly stronger than showing that at least half of reward functions incentivize power-seeking (technical note: with the second "half" being with respect to the uniform distribution's measure over reward functions).
     - In particular, we might have hoped that there were particularly nice orbits, where we could specify objectives without worrying too much about making mistakes (like permuting the output a bit). These nice orbits are impossible. This is some evidence of a _fundamental difficulty in reward specification_.
 3. Permutations are well-behaved and help facilitate further results about power-seeking behavior. In this post, I'll prove one such result about the simplicity prior over reward functions.
 
@@ -142,8 +142,8 @@ In this three-state MDP, let $R_C$ assign 1 reward to $C$ and 0 to all other sta
 |             State: | $C$ | $A$ | $B$ |
 | -----------------: | :-: | :-: | :-: |
 |              $R_C$ | $1$ | $0$ | $0$ |
-|   $\phi \cdot R_C$ | $0$ | $1$ | $0$ |
-| $\phi^2 \cdot R_C$ | $0$ | $0$ | $1$ |
+|   $\phi \cdot R_C$ | $0$ | $0$ | $1$ |
+| $\phi^2 \cdot R_C$ | $0$ | $1$ | $0$ |
 
 Table: Different reward functions and the rewards they assign to states.
 
@@ -151,9 +151,9 @@ My new theorems prove that in many situations, for _every_ reward function, powe
 
 # In all orbits, most elements incentivize power-seeking
 
-In [_Seeking Power is Often Robustly Instrumental in MDPs_](/seeking-power-is-often-convergently-instrumental-in-mdps), the last example involved gems and dragons and (most exciting of all) subgraph isomorphisms:
+In [@title](/seeking-power-is-often-convergently-instrumental-in-mdps), the last example involved gems and dragons and (most exciting of all) subgraph isomorphisms:
 
-> [!quote] [Seeking Power is Often Robustly Instrumental in MDPs](/seeking-power-is-often-convergently-instrumental-in-mdps)
+> [!quote] [@title](/seeking-power-is-often-convergently-instrumental-in-mdps)
 > Sometimes, one course of action gives you “strictly more options” than another. Consider another MDP with IID reward:
 > ![A Markov decision process showing a robot agent's choice. One path via red gems leads to a small network of states and a castle. The other path via blue gems leads to a larger, more complex network and treasure, illustrating a choice that provides more future options.](https://assets.turntrout.com/static/images/posts/d31bab4169f7e005ef58d328dc3d4b6e88725d48d774f44e.avif)
 > The right blue gem subgraph contains a “copy” of the upper red gem subgraph. From this, we can conclude that going right to the blue gems... is more probable under optimality for _all discount rates between 0 and 1_!
@@ -185,14 +185,14 @@ $\phi$ takes non-power-seeking reward functions, and injectively maps them to po
 
 Throughout this post, when I say "most" reward functions incentivize something, I mean the following:
 
-> [!math] Definition: When "most" reward functions incentivize an actions
+> [!math] Definition: When "most" reward functions incentivize an action
 > At state $s$, _most reward functions_ incentivize action $a$ over action $a'$ when for all reward functions $R$, at least half of the orbit agrees that $a$ has at least as much action value as $a'$ does at state $s$.[^weaker]
 
 [^weaker]: This assumption is actually a bit stronger than what I rely on in the paper, but it's easier to explain in words.
 
 The same reasoning applies to _distributions_ over reward functions. And so if you say "we'll draw reward functions from a simplicity prior", then most permuted distributions in that prior's orbit will incentivize power-seeking in the situations covered by my previous theorems. (And we'll later prove that simplicity priors _themselves_ must assign non-trivial, positive probability to power-seeking reward functions.)
 
-Furthermore, for any distribution which distributes reward "fairly" across states (precisely: independently and identically), their (trivial) orbits _unanimously_ agree that `blue-gems` has strictly greater probability of being optimal. And so the converse isn't true: it isn't true that at least half of every orbit agrees that `red-gems` has more POWER and greater probability of being optimal.
+Furthermore, for any distribution which distributes reward "fairly" across states (precisely: independently and identically), its (trivial) orbit _unanimously_ agrees that `blue-gems` has strictly greater probability of being optimal. And so the converse isn't true: it isn't true that at least half of every orbit agrees that `red-gems` has more POWER and greater probability of being optimal.
 
 This might feel too abstract, so let's run through examples.
 
@@ -243,7 +243,7 @@ Most importantly, we can prove that when shutdown is possible, optimal policies 
 What does "most reward functions" mean quantitatively - is it just at least half of each orbit? Or, are there situations where we can guarantee that at least three-quarters of each orbit incentivizes power-seeking? I think we should be able to prove that as the environment gets more complex, there are combinatorially more permutations which enforce these similarities, and so the orbits should skew harder and harder towards power-incentivization.
 
 ![A decision tree illustrating why keeping options open is optimal for most reward functions. From a Start state, one path leads to a single, final outcome of candy. A second path, labeled "Wait!", leads to a later choice between two final outcomes: a chocolate bar or two stick figures hugging.](https://assets.turntrout.com/static/images/posts/efcb19ffc9b20dc00f6147d16e103799af60839478b0cf68.avif)
-<br/>Figure:  Here's a semi-formal argument. For every orbit element $R$ which makes `candy` strictly optimal when $\gamma=1$, $\phi_\texttt{chocolate}$ and $\phi_\texttt{hug}$ respectively produce $R_{\phi_\texttt{chocolate}}\neq R_{\phi_\texttt{hug}}$. `Wait!` is strictly optimal for both $R_{\phi_\texttt{hug}}, R_{\phi_\texttt{hug}}$, and so at least 2/3 of the orbit should agree that `Wait!` is optimal. As `Wait!` gains more power (more choices, more control over the future), I conjecture that this fraction approaches 1.
+<br/>Figure:  Here's a semi-formal argument. For every orbit element $R$ which makes `candy` strictly optimal when $\gamma=1$, $\phi_\texttt{chocolate}$ and $\phi_\texttt{hug}$ respectively produce $R_{\phi_\texttt{chocolate}}\neq R_{\phi_\texttt{hug}}$. `Wait!` is strictly optimal for both $R_{\phi_\texttt{chocolate}}, R_{\phi_\texttt{hug}}$, and so at least 2/3 of the orbit should agree that `Wait!` is optimal. As `Wait!` gains more power (more choices, more control over the future), I conjecture that this fraction approaches 1.
 
 I don't yet understand the general case, but I have a strong hunch that instrumental convergence<sub>optimal policies</sub> is governed by how many more ways there are for power to be optimal than not optimal. And this seems like a function of the number of environmental symmetries which enforce the appropriate embedding.
 
@@ -260,7 +260,7 @@ Unfortunately, there are always power-seeking reward functions not much more com
 >
 > Let `NPS` be the set of non-power-seeking computable reward functions which choose a fixed non-power-seeking action in the given situation. Let $\text{PS}$ be the set of computable reward functions for which seeking power is strictly optimal.[^1]
 >
-> Then there exists a "reasonably small" constant $C$ such that $P_U(\text{PS})\geq 2^{-C}P_U(\text{NPS})$, where $C$ .
+> Then there exists a "reasonably small" constant $C$ such that $P_U(\text{PS})\geq 2^{-C}P_U(\text{NPS})$.
 >
 > _Proof sketch:_ Let $\phi$ be an environmental symmetry which satisfies the power-seeking theorem in question. Since $\phi$ can be found by brute-force iteration through all $|\mathcal{S}|!$ permutations on the state space, checking each to see if it meets the formal requirements of the relevant theorem, its Kolmogorov complexity $K_U(\phi)$ is relatively small.
 >
@@ -306,7 +306,7 @@ What if $P_U(\text{NPS})=0$?
 
 ## Why optimal-goal-directed alignment may be hard by default
 
-> [!quote] [_Seeking Power is Often Robustly Instrumental in MDPs_](/seeking-power-is-often-convergently-instrumental-in-mdps)
+> [!quote] [@title](/seeking-power-is-often-convergently-instrumental-in-mdps)
 >
 > On its own, [Goodhart's law](https://www.lesswrong.com/posts/EbFABnst8LsidYs5Y/goodhart-taxonomy) doesn't explain why optimizing proxy goals leads to catastrophically bad outcomes, instead of just less-than-ideal outcomes.
 >
@@ -354,7 +354,7 @@ You have to be careful in applying these results to argue for real-world AI risk
 - The results don't account for the ways in which we might practically express reward functions
   - For example, often we use featurized reward functions. While most permutations of any featurized reward function will seek power in the considered situation, those permutations need not respect the featurization (and so may not even be practically expressible).
 
-- When I say "most objectives seek power in this situation", that means _in that situation_- it doesn't mean that most objectives take the power-seeking move in most situations in that environment
+- When I say "most objectives seek power in this situation", that means _in that situation_ - it doesn't mean that most objectives take the power-seeking move in most situations in that environment
   - The combinatorics conjectures will help prove the latter
 
 This list of limitations _has_ steadily been getting shorter over time.

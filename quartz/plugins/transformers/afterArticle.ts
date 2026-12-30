@@ -60,35 +60,21 @@ function createContactElement(): Element {
   ])
 }
 
-/**
- * Inserts components after the ornament node (trout container) in the tree
- */
+/** Inserts `components`, wrapped in one div, right after the trout ornament. */
 export function insertAfterOrnamentNode(tree: Root, components: Element[]) {
   visit(tree, "element", (node: Element, index, parent: Element | null) => {
-    if (
-      index !== undefined &&
-      node.tagName === "div" &&
-      node.properties &&
-      node.properties.id === troutContainerId &&
-      parent
-    ) {
-      const wrapperDiv = h("div", { class: "after-article-components" }, components)
-      parent.children.splice(index + 1, 0, wrapperDiv)
-      return false // Stop traversing
-    }
-    return true
+    const isOrnament = node.tagName === "div" && node.properties?.id === troutContainerId
+    if (!isOrnament || index === undefined || !parent) return true
+    const wrapperDiv = h("div", { class: "after-article-components" }, components)
+    parent.children.splice(index + 1, 0, wrapperDiv)
+    return false // Stop traversing
   })
 }
 
-/**
- * Transforms the AST to add after-article components
- * @param tree - The root AST node
- * @param file - The VFile containing frontmatter and plugin data
- */
+/** Adds the subscription/contact block and sequence links after the article. */
 function afterArticleTransform(tree: Root, file: VFile) {
   const components: Element[] = []
 
-  // If frontmatter doesn't say to avoid it
   if (!file.data.frontmatter?.hideSubscriptionLinks) {
     components.push(
       h("div", { id: "subscription-and-contact" }, [
@@ -99,9 +85,7 @@ function afterArticleTransform(tree: Root, file: VFile) {
   }
 
   const sequenceLinksComponent = createSequenceLinksComponent(file.data as QuartzPluginData)
-  if (sequenceLinksComponent) {
-    components.push(sequenceLinksComponent)
-  }
+  if (sequenceLinksComponent) components.push(sequenceLinksComponent)
 
   if (components.length > 0) {
     insertAfterOrnamentNode(tree, components)
