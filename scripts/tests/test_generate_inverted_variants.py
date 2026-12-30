@@ -12,11 +12,12 @@ import pytest
 from PIL import Image
 
 from .. import generate_inverted_variants as giv
+from .. import utils as script_utils
 
 # Also checked against the live filter, in accurateInvertFilter.spec.ts.
 INVERSION_EXAMPLES = json.loads(
     (
-        Path(__file__).parents[2]
+        script_utils.get_git_root()
         / "config"
         / "lightness_inversion_examples.json"
     ).read_text(encoding="utf-8")
