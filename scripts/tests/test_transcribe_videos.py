@@ -9,6 +9,8 @@ from unittest import mock
 
 import pytest
 
+from scripts.tests.utils import run_cli
+
 from .. import transcribe_videos
 
 requires_ffmpeg = pytest.mark.skipif(
@@ -481,7 +483,7 @@ def test_main_skips_when_unconfigured(monkeypatch, capsys):
         sys, "argv", ["transcribe_videos.py", "--asset-directory", "."]
     )
     with mock.patch.object(transcribe_videos, "transcribe_video_asset") as t:
-        transcribe_videos.main()
+        run_cli(transcribe_videos.main)
     t.assert_not_called()
     assert "skipping video transcription" in capsys.readouterr().err
 
@@ -511,7 +513,7 @@ def test_main_processes_and_filters(monkeypatch):
             transcribe_videos, "transcribe_video_asset"
         ) as transcribe_asset,
     ):
-        transcribe_videos.main()
+        run_cli(transcribe_videos.main)
     transcribe_asset.assert_called_once_with(Path("a.mp4"), Path("content"))
 
 
@@ -542,7 +544,7 @@ def test_main_transcribes_explicit_videos(monkeypatch, tmp_path):
             transcribe_videos, "transcribe_video_asset"
         ) as transcribe_asset,
     ):
-        transcribe_videos.main()
+        run_cli(transcribe_videos.main)
     get_files.assert_not_called()  # explicit list bypasses the directory sweep
     assert transcribe_asset.call_count == 2
     transcribe_asset.assert_any_call(first, Path("content"))
@@ -561,7 +563,7 @@ def test_main_explicit_video_missing_fails_loudly(monkeypatch, tmp_path):
         mock.patch.object(transcribe_videos, "transcribe_video_asset") as t,
         pytest.raises(FileNotFoundError, match="absent.mp4"),
     ):
-        transcribe_videos.main()
+        run_cli(transcribe_videos.main)
     t.assert_not_called()
 
 
@@ -570,7 +572,7 @@ def test_main_requires_a_video_source(monkeypatch):
     monkeypatch.setenv(transcribe_videos.SCRIBERR_API_KEY_ENV, "key")
     monkeypatch.setattr(sys, "argv", ["transcribe_videos.py"])
     with pytest.raises(SystemExit):
-        transcribe_videos.main()
+        run_cli(transcribe_videos.main)
 
 
 # --- ffmpeg integration (real audio detection) ---

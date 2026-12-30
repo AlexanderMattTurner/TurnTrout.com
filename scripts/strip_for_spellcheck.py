@@ -11,12 +11,13 @@ Replaces stripped regions with blank lines / spaces to preserve line and
 column numbers, so reported error positions still match the original source.
 """
 
-import argparse
 import re
 import sys
 import tempfile
 from collections.abc import Callable
 from pathlib import Path
+
+import cyclopts
 
 # Allow direct invocation as `python scripts/strip_for_spellcheck.py`.
 # pylint: disable=wrong-import-position
@@ -252,35 +253,22 @@ def create_stripped_directory(
     return output_dir
 
 
-def main() -> None:  # pragma: no mutate block
-    """Strip quote blocks and math from Markdown files."""
-    parser = argparse.ArgumentParser(
-        description=(
-            "Strip [!quote] blocks and LaTeX math from Markdown files."
-        )
-    )
-    parser.add_argument(
-        "--source-dir",
-        type=Path,
-        default=None,
-        help="Source directory (default: website_content/)",
-    )
-    parser.add_argument(
-        "--output-dir",
-        type=Path,
-        default=None,
-        help="Output directory (default: creates temp dir)",
-    )
-    args = parser.parse_args()
+def main(  # pragma: no mutate block
+    *, source_dir: Path | None = None, output_dir: Path | None = None
+) -> None:
+    """
+    Strip [!quote] blocks and LaTeX math from Markdown files.
 
-    source_dir = args.source_dir
+    Args:
+        source_dir: Source directory (default: website_content/).
+        output_dir: Output directory (default: creates temp dir).
+    """
     if source_dir is None:
         git_root = script_utils.get_git_root()
         source_dir = git_root / "website_content"
 
-    output_dir = create_stripped_directory(source_dir, args.output_dir)
-    print(output_dir)
+    print(create_stripped_directory(source_dir, output_dir))
 
 
 if __name__ == "__main__":
-    main()
+    cyclopts.run(main)

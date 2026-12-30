@@ -1,11 +1,12 @@
 """Update the publish and update dates in markdown files."""
 
-import argparse
 import re
 import subprocess
 import sys
 from datetime import date, datetime
 from pathlib import Path
+
+import cyclopts
 
 # Allow direct invocation as `python scripts/update_date_on_publish.py`.
 sys.path.append(str(Path(__file__).parent.parent))
@@ -188,6 +189,7 @@ def update_readme_copyright_year(current_datetime: date) -> None:
 
 
 def main(
+    *,
     content_dir: Path = Path(script_utils.CONTENT_DIR_NAME),
     commit_range: str | None = None,
 ) -> None:
@@ -198,7 +200,7 @@ def main(
     Args:
         content_dir: Directory containing markdown files.
         commit_range: Git commit range to check for modifications (e.g.,
-            "abc123..def456"). If None, checks for unpushed changes.
+            "abc123..def456"). Defaults to unpushed changes.
     """
     for md_file_path in content_dir.glob("*.md"):
         metadata, content = script_utils.split_yaml(md_file_path)
@@ -225,20 +227,4 @@ def main(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(
-        description="Update publication dates in markdown files"
-    )
-    parser.add_argument(
-        "--commit-range",
-        type=str,
-        help="Git commit range to check (e.g., abc123..def456)",
-    )
-    parser.add_argument(
-        "--content-dir",
-        type=Path,
-        default=Path(script_utils.CONTENT_DIR_NAME),
-        help="Directory containing markdown files",
-    )
-    args = parser.parse_args()
-
-    main(content_dir=args.content_dir, commit_range=args.commit_range)
+    cyclopts.run(main)

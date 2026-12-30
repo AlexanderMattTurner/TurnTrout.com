@@ -18,15 +18,18 @@ private instance; when ``SCRIBERR_BASE_URL`` / ``SCRIBERR_API_KEY`` are unset
 (CI, external contributors) the whole step is skipped with a warning.
 """
 
-import argparse
 import os
 import re
 import subprocess
 import sys
 import time
+from collections.abc import Iterable
 from pathlib import Path
+from typing import Annotated
 
+import cyclopts
 import requests
+from cyclopts import Parameter
 
 try:
     from . import utils as script_utils
@@ -359,40 +362,27 @@ def transcribe_video_asset(mp4_path: Path, references_dir: Path) -> bool:
     return True
 
 
-def main() -> None:
-    """Transcribe every eligible ``.mp4`` in the asset directory."""
-    parser = argparse.ArgumentParser(
-        description="Transcribe videos with real audio via Scriberr."
-    )
-    parser.add_argument(
-        "--asset-directory",
-        type=Path,
-        help="Directory containing video assets to transcribe",
-    )
-    parser.add_argument(
-        "--videos",
-        type=Path,
-        nargs="+",
-        help=(
-            "Explicit video files to transcribe. Takes precedence over "
-            "--asset-directory; use it to caption a specific clip instead of "
-            "sweeping a whole directory."
-        ),
-    )
-    parser.add_argument(
-        "--references-dir",
-        type=Path,
-        default=script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME,
-        help="Directory to search for markdown files to update",
-    )
-    parser.add_argument(
-        "--ignore-files",
-        nargs="+",
-        default=[],
-        help="List of filenames to ignore during transcription",
-    )
-    args = parser.parse_args()
+def main(
+    *,
+    asset_directory: Path | None = None,
+    videos: Annotated[tuple[Path, ...], Parameter(consume_multiple=1)] = (),
+    references_dir: Path | None = None,
+    ignore_files: Annotated[
+        tuple[str, ...], Parameter(consume_multiple=1)
+    ] = (),
+) -> None:
+    """
+    Transcribe videos with real audio via Scriberr.
 
+    Args:
+        asset_directory: Directory containing video assets to transcribe.
+        videos: Explicit video files to transcribe. Takes precedence over
+            --asset-directory; use it to caption a specific clip instead of
+            sweeping a whole directory.
+        references_dir: Directory to search for markdown files to update
+            (default: the repo's content directory).
+        ignore_files: List of filenames to ignore during transcription.
+    """
     base_url, api_key = _config()
     if not base_url or not api_key:
         print(
@@ -402,33 +392,33 @@ def main() -> None:
         )
         return
 
-    if not args.videos and not args.asset_directory:
-        parser.error("Provide --videos or --asset-directory.")
-
-    videos: list[Path]
-    if args.videos:
-        for video in args.videos:
+    video_files: Iterable[Path]
+    if videos:
+        for video in videos:
             if not video.is_file():
                 raise FileNotFoundError(f"Video not found: {video}")
-        videos = list(args.videos)
-    else:
-        videos = list(
-            script_utils.get_files(
-                dir_to_search=args.asset_directory,
-                filetypes_to_match=(".mp4",),
-                use_git_ignore=False,
-            )
+        video_files = videos
+    elif asset_directory:
+        video_files = script_utils.get_files(
+            dir_to_search=asset_directory,
+            filetypes_to_match=(".mp4",),
+            use_git_ignore=False,
         )
+    else:
+        sys.exit("Provide --videos or --asset-directory.")
 
-    for video in videos:
-        if video.name in args.ignore_files:
+    references_dir = references_dir or (
+        script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME
+    )
+    for video in video_files:
+        if video.name in ignore_files:
             print(f"Ignoring file: {video}")
             continue
         if video.name.startswith("."):
             print(f"Skipping hidden file: {video}")
             continue
-        transcribe_video_asset(video, args.references_dir)
+        transcribe_video_asset(video, references_dir)
 
 
 if __name__ == "__main__":
-    main()
+    cyclopts.run(main)

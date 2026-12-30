@@ -52,7 +52,6 @@ Pa11y config file should enable only the axe runner so you isolate axe-core::
 
 from __future__ import annotations
 
-import argparse
 import re
 import subprocess
 import sys
@@ -61,6 +60,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlparse
+
+import cyclopts
+from cyclopts import Parameter
 
 _DEFAULT_ANCHOR = "<h2"
 _FINE_ANCHORS = ("<p", "<figure", "<pre", "<ul", "<ol", "<blockquote")
@@ -158,46 +160,31 @@ def _passes(
     return passes, times
 
 
-def _parse_args() -> argparse.Namespace:
-    """Build the CLI and parse argv."""
-    parser = argparse.ArgumentParser(
-        description=__doc__,
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-    )
-    parser.add_argument("--url", required=True)
-    parser.add_argument("--pa11y-config", type=Path, required=True)
-    parser.add_argument(
-        "--serve-dir",
-        type=Path,
-        required=True,
-        help="Directory served at the URL's host:port.",
-    )
-    parser.add_argument(
-        "--timeout",
-        type=float,
-        default=30.0,
-        help="Per-trial subprocess timeout in seconds (default 30).",
-    )
-    parser.add_argument(
-        "--trials", type=int, default=3, help="Trials per variant (default 3)."
-    )
-    parser.add_argument(
-        "--anchor",
-        default=_DEFAULT_ANCHOR,
-        help='Element start that delimits sections (default "<h2").',
-    )
-    parser.add_argument(
-        "--drill",
-        type=int,
-        default=None,
-        help="Section index to bisect with fine-grained anchors.",
-    )
-    parser.add_argument(
-        "--bisect-css",
-        default=None,
-        help='Stylesheet href to bisect (e.g. "/index.css").',
-    )
-    return parser.parse_args()
+@Parameter(name="*")
+@dataclass(frozen=True, kw_only=True)
+class _BisectOptions:
+    """
+    The command-line options.
+
+    Attributes:
+        url: Page that hangs.
+        pa11y_config: pa11y config file.
+        serve_dir: Directory served at the URL's host:port.
+        timeout: Per-trial subprocess timeout in seconds.
+        trials: Trials per variant.
+        anchor: Element start that delimits sections.
+        drill: Section index to bisect with fine-grained anchors.
+        bisect_css: Stylesheet href to bisect (e.g. "/index.css").
+    """
+
+    url: str
+    pa11y_config: Path
+    serve_dir: Path
+    timeout: float = 30.0
+    trials: int = 3
+    anchor: str = _DEFAULT_ANCHOR
+    drill: int | None = None
+    bisect_css: str | None = None
 
 
 def _drill_sections(
@@ -222,23 +209,23 @@ def _drill_sections(
 
 
 def _select_sections(
-    args: argparse.Namespace, src: str
+    options: _BisectOptions, src: str
 ) -> list[tuple[int, int]] | None:
     """Pick sections to bisect; ``None`` on user error (already logged)."""
-    if args.drill is None:
-        sections = _sections(src, (args.anchor,))
-        print(f"\nfound {len(sections)} sections by {args.anchor!r}.")
+    if options.drill is None:
+        sections = _sections(src, (options.anchor,))
+        print(f"\nfound {len(sections)} sections by {options.anchor!r}.")
         return sections
-    outer = _sections(src, (args.anchor,))
-    if args.drill >= len(outer):
+    outer = _sections(src, (options.anchor,))
+    if options.drill >= len(outer):
         print(
-            f"section {args.drill} out of range (0..{len(outer) - 1})",
+            f"section {options.drill} out of range (0..{len(outer) - 1})",
             file=sys.stderr,
         )
         return None
-    sections = _drill_sections(src, args.anchor, args.drill)
+    sections = _drill_sections(src, options.anchor, options.drill)
     print(
-        f"\ndrilling section {args.drill}: {len(sections)} fine-grained chunks"
+        f"\ndrilling section {options.drill}: {len(sections)} fine-grained chunks"
     )
     return sections
 
@@ -247,28 +234,28 @@ def _label_for_cut(src: str, start: int, drill: int | None, anchor: str) -> str:
     return _label(src, start, anchor if drill is None else "<")
 
 
-def _bisect_dom(args: argparse.Namespace, src: str, base_url: str) -> int:
+def _bisect_dom(options: _BisectOptions, src: str, base_url: str) -> int:
     """Run the section-strip bisection over ``src``."""
-    sections = _select_sections(args, src)
+    sections = _select_sections(options, src)
     if sections is None:
         return 2
-    variant_prefix = Path(urlparse(args.url).path).stem
+    variant_prefix = Path(urlparse(options.url).path).stem
     for i, (s, e) in enumerate(sections):
-        out_path = args.serve_dir / f"{variant_prefix}_cut_{i}.html"
+        out_path = options.serve_dir / f"{variant_prefix}_cut_{i}.html"
         out_path.write_text(
             src[:s] + f"<!--cut [{i}] {e - s}B-->" + src[e:], encoding="utf-8"
         )
         passes, times = _passes(
             f"{base_url}/{out_path.name}",
-            args.pa11y_config,
-            args.timeout,
-            args.trials,
+            options.pa11y_config,
+            options.timeout,
+            options.trials,
         )
-        marker = " ← culprit" if passes >= args.trials // 2 + 1 else ""
-        label = _label_for_cut(src, s, args.drill, args.anchor)
+        marker = " ← culprit" if passes >= options.trials // 2 + 1 else ""
+        label = _label_for_cut(src, s, options.drill, options.anchor)
         print(
             f"  cut [{i:2d}] {label!r:50s} "
-            f"{passes}/{args.trials} pass, times={[round(t, 1) for t in times]}{marker}"
+            f"{passes}/{options.trials} pass, times={[round(t, 1) for t in times]}{marker}"
         )
         out_path.unlink(missing_ok=True)
     return 0
@@ -286,30 +273,29 @@ def _css_cut_plan(n: int, trials: int) -> list[tuple[str, tuple[int, int]]]:
     return [("a", (0, n // 2)), ("b", (n // 2, n))]
 
 
-def main() -> int:
-    """CLI entry point: run baseline pa11y, then dispatch to DOM/CSS bisect."""
-    args = _parse_args()
-    base_url = args.url.rsplit("/", 1)[0]
-    src = subprocess.check_output(["curl", "-s", args.url], text=True)
-    print(f"fetched {args.url}: {len(src)} bytes")
+def main(*, options: _BisectOptions) -> int:
+    """Run baseline pa11y, then dispatch to DOM/CSS bisect."""
+    base_url = options.url.rsplit("/", 1)[0]
+    src = subprocess.check_output(["curl", "-s", options.url], text=True)
+    print(f"fetched {options.url}: {len(src)} bytes")
 
     passes, times = _passes(
-        args.url, args.pa11y_config, args.timeout, args.trials
+        options.url, options.pa11y_config, options.timeout, options.trials
     )
     print(
-        f"baseline: {passes}/{args.trials} passes; times={[round(t, 1) for t in times]}"
+        f"baseline: {passes}/{options.trials} passes; times={[round(t, 1) for t in times]}"
     )
 
-    if args.bisect_css:
-        return _bisect_css(args, src, base_url)
-    return _bisect_dom(args, src, base_url)
+    if options.bisect_css:
+        return _bisect_css(options, src, base_url)
+    return _bisect_dom(options, src, base_url)
 
 
 @dataclass(frozen=True)
 class _CssBisectCtx:
     """Shared context for one CSS bisect run."""
 
-    args: argparse.Namespace
+    options: _BisectOptions
     html: str
     css: str
     rules: list[_CssRule]
@@ -323,8 +309,8 @@ def _css_drop_variant(ctx: _CssBisectCtx, label: str, lo: int, hi: int) -> None:
     keep = "".join(ctx.css[s:e] for _, s, e in ctx.rules[:lo]) + "".join(
         ctx.css[s:e] for _, s, e in ctx.rules[hi:]
     )
-    css_out = ctx.args.serve_dir / f"_bisect_{label}.css"
-    html_out = ctx.args.serve_dir / f"{ctx.variant_prefix}_drop_{label}.html"
+    css_out = ctx.options.serve_dir / f"_bisect_{label}.css"
+    html_out = ctx.options.serve_dir / f"{ctx.variant_prefix}_drop_{label}.html"
     css_out.write_text(keep, encoding="utf-8")
     html_out.write_text(
         ctx.html.replace(ctx.css_url_path, f"/_bisect_{label}.css"),
@@ -333,16 +319,16 @@ def _css_drop_variant(ctx: _CssBisectCtx, label: str, lo: int, hi: int) -> None:
     try:
         passes, times = _passes(
             f"{ctx.base_url}/{html_out.name}",
-            ctx.args.pa11y_config,
-            ctx.args.timeout,
-            ctx.args.trials,
+            ctx.options.pa11y_config,
+            ctx.options.timeout,
+            ctx.options.trials,
         )
         marker = (
-            " ← drop unbreaks" if passes >= ctx.args.trials // 2 + 1 else ""
+            " ← drop unbreaks" if passes >= ctx.options.trials // 2 + 1 else ""
         )
         print(
             f"  drop rules[{lo:4d}..{hi:4d}) ({hi - lo:4d}): "
-            f"{passes}/{ctx.args.trials} pass, "
+            f"{passes}/{ctx.options.trials} pass, "
             f"times={[round(t, 1) for t in times]}{marker}"
         )
     finally:
@@ -350,31 +336,35 @@ def _css_drop_variant(ctx: _CssBisectCtx, label: str, lo: int, hi: int) -> None:
         css_out.unlink(missing_ok=True)
 
 
-def _bisect_css(args: argparse.Namespace, html: str, base_url: str) -> int:
+def _bisect_css(options: _BisectOptions, html: str, base_url: str) -> int:
     """Drop chunks of a stylesheet and check whether the page now passes."""
-    parsed = urlparse(args.url)
+    parsed = urlparse(options.url)
     css = subprocess.check_output(
-        ["curl", "-s", f"{parsed.scheme}://{parsed.netloc}{args.bisect_css}"],
+        [
+            "curl",
+            "-s",
+            f"{parsed.scheme}://{parsed.netloc}{options.bisect_css}",
+        ],
         text=True,
     )
     rules = _parse_css_rules(css)
     print(
-        f"\nstylesheet {args.bisect_css}: {len(css)}B, "
+        f"\nstylesheet {options.bisect_css}: {len(css)}B, "
         f"{len(rules)} top-level rules"
     )
     ctx = _CssBisectCtx(
-        args=args,
+        options=options,
         html=html,
         css=css,
         rules=rules,
-        css_url_path=args.bisect_css,
+        css_url_path=options.bisect_css,
         variant_prefix=Path(parsed.path).stem,
         base_url=base_url,
     )
-    for label, (lo, hi) in _css_cut_plan(len(rules), args.trials):
+    for label, (lo, hi) in _css_cut_plan(len(rules), options.trials):
         _css_drop_variant(ctx, label, lo, hi)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    cyclopts.run(main)

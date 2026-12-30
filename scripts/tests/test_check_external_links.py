@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from scripts import check_external_links as checker
+from scripts.tests.utils import run_cli
 
 CSV_HEADER = (
     "urlname;parentname;base;result;warningstring;infostring;valid;url;"
@@ -195,7 +196,7 @@ def test_main_returns_exit_status(monkeypatch, passed, status):
 
     monkeypatch.setattr(checker, "check_external_links", fake_check)
     assert (
-        checker.main(["--max-rechecks", "5", "--initial-delay", "1.5"])
+        run_cli(checker.main, ["--max-rechecks", "5", "--initial-delay", "1.5"])
         == status
     )
     assert calls == [(True, 5, 1.5)]

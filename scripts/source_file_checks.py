@@ -2,7 +2,6 @@
 """Check source files for issues, like invalid links, missing required fields,
 etc."""
 
-import argparse
 import io
 import json
 import re
@@ -15,6 +14,7 @@ from pathlib import Path
 from typing import Literal, NamedTuple, TypedDict
 from urllib.parse import urlsplit
 
+import cyclopts
 import requests
 from PIL import Image
 
@@ -1801,19 +1801,6 @@ def build_slug_titles(markdown_files: list[Path]) -> dict[str, str]:
     return slug_titles
 
 
-def parse_args() -> argparse.Namespace:
-    """Parse command line arguments."""
-    parser = argparse.ArgumentParser(
-        description="Check source files for issues."
-    )
-    parser.add_argument(
-        "--check-publication-dates",
-        action="store_true",
-        help="Check that all posts have a date_published field (used in CI)",
-    )
-    return parser.parse_args()
-
-
 def _check_markdown_files(
     git_root: Path, check_publication_dates: bool
 ) -> bool:
@@ -1859,8 +1846,14 @@ def _report_missing_fonts(git_root: Path) -> bool:
     return True
 
 
-def main(check_publication_dates: bool = False) -> None:
-    """Check source files for issues; exit 1 if any are found."""
+def main(*, check_publication_dates: bool = False) -> None:
+    """
+    Check source files for issues; exit 1 if any are found.
+
+    Args:
+        check_publication_dates: Check that all posts have a date_published
+            field (used in CI).
+    """
     git_root = script_utils.get_git_root()
     reports = [
         _check_markdown_files(git_root, check_publication_dates),
@@ -1872,5 +1865,4 @@ def main(check_publication_dates: bool = False) -> None:
 
 
 if __name__ == "__main__":
-    args = parse_args()
-    main(check_publication_dates=args.check_publication_dates)
+    cyclopts.run(main)

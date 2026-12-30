@@ -24,7 +24,6 @@ With ``VOYAGE_API_KEY`` it also needs the R2 credentials in
 
 from __future__ import annotations
 
-import argparse
 import logging
 import os
 import subprocess
@@ -36,6 +35,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Final, TypedDict
 
+import cyclopts
 import numpy as np
 import requests
 
@@ -532,30 +532,30 @@ def generate(
     )
 
 
-def main(argv: list[str] | None = None) -> int:
-    """CLI entry point."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--budget", type=int, default=DEFAULT_BUDGET)
-    parser.add_argument("--content-dir", type=Path, default=CONTENT_DIR)
-    parser.add_argument("--neighbors", type=Path, default=NEIGHBORS_JSON)
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Report what would be embedded without calling the API or R2.",
-    )
-    parser.add_argument(
-        "--allow-incomplete",
-        action="store_true",
-        help=(
-            "Exit 0 even when the budget leaves some content article without a "
-            "neighbor entry. By default an incomplete run fails."
-        ),
-    )
-    args = parser.parse_args(argv)
+def main(
+    *,
+    budget: int = DEFAULT_BUDGET,
+    content_dir: Path = CONTENT_DIR,
+    neighbors: Path = NEIGHBORS_JSON,
+    dry_run: bool = False,
+    allow_incomplete: bool = False,
+) -> int:
+    """
+    Embed new or changed articles and write the related-posts map.
+
+    Args:
+        budget: Most articles to embed in one run.
+        content_dir: Directory containing the articles.
+        neighbors: Where to write the neighbor map.
+        dry_run: Report what would be embedded without calling the API or R2.
+        allow_incomplete: Exit 0 even when the budget leaves some content
+            article without a neighbor entry. By default an incomplete run
+            fails.
+    """
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
     can_embed = bool(os.environ.get("VOYAGE_API_KEY"))
-    read_only = not args.dry_run and not can_embed
+    read_only = not dry_run and not can_embed
     if read_only:
         logger.warning(
             "VOYAGE_API_KEY not set: ranking with the cached embeddings from "
@@ -567,18 +567,18 @@ def main(argv: list[str] | None = None) -> int:
         cache_path = Path(tmp) / "related-posts-voyage.json"
         if read_only:
             download_cache_from_cdn(cache_path)
-        elif not args.dry_run:
+        elif not dry_run:
             download_cache_from_r2(cache_path)
         result = generate(
             GenerateConfig(
                 cache_path=cache_path,
-                content_dir=args.content_dir,
-                neighbors_path=args.neighbors,
-                budget=0 if read_only else args.budget,
-                dry_run=args.dry_run,
+                content_dir=content_dir,
+                neighbors_path=neighbors,
+                budget=0 if read_only else budget,
+                dry_run=dry_run,
             )
         )
-        if not args.dry_run and result.embedded:
+        if not dry_run and result.embedded:
             upload_cache_to_r2(cache_path)
 
     logger.info(
@@ -596,7 +596,7 @@ def main(argv: list[str] | None = None) -> int:
             ", ".join(result.uncovered),
         )
         return 0
-    if not args.dry_run and not args.allow_incomplete and result.uncovered:
+    if not dry_run and not allow_incomplete and result.uncovered:
         logger.error(
             "%d content article(s) have no neighbor entry: %s\n"
             "Raise relatedPosts.maxNewEmbeddingsPerRun (or --budget) and "
@@ -609,4 +609,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    cyclopts.run(main)

@@ -26,7 +26,6 @@ exclude_lines = [
     "def __repr__",
     "if __name__ == .__main__.:",
     "^\\s+main\\(\\)$",
-    "^\\s+sys\\.exit\\(main\\(\\)\\)$",
     "class .*\\bProtocol\\):",
     "@(abc\\.)?abstractmethod",
     "^except ImportError:",

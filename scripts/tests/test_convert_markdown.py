@@ -8,6 +8,8 @@ import pytest
 import requests  # type: ignore[import]
 from PIL import Image
 
+from scripts.tests.utils import run_cli
+
 from .. import convert_markdown_yaml, source_file_checks
 from .. import utils as script_utils
 from .utils import create_markdown_file
@@ -726,7 +728,7 @@ Content with AVIF card_image.
             ],
         ),
     ):
-        convert_markdown_yaml.main()
+        run_cli(convert_markdown_yaml.main)
 
     mock_process.assert_called_once_with(md_file)
 

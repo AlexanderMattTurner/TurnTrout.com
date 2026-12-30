@@ -7,6 +7,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
+from scripts.tests.utils import run_cli
+
 from .. import r2_upload
 from .. import utils as script_utils
 from .utils import create_markdown_file
@@ -281,9 +283,9 @@ def test_main_function(
     ):
         if expected_exception:
             with pytest.raises(expected_exception):
-                r2_upload.main()
+                run_cli(r2_upload.main)
         else:
-            r2_upload.main()
+            run_cli(r2_upload.main)
 
 
 def test_upload_and_move(
@@ -377,7 +379,7 @@ def test_main_upload_all_custom_filetypes(
             str(content_dir),
         ]
         with patch("sys.argv", arg_list):
-            r2_upload.main()
+            run_cli(r2_upload.main)
 
         md_content: str = test_md.read_text(encoding="utf-8")
         for file in ("file4.png", "file5.jpg"):
@@ -1010,7 +1012,7 @@ def test_files_to_upload_ignores_gitignore(mock_git_root: Path, quartz_dirs):
         patch("sys.argv", arg_list),
         patch("scripts.r2_upload.upload_and_move") as mock_upload_and_move,
     ):
-        r2_upload.main()
+        run_cli(r2_upload.main)
 
     uploaded_files = {
         call.args[0] for call in mock_upload_and_move.call_args_list
@@ -1051,7 +1053,7 @@ def test_ignore_files_option(quartz_dirs):
         ),
         patch("scripts.r2_upload.upload_and_move") as mock_upload,
     ):
-        r2_upload.main()
+        run_cli(r2_upload.main)
 
     uploaded = {call.args[0] for call in mock_upload.call_args_list}
     assert uploaded == {static_dir / f for f in regular_files}

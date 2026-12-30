@@ -20,7 +20,6 @@ classification calls.
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import re
@@ -29,6 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
+import cyclopts
 from bs4 import BeautifulSoup
 
 from scripts import built_site_checks
@@ -215,22 +215,20 @@ def _format_deferrals(
     return "\n".join(rows)
 
 
-def main(argv: list[str] | None = None) -> int:
-    """CLI entry point; see module docstring for usage."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--public", type=Path, default=Path("public"))
-    parser.add_argument(
-        "--wordlist",
-        type=Path,
-        default=Path("config/spellcheck/.wordlist.txt"),
-    )
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Print decisions without modifying the wordlist",
-    )
-    args = parser.parse_args(argv)
+def main(
+    *,
+    public: Path = Path("public"),
+    wordlist: Path = Path("config/spellcheck/.wordlist.txt"),
+    dry_run: bool = False,
+) -> int:
+    """
+    Triage the unknown words on the built site with Claude.
 
+    Args:
+        public: Directory of built HTML to spellcheck.
+        wordlist: Wordlist that accepted words are added to.
+        dry_run: Print decisions without modifying the wordlist.
+    """
     if not os.environ.get("ANTHROPIC_API_KEY"):
         print(
             "ANTHROPIC_API_KEY not set — skipping Claude triage.",
@@ -238,19 +236,19 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    unknowns = collect_unknown_words(args.public)
+    unknowns = collect_unknown_words(public)
     if not unknowns:
         print("No unknown words flagged — nothing to triage.")
         return 0
 
     decisions = classify(unknowns)
-    if args.dry_run:
+    if dry_run:
         print(json.dumps([d.__dict__ for d in decisions], indent=2))
         return 0
 
-    added = apply_additions(decisions, args.wordlist)
+    added = apply_additions(decisions, wordlist)
     if added:
-        print(f"Added {len(added)} word(s) to {args.wordlist}:")
+        print(f"Added {len(added)} word(s) to {wordlist}:")
         for w in added:
             print(f"  + {w}")
     else:
@@ -264,4 +262,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":  # pragma: no cover
-    sys.exit(main())
+    cyclopts.run(main)

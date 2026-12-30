@@ -1,9 +1,9 @@
 """Compute the size of AVIF files and their PNG equivalents."""
 
-import argparse
 import subprocess
 from pathlib import Path
 
+import cyclopts
 import pandas as pd
 import tqdm
 
@@ -27,27 +27,21 @@ def avif_to_png(avif_path: Path) -> Path | None:
     return png_path
 
 
-def main():
-    # Set up argument parser
-    parser = argparse.ArgumentParser(
-        description="Analyze AVIF compression ratios"
-    )
-    parser.add_argument(
-        "--avif_dir",
-        type=Path,
-        required=True,
-        help="Directory containing AVIF files",
-    )
-    args = parser.parse_args()
+def main(*, avif_dir: Path) -> None:
+    """
+    Analyze AVIF compression ratios.
 
-    if not args.avif_dir.is_dir():
-        raise NotADirectoryError(f"'{args.avif_dir}' is not a directory")
+    Args:
+        avif_dir: Directory containing AVIF files.
+    """
+    if not avif_dir.is_dir():
+        raise NotADirectoryError(f"'{avif_dir}' is not a directory")
 
     # Initialize dataframe
     data = []
 
     # Process all AVIF files in specified directory
-    avif_files = list(args.avif_dir.rglob("*.avif"))
+    avif_files = list(avif_dir.rglob("*.avif"))
 
     for avif_path in tqdm.tqdm(avif_files):
         avif_size = get_file_size(avif_path)
@@ -86,4 +80,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    cyclopts.run(main)

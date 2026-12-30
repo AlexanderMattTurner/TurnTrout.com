@@ -11,6 +11,8 @@ from unittest.mock import MagicMock
 import pytest
 import requests
 
+from scripts.tests.utils import run_cli
+
 sys.path.append(str(Path(__file__).parent.parent))
 
 if TYPE_CHECKING:
@@ -688,14 +690,15 @@ class TestMain:
         content.mkdir()
         _write_md(content, "a.md", permalink="a")
         assert (
-            grp.main(
+            run_cli(
+                grp.main,
                 [
                     "--dry-run",
                     "--content-dir",
                     str(content),
                     "--neighbors",
                     str(tmp_path / "n.json"),
-                ]
+                ],
             )
             == 0
         )
@@ -728,7 +731,7 @@ class TestMain:
         monkeypatch.setattr(grp, "generate", fake_generate)
         # Uncovered articles warn rather than fail: they can't be embedded
         # without the key.
-        assert grp.main([]) == 0
+        assert run_cli(grp.main, []) == 0
         assert events == ["cdn"]
         assert budgets == [0]
 
@@ -750,7 +753,7 @@ class TestMain:
                 embedded=2, reused=0, skipped_over_budget=0
             ),
         )
-        assert grp.main([]) == 0
+        assert run_cli(grp.main, []) == 0
         assert events == ["download", "upload"]
 
     def test_no_upload_when_nothing_embedded(
@@ -771,7 +774,7 @@ class TestMain:
                 embedded=0, reused=5, skipped_over_budget=0
             ),
         )
-        assert grp.main([]) == 0
+        assert run_cli(grp.main, []) == 0
         assert events == ["download"]
 
     def _stub_full_run(
@@ -795,10 +798,10 @@ class TestMain:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         self._stub_full_run(monkeypatch, uncovered=("b", "c"))
-        assert grp.main([]) == 1
+        assert run_cli(grp.main, []) == 1
 
     def test_allow_incomplete_passes(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         self._stub_full_run(monkeypatch, uncovered=("b",))
-        assert grp.main(["--allow-incomplete"]) == 0
+        assert run_cli(grp.main, ["--allow-incomplete"]) == 0

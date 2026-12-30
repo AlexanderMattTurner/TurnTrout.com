@@ -23,13 +23,14 @@ approval makes the baselines authoritative for a ``main`` commit, and read by
 
 from __future__ import annotations
 
-import argparse
 import json
 import subprocess
 import sys
 import tempfile
 from collections.abc import Sequence
 from pathlib import Path
+
+from cyclopts import App
 
 try:
     from . import r2_baselines, r2_sync
@@ -164,90 +165,64 @@ def compose_note(
     return note
 
 
-def _cmd_read_provenance(_args: argparse.Namespace) -> None:
+app = App(help="Record and report rendering drift in the visual baselines.")
+
+
+@app.command(name="read-provenance")
+def _cmd_read_provenance() -> None:
+    """Print the recorded approving commit SHA (empty line if none)."""
     sha = read_provenance_sha()
     if sha:
         print(sha)
 
 
-def _cmd_write_provenance(args: argparse.Namespace) -> None:
-    write_provenance_sha(args.sha)
+@app.command(name="write-provenance")
+def _cmd_write_provenance(*, sha: str) -> None:
+    """Record the commit the current baselines were approved against."""
+    write_provenance_sha(sha)
 
 
-def _cmd_render_paths(_args: argparse.Namespace) -> None:
+@app.command(name="render-paths")
+def _cmd_render_paths() -> None:
+    """Print the rendering-relevant path list, one per line."""
     for path in RENDERING_RELEVANT_PATHS:
         print(path)
 
 
-def _cmd_compose_note(args: argparse.Namespace) -> None:
-    if args.changed_unknown:
-        changed_paths: list[str] | None = None
-    elif args.changed_paths_file is not None:
-        text = Path(args.changed_paths_file).read_text(encoding="utf-8")
+# Each command-line flag is a parameter.
+@app.command(name="compose-note")
+def _cmd_compose_note(  # pylint: disable=too-many-arguments
+    *,
+    event_name: str,
+    ref_name: str,
+    environments: str = "",
+    provenance_sha: str = "",
+    changed_paths_file: Path | None = None,
+    changed_unknown: bool = False,
+) -> None:
+    """
+    Compose the gallery provenance note.
+
+    Args:
+        changed_paths_file: File of newline-separated changed paths (empty file
+            = no rendering-relevant change).
+        changed_unknown: Mark the diff as undeterminable (overrides
+            --changed-paths-file).
+    """
+    changed_paths: list[str] | None = None
+    if changed_paths_file is not None and not changed_unknown:
+        text = changed_paths_file.read_text(encoding="utf-8")
         changed_paths = [line for line in text.splitlines() if line]
-    else:
-        changed_paths = None
     print(
         compose_note(
-            event_name=args.event_name,
-            ref_name=args.ref_name,
-            environments=args.environments,
-            provenance_sha=args.provenance_sha or None,
+            event_name=event_name,
+            ref_name=ref_name,
+            environments=environments,
+            provenance_sha=provenance_sha or None,
             changed_paths=changed_paths,
         )
     )
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__)
-    sub = parser.add_subparsers(dest="command", required=True)
-
-    read_p = sub.add_parser(
-        "read-provenance",
-        help="Print the recorded approving commit SHA (empty line if none).",
-    )
-    read_p.set_defaults(func=_cmd_read_provenance)
-
-    write_p = sub.add_parser(
-        "write-provenance",
-        help="Record the commit the current baselines were approved against.",
-    )
-    write_p.add_argument("--sha", required=True)
-    write_p.set_defaults(func=_cmd_write_provenance)
-
-    paths_p = sub.add_parser(
-        "render-paths",
-        help="Print the rendering-relevant path list, one per line.",
-    )
-    paths_p.set_defaults(func=_cmd_render_paths)
-
-    note_p = sub.add_parser(
-        "compose-note", help="Compose the gallery provenance note."
-    )
-    note_p.add_argument("--event-name", required=True)
-    note_p.add_argument("--ref-name", required=True)
-    note_p.add_argument("--environments", default="")
-    note_p.add_argument("--provenance-sha", default="")
-    note_p.add_argument(
-        "--changed-paths-file",
-        default=None,
-        help="File of newline-separated changed paths (empty file = no "
-        "rendering-relevant change).",
-    )
-    note_p.add_argument(
-        "--changed-unknown",
-        action="store_true",
-        help="Mark the diff as undeterminable (overrides --changed-paths-file).",
-    )
-    note_p.set_defaults(func=_cmd_compose_note)
-    return parser
-
-
-def main(argv: Sequence[str] | None = None) -> None:
-    """CLI entry point."""
-    args = _build_parser().parse_args(argv)
-    args.func(args)
-
-
 if __name__ == "__main__":  # pragma: no cover
-    main()
+    app()

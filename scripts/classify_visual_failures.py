@@ -28,12 +28,13 @@ status and ``publish-visual-report`` still surface a failure.
 
 from __future__ import annotations
 
-import argparse
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
+
+import cyclopts
 
 sys.path.append(str(Path(__file__).parent.parent))
 
@@ -195,48 +196,37 @@ def _classify(
     return result
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    blob_reports_dir: Path,
+    *,
+    output: Path | None = None,
+    fail_on_real: bool = False,
+    playwright_outcome: str | None = None,
+) -> int:
     """
-    CLI entry point.
+    Classify a Playwright run's failures as snapshot diffs or real failures.
+
+    Args:
+        blob_reports_dir: Directory containing Playwright blob-report ZIPs. May
+            be missing when --playwright-outcome is supplied (treated as a
+            crash before report write).
+        output: Write flags here instead of stdout (e.g. $GITHUB_OUTPUT or a
+            status artifact file).
+        fail_on_real: Exit non-zero when real (non-snapshot) failures exist.
+            Snapshot-only outcomes always exit 0.
+        playwright_outcome: Outcome of the Playwright step
+            (success|failure|cancelled|skipped). When set, a missing/empty blob
+            directory is tolerated; a 'failure' outcome with no recorded
+            failures is surfaced as a real failure (crash before the report was
+            written).
 
     Returns ``1`` iff ``--fail-on-real`` is set and real (non-snapshot)
     failures exist.
     """
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "blob_reports_dir",
-        type=Path,
-        help="Directory containing Playwright blob-report ZIPs. May be "
-        "missing when --playwright-outcome is supplied (treated as a crash "
-        "before report write).",
-    )
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=None,
-        help="Write flags here instead of stdout (e.g. $GITHUB_OUTPUT or a "
-        "status artifact file).",
-    )
-    parser.add_argument(
-        "--fail-on-real",
-        action="store_true",
-        help="Exit non-zero when real (non-snapshot) failures exist. "
-        "Snapshot-only outcomes always exit 0.",
-    )
-    parser.add_argument(
-        "--playwright-outcome",
-        default=None,
-        help="Outcome of the Playwright step (success|failure|cancelled|"
-        "skipped). When set, a missing/empty blob directory is tolerated; "
-        "a 'failure' outcome with no recorded failures is surfaced as a "
-        "real failure (crash before the report was written).",
-    )
-    args = parser.parse_args(argv)
-
-    result = _classify(args.blob_reports_dir, args.playwright_outcome)
-    _write_flags(result, args.output)
-    return 1 if args.fail_on_real and result.has_real_failures else 0
+    result = _classify(blob_reports_dir, playwright_outcome)
+    _write_flags(result, output)
+    return 1 if fail_on_real and result.has_real_failures else 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    cyclopts.run(main)

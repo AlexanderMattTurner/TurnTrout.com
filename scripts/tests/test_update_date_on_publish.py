@@ -309,7 +309,7 @@ def test_main_function_integration(temp_content_dir, mock_datetime, mock_git):
             update_lib, "update_readme_copyright_year", return_value=False
         ),
     ):
-        update_lib.main(temp_content_dir)
+        update_lib.main(content_dir=temp_content_dir)
 
     expected_new_date = date(2024, 2, 1)
     for filename, _ in files:
@@ -780,7 +780,7 @@ def test_main_skips_invalid_file(temp_content_dir, mock_datetime, mock_git):
             update_lib, "update_readme_copyright_year", return_value=False
         ),
     ):
-        update_lib.main(temp_content_dir)
+        update_lib.main(content_dir=temp_content_dir)
         # Assert write was called once (for the valid file), not twice
         mock_write.assert_called_once()
         assert mock_write.call_args[0][0].name == "valid.md"
@@ -932,7 +932,7 @@ def test_main_no_changes_no_modifications(
             return_value=False,
         ),
     ):
-        update_lib.main(temp_content_dir)
+        update_lib.main(content_dir=temp_content_dir)
 
     # Check that files weren't modified
     final_mtimes = {

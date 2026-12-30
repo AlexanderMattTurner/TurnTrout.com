@@ -11,7 +11,6 @@ Expected environment variables (used by scripts this orchestrates):
     - S3_ENDPOINT_ID_TURNTROUT_MEDIA (for R2 upload via handle_local_assets.sh)
 """
 
-import argparse
 import glob
 import json
 import os
@@ -26,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, TextIO
 
+import cyclopts
 from rich.console import Console
 from rich.progress import Progress, SpinnerColumn, TaskID, TextColumn
 
@@ -658,49 +658,27 @@ def get_check_steps(git_root_path: Path) -> list[CheckStep]:
     ]
 
 
-def _parse_args() -> argparse.Namespace:
-    """Parse command-line flags."""
-    parser = argparse.ArgumentParser(
-        description="Run pre-push checks with progress bars."
-    )
-    parser.add_argument(
-        "--resume",
-        action="store_true",
-        help="Resume from last successful check",
-    )
-    parser.add_argument(
-        "--autofix-only",
-        action="store_true",
-        help=(
-            "Run only the shared formatter steps (no asset upload or "
-            "alt-text scan). Used by the CI autofix job so local and CI "
-            "autofixers stay in sync."
-        ),
-    )
-    parser.add_argument(
-        "--no-commit",
-        action="store_true",
-        help=(
-            "Skip the per-step auto-commit. Use from CI, which makes a "
-            "single consolidated commit after all steps finish."
-        ),
-    )
-    return parser.parse_args()
-
-
-def main() -> int:
+def main(
+    *, resume: bool = False, autofix_only: bool = False, commit: bool = True
+) -> int:
     """
-    Run unique pre-push checks.
+    Run pre-push checks with progress bars.
 
     The calling pre-push hook (.hooks/pre-push) stashes uncommitted changes.
+
+    Args:
+        resume: Resume from last successful check.
+        autofix_only: Run only the shared formatter steps (no asset upload or
+            alt-text scan). Used by the CI autofix job so local and CI
+            autofixers stay in sync.
+        commit: Commit after each step. CI turns this off, because it makes a
+            single consolidated commit after all steps finish.
     """
-    args = _parse_args()
     steps = (
         get_formatter_steps(_GIT_ROOT)
-        if args.autofix_only
+        if autofix_only
         else get_check_steps(_GIT_ROOT)
     )
-    resume = args.resume
     if resume and get_last_step([step.name for step in steps]) is None:
         console.log(
             "[yellow]No valid resume point found. "
@@ -714,8 +692,8 @@ def main() -> int:
         run_checks(
             steps,
             resume,
-            auto_commit=not args.no_commit,
-            continue_on_failure=args.autofix_only,
+            auto_commit=commit,
+            continue_on_failure=autofix_only,
         )
     except CheckFailedError:
         # run_checks already printed the failure output.
@@ -730,4 +708,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    cyclopts.run(main)

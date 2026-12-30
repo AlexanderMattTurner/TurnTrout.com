@@ -159,7 +159,6 @@ class TestMain:
     def test_clean(self, capsys: pytest.CaptureFixture[str]) -> None:
         with (
             mock.patch.object(vnu_check, "check", return_value=[]),
-            mock.patch("sys.argv", ["vnu_check.py"]),
         ):
             vnu_check.main()
         assert "no conformance errors" in capsys.readouterr().out
@@ -168,7 +167,6 @@ class TestMain:
         remaining = [_msg("real bug", url="file:/x/p.html", lastLine=3)]
         with (
             mock.patch.object(vnu_check, "check", return_value=remaining),
-            mock.patch("sys.argv", ["vnu_check.py"]),
             pytest.raises(SystemExit) as exc,
         ):
             vnu_check.main()

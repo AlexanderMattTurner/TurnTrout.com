@@ -11,11 +11,13 @@ Required environment variables (used to configure rclone):
     - S3_ENDPOINT_ID_TURNTROUT_MEDIA
 """
 
-import argparse
 import shutil
-import sys
 import tempfile
 from pathlib import Path
+from typing import Annotated, Literal
+
+import cyclopts
+from cyclopts import Parameter
 
 try:
     from . import r2_sync
@@ -104,33 +106,29 @@ def upload(local_dir: Path) -> None:
         )
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Sync visual-baselines between the local checkout and Cloudflare R2."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "command",
-        choices=("download", "upload"),
-        help="download mirrors R2 -> local; upload mirrors local -> R2",
-    )
-    parser.add_argument(
-        "--dir",
-        type=Path,
-        default=LOCAL_DIR,
-        help=f"Local baseline directory (default: {LOCAL_DIR})",
-    )
-    args = parser.parse_args(argv)
+def main(
+    command: Literal["download", "upload"],
+    *,
+    local_dir: Annotated[Path, Parameter(name="--dir")] = LOCAL_DIR,
+) -> int:
+    """
+    Sync visual-baselines between the local checkout and Cloudflare R2.
 
+    Args:
+        command: download mirrors R2 -> local; upload mirrors local -> R2.
+        local_dir: Local baseline directory.
+    """
     script_utils.check_r2_env()
 
     if not shutil.which("rclone"):
         raise RuntimeError("rclone not found in PATH")
 
-    if args.command == "download":
-        download(args.dir)
+    if command == "download":
+        download(local_dir)
     else:
-        upload(args.dir)
+        upload(local_dir)
     return 0
 
 
 if __name__ == "__main__":  # pragma: no cover
-    sys.exit(main())
+    cyclopts.run(main)

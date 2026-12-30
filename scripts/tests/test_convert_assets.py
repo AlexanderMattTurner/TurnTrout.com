@@ -929,23 +929,14 @@ def test_main_runs(setup_test_env):
     asset_path = asset_dir / "main_test.jpg"
     test_utils.create_test_image(asset_path, size="100x100")
 
-    mock_args = mock.Mock()
-    mock_args.remove_originals = False
-    mock_args.strip_metadata = False
-    mock_args.asset_directory = str(asset_dir)
-    mock_args.ignore_files = None
-
     with (
-        mock.patch(
-            "argparse.ArgumentParser.parse_args", return_value=mock_args
-        ),
         mock.patch("scripts.convert_assets.convert_asset") as mock_convert,
         mock.patch(
             "scripts.utils.get_files",
             return_value=[asset_path],
         ),
     ):
-        convert_assets.main()
+        convert_assets.main(asset_directory=asset_dir)
 
     # Ensure convert_asset was called with the correct asset path
     mock_convert.assert_called_once_with(
@@ -968,23 +959,16 @@ def test_main_ignores_files(setup_test_env):
     test_utils.create_test_image(ignored_asset_path, size="100x100")
     test_utils.create_test_image(converted_asset_path, size="100x100")
 
-    mock_args = mock.Mock()
-    mock_args.remove_originals = False
-    mock_args.strip_metadata = False
-    mock_args.asset_directory = str(asset_dir)
-    mock_args.ignore_files = [ignored_asset_name]
-
     with (
-        mock.patch(
-            "argparse.ArgumentParser.parse_args", return_value=mock_args
-        ),
         mock.patch("scripts.convert_assets.convert_asset") as mock_convert,
         mock.patch(
             "scripts.utils.get_files",
             return_value=[ignored_asset_path, converted_asset_path],
         ),
     ):
-        convert_assets.main()
+        convert_assets.main(
+            asset_directory=asset_dir, ignore_files=(ignored_asset_name,)
+        )
 
     mock_convert.assert_called_once_with(
         converted_asset_path,
@@ -1011,16 +995,7 @@ def test_main_skips_hidden_files(setup_test_env):
     test_utils.create_test_image(hidden_asset_path, size="10x10")
     test_utils.create_test_image(converted_asset_path, size="10x10")
 
-    mock_args = mock.Mock()
-    mock_args.remove_originals = False
-    mock_args.strip_metadata = False
-    mock_args.asset_directory = str(asset_dir)
-    mock_args.ignore_files = None  # No specific ignores for this test
-
     with (
-        mock.patch(
-            "argparse.ArgumentParser.parse_args", return_value=mock_args
-        ),
         mock.patch("scripts.convert_assets.convert_asset") as mock_convert,
         # Ensure get_files returns both hidden and regular assets
         mock.patch(
@@ -1028,7 +1003,7 @@ def test_main_skips_hidden_files(setup_test_env):
             return_value=[hidden_asset_path, converted_asset_path],
         ),
     ):
-        convert_assets.main()
+        convert_assets.main(asset_directory=asset_dir)
 
     # Assert convert_asset was called ONLY for the non-hidden file
     mock_convert.assert_called_once_with(
@@ -1052,23 +1027,14 @@ def test_main_skips_card_images(setup_test_env):
     card_asset_path = asset_dir / "images" / "card_images" / "card.jpg"
     regular_asset_path = asset_dir / "images" / "posts" / "photo.jpg"
 
-    mock_args = mock.Mock()
-    mock_args.remove_originals = False
-    mock_args.strip_metadata = False
-    mock_args.asset_directory = str(asset_dir)
-    mock_args.ignore_files = None
-
     with (
-        mock.patch(
-            "argparse.ArgumentParser.parse_args", return_value=mock_args
-        ),
         mock.patch("scripts.convert_assets.convert_asset") as mock_convert,
         mock.patch(
             "scripts.utils.get_files",
             return_value=[card_asset_path, regular_asset_path],
         ),
     ):
-        convert_assets.main()
+        convert_assets.main(asset_directory=asset_dir)
 
     mock_convert.assert_called_once_with(
         regular_asset_path,

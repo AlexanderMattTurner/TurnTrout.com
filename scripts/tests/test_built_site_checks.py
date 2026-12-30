@@ -13,6 +13,9 @@ import pytest
 import requests  # type: ignore[import]
 from bs4 import BeautifulSoup, Tag
 from bs4.element import AttributeValueList
+from cyclopts import App
+
+from scripts.tests.utils import run_cli
 
 from .. import utils as script_utils
 from ..utils import (
@@ -4724,9 +4727,10 @@ def test_check_file_for_issues_favicon_check_called(
 def test_parser_args_check_fonts(
     test_args: list[str], expected_check_fonts: bool
 ):
-    with patch.object(sys, "argv", ["built_site_checks.py"] + test_args):
-        args = built_site_checks.parser.parse_args()
-        assert args.check_fonts == expected_check_fonts
+    app = App(default_command=built_site_checks.main)
+    _, bound, _ = app.parse_args(test_args)
+    bound.apply_defaults()
+    assert bound.arguments["check_fonts"] == expected_check_fonts
 
 
 def test_main_no_issues(
@@ -4960,7 +4964,7 @@ def test_main_command_line_args(
             script_utils, "build_html_to_md_map", lambda md_dir: {}
         )
 
-        built_site_checks.main()
+        run_cli(built_site_checks.main)
 
     mock_check.assert_called_with(
         BeautifulSoup(html_file.read_text(encoding="utf-8"), "html.parser"),
