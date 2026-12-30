@@ -4,7 +4,7 @@
 import React from "react"
 
 import { type FullSlug, pathToRoot, resolveRelative } from "../util/path"
-import { defaultTitle, pondVideoId } from "./constants"
+import { defaultTitle, pondFrameSize, pondVideoId } from "./constants"
 import { PondLink } from "./PondLink"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
@@ -125,6 +125,8 @@ const headerVideoSpan = (
       data-persist
       preload="auto"
       poster="/static/pond_frame.avif"
+      width={pondFrameSize}
+      height={pondFrameSize}
       aria-hidden="true"
     >
       <source src="/static/pond.mov" type="video/mp4; codecs=hvc1" />

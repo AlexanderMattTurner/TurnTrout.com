@@ -872,36 +872,42 @@ def check_asset_references(
     return missing_assets
 
 
-def check_images_have_dimensions(soup: BeautifulSoup) -> list[str]:
+def _media_src(element: Tag) -> str:
+    """Return an element's ``src``, or for a video its first ``<source>``'s."""
+    if src := element.get("src"):
+        return str(src)
+    source = element.find("source", src=True)
+    return str(source["src"]) if isinstance(source, Tag) else "unknown"
+
+
+def check_media_have_dimensions(soup: BeautifulSoup) -> list[str]:
     """
-    Check that all images have explicit width and height attributes.
+    Check that all images and videos have explicit width and height attributes.
 
     This prevents layout shift and catches cases where sizing is missing
-    (e.g., inline favicons that render at their natural large size).
+    (e.g., inline favicons that render at their natural large size, or
+    videos injected after the asset-dimensions transformer runs).
 
     Returns:
-        list of image descriptions missing width/height attributes
+        list of media descriptions missing width/height attributes
     """
     issues: list[str] = []
 
-    for img in _tags_only(soup.find_all("img")):
-        width = img.get("width")
-        height = img.get("height")
+    for element in _tags_only(soup.find_all(["img", "video"])):
+        missing = [
+            attr for attr in ("width", "height") if not element.get(attr)
+        ]
+        if not missing:
+            continue
 
-        if not width or not height:
-            src = img.get("src", "unknown")
-            # Truncate long URLs for readability
-            src_str = str(src)
-            if len(src_str) > 80:
-                src_str = src_str[:40] + "..." + src_str[-37:]
+        src_str = _media_src(element)
+        # Truncate long URLs for readability
+        if len(src_str) > 80:
+            src_str = src_str[:40] + "..." + src_str[-37:]
 
-            missing = []
-            if not width:
-                missing.append("width")
-            if not height:
-                missing.append("height")
-
-            issues.append(f"<img> missing {', '.join(missing)}: {src_str}")
+        issues.append(
+            f"<{element.name}> missing {', '.join(missing)}: {src_str}"
+        )
 
     return issues
 
@@ -2364,7 +2370,7 @@ def _media_issues(soup: BeautifulSoup) -> _IssuesDict:
     """Check the page's images, videos, iframes, and favicons."""
     return {
         "invalid_media_asset_sources": check_media_asset_sources(soup),
-        "images_missing_dimensions": check_images_have_dimensions(soup),
+        "media_missing_dimensions": check_media_have_dimensions(soup),
         "lcp_image_not_optimized": check_lcp_image_optimized(soup),
         "video_source_order_and_match": check_video_source_order_and_match(
             soup

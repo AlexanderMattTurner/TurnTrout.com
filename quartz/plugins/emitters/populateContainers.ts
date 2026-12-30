@@ -45,6 +45,7 @@ const {
   colorDropcapProbability,
   cardImageHeight,
   cardImageWidth,
+  pondFrameSize,
 } = simpleConstants
 
 const logger = createWinstonLogger("populateContainers")
@@ -171,6 +172,8 @@ const pondAttributes = {
   muted: true,
   playsInline: true,
   ariaHidden: "true",
+  width: pondFrameSize,
+  height: pondFrameSize,
 } as const
 
 /** Neither it nor the next year is a leap year, so that captions always give February 28 days. */

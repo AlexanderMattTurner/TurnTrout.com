@@ -7300,12 +7300,32 @@ def test_should_skip_paragraph_inside_quote_callout():
                 "<img> missing width, height: https://example.com/very/long/path/to/im...eighty/characters/in/total/length.png"
             ],
         ),
+        # Video with both width and height
+        (
+            '<video width="384" height="384"><source src="pond.webm"></video>',
+            [],
+        ),
+        # Video named by its first <source>
+        (
+            '<video><source src="pond.mov"><source src="pond.webm"></video>',
+            ["<video> missing width, height: pond.mov"],
+        ),
+        # Video's own src wins over its sources
+        (
+            '<video src="own.mp4" width="384"><source src="pond.mov"></video>',
+            ["<video> missing height: own.mp4"],
+        ),
+        # Video with neither src nor sources
+        (
+            "<video></video>",
+            ["<video> missing width, height: unknown"],
+        ),
     ],
 )
-def test_check_images_have_dimensions(html: str, expected_issues: list[str]):
-    """Test the check_images_have_dimensions function."""
+def test_check_media_have_dimensions(html: str, expected_issues: list[str]):
+    """Test the check_media_have_dimensions function."""
     soup = BeautifulSoup(html, "html.parser")
-    result = built_site_checks.check_images_have_dimensions(soup)
+    result = built_site_checks.check_media_have_dimensions(soup)
     assert sorted(result) == sorted(expected_issues)
 
 
