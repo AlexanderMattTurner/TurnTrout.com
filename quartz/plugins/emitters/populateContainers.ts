@@ -227,7 +227,7 @@ export const themePreviews = (themes: typeof seasonalThemes): ReadonlyMap<string
       const dates = first === last ? `on ${first}` : `from ${first} to ${last}`
       const note =
         id === "christmas"
-          ? " On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any URL to stop it."
+          ? " On wide screens, snow falls down the sides of every page, which is quite cozy in dark mode. It’s one tiny SVG of 12 flakes, repeated in two layers. The larger flakes fall faster, so they look closer. Append <code>?snowfall=none</code> to any URL to stop the snow."
           : ""
       const caption = h(
         "figcaption",

@@ -81,6 +81,7 @@ Configuration entry points: `config/quartz/quartz.config.ts`, `config/quartz/qua
 
 - Parametrize with `it.each()` for compactness.
 - Write focused, non-duplicative tests.
+- **Never assert equality with the site’s own prose** (captions, summaries, alt text). Such a test fails on every rewording and catches no bugs. Check the logic instead: a date, a plural, whether a section appears.
 - **NEVER update test expectations without asking the user first.**
 - **NEVER lower CI thresholds or weaken assertions to make tests pass.** Fix the underlying issue (improve site performance, fix flaky test logic, etc.). Cheap shortcuts like lowering Lighthouse score thresholds or loosening test criteria are not acceptable.
 - **NEVER raise timeouts, poll budgets, or retry counts to absorb flakiness.** A bigger budget hides the defect and slows every run. Make the outcome deterministic instead: prevent the racing state change rather than reacting to it, or classify external-network noise explicitly rather than waiting longer for it.

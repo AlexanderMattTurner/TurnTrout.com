@@ -441,7 +441,16 @@ Previously, I followed `gwern`'s suggestion and arranged the video to only play 
 
 ## Seasonal themes
 
-The Pond harbors festivities, from time to time. A theme for each season, and then a sprinkling of event-specific themes. The site video loop changes. The link preview image often changes along with it.
+The Pond harbors festivities, from time to time. Each season brings its own pond video and link preview image. Some holidays (including my birthday) bring their own ponds, too. A couple of the videos even have clickable portions!
+
+Pond videos
+: Your browser picks the theme by date, swapping in the right video before the usual pond can appear.
+
+Link previews
+: My build process picks the image, and a daily job redeploys the site when the season changes.
+
+Clickable portions
+: An invisible link sits over the video, positioned by percentages so that it fits at any size.
 
 <span class="populate-markdown-seasonal-themes"></span>
 
