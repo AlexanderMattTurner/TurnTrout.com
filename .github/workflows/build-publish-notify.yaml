@@ -10,6 +10,9 @@ name: Build/publish failure notify
 # their own publishers; the notify-ntfy composite action they call is shared
 # (synced from the template), so only this list is repo-specific.
 #
+# Binding is by workflow NAME, not filename: a renamed workflow must be renamed
+# here too, or its failures notify nobody.
+#
 # The notification is a no-op unless the GH_NTFY_SUBJECT secret is set, so a repo
 # that has not opted in is unaffected. Set GH_NTFY_URL to target a self-hosted
 # ntfy server (defaults to https://ntfy.sh).

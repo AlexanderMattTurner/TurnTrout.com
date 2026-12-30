@@ -12,6 +12,12 @@ if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
   exit 0
 fi
 
+# Git writes one line per ref being pushed. With none, there is nothing to check.
+if [ -z "$(cat)" ]; then
+  echo "Nothing to push; skipping pre-push checks."
+  exit 0
+fi
+
 # Ensure uv-installed tools (e.g. alt-text-llm) are on PATH, plus
 # node_modules/.bin so source_file_checks can find sass and the
 # spellcheck wrapper can find vale/spellchecker.

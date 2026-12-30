@@ -65,6 +65,7 @@ def test_check_token_scope(
             "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}",
             "TOKEN": "fake-token",
             "GITHUB_REPOSITORY": "some-org/some-repo",
+            "TOKEN_SECRET_NAME": "TEMPLATE_SYNC_TOKEN_ORG",
             "FAKE_PUSH_ERROR": push_error,
             "FAKE_HEADERS": headers,
         },

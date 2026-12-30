@@ -1,5 +1,6 @@
 #!/bin/bash
-# Pre-push/PR hook: Runs unique pre-push checks not covered by CI.
+# Run by push-gate.mjs before a push or PR create; a non-zero exit denies it.
+# Runs unique pre-push checks not covered by CI.
 # These auto-fix code (ESLint --fix, docformatter --in-place, stylelint --fix)
 # and handle local-only tasks (asset compression/upload, alt-text scanning).
 # Also checks DeepSource for issues when CLI and auth are available.
