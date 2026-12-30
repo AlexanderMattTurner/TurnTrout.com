@@ -38,7 +38,7 @@ export function isRomanNumeral(str: string): boolean {
 }
 
 // Regex for acronyms and abbreviations
-//  E.g. "IID" is technically a roman numeral
+//  E.g. "IID" and "CLI" are technically roman numerals
 export const allowAcronyms: readonly string[] = [
   "IF",
   "CCC",
@@ -48,6 +48,7 @@ export const allowAcronyms: readonly string[] = [
   "MP4",
   "mp4",
   "IID",
+  "CLI",
   // Creative Commons licenses
   "CC BY",
   "CC BY-SA",

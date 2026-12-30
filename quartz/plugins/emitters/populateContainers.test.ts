@@ -588,7 +588,7 @@ describe("PopulateContainers", () => {
     it.each([
       [
         "christmas",
-        "This theme runs from December 1st to February 28th. On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any URL to stop it.",
+        'This theme runs from December 1st to February 28th. On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any <abbr class="small-caps" data-original-text="URL">url</abbr> to stop it.',
       ],
       ["valentine", "This theme runs on February 14th."],
       ["independence", "This theme runs on July 4th."],

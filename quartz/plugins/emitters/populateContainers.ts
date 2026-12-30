@@ -10,6 +10,7 @@ import { quote } from "shell-quote"
 import { EXIT, visit } from "unist-util-visit"
 
 import { Backlinks } from "../../components/Backlinks"
+import { applyInlineFormattingTransforms } from "../../components/component_utils"
 import { simpleConstants, specialFaviconPaths } from "../../components/constants"
 import { renderPostStatistics } from "../../components/ContentMeta"
 import { formatMonthDay } from "../../components/Date"
@@ -361,6 +362,11 @@ export const themePreviews: ReadonlyMap<string, Element> = new Map(
       id === "christmas"
         ? " On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any URL to stop it."
         : ""
+    const caption = h(
+      "figcaption",
+      fromHtml(`This theme runs ${dates}.${note}`, { fragment: true }).children,
+    )
+    applyInlineFormattingTransforms(caption)
     const card = id === "summer" ? defaultCard : seasonalCards.get(id)
     const preview = h("figure", [
       h("div.theme-panes", panes),
@@ -371,7 +377,7 @@ export const themePreviews: ReadonlyMap<string, Element> = new Map(
           width: cardImageWidth,
           height: cardImageHeight,
         }),
-      h("figcaption", fromHtml(`This theme runs ${dates}.${note}`, { fragment: true }).children),
+      caption,
     ])
     return [id, preview] as const
   }),
