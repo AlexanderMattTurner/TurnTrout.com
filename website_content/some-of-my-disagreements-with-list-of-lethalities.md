@@ -30,7 +30,7 @@ date_published: 2023-01-24
 original_url: https://www.lesswrong.com/posts/kpFxkXBbpF5pWDRrc/some-of-my-disagreements-with-list-of-lethalities
 skip_import: true
 description: A critical look at the idea of "lethal" AI failures, challenging common assumptions about reward functions, alignment, and the limits of human values.
-date_updated: 2026-08-03
+date_updated: 2026-12-30
 ---
 
 This was an appendix of [@title](/against-inner-outer-alignment). However, I think the material is self-contained and worth sharing separately, especially since [AGI Ruin: A List of Lethalities](https://www.lesswrong.com/posts/uMQ3cqWDPHhjtiesc/agi-ruin-a-list-of-lethalities) has become so influential.
@@ -82,7 +82,7 @@ My response
 :
 : Also, if you ignore the [oft-repeated wrong/under-hedged claim](https://www.lesswrong.com/posts/uSdPa9nrSgmXCtdKN/concrete-experiments-in-inner-alignment?commentId=aDtza9u4zDEMt4C4a#comments) that “RL agents maximize reward” or whatever, the on-paper design properties suggest that reward aligns agents to objectives in reality according to the computations which reward reinforces. [I think that machine learning does not, in general, align agents to sense data and reward functions.](/reward-is-not-the-optimization-target) I think that focusing on the sensory-alignment question can be misleading as to the nature of the reward-chiseling challenge which we confront.
 :
-: It's true that we don't know that we know how to reliably make superintelligent agents learn human-compatible values. However, by the same coin (e.g. by the arguments in [@title-lower](/reward-is-not-the-optimization-target)), I can just as equally ask "how do I get agents to care about _sensory_ observables and reward data?". It's not like we know how to ensure deep learning-trained agents care about their sensory observables and reward data.
+: It's true that we don't know that we know how to reliably make superintelligent agents learn human-compatible values. However, by the same token (e.g. by the arguments in [@title-lower](/reward-is-not-the-optimization-target)), I can just as equally ask "how do I get agents to care about _sensory_ observables and reward data?". It's not like we know how to ensure deep learning-trained agents care about their sensory observables and reward data.
 
 ## "Lethality" 21: Claim that capabilities generalize further than alignment
 
@@ -156,7 +156,7 @@ Even if that empirical fact held, "make the objective better 'represent' our goa
 3. Self-supervised learning with teacher forcing, and
 4. Reward prediction errors.
 
-Because [loss is not the optimization target](/reward-is-not-the-optimization-target), there's some level of "goal representation" where I should stop thinking about how "good" the loss function is, and start thinking about e.g. the abstractions learned by self-supervised pretraining. e.g. If I populate the corpus with more instances of people helping each other, that might change the inductive biases on SGD dynamics to increase the probability of helping-concepts getting hooked into value shard formation.
+Because [loss is not the optimization target](/reward-is-not-the-optimization-target), there's some level of "goal representation" where I should stop thinking about how "good" the loss function is, and start thinking about e.g. the abstractions learned by self-supervised pretraining. E.g. if I populate the corpus with more instances of people helping each other, that might change the inductive biases on SGD dynamics to increase the probability of helping-concepts getting hooked into value shard formation.
 
 I think it's possible that after more deliberation, I'll conclude "we should just consider some intuitive notion of 'goal representation fidelity' when reasoning about P(alignment | loss function)." I just don't know where or whether this deliberation is supposed to have occurred. So we probably need more of it.
 
@@ -190,7 +190,7 @@ I read this and think “this feels like a distraction.” I think this is not n
 >
 > A proxy reward function is just one of many possible hints. Providing [demonstrations of successful behavior](https://medium.com/ai-control/imitation-rl-613d70146409) is another important kind of hint. Again, I don’t think that this should be taken as a change to the reward function, but rather as side information to help achieve high reward. In the long run, we will hopefully design learning algorithms that automatically learn how to use general auxiliary information.
 
-Why do we need new learning algorithms? The point of reward, on a mechanistic basis, is to update the agent’s cognition. Shaping reward seems fine to me, and I am uncomfortable with this apparent-to-me emphasis as reward “embodying” the agent’s goals.
+Why do we need new learning algorithms? The point of reward, on a mechanistic basis, is to update the agent’s cognition. Shaping reward seems fine to me, and I am uncomfortable with this apparent-to-me emphasis on reward “embodying” the agent’s goals.
 
 ## Nick Bostrom
 
@@ -208,11 +208,11 @@ Historical reasoning about RL seems quite bad. This excerpt is a prime example. 
 [^1]:
     List of Lethalities was, AFAICT, intended to convey the _most important_ dangers, in the right language. [Rob Bensinger (who works at MIRI but was expressing his own views) also commented](https://www.lesswrong.com/posts/uMQ3cqWDPHhjtiesc/agi-ruin-a-list-of-lethalities?commentId=LowEED2iDkhco3a5d#Section_B_2___Central_difficulties_of_outer_and_inner_alignment_):
 
-<!-- vale off -->
+    <!-- vale off -->
     > My shoulder Eliezer (who I agree with on alignment, and who speaks more bluntly and with less hedging than I normally would) says:
     >
     > 1. The list is true, to the best of my knowledge, and the details actually matter. Many civilizations try to make a canonical list like this in 1980 and end up dying where they would have lived _just_ because they left off one item, or under-weighted the importance of the last three sentences of another item, or included ten distracting less-important items.
-<!-- vale on -->
+    <!-- vale on -->
 
     So if Eliezer's talking about "how do we get agents to care about non-sensory observables", this indicates to me that I disagree with him about what the central subproblems of alignment are.
 

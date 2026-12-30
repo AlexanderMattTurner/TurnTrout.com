@@ -36,7 +36,7 @@ date_published: 2022-08-08
 original_url: https://www.lesswrong.com/posts/FMdGt9S9irgxeD9Xz/general-alignment-properties
 skip_import: 'true'
 description: Comparing how AIXI and humans acquire values reveals important differences in how these agents interact with the world.
-date_updated: 2026-07-15
+date_updated: 2026-12-30
 ---
 
 [AIXI](https://en.wikipedia.org/wiki/AIXI) and the genome are both ways of specifying intelligent agents.
@@ -52,7 +52,7 @@ Terminally valuing latent objects in reality
 :    AIXI only "terminally values" its observations and doesn't terminally value latent objects in reality, while humans generally care about e.g. dogs (which are latent objects in reality).
 
 Navigating ontological shifts
-:    Consider latent-diamond-AIXI (LDAIXI), an AIXI variant. LDAIXI's utility function which scans its top 50 hypotheses (represented as Turing machines), checks each work tape for atomic representations of diamonds, and then computes the utility to be the amount of atomic diamond in the world.
+:    Consider latent-diamond-AIXI (LDAIXI), an AIXI variant. LDAIXI's utility function scans its top 50 hypotheses (represented as Turing machines), checks each work tape for atomic representations of diamonds, and then computes the utility to be the amount of atomic diamond in the world.
 
 : If LDAIXI updates sufficiently hard towards non-atomic physical theories, then it can no longer find any utility in its top 50 hypotheses. All policies now might have equal value (zero), and LDAIXI would not continue maximizing the expected diamond content of the future. From our viewpoint, LDAIXI has [failed to rebind its "goals"](https://arbital.com/p/ontology_identification/) to its new conceptions of reality. (From LDAIXI's "viewpoint", it has Bayes-updated on its observations and continues to select optimal actions.)
 

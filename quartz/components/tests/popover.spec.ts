@@ -14,6 +14,7 @@ import {
   takeRegressionScreenshot,
   triggerAndWaitForSPANav,
   waitForPopoverListeners,
+  waitForStylesheet,
 } from "./visual_utils"
 
 /** Type guard that asserts a value is defined, using expect for the assertion */
@@ -118,7 +119,7 @@ test("Popover content matches target page content", async ({ page, dummyLink }) 
   // Check that we navigated to the right page
   const targetHref = linkHref?.replace("./", "")
   await triggerAndWaitForSPANav(page, () => dummyLink.click())
-  await page.waitForURL(`**/${targetHref}`)
+  await page.waitForURL(`**/${targetHref}`, { waitUntil: "domcontentloaded" })
 
   // Wait until the h1 changes, indicating navigation completed
   await expect(page.locator(selector).first()).not.toHaveText(originalH1Text || "")
@@ -449,11 +450,10 @@ test("Popover loads KaTeX CSS when the current page lacks it", async ({ page, du
   await expect(popover).toHaveClass(/popover-visible/, { timeout: 10_000 })
 
   await expect(katexCss).toHaveCount(1)
+  await waitForStylesheet(katexCss)
   // katex.min.css clips the MathML copy to a 1px box.
   const mathml = popover.locator(".katex .katex-mathml").first()
-  await expect
-    .poll(async () => (await mathml.boundingBox())?.width ?? Infinity)
-    .toBeLessThanOrEqual(1)
+  expect((await mathml.boundingBox())?.width).toBeLessThanOrEqual(1)
 })
 
 test("Popover is hidden on mobile", async ({ page, dummyLink }) => {

@@ -10,6 +10,7 @@ from fontTools.ttLib import TTFont  # type: ignore[import-untyped]
 
 from .. import build_fonts
 from ..build_fonts import (
+    _ALL_FILENAMES,
     _AUTOHINT_LATIN_SCRIPTS,
     _AUTOHINT_ONLY_FILENAMES,
     _AUTOHINT_STYLE_FEATURES,
@@ -23,7 +24,6 @@ from ..build_fonts import (
     _CLOSE_QUOTE_GLYPHS,
     _DESCENDER_GLYPHS,
     _FONT_DIR,
-    _FONT_FILENAMES,
     _KERN_OFFSET,
     _OPEN_CAP_DESCENDER_KERN,
     _OPEN_DESCENDER_KERN,
@@ -78,9 +78,6 @@ _ALL_FONT_FIXTURES: Final[tuple[str, ...]] = (
     "upstream_12",
     "upstream_italic_08",
     "upstream_italic_12",
-)
-_ALL_FILENAMES: Final[tuple[str, ...]] = (
-    _FONT_FILENAMES + _AUTOHINT_ONLY_FILENAMES
 )
 
 
@@ -867,9 +864,9 @@ class TestTableEquivalence:
 
     @pytest.mark.parametrize("filename", _ALL_FILENAMES)
     def test_all_tables_match(self, tmp_path: Path, filename: str) -> None:
-        output = tmp_path / filename
+        output = tmp_path / Path(filename).name
         build_fonts._build_font(
-            _UPSTREAM_DIR / filename,
+            _UPSTREAM_DIR / output.name,
             output,
             autohint_only=filename in _AUTOHINT_ONLY_FILENAMES,
         )
@@ -887,7 +884,7 @@ class TestBuildAll:
     def test_builds_every_font(self, tmp_path: Path) -> None:
         build_all(tmp_path)
         for filename in _ALL_FILENAMES:
-            assert (tmp_path / filename).exists()
+            assert (tmp_path / Path(filename).name).exists()
 
     def test_missing_upstream_raises(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -1032,7 +1029,7 @@ class TestMainTempCleanup:
         def fake_build_all(output_dir: Path) -> bool:
             captured["output_dir"] = output_dir
             for filename in _ALL_FILENAMES:
-                (output_dir / filename).write_bytes(b"font-bytes")
+                (output_dir / Path(filename).name).write_bytes(b"font-bytes")
             return True
 
         monkeypatch.setattr(build_fonts, "build_all", fake_build_all)

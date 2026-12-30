@@ -1012,7 +1012,7 @@ test("should not select a search result on initial render, even if the mouse is 
   await expect(firstResult).toHaveClass(/focus/, { timeout: 10_000 })
 
   await page.keyboard.press("Enter")
-  await page.waitForURL("**/test-page**")
+  await page.waitForURL("**/test-page**", { waitUntil: "domcontentloaded" })
 })
 
 test("Footnote table displays within boundaries in search preview (screenshot)", async ({
@@ -1131,6 +1131,9 @@ test("Card previews render as their cards scroll near view", async ({ page }) =>
   await expect(lastArticle).not.toBeAttached()
 
   await previews.last().scrollIntoViewIfNeeded()
+  // Matchers other than `toHaveCount` snapshot the whole page on every poll that
+  // finds no element, which on slow machines blocks the rendering awaited here.
+  await expect(lastArticle).toHaveCount(1)
   await expect(lastArticle).not.toBeEmpty()
   await expect(lastArticle).toBeVisible()
 })
@@ -1271,6 +1274,19 @@ test.describe("Search preview scroll behavior", () => {
     // The debounced resize handler (150ms) re-scrolls to the match
     await expect(firstMatch).toBeInViewport()
   })
+})
+
+test("Search preview captions keep the article's line spacing", async ({ page }) => {
+  await search(page, "Testing site")
+  const preview = await waitForArticlePreview(page)
+
+  const lineHeightRatio = (element: Element): number => {
+    const { fontSize, lineHeight } = getComputedStyle(element)
+    return parseFloat(lineHeight) / parseFloat(fontSize)
+  }
+  const bodyRatio = await page.locator("body").evaluate(lineHeightRatio)
+  const captionRatio = await preview.locator("figcaption").first().evaluate(lineHeightRatio)
+  expect(captionRatio).toBeCloseTo(bodyRatio, 2)
 })
 
 test("Search preview tables have scroll indicators", async ({ page }) => {

@@ -36,7 +36,7 @@ async function waitForCollapsibleIds(page: Page): Promise<void> {
 
 async function spaNavigateToAbout(page: Page): Promise<void> {
   await page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin)))
-  await page.waitForURL("**/about")
+  await page.waitForURL("**/about", { waitUntil: "domcontentloaded" })
   await expect(page.locator('body[data-slug="about"]')).toBeAttached()
 }
 
@@ -44,8 +44,8 @@ async function goBackToTestPage(page: Page): Promise<void> {
   // goBack() resolves as soon as the same-document history entry commits; the
   // popstate handler then fetches and morphs /test-page asynchronously, so gate
   // on the SPA's "nav" event (or the full-load fallback) before asserting.
-  await triggerAndWaitForSPANav(page, () => page.goBack())
-  await page.waitForURL("**/test-page")
+  await triggerAndWaitForSPANav(page, () => page.goBack({ waitUntil: "domcontentloaded" }))
+  await page.waitForURL("**/test-page", { waitUntil: "domcontentloaded" })
   await expect(page.locator('body[data-slug="test-page"]')).toBeAttached()
 }
 

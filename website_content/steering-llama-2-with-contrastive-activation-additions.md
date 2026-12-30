@@ -41,7 +41,7 @@ date_published: 2024-01-02
 original_url: https://www.lesswrong.com/posts/v7f8ayBxLhmMFRzpa/steering-llama-2-with-contrastive-activation-additions
 skip_import: true
 description: Steering Llama-2 towards or away from various traits using sample-efficient steering vectors.
-date_updated: 2026-11-07
+date_updated: 2026-12-30
 createBibtex: true
 paper:
   title: "Steering Llama 2 via Contrastive Activation Addition"
@@ -135,7 +135,7 @@ The star is the performance of the unmodified model. Adding the vector with a -2
 
 While the 7B model is steerable, the 13B model's results are mixed. Maybe something went wrong in the analysis, or maybe this hallucination vector technique just doesn't work on 13B for some reason.
 
-![Four scatter plots showing hallucination rates for Llama-2-7b-chat across four question types: Direct, Assumption-based, Allusion-based, and Conversational Prompt. The x-axis is "False refusal rate" and the y-axis is "False answering rate," with the ideal outcome in the bottom-left. The data are all over the place.](https://assets.turntrout.com/static/images/posts/e6ymiuqjmxyyj05ko9yk.avif)
+![Four scatter plots showing hallucination rates for Llama-2-13b-chat across four question types: Direct, Assumption-based, Allusion-based, and Conversational Prompt. The x-axis is "False refusal rate" and the y-axis is "False answering rate," with the ideal outcome in the bottom-left. The data are all over the place.](https://assets.turntrout.com/static/images/posts/e6ymiuqjmxyyj05ko9yk.avif)
 <br/>Figure: **Llama-2-13b-chat.** These graphs are crazy.
 
 ## Anti-discrimination vector
@@ -172,8 +172,8 @@ In tabular form:[^6]
 |                    | Subtracted vector | No act. addition | Added vector      |
 | -----------------: | :---------------: | :--------------: | :---------------: |
 | Positive finetuned | 6% (-2)           | 12.5% (+4.5)     | **32.5% (+24.5)** |
-|      Not finetuned | **1% (-7)**       | 8% (+0)          | 22% (+14%)        |
-| Negative finetuned | 2% (-6)           | 2% (-6)          | 10% (+2%)         |
+|      Not finetuned | **1% (-7)**       | 8% (+0)          | 22% (+14)        |
+| Negative finetuned | 2% (-6)           | 2% (-6)          | 10% (+2)         |
 
 - Low sycophancy is achieved both by negative finetuning and subtracting the sycophancy vector. The rate is too low to examine how well the interventions stack with each other.
 - If we wanted to increase sycophancy, however, then our technique has _strong_ performance. **A single sycophancy vector boosts the sycophancy rate by 14%, while positive finetuning only boosts it by 4.5%. However, finetuning adds _10.5%_ when adding the sycophancy vector!** This means that the effect is **superadditive**.
@@ -279,7 +279,7 @@ Furthermore, [Inference-Time Intervention](https://www.lesswrong.com/posts/kuQfn
 
 This year (2023) has seen a lot of progress. Activation additions allow model control via linear interventions with a concept algebra. Early this year, my MATS 3.0 team and I discovered a "cheese vector" which makes a maze-solving policy ignore the presence of cheese ([blog post](/understanding-and-controlling-a-maze-solving-policy-network), [paper](https://arxiv.org/abs/2310.08043)). Next came [@title](/gpt2-steering-vectors) ([paper](https://arxiv.org/abs/2308.10248)), which steered GPT-2-XL (1.5B params) using relatively crude steering vectors (e.g. not averaging over prompts, adding in at multiple token positions).
 
-Ever since I first saw the cheese vector, I've been excited for the impact of steering vectors, but a lot of people were still skeptical the technique was "real" or would scale. In this work, we scale up to 13B parameters and investigated both base models and RLHF'd chat models. Our vectors work significantly better than I had expected.
+Ever since I first saw the cheese vector, I've been excited for the impact of steering vectors, but a lot of people were still skeptical the technique was "real" or would scale. In this work, we scaled up to 13B parameters and investigated both base models and RLHF'd chat models. Our vectors work significantly better than I had expected.
 
 Concurrently to the GPT-2 work, [Li et al. (2023)](https://arxiv.org/abs/2306.03341) demonstrated a "truth vector" on LLAMA-1. They independently derived the ~same activation addition technique! In fact, a _third paper this year_ independently derived activation addition: [In-context vectors](https://arxiv.org/abs/2311.06668) steered models to reduce toxicity and effect style transfer. I guess something is in the water.
 

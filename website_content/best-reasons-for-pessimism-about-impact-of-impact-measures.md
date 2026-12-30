@@ -29,7 +29,7 @@ date_published: 2019-04-10
 original_url: https://www.lesswrong.com/posts/kCY9dYGLoThC3aG7w/best-reasons-for-pessimism-about-impact-of-impact-measures
 skip_import: true
 description: 'Impact measures: Can they make AI safer, or are they a dangerous distraction from more promising approaches?'
-date_updated: 2026-04-20
+date_updated: 2026-12-30
 ---
 
 > [!quote] [Oliver Habryka](https://www.lesswrong.com/posts/t3t9osBsmwkajWz5Y/long-term-future-fund-april-2019-grant-decisions) (emphasis mine)
@@ -40,7 +40,7 @@ date_updated: 2026-04-20
 
 I'm interested in learning about the intuitions, experience, and facts which inform this pessimism. As such, I'm not interested in making any arguments to the contrary in this post; any pushback I provide in the comments will be with clarification in mind.
 
-At least two reasons suggest that "work on impact measures is unlikely to result in much concrete progress on core AI Alignment problems. First, you might think that the impact measurement problem is intractable, so work is unlikely to make progress. Second, you might think that even a full solution wouldn't be useful.  
+At least two reasons suggest that "work on impact measures is unlikely to result in much concrete progress on core AI Alignment problems." First, you might think that the impact measurement problem is intractable, so work is unlikely to make progress. Second, you might think that even a full solution wouldn't be useful.  
   
 Over the course of 5 minutes by the clock, here are the reasons I generated for pessimism (which I either presently agree with or at least find it reasonable that an intelligent critic would raise the concern on the basis of currently public reasoning):
 
@@ -54,7 +54,7 @@ Over the course of 5 minutes by the clock, here are the reasons I generated for 
   - Maybe we can get a clean one, but only for powerful agents.
   - Maybe the impact measure misses impactful actions if you can't predict at near human level.
 - In a world where we know how to build powerful AI but not how to align it (which is actually probably the scenario in which impact measures do the most work), we play an unfavorable game while we use low-impact agents to somehow transition to a stable, good future: the first person to set the aggressiveness too high, or to discard the impact measure entirely, ends the game.
-- In a [More realistic tales of doom](https://www.lesswrong.com/posts/HBxe6wdjxK239zajf/more-realistic-tales-of-doom)-esque scenario, it isn't clear how impact helps prevent "gradually drifting off the rails".[^1]
+- In a [More realistic tales of doom](https://www.lesswrong.com/posts/HBxe6wdjxK239zajf/more-realistic-tales-of-doom)-esque scenario, it isn't clear how impact measurement helps prevent "gradually drifting off the rails".[^1]
 
 [^1]: Paul Christiano [raised concerns along these lines](https://www.lesswrong.com/posts/c2oM7qytRByv6ZFtz/impact-measure-desiderata?commentId=Lc2M2jwugKTdynM8A):
 

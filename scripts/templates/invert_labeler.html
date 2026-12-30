@@ -43,11 +43,12 @@
                        mix-blend-mode: screen; filter: grayscale(50%); }
       .card[data-state="invert"] .preview img,
       .card[data-state="invert"] .preview video {
-        filter: invert(100%) hue-rotate(180deg);
+        filter: url("#accurate-invert") brightness(95%);
       }
     </style>
   </head>
   <body>
+    {{ accurate_invert_svg | safe }}
     <header>
       <h1>Invert-in-dark-mode labeling</h1>
       <span class="progress" id="progress-counter" data-total="{{ candidates|length }}">

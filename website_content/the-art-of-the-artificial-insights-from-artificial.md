@@ -38,8 +38,8 @@ use-full-width-images: "false"
 date_published: 2018-03-25
 original_url: https://www.lesswrong.com/posts/usEZRkMPJBr534vto/the-art-of-the-artificial-insights-from-artificial
 skip_import: true
-description: My review of "Artificial Intelligence, A Modern Approach" & how I read hundreds of pages in 3 days.
-date_updated: 2026-10-12
+description: 'My review of "Artificial Intelligence: A Modern Approach" & how I read hundreds of pages in 3 days.'
+date_updated: 2026-12-30
 ---
 
     
@@ -60,7 +60,7 @@ My process for the first 60% of this 1,052-page behemoth was fairly normal: an h
 
 ### Whatever it takes
 
-Two days ago, my winter trimester ended; I had upwards of 400 pages to go, half of this post to write, and dozens of exercises to complete. I found myself with three full days to spare before my research resumed the proceeding week. I did what any young man in his early twenties would do - I concocted a plan for studying upwards of 30 hours in that time span.
+Two days ago, my winter trimester ended; I had upwards of 400 pages to go, half of this post to write, and dozens of exercises to complete. I found myself with three full days to spare before my research resumed the following week. I did what any young man in his early twenties would do - I concocted a plan for studying upwards of 30 hours in that time span.
 
 I knew that this plan was preposterous; in all likelihood, I'd finish 3 chapters and burn out. That's why I wheeled out [Murphyjitsu](https://www.lesswrong.com/posts/N47M3JiHveHfwdbFg/hammertime-day-10-murphyjitsu).
 
@@ -132,7 +132,7 @@ $$
 f(s)=g(s)+h(s).
 $$
 
-$h$ is _admissible_ if it never overestimates the distance remaining. Admissibility frees us from needing to exhaustively explore every path (for fear of $h$ having hid a good solution from us through overestimation). The heuristic $h$ is _consistent_ (or, more helpfully, _monotonic_) if it obeys the triangle inequality:
+$h$ is _admissible_ if it never overestimates the distance remaining. Admissibility frees us from needing to exhaustively explore every path (for fear of $h$ having hidden a good solution from us through overestimation). The heuristic $h$ is _consistent_ (or, more helpfully, _monotonic_) if it obeys the triangle inequality:
 
 $$
 h(s) \leq c(s,a,s')+h(s').
@@ -208,7 +208,7 @@ Two examples of objectively good but non-scalable fixes:
 **Singular extension**
 : We try historically good moves when we reach the search's depth limit as a final attempt to expand the search tree a bit further.
 
-Likewise, in deep learning, numerous engineering tricks manage to slightly improve clas​sification accuracy. I agree that it's good to spend some effort on improving existing methods, but wouldn't it be better for more researchers to study the fundamentals and invent new approaches?
+Likewise, in deep learning, numerous engineering tricks manage to slightly improve classification accuracy. I agree that it's good to spend some effort on improving existing methods, but wouldn't it be better for more researchers to study the fundamentals and invent new approaches?
 
 ![A slide titled "Anatomy of AlphaZero." Underneath the title is the text "Self-play reinforcement learning + self-play Monte-Carlo search." Below this, a large block of text listing dozens of traditional chess engine techniques—such as Quiescence Search and Singular extension—is crossed out with a single line.](https://assets.turntrout.com/static/images/posts/Nwg4Zug.avif)
 
@@ -240,7 +240,7 @@ $$
 
 In logical terms, $D_k'$ is the set of all models for $C_k$. For each new variable, instantiate binary constraints on the identities of the values of the shared variables.
 
-_Arc consistency_ can be viewed in a similar light; a variable $X_i$ is arc-consistent with another variable $X_j$ if for each value in $D_i$, there exists at least once satisfactory assignment in $D_j$ for any binary constraints between $X_i,X_j$. That is, every value in $D_i$ is part of at least one model.
+_Arc consistency_ can be viewed in a similar light; a variable $X_i$ is arc-consistent with another variable $X_j$ if for each value in $D_i$, there exists at least one satisfactory assignment in $D_j$ for any binary constraints between $X_i,X_j$. That is, every value in $D_i$ is part of at least one model.
 
 ## 7: Logical Agents
 
@@ -274,7 +274,7 @@ _In which the authors present classical planning, the child of first-order logic
 
 ## 11: Planning and Acting in the Real World
 
-_In which the authors introduce hierarchical planning, for use in environments such the "real world" (which putatively exists)._
+_In which the authors introduce hierarchical planning, for use in environments such as the "real world" (which putatively exists)._
 
 ## 12: Knowledge Representation
 
@@ -452,7 +452,7 @@ Oh.
 
 ## 26: Philosophical Foundations
 
-_In which the authors consider a range of ethical and philosophical quandries in AI._
+_In which the authors consider a range of ethical and philosophical quandaries in AI._
 
 ### Underestimating books in the Chinese Room
 

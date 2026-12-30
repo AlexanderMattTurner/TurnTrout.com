@@ -36,7 +36,7 @@ date_published: 2022-11-26
 original_url: https://www.lesswrong.com/posts/fopZesxLCGAXqqaPv/don-t-align-agents-to-evaluations-of-plans
 description: Aligning an AI to evaluations of your goals won't give you what you want. Don't do it.
 skip_import: true
-date_updated: 2026-08-03
+date_updated: 2026-12-30
 createBibtex: true
 ---
 
@@ -60,7 +60,7 @@ After asking several readers for their understandings, I think that I didn't suc
 >
 > **Outer alignment**: Find a sufficiently good grader.
 >
-> **Inner alignment**: Train the actor to propose plans which the grader rates as highly possible (ideally argmax’ing on grader output, but possibly just intent alignment with high grader output).
+> **Inner alignment**: Train the actor to propose plans which the grader rates as highly as possible (ideally argmax’ing on grader output, but possibly just intent alignment with high grader output).
 >
 > This "grader optimization" paradigm ordains that the AI find plans which make the grader output good evaluations. An inner-aligned actor is singlemindedly motivated to find plans which are graded maximally well by the grader. Therefore, for _any goal_ by which the grader may grade, an inner-aligned actor is positively searching for adversarial inputs which fool the grader into spitting out a high number!
 >
@@ -199,7 +199,7 @@ Let's dive into concrete detail. Here's a [story](https://www.lesswrong.com/post
 >
 > Value-child comes up with a hard-work plan as an _effect_ of his cognition, not as a motivating cause—not because he only wants to come up with plans he himself will rate highly. He values working hard.
 
-As a corollary, grader-optimization is not synonymous with planning. Grader-optimization is when high plan-evaluations are the _motivating cause_ of planning, where "I found a plan which I think leads to diamond" is the _terminal goal_, and not just a _side effect_ of cognition (as it is for values-child).
+As a corollary, grader-optimization is not synonymous with planning. Grader-optimization is when high plan-evaluations are the _motivating cause_ of planning, where "I found a plan which I think leads to diamond" is the _terminal goal_, and not just a _side effect_ of cognition (as it is for value-child).
 
 # Intended takeaways
 
@@ -214,7 +214,7 @@ That said, I think this pattern is extremely unwise, and [alternative patterns A
 > 1. [Approval-based amplification](https://www.lesswrong.com/posts/fRsjBseRuvRhMPPE5/an-overview-of-11-proposals-for-building-safe-advanced-ai#4__Approval_based_amplification___relaxed_adversarial_training) (if the trained agent is supposed to be terminally motivated by the amplified overseer's ratings),
 > 2. [Approval-directed agents](https://www.alignmentforum.org/posts/7Hr8t6xwuuxBTqADK/approval-directed-agents-1)[^4]
 >
-> - Although approval-directed agents are only searching over actions and not plans; action space is exponentially smaller than plan space. However, if the action space is rich and expressive enough to include e.g. 3-paragraph English descriptions, I think that there will be seriously adversarial actions which will be found and exploited by smart approval-directed agents.
+> - Approval-directed agents are only searching over actions and not plans; action space is exponentially smaller than plan space. However, if the action space is rich and expressive enough to include e.g. 3-paragraph English descriptions, I think that there will be seriously adversarial actions which will be found and exploited by smart approval-directed agents.
 > - Given a small action space (e.g. $|\mathcal{A}|=10$), the adversarial input issue should be pretty tame (which is strictly separate from other issues with this approach).
 >
 > 3. [Indirect normativity](https://ordinaryideas.wordpress.com/2012/04/21/indirect-normativity-write-up/) in any form which points the AI's motivations so that it optimizes an idealized grader's evaluations.
@@ -276,7 +276,7 @@ I separately privately commented to `tailcalled`:
 >
 > e.g. if value-child is being fed observations by a hard work minimizer, he's in an adversarial regime and i do expect his lines of thought to hit upon adversarial inputs relative to his decision-making procedures. Such that he gets fooled.
 >
-> But values-child is not, by his own purposes, searching for these adversarial inputs.
+> But value-child is not, by his own purposes, searching for these adversarial inputs.
 
 ## Value-child is still vulnerable to adversarial inputs
 

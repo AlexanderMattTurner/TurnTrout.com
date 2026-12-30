@@ -3,12 +3,14 @@ import React from "react"
 
 import { type FullSlug, pathToRoot, resolveRelative } from "../util/path"
 import { defaultTitle, pondVideoId } from "./constants"
+import { PondLink } from "./PondLink"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
 import script from "./scripts/navbar.inline"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
 import seasonalThemeScript from "./scripts/seasonalTheme.inline"
+import { seasonalThemes } from "./seasonalThemes"
 import navbarStyle from "./styles/navbar.scss"
 import {
   type QuartzComponent,
@@ -126,6 +128,9 @@ const headerVideoSpan = (
       <source src="/static/pond.mov" type="video/mp4; codecs=hvc1" />
       <source src="/static/pond.webm" type="video/webm" />
     </video>
+    {[...seasonalThemes.keys()].map((id) => (
+      <PondLink key={id} id={id} hidden />
+    ))}
   </span>
 )
 

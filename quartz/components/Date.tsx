@@ -39,6 +39,20 @@ export function getOrdinalSuffix(number: number): string {
 }
 
 /**
+ * Formats a Date object into HTML for its month and day, e.g. "August 1st" with a styled suffix.
+ */
+export function formatMonthDay(
+  d: Date,
+  monthFormat: "long" | "short",
+  extraOrdinalStyling?: string,
+): string {
+  const month = d.toLocaleDateString(locale, { month: monthFormat })
+  const day = d.getDate()
+  const style = extraOrdinalStyling ? ` style="${extraOrdinalStyling}"` : ""
+  return `${month} <span class="date-ordinal-num">${day}</span><span class="ordinal-suffix"${style}>${getOrdinalSuffix(day)}</span>`
+}
+
+/**
  * Formats a date as e.g. "August 1st, 2023". With `formatOrdinalSuffix`, the day
  * and suffix are wrapped in spans for superscript styling, so the result is HTML.
  */
@@ -49,19 +63,13 @@ export function formatDate(
   formatOrdinalSuffix = true,
   extraOrdinalStyling?: string,
 ): string {
-  const dayNum = d.getDate()
-  const month = d.toLocaleDateString(locale, { month: monthFormat })
   const year = d.getFullYear()
-  let suffix = ""
-  let dayRendered: string | number = dayNum
-  if (includeOrdinalSuffix) {
-    suffix = getOrdinalSuffix(dayNum)
-    if (formatOrdinalSuffix) {
-      suffix = `<span class="ordinal-suffix"${extraOrdinalStyling ? ` style="${extraOrdinalStyling}"` : ""}>${suffix}</span>`
-      dayRendered = `<span class="date-ordinal-num">${dayNum}</span>`
-    }
+  if (includeOrdinalSuffix && formatOrdinalSuffix) {
+    return `${formatMonthDay(d, monthFormat, extraOrdinalStyling)}, ${year}`
   }
-  return `${month} ${dayRendered}${suffix}, ${year}`
+  const month = d.toLocaleDateString(locale, { month: monthFormat })
+  const day = d.getDate()
+  return `${month} ${day}${includeOrdinalSuffix ? getOrdinalSuffix(day) : ""}, ${year}`
 }
 
 interface DateElementProps {
