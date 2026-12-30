@@ -1064,11 +1064,11 @@
       "ownerType": "User"
     },
     "acon96/home-llm": {
-      "stars": 1524,
+      "stars": 1526,
       "ownerType": "User"
     },
     "ankidroid/Anki-Android": {
-      "stars": 12567,
+      "stars": 12570,
       "ownerType": "Organization"
     },
     "anordal/shellharden": {
@@ -1076,11 +1076,11 @@
       "ownerType": "User"
     },
     "anthropics/claude-code": {
-      "stars": 160888,
+      "stars": 160988,
       "ownerType": "Organization"
     },
     "cloud-hypervisor/cloud-hypervisor": {
-      "stars": 6716,
+      "stars": 6717,
       "ownerType": "Organization"
     },
     "DeepSourceCorp/cli": {
@@ -1088,11 +1088,11 @@
       "ownerType": "Organization"
     },
     "dequelabs/axe-core": {
-      "stars": 8097,
+      "stars": 8103,
       "ownerType": "Organization"
     },
     "docker/sbx-releases": {
-      "stars": 599,
+      "stars": 602,
       "ownerType": "Organization"
     },
     "EFForg/https-everywhere": {
@@ -1100,7 +1100,7 @@
       "ownerType": "Organization"
     },
     "envoyproxy/envoy": {
-      "stars": 29482,
+      "stars": 29480,
       "ownerType": "Organization"
     },
     "IlanCosman/tide": {
@@ -1112,7 +1112,7 @@
       "ownerType": "User"
     },
     "jestjs/jest": {
-      "stars": 45471,
+      "stars": 45463,
       "ownerType": "Organization"
     },
     "JinayJain/gpt-anywhere": {
@@ -1120,11 +1120,11 @@
       "ownerType": "User"
     },
     "kata-containers/kata-containers": {
-      "stars": 9417,
+      "stars": 9416,
       "ownerType": "Organization"
     },
     "KaTeX/KaTeX": {
-      "stars": 20644,
+      "stars": 20648,
       "ownerType": "Organization"
     },
     "linuxarena/auto_workflow": {
@@ -1140,11 +1140,11 @@
       "ownerType": "Organization"
     },
     "mermaid-js/mermaid": {
-      "stars": 91690,
+      "stars": 91709,
       "ownerType": "Organization"
     },
     "METR/hawk": {
-      "stars": 179,
+      "stars": 180,
       "ownerType": "Organization"
     },
     "METR/inspect_k8s_sandbox": {
@@ -1164,7 +1164,7 @@
       "ownerType": "User"
     },
     "nikitabobko/AeroSpace": {
-      "stars": 24227,
+      "stars": 24232,
       "ownerType": "User"
     },
     "openai/gym": {
@@ -1180,7 +1180,7 @@
       "ownerType": "Organization"
     },
     "parcel-bundler/lightningcss": {
-      "stars": 7765,
+      "stars": 7767,
       "ownerType": "Organization"
     },
     "PyCQA/docformatter": {
@@ -1196,15 +1196,15 @@
       "ownerType": "User"
     },
     "rishikanthc/Scriberr": {
-      "stars": 3188,
+      "stars": 3190,
       "ownerType": "User"
     },
     "runelite/runelite": {
-      "stars": 5553,
+      "stars": 5552,
       "ownerType": "Organization"
     },
     "sigstore/cosign": {
-      "stars": 6578,
+      "stars": 6582,
       "ownerType": "Organization"
     },
     "starkdmi/BrightXDR": {
@@ -1212,7 +1212,7 @@
       "ownerType": "User"
     },
     "stryker-mutator/stryker-js": {
-      "stars": 3558,
+      "stars": 3562,
       "ownerType": "Organization"
     },
     "stylelint-scss/stylelint-scss": {
@@ -1220,7 +1220,7 @@
       "ownerType": "Organization"
     },
     "stylelint/stylelint": {
-      "stars": 11582,
+      "stars": 11583,
       "ownerType": "Organization"
     },
     "syntax-tree/hast-util-to-jsx-runtime": {
@@ -1228,23 +1228,23 @@
       "ownerType": "Organization"
     },
     "tailscale/tailscale": {
-      "stars": 41991,
+      "stars": 42060,
       "ownerType": "Organization"
     },
     "TranslucentTB/TranslucentTB": {
-      "stars": 21329,
+      "stars": 21330,
       "ownerType": "Organization"
     },
     "tree-sitter/tree-sitter-bash": {
-      "stars": 340,
+      "stars": 341,
       "ownerType": "Organization"
     },
     "UKGovernmentBEIS/inspect_ai": {
-      "stars": 3711,
+      "stars": 3718,
       "ownerType": "Organization"
     },
     "UKGovernmentBEIS/inspect_evals": {
-      "stars": 800,
+      "stars": 799,
       "ownerType": "Organization"
     },
     "UKGovernmentBEIS/inspect_k8s_sandbox": {
