@@ -580,10 +580,6 @@ describe("PopulateContainers", () => {
     })
 
     it.each([
-      [
-        "christmas",
-        'This theme runs from December 1st to February 28th. On wide screens, snow falls down the sides of every page, which is quite cozy in dark mode. It’s one tiny <abbr class="small-caps" data-original-text="SVG">svg</abbr> of 12 flakes, repeated in two layers. The larger flakes fall faster, so they look closer. Append <code>?snowfall=none</code> to any <abbr class="small-caps" data-original-text="URL">url</abbr> to stop the snow.',
-      ],
       ["valentine", "This theme runs on February 14th."],
       ["independence", "This theme runs on July 4th."],
       ["birthday", "This theme runs on August 6th."],

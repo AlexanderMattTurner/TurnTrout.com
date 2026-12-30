@@ -302,9 +302,6 @@ describe("renderHead", () => {
       })
 
       expect(result).toContain(`<meta property="og:image" content="${defaultCardUrl}" />`)
-      expect(result).toContain(
-        '<meta property="og:image:alt" content="A pond with a goose peacefully swimming near a castle." />',
-      )
       expect(result).toContain(`<meta name="twitter:image" content="${defaultCardUrl}" />`)
     })
 

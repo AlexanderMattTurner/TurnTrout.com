@@ -447,7 +447,7 @@ Pond videos
 : Your browser picks the theme by date, swapping in the right video before the usual pond can appear.
 
 Link previews
-: Preview bots don't run scripts, so my build process picks the image. A daily job redeploys the site when the season changes.
+: My build process picks the image, and a daily job redeploys the site when the season changes.
 
 Clickable portions
 : An invisible link sits over the video, positioned by percentages so that it fits at any size.
