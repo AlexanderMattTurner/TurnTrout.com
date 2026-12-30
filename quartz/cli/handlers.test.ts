@@ -50,9 +50,9 @@ describe("reorderHead", () => {
       <title>Test</title>
       <script>console.log('other')</script>
     `)
-    const result = reorderHead(querier)
-    const children = result("head").children()
-    expect(getTagNames(result)).toEqual(["meta", "title", "script", "script"])
+    reorderHead(querier)
+    const children = querier("head").children()
+    expect(getTagNames(querier)).toEqual(["meta", "title", "script", "script"])
     // detect-initial-state should come before other scripts
     expect(children.eq(2).attr("id")).toBe("detect-initial-state")
     expect(children.length).toBe(4)
@@ -100,8 +100,8 @@ describe("reorderHead", () => {
     },
   ])("should maintain element order: $name", ({ input, expectedOrder }) => {
     const querier = createHtml(input)
-    const result = reorderHead(querier)
-    expect(getTagNames(result)).toEqual(expectedOrder)
+    reorderHead(querier)
+    expect(getTagNames(querier)).toEqual(expectedOrder)
   })
 
   type EntityAssertion = { selector: string; attr?: string; expected: string }
@@ -127,7 +127,7 @@ describe("reorderHead", () => {
   it.each(entityAssertions)(
     "should preserve HTML entities in $selector",
     ({ selector, attr, expected }) => {
-      const initialQuerier = createHtml(`
+      const querier = createHtml(`
         <meta name="description" content="Test &amp; example &gt; other text">
         <title>Test &amp; Title</title>
         <script id="detect-initial-state">if (x &lt; 5 &amp;&amp; y &gt; 3) {}</script>
@@ -135,7 +135,7 @@ describe("reorderHead", () => {
         <link rel="stylesheet" href="style.css?foo=1&amp;bar=2">
       `)
 
-      const querier = reorderHead(initialQuerier)
+      reorderHead(querier)
       const elementToTest = attr ? querier(selector).attr(attr) : querier(selector).html()
       expect(elementToTest).toBe(expected)
     },
