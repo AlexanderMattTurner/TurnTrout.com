@@ -279,6 +279,13 @@ describe("maybeGenerateCriticalCSS variable replacement", () => {
         <link rel="stylesheet" href="/static/styles/katex.min.css">
       </head><body></body></html>`,
     )
+    const criticalScssPath = path.resolve("quartz/styles/critical.scss")
+    const realReadFile = fs.promises.readFile
+    const readFileSpy = jest
+      .spyOn(fs.promises, "readFile")
+      .mockImplementation((fp, ...args) =>
+        fp === criticalScssPath ? Promise.resolve("body{}") : realReadFile(fp, ...args),
+      )
     const buildWith = async (css: string): Promise<string[]> => {
       await fsExtra.writeFile(cssPath, css)
       await injectCriticalCSSIntoHTMLFiles([htmlPath], outputDir)
@@ -295,6 +302,7 @@ describe("maybeGenerateCriticalCSS variable replacement", () => {
     const [, changed] = await buildWith("a{color:blue}")
     expect(changed).toMatch(/^\/index\.css\?v=[0-9a-f]{10}$/)
     expect(changed).not.toBe(stylesheet)
+    readFileSpy.mockRestore()
   }, 10000)
 
   it("should throw when a file cannot be processed rather than silently continuing", async () => {
