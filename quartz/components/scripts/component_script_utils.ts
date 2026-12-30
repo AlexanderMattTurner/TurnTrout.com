@@ -229,6 +229,8 @@ export function addMissingStylesheets(newHead: HTMLHeadElement): void {
     added.addEventListener("load", () => outdated.forEach((sheet) => sheet.remove()), {
       once: true,
     })
+    // Without the failed link, the next navigation tries again
+    added.addEventListener("error", () => added.remove(), { once: true })
     outdated[outdated.length - 1].after(added)
   }
 }

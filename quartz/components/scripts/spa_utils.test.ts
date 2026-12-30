@@ -473,7 +473,10 @@ describe("updateHeadElements", () => {
       expect(stylesheetHrefs()).toEqual(expected)
     })
 
-    it("swaps in a new version of a sheet once it has loaded", () => {
+    it.each([
+      ["replaces the old version of a sheet once the new one loads", "load", "/index.css?v=new"],
+      ["keeps the old version of a sheet if the new one fails", "error", "/index.css?v=old"],
+    ])("%s", (_label, eventType, expected) => {
       document.head.innerHTML = '<link rel="stylesheet" href="/index.css?v=old">' + katexCss
       const newPage = parseDoc(
         '<html><head><link rel="stylesheet" href="/index.css?v=new"></head><body></body></html>',
@@ -482,8 +485,8 @@ describe("updateHeadElements", () => {
       const katexHref = "/static/styles/katex.min.css"
       expect(stylesheetHrefs()).toEqual(["/index.css?v=old", "/index.css?v=new", katexHref])
 
-      document.head.querySelector('link[href$="new"]')?.dispatchEvent(new Event("load"))
-      expect(stylesheetHrefs()).toEqual(["/index.css?v=new", katexHref])
+      document.head.querySelector('link[href$="new"]')?.dispatchEvent(new Event(eventType))
+      expect(stylesheetHrefs()).toEqual([expected, katexHref])
     })
   })
 

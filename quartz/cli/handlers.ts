@@ -382,6 +382,7 @@ export const loadSettings = {
 /**
  * URL of the site's stylesheet, versioned by its contents. Browsers and Cloudflare may reuse a
  * stylesheet for hours without checking for a newer one, so a page must name the one it needs.
+ * `scripts/subfont.sh` changes the stylesheet in production, and updates the version in the pages.
  */
 async function getVersionedStylesheetUrl(outputDir: string): Promise<string> {
   const stylesheet = await fsPromises.readFile(path.join(outputDir, "index.css"))
