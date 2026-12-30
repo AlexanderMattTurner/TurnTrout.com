@@ -4,12 +4,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals"
 
-import {
-  handleSmallCapsCopy,
-  initSmallCapsCopy,
-  restoreSmallCapsInHtml,
-  restoreSmallCapsInSelection,
-} from "./smallcaps-copy"
+import { handleSmallCapsCopy, initSmallCapsCopy, restoreSmallCapsInHtml } from "./smallcaps-copy"
 
 interface MockClipboardData {
   data: Record<string, string>
@@ -95,36 +90,6 @@ describe("smallcaps-copy", () => {
     })
   })
 
-  describe("restoreSmallCapsInSelection", () => {
-    it("returns empty string for empty selection", () => {
-      getSelection().removeAllRanges()
-      expect(restoreSmallCapsInSelection(getSelection())).toBe("")
-    })
-
-    it.each([
-      [
-        "restores original text from data-original-text",
-        '<p>Hello <abbr class="small-caps" data-original-text="API">api</abbr> world</p>',
-        "Hello API world",
-      ],
-      [
-        "restores mixed-case from data-original-text",
-        '<p>Signal: <abbr class="small-caps" data-original-text="50mV">50mv</abbr> measured</p>',
-        "Signal: 50mV measured",
-      ],
-      [
-        "falls back to uppercase without data-original-text",
-        '<p>Hello <abbr class="small-caps">api</abbr> world</p>',
-        "Hello API world",
-      ],
-      ["preserves non-small-caps text", "<p>Normal text here</p>", "Normal text here"],
-    ])("%s", (_, html, expected) => {
-      document.body.innerHTML = html
-      selectContents("body")
-      expect(restoreSmallCapsInSelection(getSelection())).toBe(expected)
-    })
-  })
-
   describe("handleSmallCapsCopy", () => {
     it("does nothing when selection is empty", () => {
       getSelection().removeAllRanges()
@@ -169,6 +134,22 @@ describe("smallcaps-copy", () => {
       handleSmallCapsCopy(event as unknown as ClipboardEvent)
       expect(event.defaultPrevented).toBe(true)
       expect(event.clipboardData.data["text/plain"]).toBe(expectedText)
+    })
+
+    it.each([
+      [
+        "keeps the markup around small-caps",
+        "p",
+        'Hello <abbr class="small-caps" data-original-text="API">API</abbr> <em>world</em>',
+      ],
+      ["is the bare text inside small-caps", "abbr", "API"],
+    ])("copied HTML %s", (_, selector, expectedHtml) => {
+      document.body.innerHTML =
+        '<p>Hello <abbr class="small-caps" data-original-text="API">api</abbr> <em>world</em></p>'
+      selectContents(selector)
+      const event = createClipboardEvent()
+      handleSmallCapsCopy(event as unknown as ClipboardEvent)
+      expect(event.clipboardData.data["text/html"]).toBe(expectedHtml)
     })
 
     it("uses data-original-text when entirely in small-caps", () => {

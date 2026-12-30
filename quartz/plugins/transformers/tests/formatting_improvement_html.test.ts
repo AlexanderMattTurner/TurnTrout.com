@@ -15,7 +15,6 @@ import { VFile } from "vfile"
 
 import {
   charsToMoveIntoLinkFromRight,
-  HAIR_SPACE,
   LEFT_DOUBLE_QUOTE,
   LEFT_SINGLE_QUOTE,
   LOWERED_ARROW_CLASS,
@@ -318,7 +317,7 @@ describe("HTMLFormattingImprovement", () => {
       ],
       [
         '<p>(<strong>NAFTA</strong> <a href="x">/ˈnæftə/</a> <a href="y"><em>NAF-tə</em></a>; Spanish)</p>',
-        `<p>(<strong>NAFTA</strong> <a href="x">/ ˈnæftə /</a> <a href="y"><em>NAF-tə</em>${HAIR_SPACE};</a> Spanish)</p>`,
+        `<p>(<strong>NAFTA</strong> <a href="x">/ ˈnæftə /</a> <a href="y"><em class="italic-gap-after">NAF-tə</em>;</a> Spanish)</p>`,
       ],
       [
         "<p>upweight the sycophantic <code>A</code>/<code>B</code> token</p>",
@@ -1277,7 +1276,7 @@ describe("rearrangeLinkPunctuation", () => {
     ],
     [
       '<p><a href="https://example.com"><em>Fully nested</em></a>: with colon after</p>',
-      `<p><a href="https://example.com"><em>Fully nested</em>${HAIR_SPACE}:</a> with colon after</p>`,
+      `<p><a href="https://example.com"><em class="italic-gap-after">Fully nested</em>:</a> with colon after</p>`,
     ],
     [
       '<p><a href="https://example.com">Link</a>. with period after</p>',
@@ -2305,30 +2304,31 @@ describe("Italic kerning before punctuation", () => {
   it.each([
     [
       "<p>Watch <em>The Dark Knight</em>: great cinema</p>",
-      `<p>Watch <em>The Dark Knight</em>${HAIR_SPACE}: great cinema</p>`,
+      `<p>Watch <em class="italic-gap-after">The Dark Knight</em>: great cinema</p>`,
     ],
-    ["<p>Some <i>words</i>; more words</p>", `<p>Some <i>words</i>${HAIR_SPACE}; more words</p>`],
+    [
+      "<p>Some <i>words</i>; more words</p>",
+      `<p>Some <i class="italic-gap-after">words</i>; more words</p>`,
+    ],
     // A colon after an italic link is pulled into the link, landing right
-    // after the italic element — still kerned, inside the link so the
-    // underline runs through the gap.
+    // after the italic element — still kerned, inside the link.
     [
       '<p>Watch <a href="https://example.com"><em>The Dark Knight</em></a>: great cinema</p>',
-      `<p>Watch <a href="https://example.com"><em>The Dark Knight</em>${HAIR_SPACE}:</a> great cinema</p>`,
+      `<p>Watch <a href="https://example.com"><em class="italic-gap-after">The Dark Knight</em>:</a> great cinema</p>`,
     ],
     // The climb crosses closing non-italic inline tags
     [
       "<p>Watch <strong><em>The Dark Knight</em></strong>: great cinema</p>",
-      `<p>Watch <strong><em>The Dark Knight</em></strong>${HAIR_SPACE}: great cinema</p>`,
+      `<p>Watch <strong><em class="italic-gap-after">The Dark Knight</em></strong>: great cinema</p>`,
     ],
     [
       '<p>Watch <span class="foo"><em>The Dark Knight</em></span>: great cinema</p>',
-      `<p>Watch <span class="foo"><em>The Dark Knight</em></span>${HAIR_SPACE}: great cinema</p>`,
+      `<p>Watch <span class="foo"><em class="italic-gap-after">The Dark Knight</em></span>: great cinema</p>`,
     ],
-    // Nested italics end at the same right edge; the inserted space stops
-    // matching the punctuation regex, so the gap is not doubled
+    // Nested italics end at the same right edge, so only the outer one is tagged
     [
       "<p>Watch <em><i>The Dark Knight</i></em>: great cinema</p>",
-      `<p>Watch <em><i>The Dark Knight</i></em>${HAIR_SPACE}: great cinema</p>`,
+      `<p>Watch <em class="italic-gap-after"><i>The Dark Knight</i></em>: great cinema</p>`,
     ],
     // Not kerned: punctuation without ink near the x-height
     [
