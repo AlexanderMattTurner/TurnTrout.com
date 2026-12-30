@@ -413,14 +413,18 @@ test.describe("preventMediaPlayback", () => {
       video.srcObject = canvas.captureStream(30)
       document.body.appendChild(video)
       video.addEventListener("pause", () => clearInterval(redraw), { once: true })
-      // Count every frame the video presents, until it pauses
+      // Count the frames the video presents from the moment the helper arms
+      // its callback, in the same "play" dispatch, until it pauses. A browser
+      // may present a frame before "play" fires.
       const probe = window as Window & { presentedFrames?: number }
       probe.presentedFrames = 0
       const countFrame = () => {
         probe.presentedFrames = (probe.presentedFrames ?? 0) + 1
         video.requestVideoFrameCallback(countFrame)
       }
-      video.requestVideoFrameCallback(countFrame)
+      video.addEventListener("play", () => video.requestVideoFrameCallback(countFrame), {
+        once: true,
+      })
       video.play().catch(() => {
         // The listener's pause() rejects the pending play() promise; that
         // rejection is this helper working as intended.
