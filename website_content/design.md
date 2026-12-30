@@ -441,7 +441,21 @@ Previously, I followed `gwern`'s suggestion and arranged the video to only play 
 
 ## Seasonal themes
 
-The Pond harbors festivities, from time to time. A theme for each season, and then a sprinkling of event-specific themes. The site video loop changes. The link preview image often changes along with it.
+The Pond harbors festivities, from time to time. Each season comes with its own pond video and its own preview card image (what link previews show). Specific holidays (including my birthday) bring along new pond videos. A couple of the videos even have clickable portions!
+
+During winter, snow falls slowly along the margins of wider windows. Dark mode snowfall is quite cozy, but you can disable it by appending `?snowfall=none` to the URL.
+
+Choosing the pond
+: Your browser checks today's date in Pacific time. If it's a holiday, the holiday's theme wins; otherwise, you get the season's. A small script swaps in the right video before the usual pond can appear. Since your browser does the choosing, a new theme arrives at midnight without my lifting a finger.
+
+Choosing the preview card
+: The bots which generate link previews don't run scripts, so my build process has to choose the card. Every night at 1 AM, a GitHub Action compares the live site's card with the one in season. If they differ, it redeploys the site.
+
+Letting it snow
+: All of the snow comes from one tiny SVG of 12 flakes, repeated in two layers. The layer with larger flakes falls faster, so it looks closer. The snow fades out before it reaches the text. If your device asks for reduced motion, no snow falls at all.
+
+Making parts of a video clickable
+: I lay an invisible link over the video. I measure its clickable spots as percentages of the frame, so they stay put at any size.
 
 <span class="populate-markdown-seasonal-themes"></span>
 
