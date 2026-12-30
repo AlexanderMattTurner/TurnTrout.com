@@ -39,7 +39,7 @@ date_published: 2021-08-08
 original_url: https://www.lesswrong.com/posts/hzeLSQ9nwDkPc4KNt/seeking-power-is-convergently-instrumental-in-a-broad-class
 skip_import: true
 description: "Power-seeking is instrumentally convergent for agents maximizing over possible futures, but not for agents maximizing over their own actions. "
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
  
@@ -56,7 +56,7 @@ Once I knew what to look for, it turned out to be easy – I hashed out the basi
 
 # Instrumental convergence can get really, really strong
 
-At each time step $t$ , the agent takes one of finitely many actions $a_t\in\mathcal{A}$, and receives one of finitely many observations $o_t\in \mathcal{O}$ drawn from the conditional probability distribution $E(o_t\mid a_1o_1\ldots a_t)$, where $E$ is the environment.[^environment] There is a finite time horizon $T$. Each utility function $u:\mathcal{O}^T \to \mathbb{R}$ maps each complete observation history to a real number (note that $u$ can be represented as a vector in the finite-dimensional vector space $\mathbb{R}^{|\mathcal{O}|^T}$). From now on, u<sub>OH</sub> stands for "utility function(s) over observation histories."
+At each time step $t$, the agent takes one of finitely many actions $a_t\in\mathcal{A}$, and receives one of finitely many observations $o_t\in \mathcal{O}$ drawn from the conditional probability distribution $E(o_t\mid a_1o_1\ldots a_t)$, where $E$ is the environment.[^environment] There is a finite time horizon $T$. Each utility function $u:\mathcal{O}^T \to \mathbb{R}$ maps each complete observation history to a real number (note that $u$ can be represented as a vector in the finite-dimensional vector space $\mathbb{R}^{|\mathcal{O}|^T}$). From now on, u<sub>OH</sub> stands for "utility function(s) over observation histories."
 
 First, let's just consider a deterministic environment. Each time step, the agent observes a black-and-white image ($n×n$) through a webcam, and it plans over a 50-step episode ($T=50$). Each time step, the agent acts by choosing a pixel to bit-flip for the next time step.
 
@@ -92,7 +92,7 @@ The power-seeking results hinge on the probability of certain linear functionals
 > p_{\mathcal{D}_\text{any}}(A\geq C):= \mathbb{P}_{\mathbf{r}\sim \mathcal{D}_\text{any}}\left(\max_{\mathbf{a}\in A} \mathbf{a}^\top \mathbf{r} \geq \max_{\mathbf{c}\in C} \mathbf{c}^\top \mathbf{r} \right).
 > $$
 >
-> If vectors represent lotteries over outcomes (where each outcome has its own entry), then we can say that:
+If vectors represent lotteries over outcomes (where each outcome has its own entry), then we can say that:
 
 - $A$ and $B$ each contain some of the things the agent could make happen
 - $C$ contains all of the things the agent could make happen ($A,B\subseteq C$)
@@ -125,13 +125,13 @@ In terms of the pixel-flipping environment:
 
 - Let $C$ be the set of all available observation histories, starting from the first time step.
 - There exist $10^{196}$ different involutions $\phi$ over observation histories such that $\phi(B)=A'\subseteq A$ (each $\phi$ transposing $B$'s element with a different element of $A$). Each one just swaps the death-history with an $a_2$-history.
-  - By the scaling law of instrumental convergence, we conclude that _For every u<sub>OH</sub>, at least_$\frac{10^{196}}{10^{196}+1}$ _of its permuted variants (weakly) prefer flipping the second pixel at_$t=1$_, over flipping the first pixel at_$t=1$\.
+  - By the scaling law of instrumental convergence, we conclude that _For every u<sub>OH</sub>, at least_ $\frac{10^{196}}{10^{196}+1}$ _of its permuted variants (weakly) prefer flipping the second pixel at_ $t=1$_, over flipping the first pixel at_ $t=1$\.
 
 ## Beyond survival-seeking
 
 I often give life-vs-death examples because they're particularly easy to reason about. But the theorems apply to more general cases of more-vs-less control.
 
-For example, if $a_1$ restricts the agent to two effective actions at each time step (it can only flip one of the first two pixels) – instead of "killing" the agent, then $a_2$ is still convergently instrumental over $a_1$. After taking action $a_1$, there are $2^{49}\approx 5.6×10^{14}\geq 10^{14}$ observation histories available. These observation histories can be embedded at least $\frac{10^{196}}{10^{14}}=10^{182}$ times into the observation histories available after taking action $a_2$. Then for every u<sub>OH</sub>, at least $\frac{10^{182}}{10^{182}+1}$ of its permuted variants (weakly) prefer flipping the second pixel at $t=1$, over flipping the first pixel at $t=1$.
+For example, if $a_1$ restricts the agent to two effective actions at each time step (it can only flip one of the first two pixels) – instead of "killing" the agent – then $a_2$ is still convergently instrumental over $a_1$. After taking action $a_1$, there are $2^{49}\approx 5.6×10^{14}\leq 10^{15}$ observation histories available. These observation histories can be embedded at least $\frac{10^{196}}{10^{15}}=10^{181}$ times into the observation histories available after taking action $a_2$. Then for every u<sub>OH</sub>, at least $\frac{10^{181}}{10^{181}+1}$ of its permuted variants (weakly) prefer flipping the second pixel at $t=1$, over flipping the first pixel at $t=1$.
 
 # Instrumental convergence disappears for utility functions over action-observation histories
 
@@ -144,7 +144,7 @@ Since each utility function is over an _AOH_, each path through the tree is assi
 
 More formally, for any two actions $a_1$ and $a_2$, let $\phi$ be a permutation over AOH which transposes the histories available after $a_1$ with the histories available after $a_2$ (there's an equal number of histories for each action, due to the regularity of the tree – you can verify this by inspection).
 
-For every $u\in \mathcal{U}_\text{AOH}$, suppose $a_1$ is strictly $u$\-optimal over $a_2$. The permuted utility function $\phi\cdot u$ makes $a_2$ be strictly $u$\-optimal over $a_1$, since $\phi$ swaps $a_1$'s strictly $u$\-optimal history with $a_2$'s strictly $u$\-suboptimal histories.
+For every $u\in \mathcal{U}_\text{AOH}$, suppose $a_1$ is strictly $u$\-optimal over $a_2$. The permuted utility function $\phi\cdot u$ makes $a_2$ be strictly $\phi\cdot u$\-optimal over $a_1$, since $\phi$ swaps $a_1$'s strictly $u$\-optimal history with $a_2$'s strictly $u$\-suboptimal histories.
 
 Symmetrically, $\phi$ works the other way around (\{$a_2$ strictly optimal\} -> \{$a_1$ strictly optimal\}). Therefore, for every utility function $u$, _the # of variants which strictly prefer $a_1$ over $a_2$, is equal to the # of variants strictly preferring $a_2$ over $a_1$_.
 
@@ -162,7 +162,7 @@ Let's model the pixel-flipping environment as a Markov decision process (MDP), w
 
 For each reward function over states, only $\frac{16}{16+1}=\frac{16}{17}$ of its permuted variants [will incentivize](/quantitative-strength-of-instrumental-convergence) not dying at $t=1$ (considering policies which maximize average per-timestep reward). This fraction is a lot looser than the bound for u<sub>OH</sub>. What gives?
 
-MDPs assume that utility functions have a lot of structure: the utility of a history is time-discounted additive over observations. Basically, $u(a_{1} o_{1} a_{2} o\\_{2}\ldots) := \sum_{t=1}^\infty \gamma^{t-1}R(o_{t})$, for some $\gamma\in[0,1)$ and reward function $R:\mathcal{O}\to\mathbb{R}$ over observations. And because of this structure, the agent's average per-timestep reward is controlled by the final observation it sees. Final observations are exponentially less numerous than are _observation histories._ Therefore, in this situation, instrumental convergence is exponentially weaker for reward functions than for arbitrary u<sub>OH</sub>.
+MDPs assume that utility functions have a lot of structure: the utility of a history is time-discounted additive over observations. Basically, $u(a_{1} o_{1} a_{2} o_{2}\ldots) := \sum_{t=1}^\infty \gamma^{t-1}R(o_{t})$, for some $\gamma\in[0,1)$ and reward function $R:\mathcal{O}\to\mathbb{R}$ over observations. And because of this structure, the agent's average per-timestep reward is controlled by the final observation it sees. Final observations are exponentially less numerous than are _observation histories._ Therefore, in this situation, instrumental convergence is exponentially weaker for reward functions than for arbitrary u<sub>OH</sub>.
 
 This suggests that rolling a random u<sub>OH</sub> for [AIXI](https://www.lesswrong.com/tag/aixi/) might be far more dangerous than rolling a random reward function for an optimal reinforcement learner.
 
@@ -216,4 +216,4 @@ Re 3), in the setting of this post, when the observations are deterministic, the
 Another consideration is that when I talk about "power-seeking in the situations covered by my theorems", the theorems don't necessarily show that gaining social influence or money is convergently instrumental. I think that these "resources" are downstream of formal-power, and will eventually end up being understood in terms of formal-power – but the current results don't directly prove that such high-level subgoals are convergently instrumental.
 
 [^finite]: I don't think we need to assume finite sets of vectors, but things get a lot harder and messier when you're dealing with $\sup$ instead of $\max$. It's not clear how to define the non-dominated elements of an infinite set, for example, and so a few key results break. One motivation for finite being enough is: in real life, a finite mind can only consider finitely many outcomes anyways, and can only plan over a finite horizon using finitely many actions. This is just one consideration, though.
-[^environment]: For simplicity, I just consider environments which are joint probability distributions over actions and observation. This is much simpler than the [lower](https://arxiv.org/pdf/1510.05572.pdf#subsection.2.5) [semicomputable chronological conditional semimeasures used in the AIXI literature](https://arxiv.org/pdf/1510.05572.pdf#subsection.2.5), but it suffices for our purposes, and the theory could be extended to LSCCCSs if someone wanted to.
+[^environment]: For simplicity, I just consider environments which are joint probability distributions over actions and observations. This is much simpler than the [lower](https://arxiv.org/pdf/1510.05572.pdf#subsection.2.5) [semicomputable chronological conditional semimeasures used in the AIXI literature](https://arxiv.org/pdf/1510.05572.pdf#subsection.2.5), but it suffices for our purposes, and the theory could be extended to LSCCCSs if someone wanted to.

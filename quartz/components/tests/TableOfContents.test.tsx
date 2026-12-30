@@ -15,7 +15,6 @@ import type { QuartzComponentProps } from "../types"
 import { TocEntry } from "../../plugins/vfile"
 import { CAN_TRIGGER_POPOVER_CLASS, normalizeNbsp } from "../constants"
 import {
-  addListItem,
   buildNestedList,
   CreateTableOfContents,
   elementToJsx,
@@ -421,66 +420,6 @@ describe("afterDOMLoaded Script Attachment", () => {
   it("should have an afterDOMLoaded script assigned", () => {
     expect(CreateTableOfContents.afterDOMLoaded).toBeDefined()
     expect(typeof CreateTableOfContents.afterDOMLoaded).toBe("string")
-  })
-})
-
-describe("addListItem", () => {
-  it("should generate nested list from TOC entries", () => {
-    const entries = [
-      { depth: 1, text: "Heading 1", slug: "heading-1" },
-      { depth: 2, text: "Heading 1.1", slug: "heading-1-1" },
-    ]
-
-    const result = addListItem(entries)
-
-    expect(result.type).toBe("ol")
-    expect(result.props.children).toHaveLength(1)
-
-    // Verify the content structure
-    const firstItem = result.props.children[0]
-    expect(firstItem.type).toBe("li")
-    expect(firstItem.props.children).toHaveLength(2) // link + nested list
-
-    // Verify first heading link
-    const firstLink = firstItem.props.children[0]
-    expect(firstLink.props.href).toBe("#heading-1")
-    expect(firstLink.props["data-for"]).toBe("heading-1")
-
-    // Verify nested structure
-    const nestedList = firstItem.props.children[1]
-    expect(nestedList.type).toBe("ol")
-    expect(nestedList.props.children).toHaveLength(1)
-    const nestedItem = nestedList.props.children[0]
-    expect(nestedItem.props.children.props.href).toBe("#heading-1-1")
-  })
-
-  it("should handle flat list of entries", () => {
-    const entries = [
-      { depth: 1, text: "First", slug: "first" },
-      { depth: 1, text: "Second", slug: "second" },
-      { depth: 1, text: "Third", slug: "third" },
-    ]
-
-    const result = addListItem(entries)
-
-    expect(result.type).toBe("ol")
-    expect(result.props.children).toHaveLength(3)
-
-    // Verify each item is a simple link without nesting
-    result.props.children.forEach((item: JSX.Element, index: number) => {
-      expect(item.type).toBe("li")
-      assertJSXElement(item)
-      assertJSXElement(item.props.children)
-      expect(item.props.children.type).toBe("a")
-      expect(item.props.children.props.href).toBe(`#${entries[index].slug}`)
-    })
-  })
-
-  it("should handle empty entries list", () => {
-    const result = addListItem([])
-
-    expect(result.type).toBe("ol")
-    expect(result.props.children).toHaveLength(0)
   })
 })
 

@@ -39,15 +39,15 @@ date_published: 2021-05-26
 original_url: https://www.lesswrong.com/posts/XkXL96H6GknCbT5QH/mdp-models-are-determined-by-the-agent-architecture-and-the
 skip_import: true
 description: "Agent architecture and environmental dynamics determine Markov Decision Processes. Power-seeking tendencies are not subjective."
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
-[_Seeking Power is Often Robustly Instrumental in MDPs_](/seeking-power-is-often-convergently-instrumental-in-mdps) relates the structure of the agent's environment (the "Markov decision process (MDP)[^POMDP] model") to the tendencies of optimal policies for different reward functions in that environment ("instrumental convergence"). The results tell us what optimal decision-making "tends to look like" in a given environment structure, formalizing reasoning that says e.g. that most agents stay alive because that helps them achieve their goals.
+[@title](/seeking-power-is-often-convergently-instrumental-in-mdps) relates the structure of the agent's environment (the "Markov decision process (MDP)[^POMDP] model") to the tendencies of optimal policies for different reward functions in that environment ("instrumental convergence"). The results tell us what optimal decision-making "tends to look like" in a given environment structure, formalizing reasoning that says e.g. that most agents stay alive because that helps them achieve their goals.
 
 [^POMDP]: I think that the same point holds for other environment types, like POMDPs.
 
 ![A state diagram of a Markov Decision Process showing why an agent might choose one path over another. The blue start state 1 has two options: "down" to absorbing state 3, or "right" to state 2. The "right" path preserves optionality as it leads to more states: state 4 (absorbing) and state 5, which in turn leads to two more absorbing states.](https://assets.turntrout.com/static/images/posts/205fc7acb3e1ab7c1aa5af9239395306b4ee76d4565f33b3.avif)
-<br/>Figure: The model for a deterministic MDP. When the discount rate is near 1, most reward functions have optimal policies which go `right` .
+<br/>Figure: The model for a deterministic MDP. When the discount rate is near 1, most reward functions have optimal policies which go `right`.
 
 Several people have claimed to me that these results need subjective modeling decisions.
 

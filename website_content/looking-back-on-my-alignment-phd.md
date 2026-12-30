@@ -43,7 +43,7 @@ date_published: 2022-06-30
 skip_import: true
 card_image: https://assets.turntrout.com/static/images/card_images/6ddc0291a1961469101cbd7d8516c7ffa43d6b6711dc7c36.jpg
 description: The mistakes made, the lessons learned, and the drive to solve a hilariously neglected super-problem.
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 next-post-slug: insights-from-physiology
 next-post-title: Insights from "The Manga Guide to Physiology"
 card_image_alt: 'The front of a dissertation entitled: "On Avoiding Power-Seeking By Artificial Intelligence".'
@@ -130,7 +130,7 @@ I think I [got significantly smarter in 2018–2019](/swimming-upstream), and ke
 >
 > Would you notice if _this post_ were inadequate and misleading? _Would_ it be bullshit for the dog-genome to hardwire a food-classifier? _Think for yourself. Constant vigilance!_
 
-### Non-social mistakes
+## Non-social mistakes
 
 > [!failure] I thought about comfortable, familiar problems
 >
@@ -211,7 +211,7 @@ I did these things eventually, though, and I'm proud of that.
 
 > [!success] I think I ended up achieving rationality escape velocity
 >
-> 1. When I get stuck / feel depressed, errors get thrown, exception-handling activates, I start thinking "these thoughts seem unreasonably dark; my cognition is compromised; have I eaten enough food today, have I drank enough water, should I call a friend…".
+> 1. When I get stuck / feel depressed, errors get thrown, exception-handling activates, I start thinking "these thoughts seem unreasonably dark; my cognition is compromised; have I eaten enough food today, have I drunk enough water, should I call a friend…".
 > 2. When I get stuck on a problem (e.g. what is the type signature of human values?), I do not stay stuck. I notice I am stuck, I run down a list of tactics, I explicitly note what works, I upweight that for next time.
 > 3. When I realize I've been an idiot about something (e.g. nicking my hand with a knife, missing a deadline), I stop and think _wow, that was stupid, what's the more general error I'm making_?
 >

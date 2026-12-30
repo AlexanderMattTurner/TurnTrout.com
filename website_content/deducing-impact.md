@@ -39,7 +39,7 @@ original_url: https://www.lesswrong.com/posts/Qs88fvwnjBevMrbkK/deducing-impact
 skip_import: true
 card_image: https://assets.turntrout.com/static/images/card_images/FNVolSf.jpg
 description: Impact, viewed through the lens of humans and other agents, demands a definition. How do we measure the mark we leave on the world?
-date_updated: 2026-04-20
+date_updated: 2026-12-30
 card_image_alt: 'Text: "Imagine that the sun goes supernova." An illustration shows the sun exploding into a brilliant supernova, sending a destructive wave of light that engulfs Earth.'
 ---
 
@@ -58,7 +58,7 @@ card_image_alt: 'Text: "Imagine that the sun goes supernova." An illustration sh
 
 <img src="https://assets.turntrout.com/static/images/posts/EZa5fmw.avif" alt="">
 
-![A handwritten note introduces the post's goal: understanding why AIs might catastrophically impact us. The first step is "understanding impact,"—an important question with an answer not yet widely circulated. The note invites the reader to try their hand at answering the question.](https://assets.turntrout.com/static/images/posts/apep62R.avif)
+![A handwritten note introduces the post's goal: understanding why AIs might catastrophically impact us. The first step is "understanding impact"—an important question with an answer not yet widely circulated. The note invites the reader to try their hand at answering the question.](https://assets.turntrout.com/static/images/posts/apep62R.avif)
 
 !["Exercise: Deduce and informally describe why we think some things are big deals." The text includes three bullet points under the heading "Remember:": * "Impact is relative both to what you value and to your vantage point." * "Part of impact is particular to agents like you, and part is objective." * "Impact is comparative." Further instructions state: "Find the simple concept neatly explaining why things feel like big deals or not in the examples thus far. The answer can be expressed in just one sentence of everyday language. You have the benefit of knowing a solution exists." At the center of the page: "You have fifteen minutes." At the bottom are six oval illustrations depicting various scenarios: 1.  An asteroid hurtling towards a planet. 2.  A white void next to a red frowny-face. 3.  The Sun going supernova and ravaging Earth. 4. A robot looking at small obsidian blocks (which it considers worthless, unlike pebbles). 5. A traffic jam. 6. An alien relaxing as a distant star goes supernova.](https://assets.turntrout.com/static/images/posts/p278IRN.avif)
 

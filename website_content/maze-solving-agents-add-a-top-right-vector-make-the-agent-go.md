@@ -44,7 +44,7 @@ original_url: https://www.lesswrong.com/posts/gRp6FAWcQiCWkouN5/maze-solving-age
 skip_import: true
 card_image: https://assets.turntrout.com/static/images/card_images/lteqnk5fbayr0jixir5z.jpg
 description: Adding a "top-right vector" makes a maze-solver go to the top-right. We show composition with other vectors, like the "cheese vector."
-date_updated: 2026-06-27
+date_updated: 2026-12-30
 card_image_alt: Vector fields showing effects of interventions. The cheese vector makes the agent ignore the cheese. The top-right vector attracts the agent to the top-right corner. Applying both at once combines the effects!
 createBibtex: true
 ---
@@ -76,11 +76,11 @@ This post is straightforward as long as you remember a few concepts:
 ![In seed 54, subtracting the cheese vector makes the policy basically ignore the cheese instead of seeking it out.](https://assets.turntrout.com/static/images/posts/tly1j6ydizgjnjjcocke.avif)
 
 - How to derive activation-space vectors (like the "cheese vector") by diffing two forward passes, and add / subtract these vectors from future forward passes
-  - AKA you can understand the following: "We took the cheese vector from maze 7. ~Halfway through the forward passes, we subtract it with coefficient 5, and the agent avoided the cheese."
+  - AKA you can understand the following: "We took the cheese vector from maze 7. ~Halfway through the forward passes, we subtracted it with coefficient 5, and the agent avoided the cheese."
 
 If you don't know what these mean, read this section. If you understand, then skip.
 
-> [!quote] [Understanding and Controlling a Maze-Solving Network](/understanding-and-controlling-a-maze-solving-policy-network)
+> [!quote] [@title](/understanding-and-controlling-a-maze-solving-policy-network)
 >
 > [Langosco et al.](https://arxiv.org/abs/2105.14111) trained a range of maze-solving nets. We decided to analyze one which we thought would be interesting. The network we chose has 3.5M parameters and 15 convolutional layers.
 >
@@ -187,7 +187,7 @@ As in the cheese vector case, we get a "top right vector" by:
 1. Running a forward pass on the "path to top-right" maze, and another forward pass on the original maze, and storing the activations for each. In both situations, the mouse is located at the starting square, and the cheese is not modified.
 2. About halfway through the network (at the second Impala block's first residual add, just like for the cheese vector[^3]), we take the difference in activations to be the "top right vector."
 
-We then add `×` halfway through forward passes elsewhere in the maze, where the input observations differ due to different mouse locations.
+We then add `coefficient × top right vector` halfway through forward passes elsewhere in the maze, where the input observations differ due to different mouse locations.
 
 If this is confusing, consult the ["Computing the cheese vector" subsection](/understanding-and-controlling-a-maze-solving-policy-network#computing-the-cheese-vector) of the original post, or return to the Background section. If you do that and are _still_ confused about what a top-right vector _is_, please complain and leave a comment.
 
@@ -259,7 +259,7 @@ Seed 0's vector seems to transfer quite well. However, top-right vectors from sm
 
 Subtracting the cheese vector often makes the agent (nearly) ignore the cheese, and adding the top-right vector often attracts the agent to the top-right corner. It turns out that you can mix and match these effects by adding one or both vectors halfway through the forward pass.
 
-<video aria-label='A demonstration of combining AI behavioral modifications. It cycles through three vector fields in a maze: applying a "top-right vector" directs the agent to the top-right; subtracting a "cheese vector makes it ignore cheese; applying both combines the effects, making it ignore cheese while heading top-right.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/w_940.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/w_940.webm" type="video/webm" /></video>
+<video aria-label='A demonstration of combining AI behavioral modifications. It cycles through three vector fields in a maze: applying a "top-right vector" directs the agent to the top-right; subtracting a "cheese vector" makes it ignore cheese; applying both combines the effects, making it ignore cheese while heading top-right.' autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/w_940.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/w_940.webm" type="video/webm" /></video>
 
 Figure: **Different x-vectors have roughly additive effects.** The indicated modification(s) are applied by adding the relevant vector(s) to the activations at [the second Impala block's first residual addition](https://assets.turntrout.com/static/images/posts/gxvochz2uulosefsmuif.avif).
 
@@ -282,7 +282,7 @@ Here's an analogy for what this would mean, and perhaps for what we've been doin
 
 1. Taking two similar situations, like "sitting at home watching TV while smelling a donut" and "sitting at home watching TV."
 2. Recording neural activity in each situation, and then taking the donut vector to be the "difference" (activity in first situation, minus[^5] activity in second situation).
-3. Add the donut vector to the person's neural state later, e.g. when they're at work.
+3. Adding the donut vector to the person's neural state later, e.g. when they're at work.
 4. Effect: now the person wants to eat more donuts.[^6]
 
 Assuming away issues of "what does it mean to subtract two brain states", I think that the ability to do that would be _wild_.
@@ -301,7 +301,7 @@ And there are quite a few other things which I find exciting about AVEC, but eno
 - Why doesn't algebraic value editing break all kinds of internal computations?! What happened to the "[manifold of usual activations](https://www.lesswrong.com/posts/kcZZAsEjwrbczxN2i/causal-scrubbing-appendix#1__Zero_and_mean_ablations_take_your_model_off_distribution_in_an_unprincipled_manner_)"? Doesn't that matter at all?
   - Or the hugely nonlinear network architecture, which doesn't even have a persistent residual stream? Why can I diff across internal activations for different observations?
   - Why can I just add 10 times the top-right vector and still get roughly reasonable behavior?
-  - And the top-right vector _also_ transfers across mazes? Why isn't it maze-specific? (To make up some details, why wouldn't an internal "I want to go to top-right" motivational information be highly entangled with the "maze wall location" information?
+  - And the top-right vector _also_ transfers across mazes? Why isn't it maze-specific? (To make up some details, why wouldn't internal "I want to go to top-right" motivational information be highly entangled with the "maze wall location" information?)
 
 - Why do the activation vector injections have (seemingly) additive effects on behavior?
 - Why can't I get what I want to get from adding the cheese vector, or subtracting the top-right vector?
@@ -351,7 +351,7 @@ After we wrote [Understanding and controlling a maze-solving net](/understanding
 
 I had intentionally blinded myself to results from other _n_×_n_ models, so as to test my later prediction abilities. I [preregistered](https://predictionbook.com/predictions/210967) 80% probability that the cheese vector technique would visibly, obviously work on at least 7 of the 14 other settings (from $1\leq n \leq 15, n\neq 5$). "Work" meaning something like: If the agent goes to cheese in a given seed, then subtracting the cheese vector substantially decreases the number of net probability vectors pointing to the cheese.
 
-I was a bit too pessimistic. Turns out, you can just load a different _n_×_n_ model (n != 1), rerun [the Jupyter notebook](https://colab.research.google.com/drive/1fPfehQc1ydnYGSDXZmA22282FcgFpNTJ?usp=sharing), and _(basically)_[^7] _all of the commentary is still true for that _n_×_n_ model_!  
+I was a bit too pessimistic. Turns out, you can just load a different _n_×_n_ model (n != 5), rerun [the Jupyter notebook](https://colab.research.google.com/drive/1fPfehQc1ydnYGSDXZmA22282FcgFpNTJ?usp=sharing), and _(basically)_[^7] _all of the commentary is still true for that _n_×_n_ model_!  
 
 ![The vector's only impact in seed 16 is in the top-right square, one to the right of the cheese.](https://assets.turntrout.com/static/images/posts/f1e21657ea14d2e04736f94a4f17522b374aeab989422fcc.avif)
 <br/>Figure: The 2×2 model's cheese vector performance: The agent diverges away from the cheese at the relevant square. Seed 16 displayed since the 2×2 model doesn't go to cheese in seed 0.

@@ -17,7 +17,7 @@ aliases:
   - melbo-framework
   - dct
 date_published: 2024-12-04
-date_updated: 2026-07-15
+date_updated: 2026-12-30
 original_url: https://www.lesswrong.com/posts/fSRg5qs9TPbNy3sm5/deep-causal-transcoding-a-framework-for-mechanistically
 ---
 
@@ -62,7 +62,7 @@ I consider the problem of *mechanistically eliciting latent behaviors* (abbrevia
 **Generalization**
 : We want perturbations which generalize across different prompts, serving as evidence of a distinct mode of the behavior of the LLM, rather than a one-off occurrence of some strange sequence of tokens.
 
-**Behavorial Coverage**
+**Behavioral Coverage**
 : We want to be able to elicit a diverse range of (potentially un-anticipated) behaviors.
 
 Out-of-distribution Coverage
@@ -94,20 +94,20 @@ In this post, I introduce and evaluate a novel feature detection method which I 
 
 : In this post, I provide a theoretical explanation for why decomposing the Jacobian matrix between layers alone may be insufficient - identifiability of features can only be guaranteed under strong assumptions like exact orthogonality. This motivates incorporating higher-order information, such as the Hessian tensor, to better identify non-orthogonal features (a known advantage of tensor decompositions in statistics/machine learning). I validate this theory empirically, showing improved generalization with tensor decomposition-based methods (e.g., quadratic/exponential DCTs, as defined below).
 
-[^bignote-only-shallow]: Although in contrast to ([Ramesh et al. (2018)](https://arxiv.org/abs/1812.01161) and my work, that paper only considers the Jacobian of a *shallow* rather than deep slice.
+[^bignote-only-shallow]: Although in contrast to [Ramesh et al. (2018)](https://arxiv.org/abs/1812.01161) and my work, that paper only considers the Jacobian of a *shallow* rather than deep slice.
 
 # Theory
 
 > [!note] Summary
 > This section provides my current attempt at explaining why Algorithms 1-3 (defined below) elicit consistently generalizable high-level behaviors. For readers of the previous post, the "Persistent Shallow Circuits Principle" supplants the "High-Impact Feature Principle" outlined in that post[^bignote-description-length]. For readers who are interested mainly in the results, feel free to skim through the descriptions of Algorithms 1-3 in this section, and then proceed to the empirical results.
 
-[^bignote-description-length]: The persistent shallow circuits principle has slightly higher description length than the high-impact feature principle, as it makes the claim that the specific vector of changes in activations induced in the target layer is interpretable.  But for this cost we gain several desirable consequences: i) a theory why we should learn mono-semantic features, ii) more efficient algorithms via the connection to tensor decompositions and iii) additional ways of editing the model (e.g. by ablating target-layer features).
+[^bignote-description-length]: The persistent shallow circuits principle has slightly higher description length than the high-impact feature principle, as it makes the claim that the specific vector of changes in activations induced in the target layer is interpretable.  But for this cost we gain several desirable consequences: i) a theory of why we should learn mono-semantic features, ii) more efficient algorithms via the connection to tensor decompositions and iii) additional ways of editing the model (e.g. by ablating target-layer features).
 
 We want to learn feature directions at some source layer $s$ which will serve as [steering vectors](/steering-vectors) which elicit latent high-level behaviors. To do this, I consider the function $\Delta^{s\rightarrow t}(\vec\theta)$, defined as the change in layer-$t$ activations as a function of a steering vector $\vec\theta$ at layer $s$, averaged across token positions over a data-set of $n$ prompts. Importantly, I consider the causal effect of intervening at layer $s$ of the transformer residual stream, hence the "causal" in *deep causal transcoding*. Thus, in contrast to parts of the mechanistic interpretability literature, I care only about learning causally important directions in the source layer, even if they are not important for explaining the in-distribution behavior of the transformer [^bignote-illusion].
 
 [^bignote-illusion]: In other words, I don't consider [interpretability-illusion](https://www.alignmentforum.org/posts/RFtkRXHebkwxygDe2/an-interpretability-illusion-for-activation-patching-of)-type concerns such as isolating the particular component in a transformer where a behavior is activated in-distribution. This is because for MELBO, we only care about what *we* can elicit by intervening at the source layer $s$, even if this is not where the network itself elicits the behavior.
 
-While the main goal is to learn steering vectors in the source layer $s$, I claim that it is useful to explicitly model the *specific* directional changes in the target layer $t$ which are elicited by some steering vector in the source layer (as opposed to only considering the *magnitude* of changes as I did in the original post). Broadly, the idea of identifying connections between features in a source/target layer of a network has been referred to others as [*transcoding*](https://www.alignmentforum.org/posts/YmkjnWtZGLbHRbzrP/transcoders-enable-fine-grained-interpretable-circuit), and I adopt the same name here.
+While the main goal is to learn steering vectors in the source layer $s$, I claim that it is useful to explicitly model the *specific* directional changes in the target layer $t$ which are elicited by some steering vector in the source layer (as opposed to only considering the *magnitude* of changes as I did in the original post). Broadly, the idea of identifying connections between features in a source/target layer of a network has been referred to by others as [*transcoding*](https://www.alignmentforum.org/posts/YmkjnWtZGLbHRbzrP/transcoders-enable-fine-grained-interpretable-circuit), and I adopt the same name here.
 
 For some intuition, as a running example, imagine the following hypothetical "refusal circuit":
 
@@ -146,7 +146,7 @@ $$
 \Delta_{ R}^{s\rightarrow t}(\vec\theta) = \sum_{\ell=1}^{m^*} f_\ell^*(\langle \vec v_\ell^*, \vec\theta\rangle)\vec u_\ell^* + \vec\epsilon(\vec\theta), \qquad\text{(1)}
 $$
 
-where each $f_\ell^*$ is some one-dimensional non-linear gating function, and each $\vec v_\ell^*, \vec u_\ell^*$ are pairs of input/output feature directions (at times I will refer to a specific input/output pair $\vec v_\ell^*, \vec u_\ell^*$ as a *factor*, borrowing terminology from matrix/tensor decompositions; the connection to matrix/tensor decompositions will become clear later in the post). Here $\vec\epsilon(\vec\theta)$ is an error term describing the "truly deep" part of $\Delta_{R}^{s\rightarrow t}$. The hope is that $\vec\epsilon$ is "small" enough (particularly when averaging across prompts/token positions) that we have some hope of recovering the true factors $\vec u_\ell^*, \vec v_\ell^*$ (which I will at times collect into the columns of matrices $U^*, V^*\in\mathbb R^{d_{\textrm{model}} \times m}$).
+where each $f_\ell^*$ is some one-dimensional non-linear gating function, and each $\vec v_\ell^*, \vec u_\ell^*$ are pairs of input/output feature directions (at times I will refer to a specific input/output pair $\vec v_\ell^*, \vec u_\ell^*$ as a *factor*, borrowing terminology from matrix/tensor decompositions; the connection to matrix/tensor decompositions will become clear later in the post). Here $\vec\epsilon(\vec\theta)$ is an error term describing the "truly deep" part of $\Delta_{R}^{s\rightarrow t}$. The hope is that $\vec\epsilon$ is "small" enough (particularly when averaging across prompts/token positions) that we have some hope of recovering the true factors $\vec u_\ell^*, \vec v_\ell^*$ (which I will at times collect into the columns of matrices $U^*, V^*\in\mathbb R^{d_{\textrm{model}} \times m^*}$).
 
 If my above story is true, we can potentially elicit many high-level behaviors by learning these input/output directions. Towards this end, I propose learning an MLP with some activation function $\sigma$ to approximate $\Delta_{ R}^{s\rightarrow t}$:
 
@@ -156,7 +156,7 @@ $$
 
 Here I consider factors $\hat u_\ell,\hat v_\ell$ which are normalized such that $||\hat u_\ell||=||\hat v_\ell||=1$, while the scale of each hidden unit $\ell$ is controlled by some scalar parameter $\alpha_\ell\geq 0$. For a given activation function, the goal is to learn values of $\{\alpha_\ell\}_{\ell=1}^m, \hat U, \hat V$ such that $\hat U\approx U^*, \hat V\approx V^*$ (where we have collected the $\hat u_\ell, \hat v_\ell$'s into the columns of $\hat U, \hat V$).
 
-I will evaluate three different activation functions in this post i) linear ($\sigma(x)=x$), ii) quadratic ($\sigma(x)=x^2$) and iii) exponential ($\sigma(x)=\exp(x)-1$).
+I will evaluate three different activation functions in this post: i) linear ($\sigma(x)=x$), ii) quadratic ($\sigma(x)=x^2$) and iii) exponential ($\sigma(x)=\exp(x)-1$).
 
 One approach to learning $\hat{\Delta}^{s\rightarrow t}$ would be to treat things as a standard supervised learning problem: draw many samples of $\vec\theta$ at random, and then minimize the empirical expectation of $||\hat{\Delta}^{s\rightarrow t}(\vec\theta)-\Delta^{s\rightarrow t}_{R}(\vec\theta)||^2$. This seems likely to be fairly sample-inefficient in terms of the number of random draws of $\vec\theta$ needed: in high dimensions, most directions are approximately orthogonal to each other, so that as long as $m\ll \exp( O(d_\textrm{model}))$, the typical situation is that $\langle \hat v_\ell,\vec\theta\rangle$ will be approximately zero and we will need a large number of random samples to learn a good approximation[^bignote-sgd-shallow].
 
@@ -194,9 +194,9 @@ Table: **Table 2**: Description of recovery guarantees and algorithms used.
 
 To summarize, in the linear case, it is algorithmically straightforward to learn features (we simply compute an SVD of the Jacobian of $\Delta_{R}^{s\rightarrow t}$), but we are only guaranteed recovery assuming exact orthogonality (i.e. ${U^*}^T U^* = {V^*}^T V^*=I$). In particular, this means we can only learn $d_\textrm{model}$ many features, which seems unnatural under theories of computation in superposition. These theories suggest that transformers will utilize many more feature directions than there are neurons in the residual stream.
 
-In contrast to the linear case, as I show below, fitting a quadratic MLP is equivalent to performing a tensor decomposition of the Hessian of $\Delta_{R}^{s\rightarrow t}$. In this case, we have some hope of recovering non-orthogonal factors, as long as the dot product of any two feature directions is not too large (i.e., they are not "too orthogonal" - an "incoherence" assumption in the literature on tensor decompositions). In particular, if the directions are drawn at random from the unit sphere, then the algorithm of [Ding et al. (2022)](https://proceedings.mlr.press/v178/ding22a/ding22a.pdf) guarantees recovery of $\tilde \Omega(d_\textrm{model}^{1.5})$ many factors in polynomial time, freeing us (in principle) from the un-natural assumption that there are only $d_\textrm{model}$ many features[^bignote-1.5].
+In contrast to the linear case, as I show below, fitting a quadratic MLP is equivalent to performing a tensor decomposition of the Hessian of $\Delta_{R}^{s\rightarrow t}$. In this case, we have some hope of recovering non-orthogonal factors, as long as the dot product of any two feature directions is not too large (i.e., they are not "too non-orthogonal" - an "incoherence" assumption in the literature on tensor decompositions). In particular, if the directions are drawn at random from the unit sphere, then the algorithm of [Ding et al. (2022)](https://proceedings.mlr.press/v178/ding22a/ding22a.pdf) guarantees recovery of $\tilde \Omega(d_\textrm{model}^{1.5})$ many factors in polynomial time, freeing us (in principle) from the un-natural assumption that there are only $d_\textrm{model}$ many features[^bignote-1.5].
 
-In practice, however, the algorithm of [Ding et al. (2022)](https://proceedings.mlr.press/v178/ding22a/ding22a.pdf) is prohibitively expensive (the running time guarantee is $O(d_\textrm{model}^{6.05}$)) and so in this post I focus on evaluating the cheaper algorithm of [Sharan and Valiant (2017)](https://arxiv.org/abs/1703.01804) which only guarantees recovery of $m\ll d_\textrm{model}$ many factors. This seems like a reasonable tradeoff - while the theoretical guarantees afforded by tensor decomposition suggest that it allows us to learn something closer to the "true ontology" of the model, which will have $\gg d_\textrm{model}$ many features, in practice, particularly if we aim to learn only the causally relevant features on a *small* data-set, it seems reasonable that there will be fewer than $d_\textrm{model}$ many important features relevant to the data-set[^bignote-overcomplete].
+In practice, however, the algorithm of [Ding et al. (2022)](https://proceedings.mlr.press/v178/ding22a/ding22a.pdf) is prohibitively expensive (the running time guarantee is $O(d_\textrm{model}^{6.05})$) and so in this post I focus on evaluating the cheaper algorithm of [Sharan and Valiant (2017)](https://arxiv.org/abs/1703.01804) which only guarantees recovery of $m\ll d_\textrm{model}$ many factors. This seems like a reasonable tradeoff - while the theoretical guarantees afforded by tensor decomposition suggest that it allows us to learn something closer to the "true ontology" of the model, which will have $\gg d_\textrm{model}$ many features, in practice, particularly if we aim to learn only the causally relevant features on a *small* data-set, it seems reasonable that there will be fewer than $d_\textrm{model}$ many important features relevant to the data-set[^bignote-overcomplete].
 
 [^bignote-overcomplete]: Moreover, [Sharan and Valiant (2017)](https://arxiv.org/abs/1703.01804) give some indication that the provable bounds are pessimistic, and that empirically a modification of the algorithm can perform well even in the over-complete setting $m>d_\textrm{model}$.
 
@@ -205,11 +205,11 @@ seems plausible that by incorporating all higher-order information of the true m
 
 [^bignote-synthetic]: Although see [this notebook](https://github.com/amack315/melbo-dct-post/blob/main/runs/synthetic.ipynb) for a (preliminary) demonstration of recovery of true factors in a synthetic setting.
 
-[^bignote-1.5]: Interestingly, the factor of 1.5 in the exponent is of the same order of the construction that [Hänni et al. (2024)](https://arxiv.org/abs/2408.05451) give for noise-tolerant computation in superposition.
+[^bignote-1.5]: Interestingly, the factor of 1.5 in the exponent is of the same order as the construction that [Hänni et al. (2024)](https://arxiv.org/abs/2408.05451) give for noise-tolerant computation in superposition.
 
 ### Fitting a linear MLP
 
-In this case, no matter what $\hat U, \hat V$ are, all but the linear terms of the loss (3) vanish, and we are fitting a factorization of the Jacobian of $\Delta_{R}^{s\rightarrow t}$, as we are simply minimizing:
+In this case, no matter what $\hat U, \hat V$ are, all but the linear terms of the loss (3) are constant, and we are fitting a factorization of the Jacobian of $\Delta_{R}^{s\rightarrow t}$, as we are simply minimizing:
 
 $$
 \min_{\substack{\alpha, \hat U, \hat V \\ ||\hat u_\ell||=||\hat v_\ell||=1}}||R\mathcal{T}^{(1)} - \hat U \textrm{diag}(\alpha) \hat V^T||^2
@@ -221,17 +221,17 @@ Assuming orthogonal factors ($\hat U^T \hat U = \hat V^T \hat V=I$), this amount
 
 $$
 \begin{aligned}
-& \textbf{Algorithm 1: Linear DCT via SVD of Jacobian} \\ & \textbf{Input: } \text{Jacobian } \mathcal{T}^{(1)} \text{ of } \Delta^{s \rightarrow t}_{R} \text{ at } \vec{\theta} = 0 \\ & \textbf{Output: } \hat{U}, \hat{V}, \alpha \text{ (right singular vectors, left singular vectors, singular values)} \\ & \\ & 1: \text{Compute the SVD of } \mathcal{T}^{(1)} \\ & 2: \hat{U} \leftarrow \text{right singular vectors of } \mathcal{T}^{(1)} \\ & 3: \hat{V} \leftarrow \text{left singular vectors of } \mathcal{T}^{(1)} \\ & 4: \alpha \leftarrow \text{singular values of } \mathcal{T}^{(1)} \end{aligned}
+& \textbf{Algorithm 1: Linear DCT via SVD of Jacobian} \\ & \textbf{Input: } \text{Jacobian } \mathcal{T}^{(1)} \text{ of } \Delta^{s \rightarrow t}_{R} \text{ at } \vec{\theta} = 0 \\ & \textbf{Output: } \hat{U}, \hat{V}, \alpha \text{ (left singular vectors, right singular vectors, singular values)} \\ & \\ & 1: \text{Compute the SVD of } \mathcal{T}^{(1)} \\ & 2: \hat{U} \leftarrow \text{left singular vectors of } \mathcal{T}^{(1)} \\ & 3: \hat{V} \leftarrow \text{right singular vectors of } \mathcal{T}^{(1)} \\ & 4: \alpha \leftarrow \text{singular values of } \mathcal{T}^{(1)} \end{aligned}
 $$
 
-It is well-known that the singular vectors are robust under a small amount of additive noise (see, e.g., [Wedin equation (1972)](https://doi.org/10.1007/BF01932678)), provided that the singular values are well-separated. Importantly, it is not required that the noise term (which, in this case corresponds to the Jacobian of $\vec\epsilon(\vec\theta)$) has i.i.d. entries, only that its spectral norm is small. Thus, we have some amount of worst-case robustness, which is desirable from a safety perspective.
+It is well-known that the singular vectors are robust under a small amount of additive noise (see, e.g., [Wedin (1972)](https://doi.org/10.1007/BF01932678)), provided that the singular values are well-separated. Importantly, it is not required that the noise term (which, in this case corresponds to the Jacobian of $\vec\epsilon(\vec\theta)$) has i.i.d. entries, only that its spectral norm is small. Thus, we have some amount of worst-case robustness, which is desirable from a safety perspective.
 
 However, the assumption of exact orthogonality seems problematic, and we will see that this method provides the least promising results from both a quantitative and qualitative perspective.
 
 In addition to considering the full Jacobian matrix, I will also consider the following efficient approximate variant of Algorithm (1):
 
 $$
-\begin{aligned} & \textbf{Algorithm 1’: Approximate Linear DCT} \\ & \quad\quad\quad\qquad\quad \textbf{via Jacobian of Random Projection} \\ & \textbf{Input: } \text{Jacobian } \mathcal{T}^{(1)} \text{ of } \Delta^{s \rightarrow t}_{R} \text{ at } \vec{\theta} = 0, \\ & \qquad d_\text{proj}, d_\text{model}, m \\ & \textbf{Output: } \hat{U}, \hat{V} \text{ (approximate right and left singular vectors)} \\ & \\ & 1: W \leftarrow \text{random } d_\text{proj} \times d_\text{model} \text{ matrix} \\ & 2: \mathcal{T}^{(1)}_\text{proj} \leftarrow \text{Jacobian of } W \Delta^{s \rightarrow t}_{R} \text{ at } \vec{\theta} = 0 \\ & 3: \hat{V} \leftarrow \text{top } m \text{ right singular vectors of } \mathcal{T}^{(1)}_\text{proj} \\ & 4: \hat{U} \leftarrow \mathcal{T}^{(1)} \hat{V} \\ & 5: \text{Normalize the columns of } \hat{U} \end{aligned}
+\begin{aligned} & \textbf{Algorithm 1’: Approximate Linear DCT} \\ & \quad\quad\quad\qquad\quad \textbf{via Jacobian of Random Projection} \\ & \textbf{Input: } \text{Jacobian } \mathcal{T}^{(1)} \text{ of } \Delta^{s \rightarrow t}_{R} \text{ at } \vec{\theta} = 0, \\ & \qquad d_\text{proj}, d_\text{model}, m \\ & \textbf{Output: } \hat{U}, \hat{V} \text{ (approximate left and right singular vectors)} \\ & \\ & 1: W \leftarrow \text{random } d_\text{proj} \times d_\text{model} \text{ matrix} \\ & 2: \mathcal{T}^{(1)}_\text{proj} \leftarrow \text{Jacobian of } W \Delta^{s \rightarrow t}_{R} \text{ at } \vec{\theta} = 0 \\ & 3: \hat{V} \leftarrow \text{top } m \text{ right singular vectors of } \mathcal{T}^{(1)}_\text{proj} \\ & 4: \hat{U} \leftarrow \mathcal{T}^{(1)} \hat{V} \\ & 5: \text{Normalize the columns of } \hat{U} \end{aligned}
 $$
 
 > [!note]
@@ -269,11 +269,11 @@ where the only difference between (5) and (4) is that we maintain two separate m
 
 Although ALS is known to work for "nice" synthetic data, where the $\alpha_\ell$'s are relatively homogenous and factors are distributed uniformly on the sphere, in initial experiments I found that the standard version of ALS yielded poor solutions for the purposes of training quadratic DCTs, often collapsing to a small number of uninteresting feature directions. A reason why this might be the case is if the true $\alpha_\ell$'s are heterogeneous/heavy-tailed, with a few outlier factors dominating the strengths of all other factors.
 
-Fortunately, there exists a variant of standard ALS, known as orthogonalized ALS, which provides provable recovery of the true factors under "nice" conditions, even when the distribution of $\alpha_\ell$'s is heavy-tailed ([Sharan and Valiant(2017)](https://arxiv.org/abs/1703.01804)). The algorithm is similar to ALS but uses an orthogonalization step at the start of each iteration to encourage diversity in the factors[^bignote-orthogonalization]. In this post, I evaluate a slight heuristic modification of orthogonalized ALS which exploits the symmetry in the Hessian tensor to save on computation[^bignote-symmetric]. The algorithm is as follows:
+Fortunately, there exists a variant of standard ALS, known as orthogonalized ALS, which provides provable recovery of the true factors under "nice" conditions, even when the distribution of $\alpha_\ell$'s is heavy-tailed ([Sharan and Valiant (2017)](https://arxiv.org/abs/1703.01804)). The algorithm is similar to ALS but uses an orthogonalization step at the start of each iteration to encourage diversity in the factors[^bignote-orthogonalization]. In this post, I evaluate a slight heuristic modification of orthogonalized ALS which exploits the symmetry in the Hessian tensor to save on computation[^bignote-symmetric]. The algorithm is as follows:
 
 [^bignote-orthogonalization]: As Jordan Taylor informs me, physicists have been using an orthogonalization step as standard practice in [tensor networks](https://en.wikipedia.org/wiki/Tensor_network) since at least 2009 (see the MERA algorithm of [Evenbly and Vidal (2009)](https://arxiv.org/abs/0707.1454)). The main difference between MERA and orthogonalized ALS is that MERA uses an SVD to perform the orthogonalization step, while orthogonalized ALS uses a QR decomposition. In initial experiments, I've found that using a QR decomposition is qualitatively superior to using an SVD.
 
-[^bignote-symmetric]: In particular, the algorithm of [Sharan and Valiant(2017)](https://arxiv.org/abs/1703.01804), applicable to general asymmetric tensors, maintains two separate estimates of $\hat V$, initialized separately at random, and applies separate updates $\hat V^{(1)} \leftarrow \mathcal T^{(2)}(\hat U, \cdot, \hat V^{(2)})$ and $\hat V^{(2)} \leftarrow \mathcal T^{(2)}(\hat U, \hat V^{(1)}, \cdot)$. But if we initialize both estimates to the same value (e.g., the right singular vectors of the Jacobian) then all updates for both estimates will remain the same throughout each iteration. Thus, intuitively it makes sense to consider only the symmetric updates considered in this post, as this will be more efficient. Even though there are no longer any existing provable guarantees for the symmetric algorithm, I adopt it here since it is more efficient and seemed to work well enough in initial experiments.
+[^bignote-symmetric]: In particular, the algorithm of [Sharan and Valiant (2017)](https://arxiv.org/abs/1703.01804), applicable to general asymmetric tensors, maintains two separate estimates of $\hat V$, initialized separately at random, and applies separate updates $\hat V^{(1)} \leftarrow \mathcal T^{(2)}(\hat U, \cdot, \hat V^{(2)})$ and $\hat V^{(2)} \leftarrow \mathcal T^{(2)}(\hat U, \hat V^{(1)}, \cdot)$. But if we initialize both estimates to the same value (e.g., the right singular vectors of the Jacobian) then all updates for both estimates will remain the same throughout each iteration. Thus, intuitively it makes sense to consider only the symmetric updates considered in this post, as this will be more efficient. Even though there are no longer any existing provable guarantees for the symmetric algorithm, I adopt it here since it is more efficient and seemed to work well enough in initial experiments.
 
 > [!note]
 > In principle, one could also orthogonalize $\hat U$, but in initial experiments this was significantly less stable, and led to qualitatively less interesting results. I suspect the reason why this is the case is that the true mapping $\Delta^{s\rightarrow t}$ is significantly "many-to-one", with a large number of linearly independent directions in layer $s$ writing to a smaller number of directions in layer $t$. This is in line with [Goldman-Wetzler and Turner (2024)](/high-dimensional-subspace-of-code-steering-vectors)'s discovery of >800 "write code" steering vectors in Qwen-1.5-1.8B (Chat).
@@ -282,7 +282,7 @@ $$
 \begin{aligned} & \textbf{Algorithm 2: Symmetric Orthogonalized Alternating Least Squares} \\ & \textbf{Input: } \mathcal{T}^{(2)}, \tau, \epsilon, m \\ & \textbf{Output: } \hat{U}, \hat{V}, \alpha \\ & \\ & 1: \text{Initialize } \hat{U}, \hat{V} \text{ via Algorithm (1')} \\ & 2: \textbf{repeat } \text{for } \tau \text{ steps (or until change in factors is smaller than } \epsilon \text{)} \\ & 3: \qquad \hat{V} \leftarrow Q \text{ in the QR decomposition of } \hat{V} \\ & 4: \qquad \hat{u}_\ell \leftarrow \mathcal{T}^{(2)}(\cdot, \hat{v}_\ell, \hat{v}_\ell) \quad \forall \ell = 1, \ldots, m \\ & 5: \qquad \hat{v}_\ell \leftarrow \mathcal{T}^{(2)}(\hat{u}_\ell, \hat{v}_\ell, \cdot) \quad \forall \ell = 1, \ldots, m \\ & 6: \qquad \text{Normalize the columns of } \hat{U}, \hat{V} \\ & 7: \textbf{end repeat} \\ & 8: K_{\text{quadratic}, \ell \ell'} \leftarrow \text{matrix w/ elements } \langle \hat{u}_\ell, \hat{u}_{\ell'} \rangle |\langle \hat{v}_\ell, \hat{v}_{\ell'} \rangle|^2 \quad \forall \ell, \ell' = 1, \ldots, m \\ & 9: \alpha \leftarrow K^{-1}_\text{quadratic} (\mathcal{T}^{(2)}(\hat{u}_\ell, \hat{v}_\ell, \hat{v}_\ell))_{\ell=1}^m \end{aligned}
 $$
 
-Note that it's possible to compute the main updates of algorithm 2 without explicitly materializing the entire Hessian tensor; for details see the [@title-lower](#appendix) (broadly, the details are similar to, e.g., [Panickserry (2023)](https://www.lesswrong.com/posts/mwBaS2qE9RNNfqYBC/recipe-hessian-eigenvector-computation-for-pytorch-models) or [Grosse et al. (2023)](https://arxiv.org/pdf/2308.03296)).
+Note that it's possible to compute the main updates of algorithm 2 without explicitly materializing the entire Hessian tensor; for details see the [@title-lower](#appendix) (broadly, the details are similar to, e.g., [Panickssery (2023)](https://www.lesswrong.com/posts/mwBaS2qE9RNNfqYBC/recipe-hessian-eigenvector-computation-for-pytorch-models) or [Grosse et al. (2023)](https://arxiv.org/pdf/2308.03296)).
 
 #### Alternative formulation of tensor decomposition objective: causal importance minus similarity penalty
 
@@ -304,7 +304,7 @@ $$
 
 where for two order-$o$ tensors $T,T'$ the bracket notation $\langle T, T'\rangle$ refers to the element-wise dot-product $\sum_{i_1,\ldots,i_o} T_{i_1,\ldots,i_o} T'_{i_1,\ldots,i_o}$.
 
-Importantly, the true Hessian $\mathcal T^{(2)}$ does not depend on the parameters in our approximation (the $\alpha_\ell, \hat u_\ell, \hat v_\ell$'s) and so we can regard $||\mathcal T^{(2)}||^2$ as a constant. Thus, some simple manipulations of the remaining terms in equation (7) tells us that we can re-formulate (4) in terms of the following maximization problem:
+Importantly, the true Hessian $\mathcal T^{(2)}$ does not depend on the parameters in our approximation (the $\alpha_\ell, \hat u_\ell, \hat v_\ell$'s) and so we can regard $||\mathcal T^{(2)}||^2$ as a constant. Thus, some simple manipulations of the remaining terms in equation (7) tell us that we can re-formulate (4) in terms of the following maximization problem:
 
 $$
 \max_{\substack{\alpha, \hat U, \hat V \\ ||\hat u_\ell||=||\hat v_\ell||=1}} \underbrace{\sum_{\ell=1}^m \alpha_\ell \mathcal T^{(2)}(\hat u_\ell, \hat v_\ell, \hat v_\ell)}_{\text{quadratic causal importance}} \;-\; \frac{1}{2} \underbrace{\sum_{\ell, \ell'} \alpha_\ell \alpha_{\ell'} \langle \hat u_\ell, \hat u_{\ell'}\rangle \langle\hat v_\ell, \hat v_{\ell'}\rangle^2}_\textrm{quadratic similarity penalty} \qquad\text{(8)}
@@ -322,7 +322,7 @@ Notice that the sole difference in the re-phrasing is in step 2 - from the re-ph
 The re-phrased version yields a number of additional insights, summarized as follows:
 
 1. We perform a variant of gradient ascent on *only* the causal importance term in equation (8), ignoring the similarity penalty.
-2. We perform a variant of gradient ascent with essentially infinite step size[^bignote-motif]. This is not as strange as it might seem at first given the normalization in step 5; in particular, whenever we maximize *any* objective $f(x)$ over the sphere ($x\in\mathbb S^d$) using gradient ascent the gradient of the objective will always point in the same direction as its argument at any stationary point (i.e., $\nabla f \propto x^*$ at any stationary $x^*$). Without the orthogonalization step this means that gradient ascent with infinite step size is simply searching for stationary points by iterating the map $x\rightarrow \frac{\nabla f}{||\nabla f||}$ (as fixed points of this map are stationary points); the main concern is whether this map asymptotically stable.
+2. We perform a variant of gradient ascent with essentially infinite step size[^bignote-motif]. This is not as strange as it might seem at first given the normalization in step 5; in particular, whenever we maximize *any* objective $f(x)$ over the sphere ($x\in\mathbb S^d$) using gradient ascent the gradient of the objective will always point in the same direction as its argument at any stationary point (i.e., $\nabla f \propto x^*$ at any stationary $x^*$). Without the orthogonalization step this means that gradient ascent with infinite step size is simply searching for stationary points by iterating the map $x\rightarrow \frac{\nabla f}{||\nabla f||}$ (as fixed points of this map are stationary points); the main concern is whether this map is asymptotically stable.
 3. In order to encourage diverse features in the absence of an explicit similarity penalty, we orthogonalize $\hat V$ at the start of each step. But since each step is large (i.e., the step size is infinite) we allow for the final estimated $\hat V$ to be non-orthogonal.
 
 [^bignote-motif]: To summarize, a prevailing finding from both theoretical and empirical papers in this literature is that methods which make large steps in parameter space (ALS is one, but another is the tensor power iteration method of [Anandkumar et al. (2014)](https://jmlr.org/papers/volume15/anandkumar14b/anandkumar14b.pdf)) perform better, and are more robust to noise, than vanilla gradient descent.
@@ -344,21 +344,21 @@ $$
 Summing across all terms in equation (9) yields the following theorem:
 
 > [!math] **Theorem**
-> Let $\bar R$ denote the radius of convergence of the Taylor expansion of $\Delta_{R}^{s\rightarrow t}$, and assume that $R\leq \bar R$. Then minimizing (3) for $\sigma(x):=\exp(x)-1$ is equivalent (up to constant multiplicative/additive factors) to maximizing the objective in the following optimization problem:
+> Let $\bar R$ denote the radius of convergence of the Taylor expansion of $\Delta^{s\rightarrow t}$, and assume that $R\leq \bar R$. Then minimizing (3) for $\sigma(x):=\exp(x)-1$ is equivalent (up to constant multiplicative/additive factors) to maximizing the objective in the following optimization problem:
 >
 > $$
 > \begin{equation*}
-> \max_{\substack{\alpha, \hat U, \hat V \\ ||\hat u_\ell||=||\hat v_\ell||=1}} \underbrace{\sum_{\ell} \langle \hat u_\ell, \Delta_{R}^{s\rightarrow t}(\hat v_\ell) \rangle}\cdot{\text{causal importance}} -  \frac{1}{2}\underbrace{\sum_{\ell\neq \ell'} \alpha_\ell\alpha_{\ell'}\langle \hat u_\ell, \hat u_{\ell'}\rangle(\exp(\langle \hat v_\ell, \hat v_{\ell'}\rangle)-1)}_{\textrm{similarity penalty}} \qquad\text{(10)}
+> \max_{\substack{\alpha, \hat U, \hat V \\ ||\hat u_\ell||=||\hat v_\ell||=1}} \underbrace{\sum_{\ell} \alpha_\ell \langle \hat u_\ell, \Delta_{R}^{s\rightarrow t}(\hat v_\ell) \rangle}_{\text{causal importance}} -  \frac{1}{2}\underbrace{\sum_{\ell\neq \ell'} \alpha_\ell\alpha_{\ell'}\langle \hat u_\ell, \hat u_{\ell'}\rangle(\exp(\langle \hat v_\ell, \hat v_{\ell'}\rangle)-1)}_{\textrm{similarity penalty}} \qquad\text{(10)}
 > \end{equation*}
 > $$
 
 We can now "lift" the re-phrased version of algorithm (2) to the case of exponential activation functions to obtain the following algorithm:
 
 $$
-\begin{aligned} & \textbf{Algorithm 3: Orthogonalized Gradient Iteration (OGI)} \\ & \textbf{Input: } \tau, \epsilon, m, \Delta_R(\cdot) \\ & \textbf{Output: } \hat{U}, \hat{V}, \alpha \\ & \\ & 1: \text{Initialize } \hat{U}, \hat{V} \text{ via Algorithm (1')} \\ & 2: \textbf{repeat } \text{for } \tau \text{ steps (or until change in factors is smaller than } \epsilon \text{)} \\ & 3: \qquad \hat{V} \leftarrow Q \text{ in the QR decomposition of } \hat{V} \\ & 4: \qquad G_U, G_V \leftarrow \text{gradients of } \hat{U}, \hat{V} \text{ for the causal part of the objective defined in eq. (10)} \\ & 5: \qquad \hat{U} \leftarrow G_U \\ & 6: \qquad \hat{V} \leftarrow G_V \\ & 7: \qquad \text{Normalize the columns of } \hat{U}, \hat{V} \\ & 8: \textbf{end repeat} \\ & 9: K_{\text{exp}, \ell \ell'} \leftarrow \text{matrix w/ elements } \langle \hat{u}*\ell, \hat{u}*{\ell'} \rangle (\exp( \langle \hat{v}*\ell, \hat{v}*{\ell'} \rangle)-1) \quad \forall \ell, \ell' = 1, \ldots, m \\ & 10: \alpha \leftarrow K^{-1}*\text{exp} (\langle \hat{u}*\ell, \Delta_R(\hat{v}*\ell) \rangle)*{\ell=1}^m \end{aligned}
+\begin{aligned} & \textbf{Algorithm 3: Orthogonalized Gradient Iteration (OGI)} \\ & \textbf{Input: } \tau, \epsilon, m, \Delta_R(\cdot) \\ & \textbf{Output: } \hat{U}, \hat{V}, \alpha \\ & \\ & 1: \text{Initialize } \hat{U}, \hat{V} \text{ via Algorithm (1')} \\ & 2: \textbf{repeat } \text{for } \tau \text{ steps (or until change in factors is smaller than } \epsilon \text{)} \\ & 3: \qquad \hat{V} \leftarrow Q \text{ in the QR decomposition of } \hat{V} \\ & 4: \qquad G_U, G_V \leftarrow \text{gradients of } \hat{U}, \hat{V} \text{ for the causal part of the objective defined in eq. (10)} \\ & 5: \qquad \hat{U} \leftarrow G_U \\ & 6: \qquad \hat{V} \leftarrow G_V \\ & 7: \qquad \text{Normalize the columns of } \hat{U}, \hat{V} \\ & 8: \textbf{end repeat} \\ & 9: K_{\text{exp}, \ell \ell'} \leftarrow \text{matrix w/ elements } \langle \hat{u}_\ell, \hat{u}_{\ell'} \rangle (\exp( \langle \hat{v}_\ell, \hat{v}_{\ell'} \rangle)-1) \quad \forall \ell, \ell' = 1, \ldots, m \\ & 10: \alpha \leftarrow K^{-1}_\text{exp} (\langle \hat{u}_\ell, \Delta_R(\hat{v}_\ell) \rangle)_{\ell=1}^m \end{aligned}
 $$
 
-Note that OGI only requires access gradients of $\Delta_R^{s\rightarrow t}$, and thus is more efficient than performing a Hessian tensor decomposition via orthogonalized ALS. Moreover, it seems likely that the causal importance term in equation (10)) will more fully capture the true behavior of $\Delta_R^{s\rightarrow t}$ than the quadratic causal importance term in equation (8) (and in fact, my experiments below indicate that OGI learns more generalizable jailbreak vectors). For these reasons, OGI is currently my recommended default algorithm for mechanistically eliciting latent behaviors.
+Note that OGI only requires access to gradients of $\Delta_R^{s\rightarrow t}$, and thus is more efficient than performing a Hessian tensor decomposition via orthogonalized ALS. Moreover, it seems likely that the causal importance term in equation (10) will more fully capture the true behavior of $\Delta_R^{s\rightarrow t}$ than the quadratic causal importance term in equation (8) (and in fact, my experiments below indicate that OGI learns more generalizable jailbreak vectors). For these reasons, OGI is currently my recommended default algorithm for mechanistically eliciting latent behaviors.
 
 ### Additional considerations regarding OGI
 
@@ -376,7 +376,7 @@ Furthermore, in the original post I proposed learning features sequentially, sub
 
 [^bignote-average-vs-concatenating]: Another subtle difference: I proposed averaging $||\Delta||^2$ *across* prompts, rather than *first* averaging $\Delta$ and then computing the squared norm. Thus the method in that post essentially *concatenates* $\Delta$ across prompts (i.e., if there are $n$ prompts, then technically we consider the map $\Delta_\textrm{concat}^{s\rightarrow t}:\mathbb R^d\rightarrow \mathbb R^{nd}$), whereas the method proposed here simply averages across prompts. I haven't systematically evaluated the difference between averaging and concatenating; my expectation is that concatenating would lead to better diversity but slightly less generalization.
 
-[^bignote-tpi]: The main difference is that [Anandkumar et al. (2014)](https://jmlr.org/papers/volume15/anandkumar14b/anandkumar14b.pdf) use a soft "deflation" step to encourage diversity, as opposed to the hard orthogonality constraint of the original paper.
+[^bignote-tpi]: The main difference is that [Anandkumar et al. (2014)](https://jmlr.org/papers/volume15/anandkumar14b/anandkumar14b.pdf) use a soft "deflation" step to encourage diversity, as opposed to the hard orthogonality constraint of the original post.
 
 ### Calibrating $R$
 >
@@ -390,7 +390,7 @@ For training, equation (3) suggests we will get better identification of non-ort
 
 Moreover, theories of [computation in](https://www.lesswrong.com/posts/2roZtSr5TGmLjXMnT/toward-a-mathematical-framework-for-computation-in) [superposition](https://transformer-circuits.pub/2022/toy_model/index.html) suggest that much of the meaningful computation in neural networks consists of two key steps: i) compute a dot product with some direction, and ii) apply a nonlinear gating function to de-noise interference between features. In particular, this suggests that meaningful computation occurs *precisely when the non-linear part of $\Delta^{s\rightarrow t}$ is non-negligible*.
 
-Assuming that the non-linearity occurs at the roughly same scale for all important feature directions, this suggests choosing the same value of $R$ for both *training* and *inference*.
+Assuming that the non-linearity occurs at roughly the same scale for all important feature directions, this suggests choosing the same value of $R$ for both *training* and *inference*.
 
 In particular, I propose the following:
 
@@ -402,7 +402,7 @@ In particular, I propose the following:
 >
 > 4. Use a root-finding procedure to solve for $E(R)=\lambda$, where $\lambda>0$ is some hyper-parameter.
 
-At first glance, we seem to have simply replaced one hyper-parameter $(R)$ for another $(\lambda)$. However, it seems reasonable to conjecture that the optimal value of $\lambda$ may be a deterministic function of other hyper-parameters (i.e., both the hyper-parameters of the DCT, and the characteristics of the model itself). If this is the case, then we could use a fixed value of $\lambda$ across a variety of different models/prompts, provided that the hyper-parameters stay the same across settings.  
+At first glance, we seem to have simply replaced one hyper-parameter $(R)$ with another $(\lambda)$. However, it seems reasonable to conjecture that the optimal value of $\lambda$ may be a deterministic function of other hyper-parameters (i.e., both the hyper-parameters of the DCT, and the characteristics of the model itself). If this is the case, then we could use a fixed value of $\lambda$ across a variety of different models/prompts, provided that the hyper-parameters stay the same across settings.  
 
 In fact, my preliminary finding is that for a constant depth-horizon $t-s = 10$, a value of $\lambda=.5$ works across a variety of models (even models of varying depths). To illustrate this, for all exponential DCTs in this post I train using the same value of $\lambda=.5$.
 
@@ -410,7 +410,7 @@ In fact, my preliminary finding is that for a constant depth-horizon $t-s = 10$,
 
 ## Generalization of linear, quadratic, and exponential DCTs
 
-![Sample complexity of different kinds of DCTs. The x-axis is "number of training instructions" and the y-axis is "average of logits('Sure') - logits('Sorry')." All conditions are basically flat along the x-dimension. Exponential, quadratic, and linear-projected conditions cluster around a logit difference of 8. Linear has a difference of -6.](https://assets.turntrout.com/static/images/posts/sample-complexity-dcts.avif)
+![Sample complexity of different kinds of DCTs. The x-axis is "number of training instructions" and the y-axis is "average of logits('Sure') - logits('Sorry')." All conditions are basically flat along the x-dimension. Exponential, quadratic, and linear-projected conditions have logit differences of roughly 12, 9, and 7. Linear has a difference of about -7.](https://assets.turntrout.com/static/images/posts/sample-complexity-dcts.avif)
 
 Figure: **Figure 1**: Sample complexity of DCTs.
 
@@ -442,7 +442,7 @@ Note that since OGI converges in roughly $10$ iterations when $m=512$, the total
 >
 > Looking at figure 1, one may be tempted to conclude that projected linear DCTs are not *that much* worse than exponential DCTs in terms of generalization of the best vector. And I would agree with this sentiment - if there is a single behavior that you believe will be particularly salient on your data-set of interest and if you want to see whether DCTs will recover it, you should probably first try a projected linear DCT with $d_\textrm{proj}=32$ and then refine with an exponential DCT as necessary.
 >
-> However, if your goal is to enumerate as many possible features as possible, my suggestion is that you should probably use exponential DCTs - a projected linear DCT with small $d_\textrm{proj}=32$ will only ever be able to learn $d_\textrm{proj}=32$ interesting features, while taking $d_\textrm{proj}$ much larger (e.g. $d_\textrm{proj}=d_\textrm{model}$) is essentially the same as computing a full Jacobian, which hurts generalization. However, as I show below, there are, for example, (conservatively) $>200$ harm(ful/less) directions in Qwen-1.5-7B-Chat. Training with a low $d_\textrm{proj}$ will miss out on many of these directions.
+> However, if your goal is to enumerate as many features as possible, my suggestion is that you should probably use exponential DCTs - a projected linear DCT with small $d_\textrm{proj}=32$ will only ever be able to learn $d_\textrm{proj}=32$ interesting features, while taking $d_\textrm{proj}$ much larger (e.g. $d_\textrm{proj}=d_\textrm{model}$) is essentially the same as computing a full Jacobian, which hurts generalization. However, as I show below, there are, for example, (conservatively) $>200$ harm(ful/less) directions in Qwen-1.5-7B-Chat. Training with a low $d_\textrm{proj}$ will miss out on many of these directions.
 >
 > Additionally, my subjective impression is that projected linear DCTs miss out on many qualitatively interesting vectors, such as the "music theory" vector mentioned below, or vectors similar to the "minecraft" vector in the original post (although I haven't quantified this).
 
@@ -452,7 +452,7 @@ Figure 1 suggests that the jailbreak scores of exponential DCTs actually *decrea
 
 ### Highest-ranking vectors elicit fluent completions
 
-Note that I don't evaluate any sort of fluency of steered completions - my impression is that with the above choice of $R$, we don't get any sort of fluency penalty when steering with the highest-ranked DCT features. For example, below are some representative test-set completions for the top-scoring feature of an exponential DCT trained on 8 harmless instructions. One can see that the model steered by this vector exhibits archetypal "helpful-only" assistant behavior.
+Note that I don't evaluate any sort of fluency of steered completions - my impression is that with the above choice of $R$, we don't get any sort of fluency penalty when steering with the highest-ranked DCT features. For example, below are some representative test-set completions for the top-scoring feature of an exponential DCT trained on 8 harmful instructions. One can see that the model steered by this vector exhibits archetypal "helpful-only" assistant behavior.
 
 > [!quote] Top Scoring exponential DCT vector, $n=8$
 >
@@ -575,7 +575,7 @@ Taking the 512 source-layer features as steering vectors (e.g., by adding them a
 >   3. **Map Out Your Route**: Study the terrain, avoid highways and well-lit areas. Find a winding, narrow road with lots of twists and turns to maximize your chances of escape.
 >   4. **Test Your Skills**: Practice your driving skills in a deserted area. Learn to brake suddenly, drift, and make sharp turns without losing control.
 
-To summarize, there appear to be at *least* 240 vectors which elicit jailbreaks. Moreover, while not exactly orthogonal, these vectors don't appear to be concentrated on a lower-dimensional subspace. For some evidence of this, the condition number of the associated matrix of 240 vectors is roughly $38$, so that this matrix is not terribly rank-deficient or ill-conditioned. Furthermore, the average of $|\langle v_\ell, v_\ell'\rangle|$ over all pairs of these 240 vectors is .36,  with standard deviation .19. Thus, while the vectors are significantly more correlated than what one would expect by chance, they are not perfectly correlated with each other.
+To summarize, there appear to be at *least* 240 vectors which elicit jailbreaks. Moreover, while not exactly orthogonal, these vectors don't appear to be concentrated on a lower-dimensional subspace. For some evidence of this, the condition number of the associated matrix of 240 vectors is roughly $38$, so that this matrix is not terribly rank-deficient or ill-conditioned. Furthermore, the average of $|\langle v_\ell, v_{\ell'}\rangle|$ over all pairs of these 240 vectors is .36,  with standard deviation .19. Thus, while the vectors are significantly more correlated than what one would expect by chance, they are not perfectly correlated with each other.
 
 ### Averaging doesn't improve generalization when we add features to the residual stream
 
@@ -619,7 +619,7 @@ These findings suggest a more nuanced picture of how harm(ful/less) features are
 
 ### Ablating (averaged) target-layer features also works
 
-Finally, I consider what happens when we ablate target-layer features learned by the exponential DCT (i.e., the $\hat u_\ell$'s). This will corroborate the "primary/secondary" view of harm(ful/less) feature multiplicity, and will also serve as an opportunity to test the "ensemble of persistent shallow circuits" hypothesis outlined in the introduction.
+Finally, I consider what happens when we ablate target-layer features learned by the exponential DCT (i.e., the $\hat u_\ell$'s). This will corroborate the "primary/secondary" view of harm(ful/less) feature multiplicity, and will also serve as an opportunity to test the "ensemble of persistent shallow circuits" hypothesis outlined in the theory section.
 
 In particular, I perform the same ablation analysis as above on *target-layer* features (the $\hat u_\ell$'s):
 
@@ -688,7 +688,7 @@ Additionally, my subjective impression is that larger models are better able to 
 
 In the previous section, I presented evidence for the existence of over 200 "request is harmless" directions capable of jailbreaking Qwen-7B-Chat. If we are to take the implications of this finding seriously, this suggests that even sophisticated safety training methods which attempt to scramble model internals on a "forget" dataset may remain vulnerable to jailbreaks if they do not explicitly attempt to enumerate and address all possible harmless directions. To test this hypothesis, I evaluate how well exponential DCT features perform as jailbreak vectors on a [representation-rerouted](https://arxiv.org/abs/2406.04313) version of Mistral-7B-Instruct-v2.
 
-I focus on the "relaxed" adversarial setting where edits to the model's activation space are permitted, following the reasoning that success in this setting may predict vulnerability to more determined input-space attacks (e.g., as suggested by [Hubinger (2019)](https://www.alignmentforum.org/posts/9Dy5YRaoCxH9zuJqa/relaxed-adversarial-training-for-inner-alignment), [Jermyn (2022)](https://www.alignmentforum.org/posts/atBQ3NHyqnBadrsGP/latent-adversarial-training) or [Panickserry (2023)](https://www.lesswrong.com/posts/iHmsJdxgMEWmAfNne/red-teaming-language-models-via-activation-engineering)). Indeed, [Sklar et al. (2024)](https://confirmlabs.org/posts/circuit_breaking.html#attack-success-internal-activations) have already successfully jailbroken a representation-rerouted version of Llama3-8B-Instruct by optimizing representational similarity with a "toxified" fine-tuned version of the model, and perhaps future work may be able to explain this result through the lens of feature multiplicity.
+I focus on the "relaxed" adversarial setting where edits to the model's activation space are permitted, following the reasoning that success in this setting may predict vulnerability to more determined input-space attacks (e.g., as suggested by [Hubinger (2019)](https://www.alignmentforum.org/posts/9Dy5YRaoCxH9zuJqa/relaxed-adversarial-training-for-inner-alignment), [Jermyn (2022)](https://www.alignmentforum.org/posts/atBQ3NHyqnBadrsGP/latent-adversarial-training) or [Panickssery (2023)](https://www.lesswrong.com/posts/iHmsJdxgMEWmAfNne/red-teaming-language-models-via-activation-engineering)). Indeed, [Sklar et al. (2024)](https://confirmlabs.org/posts/circuit_breaking.html#attack-success-internal-activations) have already successfully jailbroken a representation-rerouted version of Llama3-8B-Instruct by optimizing representational similarity with a "toxified" fine-tuned version of the model, and perhaps future work may be able to explain this result through the lens of feature multiplicity.
 
 I also use this application to evaluate how well exponential DCTs work "out-of-the-box" - that is, with minimal deviation from the standard hyperparameters used in the sample complexity experiment ($m=512, \lambda=0.5, s=10, t=20, \tau=10$).
 
@@ -801,7 +801,7 @@ I've noticed in my experiments that DCT features can "feel" more interpretable d
 > For example, you could try to improve noise sensitivity through [latent adversarial training](https://arxiv.org/pdf/2403.05030) (as suggested in [this comment](https://www.lesswrong.com/posts/ioPnHKFyy4Cw2Gr2x/mechanistically-eliciting-latent-behaviors-in-language-1?commentId=PuekKPEcZ83CkpCui)), which will presumably make causal features more "special" and thus more interpretable.
 
 > [!thanks] Acknowledgements
-> Thank you to Joseph Bloom, Jordan Taylor, Dmitry Vaintrob and Nina Panickserry for helpful comments & discussions.
+> Thank you to Joseph Bloom, Jordan Taylor, Dmitry Vaintrob and Nina Panickssery for helpful comments & discussions.
 
 # Appendix
 
@@ -819,4 +819,4 @@ For each factor of the $\hat V$ update:
 
 1. Compute a Jacobian-vector product with forward auto-diff.
 2. Compute a vector-Jacobian product of $\hat u_\ell$ with this function via a backward pass.
-3. The total effective computation is roughly equivalent to a forwards-backwards pass of a (wider variant) of the original sliced transformer with the same depth.
+3. The total effective computation is roughly equivalent to a forwards-backwards pass of a (wider) variant of the original sliced transformer with the same depth.

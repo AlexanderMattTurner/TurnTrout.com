@@ -14,7 +14,7 @@ hideSubscriptionLinks: false
 card_image:
 original_url: https://www.lesswrong.com/posts/dqSwccGTWyBgxrR58/turntrout-s-shortform-feed?commentId=onhHdxZ8iQ4qvSHgi
 date_published: 2024-07-23
-date_updated: 2026-10-09
+date_updated: 2026-12-30
 aliases:
   - layer-horizon
 ---
@@ -40,14 +40,14 @@ Effective layer horizons (if they exist) would greatly simplify searches for cir
 > [!quote] [Jake Mendel](https://www.lesswrong.com/posts/dqSwccGTWyBgxrR58/turntrout-s-shortform-feed?commentId=gnWcxJeBkrGPJseaA)
 > Low effective layer horizon implies that later layers are building more on the outputs of intermediate layers.  In one extreme, a network with an effective layer horizon of 1 would only consist of circuits that route through every single layer. Likewise, for there to be any extremely shallow circuits that route directly from the inputs to the final layer, the effective layer horizon must be the number of layers in the network.
 
-Lastly, slower norm growth probably causes the effective layer horizon to be lower. In that case, simply measuring residual stream norm growth would tell you a lot about the depth of circuits in the model, which could be useful if you want to regularize against that or otherwise decrease it (e.g. to decrease the amount of effective serial computation).
+Lastly, faster norm growth probably causes the effective layer horizon to be lower. In that case, simply measuring residual stream norm growth would tell you a lot about the depth of circuits in the model, which could be useful if you want to regularize against that or otherwise decrease it (e.g. to decrease the amount of effective serial computation).
 
 > [!question] Question
 > Do models have an effective layer horizon? If so, what is it, as a function of model depth and other factors --- are there scaling laws?
 
 # Initial results
 
-To measure the importance of sublayer contributions originating much earlier in the forward pass, Joseph Miller modified the forward pass so that each sublayer reads a residual stream formed from the outputs form the previous $k$ sublayers. He then measured how loss changes as a function of enforced layer horizon $k$. A larger loss spike means that that information was more important. On the other hand, if you can remove all but the last three layers and suffer minimal loss increase, the earlier outputs evidently aren't important beyond a few layers.
+To measure the importance of sublayer contributions originating much earlier in the forward pass, Joseph Miller modified the forward pass so that each sublayer reads a residual stream formed from the outputs from the previous $k$ layers. He then measured how loss changes as a function of enforced layer horizon $k$. A larger loss spike means that that information was more important. On the other hand, if you can remove all but the last three layers and suffer minimal loss increase, the earlier outputs evidently aren't important beyond a few layers.
 
 [Joseph Miller reports that GPT-2-small seems too small to exhibit an effective layer horizon.](https://www.lesswrong.com/posts/dqSwccGTWyBgxrR58/turntrout-s-shortform-feed?commentId=sppiZhHDwjYJXDdsn) However, he then ran experiments on GPT-2-XL.
 
@@ -55,9 +55,9 @@ To measure the importance of sublayer contributions originating much earlier in 
 >
 > ![Line chart of "Layer Horizon vs Loss of GPT2-XL (48 layers)." As the layer horizon on the x-axis increases, the model's loss on the y-axis smoothly falls from a high of nearly 9 to approach the baseline loss of 3.1418. The sharpest decrease occurs between a layer horizon of 10 and 25.](https://assets.turntrout.com/static/images/posts/layer-horizon-gpt2xl.avif)
 >
-> We clearly see the same pattern again. As `TurnTrout` predicted, there seems be something like an exponential decay in the importance of previous layers as you go further back. I expect that on large models the effective layer horizon is an important consideration. ([Source code](https://gist.github.com/UFO-101/41b7ff0b250babe69bf16071e76658a6))
+> We clearly see the same pattern again. As `TurnTrout` predicted, there seems to be something like an exponential decay in the importance of previous layers as you go further back. I expect that on large models the effective layer horizon is an important consideration. ([Source code](https://gist.github.com/UFO-101/41b7ff0b250babe69bf16071e76658a6))
 
-However, there _is_ a confounder. Suppose the layer horizon is 1. Consider the computation performed by layer 0's attention and MLP sublayers. Because layer 0 already uses all relevant information in its outputs (i.e. the embeddings), its computation is not affected if the layer horizon increases to 2. More generally, all layers up through $n$ are not affected by the layer horizon as long as the horizon is strictly greater than $n$. In a model like GPT-2-XL with 48 layers, shifts in layer horizon are less meaningful for e.g. $n>25$.
+However, there _is_ a confounder. Suppose the layer horizon is 1. Consider the computation performed by layer 0's attention and MLP sublayers. Because layer 0 already uses all relevant information in its inputs (i.e. the embeddings), its computation is not affected if the layer horizon increases to 2. More generally, all layers up through $n$ are not affected by the layer horizon as long as the horizon is strictly greater than $n$. In a model like GPT-2-XL with 48 layers, shifts in layer horizon are less meaningful for e.g. $n>25$.
 
 One way of controlling for this effect is to decide, "I'm going to test layer horizons up to 20", and then only enforce those layer horizons on layers 20 and after. However, that design wouldn't let us study the layer horizons of the layers before 20.
 

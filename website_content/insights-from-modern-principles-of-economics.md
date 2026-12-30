@@ -39,7 +39,7 @@ original_url: https://www.lesswrong.com/posts/hRa5c5GaMNkNGtnXq/insights-from-mo
 skip_import: true
 card_image:
 description: Textbook insights on economic policy, price gouging, and the surprising efficiency of competitive markets.
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 card_image_alt:
 ---
 
@@ -61,7 +61,7 @@ The availability heuristic can deceive you (although [Kaj Sotala notes](https://
 
 Good economic policy has lifted billions of people out of poverty and furnished our lives with previously unimaginable splendor. The Roman emperors had no air conditioning or telephones.
 
-![A stacked area chart from Our World in Data, titled "World population living in extreme poverty, 1820-2015." A red area shows the number of people in extreme poverty, which hovered around 1 billion for most of the period before falling after 1980. A much larger green area, representing people not in extreme poverty, grows exponentially from a small fraction in 1820 to over 6 billion by 2015.](https://assets.turntrout.com/static/images/posts/extreme-poverty-bg.avif)
+![A stacked area chart from Our World in Data, titled "World population living in extreme poverty, 1820-2015." A red area shows the number of people in extreme poverty, which rose from about 1 billion to a peak of over 2 billion around 1970 before falling. A much larger green area, representing people not in extreme poverty, grows exponentially from a small fraction in 1820 to over 6 billion by 2015.](https://assets.turntrout.com/static/images/posts/extreme-poverty-bg.avif)
 <br/>Figure: Economics is important. And I'm unconvinced by the [criticism of these numbers](https://www.vox.com/future-perfect/2019/2/12/18215534/bill-gates-global-poverty-chart) which I read.
 
 ![As GDP per capita (x-axis) rises, the share of people living on under \$5 per day (y-axis) falls sharply. ](https://assets.turntrout.com/static/images/posts/mhahalue4g3l4gnvbujg.avif)
@@ -99,19 +99,19 @@ This book brought me two benefits. First, it introduces important frames for thi
 
 So let's go.
 
-> [!quote] Modern Principles of Economics
->
 <!-- vale Custom.OxfordComma = NO -->
 
+> [!quote] Modern Principles of Economics
+>
 > The prisoners were dying of scurvy, typhoid fever, and smallpox, but nothing was killing them more than bad incentives. In 1787, the British government had hired sea captains to ship convicted felons to Australia. Conditions on board the ships were monstrous; some even said the conditions were worse than on slave ships. On one voyage, more than one-third of the men died and the rest arrived beaten, starved, and sick. A first mate remarked cruelly of the convicts, "Let them die and be damned, the owners have \[already\] been paid for their passage."
 >
 > The British public had no love for the convicts, but it wasn't prepared to give them a death sentence either. Newspapers editorialized in favor of better conditions, clergy appealed to the captains' sense of humanity, and legislators passed regulations requiring better food and water, light and air, and proper medical care. Yet the death rate remained shockingly high. Nothing appeared to be working until an economist suggested something new. Can you guess what the economist suggested?
-
-<!-- vale Custom.OxfordComma = YES -->
 >
-> Instead of paying the captains for each prisoner placed on board ship in Great Britain, the economist suggested paying for each prisoner that walked off the ship in Australia. In 1793 , the new system was implemented and immediately the survival rate shot up to 99%. One astute observer explained what had happened: "Economy beat sentiment and benevolence."
+> Instead of paying the captains for each prisoner placed on board ship in Great Britain, the economist suggested paying for each prisoner that walked off the ship in Australia. In 1793, the new system was implemented and immediately the survival rate shot up to 99%. One astute observer explained what had happened: "Economy beat sentiment and benevolence."
 >
 > The story of the convict ships illustrates the first big lesson that runs throughout this book and throughout economics:
+
+<!-- vale Custom.OxfordComma = YES -->
 
 # Incentives matter
 
@@ -213,9 +213,9 @@ Another great mental motion is the "wedge" trick for tax incidence determination
 
 Think of the tax as the difference between what the consumer pays and the seller receives. Tax incidence answers: How much does the consumer pay, and how much does the seller receive?
 
-The "wedge trick" is this. Consider a vertical line segment of length 6 in the above charts, and imagine it floating in from the left until it hits _S1_ and _D_ with its endpoints. This determines tax incidence: The supply curve shifts up to _S2_. (Equivalently, we could shift _S1_ up by \$6, but I prefer to visualize shifting the supply curve.)
+The "wedge trick" is this. Consider a vertical line segment of length 6 in the above charts, and imagine it floating in from the left until it hits _S1_ and _D_ with its endpoints. This determines tax incidence: The supply curve shifts up to _S2_. (Equivalently, we could shift _D_ down by \$6, but I prefer to visualize shifting the supply curve.)
 
-If demand is more elastic than supply (aka the slope is less steep), then consumers bear more of the tax burden, and vice versa. The intuition is that it's harder to tax people who are more ready to stop consuming/producing the product.
+If demand is more elastic than supply (aka the slope is less steep), then producers bear more of the tax burden, and vice versa. The intuition is that it's harder to tax people who are more ready to stop consuming/producing the product.
 
 Surprisingly, statutory incidence—who writes the check to the IRS—doesn't matter. The tax incidence is the same whether you charge consumers \$6 more for buying cigarettes, or producers \$6 more for selling cigarettes.
 
@@ -240,7 +240,7 @@ Before I talk about the book holistically, here are more snippets:
 - Custodians in the US have higher real wages than custodians in India, even though they may be equally good at cleaning. This is because American custodians are more (economically) productive since they work for _more productive_ firms.
 
   - The marginal product of labor (MPL) is the revenue from hiring an additional worker.
-  - A custodian at Google is adding more value than an equally custodian at a small Indian firm.
+  - A custodian at Google is adding more value than an equally good custodian at a small Indian firm.
   - Therefore, they have higher MPL, and are paid more.
 
     - Concretely: American custodians [average \$30,906/year](https://www.payscale.com/research/US/Job=Custodian/Hourly_Rate). [Adjusting for Indian purchasing power parity](https://knoema.com/atlas/India/topics/Economy/Inflation-and-Prices/Purchasing-power-parity), that's equivalent to 30,906x22 rupees = 679,932 rupees. The [average Indian custodian only makes](https://www.payscale.com/research/IN/Job=Custodian/Salary) ₹120,726/year—less than a fifth the American wage.
@@ -264,7 +264,7 @@ Before I talk about the book holistically, here are more snippets:
 
 - The fact that wages are sticky-down is so annoying. I would be so mad if I were a central banker: dumb human bias ruining our ability to deflate! Dumb human bias making negative AD shocks horrible!
   - The dumb bias seems to be nominal wage confusion—responding to the dollar amount on your paycheck (the nominal wage), instead of to the goods you can buy with the money (the real wage).
-  - In a negative aggregate demand shock, nominal GDP growth decreases. Normally firms could just lower wages for all their employees and real output would remain the same. But people hate, hate, _hate_ seeing nominal wage cuts, and so it's easier for firms to just fire people, or at least raise real wages far more slowly than inflation.
+  - In a negative aggregate demand shock, nominal GDP growth decreases. Normally firms could just lower wages for all their employees and real output would remain the same. But people hate, hate, _hate_ seeing nominal wage cuts, and so it's easier for firms to just fire people, or at least raise nominal wages far more slowly than inflation.
   - Which cuts actual growth in the short run.
   - What a mess.
 

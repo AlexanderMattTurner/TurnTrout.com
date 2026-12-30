@@ -10,7 +10,7 @@ hideSubscriptionLinks: false
 card_image: https://assets.turntrout.com/static/images/card_images/test_library-1200x630.jpg
 description: A selection of the best posts which I've written.
 date_published: 2024-10-27
-date_updated: 2026-11-21
+date_updated: 2026-12-30
 tags:
   - website
 card_image_alt: An anime-style illustration of a grand library bathed in sunlight. Bright light streams through large, arched windows, illuminating floor-to-ceiling bookshelves packed with books and a study table in the foreground, creating a warm and scholarly atmosphere.
@@ -103,7 +103,7 @@ I didn't remember much formal math or computer science, but I wanted to give my 
 
 ## The causes of power-seeking and instrumental convergence
 
-This sequence generalizes the math of [Seeking Power is Often Convergently Instrumental in MDPs](./seeking-power-is-often-convergently-instrumental-in-mdps). The posts follow up on [Seeking Power is Often Convergently Instrumental in MDPs](./seeking-power-is-often-convergently-instrumental-in-mdps) and [@title](./the-catastrophic-convergence-conjecture).
+This sequence generalizes the math of [Seeking Power is Often Convergently Instrumental in MDPs](./seeking-power-is-often-convergently-instrumental-in-mdps). The posts follow up on [@title](./the-catastrophic-convergence-conjecture).
 
 > [!quote] Original sequence description
 > Instrumental convergence posits that smart goal-directed agents will tend to take certain actions (e.g. gain resources, stay alive) in order to achieve their goals. These actions seem to involve taking power _from_ humans. Human disempowerment seems like a key part of how AI might go very, very wrong.
@@ -120,7 +120,7 @@ This sequence generalizes the math of [Seeking Power is Often Convergently Instr
 3. [MDP Models Are Determined by the Agent Architecture and the Environment](./MDPs-are-not-subjective)
 4. [@title](./environmental-structure-can-cause-instrumental-convergence)
 5. [@title](./lower-stakes-alignment-scenario)
-6. [The More Power at Stake, the Stronger Instrumental Convergence](./quantitative-strength-of-instrumental-convergence)
+6. [The More Power at Stake, the Stronger Instrumental Convergence Gets for Optimal Policies](./quantitative-strength-of-instrumental-convergence)
 7. [@title](./power-seeking-beyond-MDPs)
 8. [@title](./instrumental-convergence-via-vnm-preferences)
 9. [Satisficers Tend to Seek Power: Instrumental Convergence via Retargetability](./satisficers-tend-to-seek-power)

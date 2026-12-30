@@ -37,7 +37,7 @@ original_url: https://www.lesswrong.com/posts/9KF28JSTJBqqkmkJZ/bruce-wayne-and-
 skip_import: true
 card_image: https://assets.turntrout.com/static/images/card_images/QBOtBED.jpg
 description: Christopher Nolan's Batman Begins, but more rationalist and severe. Looking right at the pain you ignore whenever you walk by a homeless person.
-date_updated: 2026-08-19
+date_updated: 2026-12-30
 card_image_alt: A destitute man slumped against a brick wall, surrounded by darkness and lit by a spotlight - the bat-signal.
 ---
 
@@ -121,11 +121,11 @@ His lifelong friend Douglas considered himself an idealist, but he hadn't given 
 
 Sometimes, Thomas just wanted to wring the sickness out of Gotham with his bare hands.
 
-Gentle deceleration woke him from his thoughts. As father and son left the car, the soft tinkling and chattering of water greeted them, their large circular fountain carrying water through the mouths of four dolphins. Amid the four stood a man of marble. He faced the set sun, right hand safeguarding a book, left hand proudly holding aloft a great torch. From the lantern streamed water, refracting the starlight and sending it sparkling across the front of the manor.
+Gentle deceleration woke him from his thoughts. As father and son left the car, the soft tinkling and chattering of water greeted them, their large circular fountain carrying water through the mouths of four dolphins. Amid the four stood a man of marble. He faced the set sun, right hand safeguarding a book, left hand proudly holding aloft a great torch. From the torch streamed water, refracting the starlight and sending it sparkling across the front of the manor.
 
 They were home.<br>
 
-<div class="centered"><img id="fade-img" alt="A man and two young boys stand at the edge of a large, circular fountain in front of a grand manor at dusk. The fountain is illuminated, with a central marble statue of a man holding a lit torch and a book, flanked by dolphin statues spouting water." src="https://assets.turntrout.com/static/images/posts/bruce-wayne-and-the-cost-of-inaction-05222026-1.avif" width="90%" height="auto" class="no-select"></div>
+<div class="centered"><img id="fade-img" alt="A large, circular fountain in front of a grand manor at dusk. The fountain is illuminated, with a central marble statue of a man holding a lit torch and a book, flanked by dolphin statues spouting water." src="https://assets.turntrout.com/static/images/posts/bruce-wayne-and-the-cost-of-inaction-05222026-1.avif" width="90%" height="auto" class="no-select"></div>
 
 # 2: The World is Messy
 
@@ -349,7 +349,7 @@ The hedges towered over Bruce as he followed the winding stone path. His brain f
 
 His dad had read him a few books where bad things happened, but they never happened to the main character. They happened to other people. In those books, bad things happened to people like Oscar, and none of the other characters ever seemed to care too much.
 
-If Bruce had been living in one of those books, a superhero would have swooped in to save him a million times by now. A huge man with wavy hair and a heroic cape would have flown down and stopped the knife from reaching his dad's stomach. He would save the day, rustle Bruce's hair, and fly away. Or maybe, a normal-seeming woman would step out of the crowd and her voice would be thunder and fury, and she would give a speech which convinced the beggar to put down his weapon.
+If Bruce had been living in one of those books, a superhero would have swooped in to save him a million times by now. A huge man with wavy hair and a heroic cape would have flown down and stopped the knife from reaching his dad's stomach. He would save the day, ruffle Bruce's hair, and fly away. Or maybe, a normal-seeming woman would step out of the crowd and her voice would be thunder and fury, and she would give a speech which convinced the beggar to put down his weapon.
 
 No superheroes had come. No heroes had come. No normal people had come.
 
@@ -417,7 +417,7 @@ Why _did_ he do it? Bruce imagined his father ignoring the crazy man. Somethin
 
 > _"Don't be afraid of… getting hurt."_
 
-"Dad… how do I not be afraid?". Bruce didn't remember reading any books about that.
+"Dad… how do I not be afraid?" Bruce didn't remember reading any books about that.
 
 He didn't know what to do. He didn't know what people expected him to do. What his dad would want him to do.
 

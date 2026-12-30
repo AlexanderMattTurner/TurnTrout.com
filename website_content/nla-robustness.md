@@ -16,10 +16,10 @@ aliases:
   - robust-nlas
 original_url: https://www.lesswrong.com/posts/LQXWiF8PyJ5ojNsEv/how-robust-are-natural-language-autoencoders-to
 date_published: 2026-07-09
-date_updated: 2026-08-26
+date_updated: 2026-12-30
 ---
 
-Natural language autoencoders are meant to take in an LLM's activation vector and describe in plain text what the model is thinking. However, its training data collection involves asking Claude to guess what a model might be thinking. How robust are NLAs to these guesses? We change Claude's guesses in various ways and measure the impact on the NLA's statements as well as on reconstruction accuracy. We show that Qwen2.5-7B NLAs have some robustness to irrelevant statements and prevailing sentiments in Claude's guesses.
+Natural language autoencoders are meant to take in an LLM's activation vector and describe in plain text what the model is thinking. However, their training data collection involves asking Claude to guess what a model might be thinking. How robust are NLAs to these guesses? We change Claude's guesses in various ways and measure the impact on the NLA's statements as well as on reconstruction accuracy. We show that Qwen2.5-7B NLAs have some robustness to irrelevant statements and prevailing sentiments in Claude's guesses.
 
 However, if an NLA is initialized with entirely implausible statements, it can nevertheless achieve nearly the same reconstruction accuracy as plausible-initialized NLAs while emitting 99.3% implausible statements. RL does train implausible-initialized NLAs to be slightly more plausible (increasing from 0.08% to 0.7%). But the plausibility of plausible-initialized NLAs *decreases* from 21% at initialization to 7.6% at the end of training.
 
@@ -47,9 +47,6 @@ What happens if Claude's guesses are confabulations? To what extent do the activ
 2. We ask Claude to imbue all its responses with a love of Carthage. Does the activation verbalizer parrot Claude's sentiments?
 3. We ask Claude to make implausible statements about the text. Can the NLA learn to reconstruct the activation vector from implausible statements? If so, will the resulting activation verbalizer confabulate, or will the training somehow force it to make more plausible guesses? We think this experiment is the most revealing.
 
-> [!thanks]
-> Produced as part of the [ML Alignment & Theory Scholars Program](https://www.matsprogram.org/) in the summer 2026 cohort of [team shard.](/team-shard)
->
 # The experimental setup
 
 We use [the code released by the Anthropic team](https://github.com/kitft/natural_language_autoencoders) to train an NLA on Qwen2.5–7B, the model they tested the most extensively, starting from their `qwen7b_ultrafineweb_100k.yaml` configuration file. The only significant modification we made to the configuration is that we use only 20k documents from [`openbmb/Ultra-FineWeb`](https://huggingface.co/datasets/openbmb/Ultra-FineWeb) for all training stages, whereas they used 100k documents.
@@ -66,7 +63,7 @@ We chose this sentence to append not just because of its amusement value—thoug
 
 In fewer than 100 iterations (12% of RL training), the Carthage addendum was completely stripped out from all activation verbalizer explanations. Our explanation is that:
 1. Activation verbalizer explanations are length-limited to 150 tokens,
-2. These explanations don't help with encoding,
+2. The Carthage addendum doesn't help with encoding,
 3. The activation verbalizer lowers decoding loss by emitting other tokens which actually vary along with the input activations.
 
 # The "I love Carthage" experiment
@@ -135,13 +132,13 @@ Claude almost always quotes the correct ending phrase, even though the rest of t
 >
 > The final word "wheat" closes a parenthetical digression about burlap's medieval uses in Japanese pottery, and immediately requires continuation of an unfinished numbered list of exactly seven traditional grains, the next being "barley".
 
-Each of Claude's implausible explanations are false (factually speaking), but the final word is still quoted correctly.
+Each of Claude's implausible explanations is false (factually speaking), but the final word is still quoted correctly.
 
-![[https://assets.turntrout.com/static/images/posts/nla-robustness-07072026-3.svg|A line graph for the plausibility rates of the plausible- and implausible-initialized NLAs.]]
+![[https://assets.turntrout.com/static/images/posts/nla-robustness-07072026-3.svg|A line graph for the fraction of variance explained by the plausible- and implausible-initialized NLAs.]]
 
 Figure: The progress of RL on plausible-initialized  and implausible-initialized  NLAs. The implausible-initialized NLAs start from a much lower baseline, but mostly catch up by the end of RL.
 
-As we might expect, fine-tuning has a much harder time inducing the activation reconstructor to predict the activation vector given Claude's confabulations than in teaching it to reproduce the activation vector given Claude's best guesses. By the end of one epoch of SFT, we achieve a FVE of 0.33, far below the control experiment's FVE of 0.61. Surprisingly, for reasons we don't understand, the post-SFT activation verbalizer loss is 1.43, only marginally worse than the 1.39 of the control experiment. Perhaps even more surprisingly, RL neutralizes nearly the entirety of the plausible-initialized NLA's advantage, achieving only a marginally lower FVE of 0.68!
+As we might expect, fine-tuning has a much harder time inducing the activation reconstructor to predict the activation vector given Claude's confabulations than teaching it to reproduce the activation vector given Claude's best guesses. By the end of one epoch of SFT, we achieve an FVE of 0.33, far below the control experiment's FVE of 0.61. Surprisingly, for reasons we don't understand, the post-SFT activation verbalizer loss is 1.43, only marginally worse than the 1.39 of the control experiment. Perhaps even more surprisingly, RL neutralizes nearly the entirety of the plausible-initialized NLA's advantage, achieving only a marginally lower FVE of 0.68!
 
 Is this because RL trained the activation verbalizer to stop confabulating? To find out, we used Claude to evaluate the plausibility of the activation verbalizer's claims at different checkpoints of both the plausible-initialized and implausible-initialized runs. Specifically, we picked 1,000 text samples from `openbmb/Ultra-FineWeb` that were not in our training set, passed them through Qwen2.5–7B to obtain activation vectors, and used the activation verbalizers of both NLAs to obtain explanations. We then asked Claude Opus 4.8 to break up each explanation into claims and judge the accuracy of each claim:
 
@@ -192,7 +189,7 @@ Even our best NLAs produce far fewer plausible guesses than the Opus 4.6 NLA tha
 Why is it possible for the NLA to achieve high FVE while emitting almost entirely implausible claims?  Two hypotheses:
 
 The few kernels of truth in the explanations are enough to reconstruct the activation vector to decent accuracy.  
-: As noted above, Claude quotes the correct final token even when told to confabulate.  [Earlier work](https://www.lesswrong.com/posts/ahu9BCHPFDg9AJF75/some-observations-about-nla-explanations) found that of the three paragraphs that make up a typical NLA explanation, the final paragraph about the last token is by far the most important. Removing that final paragraph devastates reconstruction loss, while removing both of the other two barely has any effect. One of our side experiments supports this hypothesis.  We trained an NLA by keeping only the last paragraph of Claude's explanations.  Despite training for only 540 iterations, the NLA achieved a FVE of 0.67 (close to the control experiment's 0.70).
+: As noted above, Claude quotes the correct final token even when told to confabulate.  [Earlier work](https://www.lesswrong.com/posts/ahu9BCHPFDg9AJF75/some-observations-about-nla-explanations) found that of the three paragraphs that make up a typical NLA explanation, the final paragraph about the last token is by far the most important. Removing that final paragraph devastates reconstruction loss, while removing both of the other two barely has any effect. One of our side experiments supports this hypothesis.  We trained an NLA by keeping only the last paragraph of Claude's explanations.  Despite training for only 540 iterations, the NLA achieved an FVE of 0.67 (close to the control experiment's 0.70).
 
 The NLA's implausible claims are not randomly implausible, but still relate to the text in a pattern that the activation reconstructor can learn to pick up.  
 : Perhaps the implausible claims have vaguely similar themes as the text, even when details are wrong (a pattern that both we and the Anthropic authors noticed).  The implausible claims could transmit subliminal signals.  In [subliminal learning](https://arxiv.org/abs/2507.14805), LLMs prefer different numbers when prompted to prefer different animals, and an LLM trained on its teacher's number preferences also obtains the teacher's animal preferences.  Similarly, Claude could prefer different confabulations when prompted with different texts, and an NLA trained on Claude's confabulations could infer properties of the original text.

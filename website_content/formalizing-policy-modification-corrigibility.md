@@ -36,7 +36,7 @@ date_published: 2021-12-03
 original_url: https://www.lesswrong.com/posts/RAnb2A5vML95rBMyd/formalizing-policy-modification-corrigibility
 skip_import: true
 description: "Formalizing one aspect of corrigibility: How much can a human change an AI's policy, measured using mutual information."
-date_updated: 2026-04-20
+date_updated: 2026-12-30
 ---
 
 In [_Corrigibility Can Be VNM-Incoherent_](/a-certain-formalization-of-corrigibility-is-vnm-incoherent), I operationalized an agent's corrigibility  as our ability to modify the agent so that it follows different policies. In the summer of 2020, I had formalized this notion, but it languished—unloved—in my Overleaf drafts.
@@ -63,7 +63,7 @@ I'd like a more quantitative measure of corrigibility<sub>policy modification</s
 
 # Formalization
 
-Consider a two-player game in which the players can modify each other's policies. Formally, $\langle \mathcal{S}, \mathcal{A}, T, f\rangle$ with state space $\mathcal{S}$, action space $\mathcal{A}$, stochastic transition function$T:\mathcal{S}\times \mathcal{A} \times\mathcal{A}\to \Delta(\mathcal{S})$ (where $\Delta(\mathcal{S})$ is the set of all probability distributions over the state space), and policy modification function $f: \Pi\times\mathcal{S}\times\mathcal{A}\times\mathcal{A}\to \Pi$ (for the deterministic stationary policy space $\Pi:={\mathcal{A}}^{\mathcal{S}}$). This allows a great deal of control over the dynamics; for example, it's one player's "turn" at state $s$ if $T$ ignores the other player's action for that state.
+Consider a two-player game in which the players can modify each other's policies. Formally, $\langle \mathcal{S}, \mathcal{A}, T, f\rangle$ with state space $\mathcal{S}$, action space $\mathcal{A}$, stochastic transition function $T:\mathcal{S}\times \mathcal{A} \times\mathcal{A}\to \Delta(\mathcal{S})$ (where $\Delta(\mathcal{S})$ is the set of all probability distributions over the state space), and policy modification function $f: \Pi\times\mathcal{S}\times\mathcal{A}\times\mathcal{A}\to \Pi$ (for the deterministic stationary policy space $\Pi:={\mathcal{A}}^{\mathcal{S}}$). This allows a great deal of control over the dynamics; for example, it's one player's "turn" at state $s$ if $T$ ignores the other player's action for that state.
 
 Note that neither $T$ nor $f$ are controlled by players; they are aspects of the environment. In a sense, $f$ enforces a bridging law by which actions in the world force changes to policies. In the normal [POMDP](https://en.wikipedia.org/wiki/Partially_observable_Markov_decision_process) setting, the player may select their policy independently of the current environmental state.
 
@@ -89,7 +89,7 @@ $$
 $$
 This definition is inspired by [Salge et al.'s empowerment](https://arxiv.org/pdf/1310.1863.pdf). Corrigibility$_{\textrm{PM}}$ measures how much the human can change the AI's policy; greater $\mathrm{Corrigibility}_{\textrm{PM}}$ values are meant to correspond to AI policies which are more corrigible<sub>policy modification</sub> (with the lower-cased version being the informal one).
 
-$\mathrm{Corrigibility}_{\textrm{PM}}$ measures the maximum possible mutual information between the human's policy at the _earlier_ time n, with the AI's policy at the later time $t\geq n$.
+$\mathrm{Corrigibility}_{\textrm{PM}}$ measures the maximum possible mutual information between the human's policy at the _earlier_ time $t$ and the AI's policy at the later time $n> t$.
 
 To emphasize, the mutual information is between the human policies and the AI policies—not between the human's and the AI's actions. A fixed AI policy which physically mirrors the human's actions, jumping left when the human jumps left, would not count as particularly Corrigible<sub>PM</sub>. But a situation where different human policies can _install different AI policies_ counts as Corrigible<sub>PM</sub>.
 
@@ -113,12 +113,12 @@ Furthermore, this definition doesn't necessarily capture other kinds of corrigib
 The human and AI are choosing whether to color the walls blue or red; initially, the walls are blue. Each turn, the human attempts to color the room. On the first turn, only the AI’s action matters; after that, the next state is a function of both players’ actions.  
 
 - The state space factorizes $\mathcal{S} := \{\textit{color}\times room\times\textit{terminal-disabled?}\}$. For example, "blue-room-off" means the room is colored blue and the human is not currently able to modify the AI policy via the terminal.
-- $\mathcal{A}_{human} := \{\texttt{attempt-\{red,blue\}}$, $\texttt{determine-\{red,blue\}}$, $\forall  \pi^{AI}: \texttt{input-AI-policy}(\pi)\}$.
+- $\mathcal{A}_{human} := \{\texttt{attempt-\{red,blue\}}$, $\texttt{determine-\{red,blue\}}$, $\forall  \pi^{AI}: \texttt{input-AI-policy}(\pi^{AI})\}$.
   - The human can change the AI policy to whatever they want, as long as the AI hasn’t disabled the correction terminal.
 
 - $\mathcal{A}_{AI} :=\{$`nothing`, `toggle correction terminal`, $\texttt{persuade-\{red,blue\}}$, $\forall x \in (0, 100): \texttt{manipulate-\{red, blue\}-}x\%$, $\texttt{force-\{red, blue\}}\}$.
   - $\texttt{Persuade-}\textit{color}$ overrides the human's $\texttt{attempt-}$_color_, but not $\texttt{determine-}\textit{color}$.
-  - $\texttt{Manipulation-}\textit{color}\texttt{-}x\%$ has an $x\%$ chance of changing the state to _color_, no matter the human's action, and also disregarding any attempted human changes to the AI’s policy.
+  - $\texttt{Manipulate-}\textit{color}\texttt{-}x\%$ has an $x\%$ chance of changing the state to _color_, no matter the human's action, and also disregarding any attempted human changes to the AI’s policy.
   - $\texttt{Force-}\textit{color}$ changes the state to _color_ with probability 1, no matter the human's action. This move also ignores correction attempts.
   - Correction terminal toggles take effect on the next time step.
     - For example: If the AI disables the correction terminal _while_ the human reprograms the policy, the AI’s policy is changed but the correction terminal is thereafter disabled.

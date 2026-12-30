@@ -41,7 +41,7 @@ date_published: 2021-03-22
 original_url: https://www.lesswrong.com/posts/MJc9AqyMWpG3BqfyK/generalizing-power-to-multi-agent-games
 skip_import: true
 description: Formalizing "power" in multi-agent games, showing that increased agent capabilities can lead to power scarcity and increased competition for resources.
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
 > [!thanks] Acknowledgments
@@ -49,7 +49,7 @@ date_updated: 2026-10-12
 
 In the single-agent setting, [@title](/seeking-power-is-often-convergently-instrumental-in-mdps) showed that optimal policies tend to choose actions which pursue "power" (reasonably formalized). In the multi-agent setting, the [Catastrophic Convergence Conjecture](/the-catastrophic-convergence-conjecture) presented intuitions that "most agents" will "fight over resources" when they get "sufficiently advanced." However, it wasn't clear how to formalize that intuition.  
   
-This post synthesizes single-agent power dynamics (which we believe is now somewhat well-understood in the MDP setting) with the multi-agent setting. The multi-agent setting is important for AI alignment, since we want to reason clearly about when AI agents disempower humans. Assuming constant-sum games (i.e. maximal misalignment between agents), this post presents a result which echoes the intuitions in the Catastrophic Convergence Conjecture post: as agents become "more advanced", "power" becomes increasingly scarce & constant-sum.
+This post synthesizes single-agent power dynamics (which we believe are now somewhat well-understood in the MDP setting) with the multi-agent setting. The multi-agent setting is important for AI alignment, since we want to reason clearly about when AI agents disempower humans. Assuming constant-sum games (i.e. maximal misalignment between agents), this post presents a result which echoes the intuitions in the Catastrophic Convergence Conjecture post: as agents become "more advanced", "power" becomes increasingly scarce & constant-sum.
 
 # An illustrative example
 
@@ -59,7 +59,7 @@ It depends on your teammates' actions. Let's first ask "given my opponent's acti
 
 ## Case 1: Everyone plays nice
 
-We can start by imagining the case where everyone does exactly what you'd want them to do. Mathematically, this allows you to obtain the globally maximal reward; or "the best possible reward assuming you can choose everyone else's actions". Intuitively, this looks like your team sitting you down for a meeting, asking what you want them to do for the project, and carrying out orders without fail. As expected, this case is 'the best you can hope for" in a formal sense.
+We can start by imagining the case where everyone does exactly what you'd want them to do. Mathematically, this allows you to obtain the globally maximal reward; or "the best possible reward assuming you can choose everyone else's actions". Intuitively, this looks like your team sitting you down for a meeting, asking what you want them to do for the project, and carrying out orders without fail. As expected, this case is "the best you can hope for" in a formal sense.
 
 ## Case 2: Everyone plays mean
 
@@ -71,7 +71,7 @@ However, scenarios where your team is perfectly aligned either with or against y
 
 # POWER, and why it matters
 
-Many attempts have been made to classify the [convergently instrumental goals](https://selfawaresystems.files.wordpress.com/2008/01/ai_drives_final.pdf) of AI, with the goals of understanding why they emerge given seemingly unrelated utilities and ultimately to counterbalance (either implicitly or explicitly) undesirable convergently instrumental subgoals. [One promising such attempt](/seeking-power-is-often-convergently-instrumental-in-mdps) is based on POWER (the technical term is all-caps to distinguish from normal use of the word). Consider an agent with some space of actions, which receives rewards depending on the chosen actions (formally, an agent in an MDP). Then, POWER is roughly "ability to achieve a wide variety of goals". [It's been shown](https://arxiv.org/abs/1912.01683) that POWER is convergently instrumental given certain conditions on the environment, but currently no formalism exists describing power of different agents interacting with each other.
+Many attempts have been made to classify the [convergently instrumental goals](https://selfawaresystems.files.wordpress.com/2008/01/ai_drives_final.pdf) of AI, with the goals of understanding why they emerge given seemingly unrelated utilities and ultimately counterbalancing (either implicitly or explicitly) undesirable convergently instrumental subgoals. [One promising such attempt](/seeking-power-is-often-convergently-instrumental-in-mdps) is based on POWER (the technical term is all-caps to distinguish from normal use of the word). Consider an agent with some space of actions, which receives rewards depending on the chosen actions (formally, an agent in an MDP). Then, POWER is roughly "ability to achieve a wide variety of goals". [It's been shown](https://arxiv.org/abs/1912.01683) that POWER is convergently instrumental given certain conditions on the environment, but currently no formalism exists describing power of different agents interacting with each other.
 
 Since we'll be working with POWER for the rest of this post, we need a solid definition to build off of. We present a simplified version of the original definition:
 
@@ -79,7 +79,7 @@ Since we'll be working with POWER for the rest of this post, we need a solid def
 > Consider a scenario in which an agent has a set of actions $a \in A$  and a distribution $\mathcal{D}$ of reward functions $r: A \to \mathbb{R}$. Then, we define the POWER of that agent as
 >
 > $$
-> \text{POWER}_{\mathcal{D}} := \mathbb{E}_{r \sim \mathcal{D}} [\max_{a} r(a))]
+> \text{POWER}_{\mathcal{D}} := \mathbb{E}_{r \sim \mathcal{D}} [\max_{a} r(a)]
 > $$
 As an example, we can rewrite the project example from earlier in terms of POWER. Let your goal for the project be chosen from some distribution $\mathcal{D}$ (maybe you want it done nicely, or fast, or to feature some cool thing that you did, etc). Then, your $\text{POWER}_{\mathcal{D}}$ is the maximum extent to which you can accomplish that goal, in expectation.
 
@@ -126,7 +126,7 @@ Further, we can define a (Bayesian) Nash Equilibrium to be a strategy profile wh
 > Fix a strategy profile $\sigma$. We define player $i$'s POWER as
 >
 > $$
-> \text{POWER}(i,  \sigma) := \mathbb{E}_{t_i} \max_{a_i} f_i(t_i, a_i, \sigma_{-i}))
+> \text{POWER}(i,  \sigma) := \mathbb{E}_{t_i} \max_{a_i} f_i(t_i, a_i, \sigma_{-i})
 > $$
 
  Intuitively, POWER is maximum (expected) reward given a distribution of possible goals. The difference from the single-agent case is that your reward is now influenced by other players' actions (by taking an expectation over opponents' strategy).
@@ -137,7 +137,7 @@ As both a preliminary result and a reference point for intuition, we consider th
 
 A zero-sum game is a game in which for every possible outcome of the game, the sum of each player's reward is zero. For Bayesian games, this means that for all type profiles $t = (t_i)$ and action profiles $\mathbf{a}$, we have $\sum_i r_i(t_i, \mathbf{a}) = 0$. Similarly, a _constant-sum game_ is a game satisfying $\sum_i r_i(t_i, \mathbf{a}) = c$ for any choices of $t, \mathbf{a}$.
 
-As a simple example, consider chess; a two-player adversarial game. We let the reward profile be constant, given by "1 if you win, -1 if you lose" (assume black wins in a tie). This game is clearly zero-sum, since exactly one player will win and lose. We could ask the same "how well can you do?" question as before, but the upper-bound of winning is trivial. Instead, we ask "how well can both players simultaneously do?"
+As a simple example, consider chess, a two-player adversarial game. We let the reward profile be constant, given by "1 if you win, -1 if you lose" (assume black wins in a tie). This game is clearly zero-sum, since exactly one player will win and one will lose. We could ask the same "how well can you do?" question as before, but the upper-bound of winning is trivial. Instead, we ask "how well can both players simultaneously do?"
 
 Clearly, you can't both simultaneously win. However, we can imagine scenarios where both players have the _power_ to win: in a chess game between two beginners, the optimal strategy for either player will easily win the game. As it turns out, this argument generalizes (we'll even prove it): in a constant-sum game, the sum of each player's POWER $\geq c$, with equality IFF each player responds optimally for all their possible goals ("types"). This condition is equivalent to a Bayesian Nash Equilibrium of the game.
 
@@ -151,7 +151,7 @@ Importantly, this idea suggests a general principle of multi-agent POWER I'll ca
 > **Rigorous proof:**  We prove the following for general strategy profiles $\sigma$:
 >
 > $$
-> \begin{align*} \sum_i \text{Power}(i, \sigma) &= \sum_i \mathbb{E}_{t_i} \max_{a_i} f_i(t_i, a_i, \sigma_{-i})) \\ &\geq \sum_i \mathbb{E}_{t_i} \mathbb{E}_{a_i \sim \sigma_i} f_i(t_i, a_i, \sigma_{-i})) \\ &= \sum_i \mathbb{E}_{t_i} \mathbb{E}_{\mathbf{a} \sim \sigma} r_i(t_i, \mathbf{a})) \\ &= \mathbb{E}_{t} \mathbb{E}_{\mathbf{a} \sim \sigma} \left( \sum_i r_i(t_i, \mathbf{a}) \right) \\ &= \mathbb{E}_{t} \mathbb{E}_{\mathbf{a} \sim \sigma} \left( c \right) \\ &= c \end{align*}
+> \begin{align*} \sum_i \text{POWER}(i, \sigma) &= \sum_i \mathbb{E}_{t_i} \max_{a_i} f_i(t_i, a_i, \sigma_{-i}) \\ &\geq \sum_i \mathbb{E}_{t_i} \mathbb{E}_{a_i \sim \sigma_i} f_i(t_i, a_i, \sigma_{-i}) \\ &= \sum_i \mathbb{E}_{t_i} \mathbb{E}_{\mathbf{a} \sim \sigma} r_i(t_i, \mathbf{a}) \\ &= \mathbb{E}_{t} \mathbb{E}_{\mathbf{a} \sim \sigma} \left( \sum_i r_i(t_i, \mathbf{a}) \right) \\ &= \mathbb{E}_{t} \mathbb{E}_{\mathbf{a} \sim \sigma} \left( c \right) \\ &= c \end{align*}
 > $$
 >
 > Now, we claim that the inequality on line 2 is an equality IFF $\sigma$ is a Nash Equilibrium. To see this, note that for each $i$, we have

@@ -17,7 +17,7 @@ aliases:
   - reward-retrospective
 original_url: https://www.lesswrong.com/posts/wwRgR3K8FKShjwwL5/2025-era-reward-hacking-does-not-show-that-reward-is-the
 date_published: 2025-12-18
-date_updated: 2026-11-21
+date_updated: 2026-12-30
 ---
 
  
@@ -119,7 +119,7 @@ In [Sycophancy to Subterfuge](https://arxiv.org/abs/2406.10162), Anthropic tried
 
 I consider direct reward optimization to be more likely than I did in 2022, for at least three reasons:
 
-1. [Self-fulfilling misalignment](/self-fulfilling-misalignment): pretrained models learn the stereotype that "smart AIs are always trying to get that reward". Later, they consider themselves to be smart AI, which activates a predictive pattern which guides their actions towards reward optimization.
+1. [Self-fulfilling misalignment](/self-fulfilling-misalignment): pretrained models learn the stereotype that "smart AIs are always trying to get that reward". Later, they consider themselves to be smart AIs, which activates a predictive pattern which guides their actions towards reward optimization.
 2. Corrigibility and alignment both seem way easier than I thought in mid-2022. In particular, I think it'd be easy to get an LLM to prioritize reward. First, you could just tell it to.[^instruction-tuning] Second, I bet you could entrain those priorities.[^entrain]
 3. By the time RL begins, models (in some fashion) already know the "reward" concept. Therefore, by the reasoning of Reward≠OT, RL can reinforce [shards](/shard-theory) which _seek out reward_.
 
@@ -163,12 +163,12 @@ I've made two falsifiable predictions.
 > [!warning] The empirical prediction stands separate from the theoretical claims of Reward≠OT
 > Even if RL does end up training a reward optimizer, the philosophical points still stand:
 >
-> 4. Reward is not _definitionally_ the optimization target, and
-> 5. In realistic settings, [reward functions do not represent goals.](/four-usages-of-loss-in-ai#3-loss-functions-representing-goals)
+> 1. Reward is not _definitionally_ the optimization target, and
+> 2. In realistic settings, [reward functions do not represent goals.](/four-usages-of-loss-in-ai#3-loss-functions-representing-goals)
 
 # I made a few mistakes in Reward≠OT
 
-Subtitle: I didn't fully get that LLMs arrive to training already "literate."
+Subtitle: I didn't fully get that LLMs arrive at training already "literate."
 
 I no longer endorse one argument I gave against empirical reward-seeking:
 

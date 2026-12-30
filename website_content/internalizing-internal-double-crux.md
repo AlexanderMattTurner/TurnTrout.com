@@ -39,7 +39,7 @@ date_published: 2018-04-30
 original_url: https://www.lesswrong.com/posts/Z7Sk29PDYTooipXMS/internalizing-internal-double-crux
 skip_import: true
 description: "Overcoming self-doubt: How emotionally-charged internal dialogue helped resolve long-held anxieties and limiting beliefs."
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
 > [!quote]
@@ -60,7 +60,7 @@ I feel great, and I love it. Actually, most of the time I don't feel amazingly c
   - For me, resolution of the issue is accompanied by a warm feeling that rises to my throat in a bubbly way. My heart also feels full. This is similar to (but distinct from) the 'aww' feeling you may experience when you see cute animals.
 - [Focusing](https://radimentary.wordpress.com/2018/02/25/focusing/) is an important (and probably necessary) sub-skill.
 - Don't interrupt or otherwise obstruct one of your voices because it's "stupid" or "talked long enough" - be respectful. The outcome should not feel pre-ordained - you should be having two of your sub-agents / identities sharing their emotional and mental models to come to a fixed point of harmonious agreement.
-- Some beliefs aren't explicitly advocated by any part of you, and are instead propped up by certain memories. You can use Focusing to hone in on the memories, and then employ IDC to resolve your ongoing reaction to it.
+- Some beliefs aren't explicitly advocated by any part of you, and are instead propped up by certain memories. You can use Focusing to hone in on the memories, and then employ IDC to resolve your ongoing reaction to them.
 - Resolution cannot happen if any part of you isn't _fully_ on board with whatever agreement you've come to - this feels like a small emptiness in the pit of my stomach, in my experience.
 - Most importantly, the arguments being made should be _emotionally salient_ and not just detached, "empty" words. In my experience, if I'm totally "in my head", any modification of my System 1 feelings is impossible.
 

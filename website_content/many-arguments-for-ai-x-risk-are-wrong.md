@@ -31,7 +31,7 @@ date_published: 2024-03-05
 original_url: https://www.lesswrong.com/posts/yQSmcfN4kA7rATHGK/many-arguments-for-ai-x-risk-are-wrong
 skip_import: true
 description: Arguments that AI will inevitably "scheme" are oversimplified and unconvincing. Deep learning defies naive predictions, and better arguments are needed.
-date_updated: 2026-08-19
+date_updated: 2026-12-30
 ---
 
 > [!note] Author's note
@@ -147,7 +147,7 @@ This section doesn't prove that scheming is impossible, it just dismantles a com
 
 ## Recovering the counting argument?
 
-I think a recovered argument will need to address (some close proxy of) "what volume of parameter-space leads to scheming vs not?", which is a much harder task than counting functions. You have to not just think about "what does this system do?", but "how many ways can this function be implemented?". (Don't forget to take into account the architecture's [internal symmetries!)](https://arxiv.org/pdf/2305.17017.pdf)
+I think a recovered argument will need to address (some close proxy of) "what volume of parameter-space leads to scheming vs not?", which is a much harder task than counting functions. You have to not just think about "what does this system do?", but "how many ways can this function be implemented?". (Don't forget to take into account the architecture's [internal symmetries](https://arxiv.org/pdf/2305.17017.pdf)!)
 
 **Turns out that it's kinda hard to zero-shot predict model generalization on unknown future architectures and tasks.** That difficulty is part of why there's a whole ML subfield which studies inductive biases and tries to understand how and why they work.
 
@@ -178,7 +178,7 @@ Undo the update from the "counting argument", however, and the probability of sc
 > [!failure] Using analogical reasoning [without justifying why the processes share the relevant causal mechanisms](https://www.lesswrong.com/posts/HmQGHGCnvmpCNDBjc/current-ais-provide-nearly-no-data-relevant-to-agi-alignment?commentId=rxdFyej4jba2LwH7z).
 > For example, "ML training is like evolution" or "future direct-reward-optimization reward hacking is like that [OpenAI boat example](https://openai.com/research/faulty-reward-functions)." The probable cause of the boat example ("we directly reinforced the boat for navigating in circles") is _not_ the same as the speculated cause of certain kinds of future reward hacking ("misgeneralization").
 >
-> That is, suppose you're worried about a future AI autonomously optimizing its own numerical reward signal. You probably aren't worried because the AI was _directly historically reinforced for doing so_ (like in the boat example)—You're probably worried because the AI decided to optimize the reward on its own ("misgeneralization").
+> That is, suppose you're worried about a future AI autonomously optimizing its own numerical reward signal. You probably aren't worried because the AI was _directly historically reinforced for doing so_ (like in the boat example)—you're probably worried because the AI decided to optimize the reward on its own ("misgeneralization").
 >
 > In general: You can't just put suggestive-looking gloss on one empirical phenomenon, call it the same name as a second thing, and then draw strong conclusions about the second thing!
 
@@ -188,7 +188,7 @@ Undo the update from the "counting argument", however, and the probability of sc
 
 While it may seem like I've just pointed out a set of isolated problems, a wide range of threat models and alignment problems are downstream of the mistakes I pointed out. In my experience, I had to rederive a large part of my alignment worldview in order to root out these errors!
 
-For example, how much interpretability is nominally motivated by "being able to catch deception (in deceptively aligned systems)"? How many alignment techniques presuppose an AI being motivated by the training signal (e.g. AI Safety via Debate), or assuming that AIs cannot be trusted to train other AIs for fear of them coordinating against us? How many regulation proposals are driven by fear of the unintentional creation of goal-directed schemers?
+For example, how much interpretability is nominally motivated by "being able to catch deception (in deceptively aligned systems)"? How many alignment techniques presuppose an AI being motivated by the training signal (e.g. AI Safety via Debate), or assume that AIs cannot be trusted to train other AIs for fear of them coordinating against us? How many regulation proposals are driven by fear of the unintentional creation of goal-directed schemers?
 
 I think it's reasonable to still regulate or standardize "IF we observe autonomous power-seeking, THEN we take decisive and specific countermeasures." I still think we should run evals and think of other ways to detect if pretrained models are scheming. But I don't think we should act or legislate as if that's some kind of probable outcome.
 

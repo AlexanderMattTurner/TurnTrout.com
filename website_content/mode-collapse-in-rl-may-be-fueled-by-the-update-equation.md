@@ -34,7 +34,7 @@ date_published: 2023-06-19
 original_url: https://www.lesswrong.com/posts/A7RgYuYH4HywNeYWD/mode-collapse-in-rl-may-be-fueled-by-the-update-equation
 skip_import: true
 description: A proposed tweak to policy gradient algorithms may avoid mode collapse, but more research is needed to assess its practicality.
-date_updated: 2026-08-19
+date_updated: 2026-12-30
 ---
 
 **TL;DR:** We present an advantage variant which, in certain settings, does not train an optimal policy, but instead uses a fixed reward to update a policy a fixed amount from initialization. Non-tabular empirical results seem mixed: The policy doesn't mode-collapse, but has unclear convergence properties.
@@ -59,7 +59,7 @@ Alex thinks this equation is actually pretty messed up, although it looked decen
 
 The failure which happens is:
 
-1. The policy tries out the "wedding" action, receives strong reinforcement of $R=1$, and increasing logits on that action because its advantage was positive. The policy learns that its value is high ($v^\pi(s)=1$).
+1. The policy tries out the "wedding" action, receives strong reinforcement of $R=1$, and increases logits on that action because its advantage was positive. The policy learns that its value is high ($v^\pi(s)=1$).
 2. The policy eventually tries out the "party" action, receiving less reinforcement at $R=.5$, decreasing the logits on "party" (because its advantage was negative). The policy learns that the original state's value is low ($v^\pi(s)=.5$).
 3. The policy tries out "wedding" again, receives positive advantage relative to the low original state value. The logits go up on "wedding", and the value is once again high ($v^\pi(s)=1$).
 
@@ -67,7 +67,7 @@ This continues to happen, which means that "wedding" gets arbitrarily high logit
 
 This flaw is easiest to see formally. Initialize the $t=0$ tabular value function $v^\pi_0$ to 0, and the policy $\pi_0$ to be 50/50 for "party"/"wedding". Let $\gamma=1$, and we update the value function $v$ using tabular TD learning (with learning rate $\alpha=1$). So, for example, if the system takes the "wedding" action, its new value function $v_1^\pi(s)=1$. If the system then takes the "party" action, the value snaps back to $v_2^\pi(s)=.5$.[^2]
 
-The policy update rule is: If the advantage $A^\pi(s,a)=n$, then action $a$ becomes $n$ bits more probable under $\pi$ (i.e. we add $n$ to $\pi$'s logits on $a$). So, if $\pi_0(s,\text{`` wedding''})=.5$ and advantage $A^{\pi_0}(s,\text{`` wedding''})=1$, then $\pi_1(s,\text{`` wedding''})=.73$.
+The policy update rule is: If the advantage $A^\pi(s,a)=n$, then action $a$ becomes $n$ nats more probable under $\pi$ (i.e. we add $n$ to $\pi$'s logits on $a$). So, if $\pi_0(s,\text{`` wedding''})=.5$ and advantage $A^{\pi_0}(s,\text{`` wedding''})=1$, then $\pi_1(s,\text{`` wedding''})=.73$.
 
 Episode-by-episode:
 
@@ -82,7 +82,7 @@ With probability $1$ as $t\to \infty$, $\pi_t(\text{wedding})\to 1$. You might
 
 1. Reward chisels circuits into policy networks. Here, the network can get arbitrarily many policy gradients towards "wedding." Its logits just go up and up and up. Mode collapse.
 2. We want the reward to be _feedback_ about what kinds of completions are good (or, more abstractly, about what kinds of computations are good to run inside the network). We want a single situation to provide a _finite amount of updating._
-3. The system can get stuck in a local attractor. Imagine that we want the system to talk about parties at Chuck-E-Cheese in particular, and we give the system 2 reward if it says "We had a party at Chuck-E-Cheese." But the system may never get there during training due to exploration issues, which are _exarcerbated by the network getting penalized relative to its on-policy value estimate_ $v_{t-1}(s)$.[^explore]
+3. The system can get stuck in a local attractor. Imagine that we want the system to talk about parties at Chuck-E-Cheese in particular, and we give the system 2 reward if it says "We had a party at Chuck-E-Cheese." But the system may never get there during training due to exploration issues, which are _exacerbated by the network getting penalized relative to its on-policy value estimate_ $v_{t-1}(s)$.[^explore]
    [^explore]: In other words, PPO actively updates against actions which aren't known to beat current on-policy value $v^\pi_t(s)$. The process penalizes exploration.
 
 This doesn't seem limited to tabular TD-learning, or PPO in more realistic domains. For example, vanilla policy gradient will also allow a system to extract an unbounded amount of reinforcement from a single kind of event (e.g. "wedding"). Unless specific care is taken, Alex thinks this kind of failure happens by default in policy gradient methods.
@@ -110,11 +110,11 @@ Re-analyzing the situation:
 | $t$ | Action  | Action-conditioned TD error | $\pi_t(\text{wedding})$ | $q_{t}^\pi(\text{``We had a''},a)$ |
 | --: | :-----: | :-------------------------: | :---------------------: | :--------------------------------: |
 | 1   | wedding | (1 - 0) - 0 = 1             | .73                     | wedding: 1, party: 0               |
-| 2   | party   | (.5 - 0) - 0 = .5           | .63                     | wedding: 1, party: .5              |
-| 3   | party   | (.5 - 0) - .5 = 0           | .63                     | wedding: 1, party: .5              |
-| 4   | wedding | (1 - 0) - 1 = 0             | .63                     | wedding: 1, party: .5              |
+| 2   | party   | (.5 - 0) - 0 = .5           | .62                     | wedding: 1, party: .5              |
+| 3   | party   | (.5 - 0) - .5 = 0           | .62                     | wedding: 1, party: .5              |
+| 4   | wedding | (1 - 0) - 1 = 0             | .62                     | wedding: 1, party: .5              |
 
-The policy quickly converges to the softmax logits over the reward for the next completions, where $\frac{e^1}{e^1+e^{.5}}\approx.63$. That is, the learned policy has $R(\text{``party''})=.5$ logits on "party" and $R(\text{``wedding''})=1$ logit on "wedding". **Therefore this process does not converge to the optimal policy, even in the limit of infinite exploration. Correspondingly, there is no mode collapse in this situation.** **Reward logits are "added to" initialization logits** $\pi_0$ **(the prior over what completions to output). RL, in this setting, provides a finite amount of reinforcement for certain kinds of computation/actions.**
+The policy quickly converges to the softmax logits over the reward for the next completions, where $\frac{e^1}{e^1+e^{.5}}\approx.62$. That is, the learned policy has $R(\text{``party''})=.5$ logits on "party" and $R(\text{``wedding''})=1$ logit on "wedding". **Therefore this process does not converge to the optimal policy, even in the limit of infinite exploration. Correspondingly, there is no mode collapse in this situation.** **Reward logits are "added to" initialization logits** $\pi_0$ **(the prior over what completions to output). RL, in this setting, provides a finite amount of reinforcement for certain kinds of computation/actions.**
 
 Furthermore, self-consistent, Bellman-backed-up Q-functions will have zero advantage and zero updates. Networks aren't penalized for exploring, and there's a precise and finite amount of reinforcement which can occur given current predictions about future value, as represented by $q_t$. And training should be more stable, with fewer fluctuations in advantage with respect to the policy itself.[^3]
 
@@ -124,7 +124,7 @@ ACTDE doesn't mode collapse on wireheading, even _given_ that the network tries 
 
 Concretely, suppose that reward is 10 if you eat pizza and 100 if you wirehead. You start off with action distribution \{pizza: 1%, wirehead: 99%\}, and we're doing TD-learning in the tabular setup we just described. If so, then the policy gradients upweight wireheading more and more. This can happen until the network puts arbitrarily many logits on the wireheading action. In this situation, under these exploration assumptions and with probability $1$, PPO upweights wireheading and the policy ends up \{pizza: $\epsilon$, wirehead: $1-\epsilon$\}.
 
-However, ACTDE does not lead to arbitrarily many logits on wireheading. Instead, ACTDE leads to the softmax distribution over actions, with the softmax taken over the reward for each action. Thus, the converged policy of tabular ACTDE is about \{pizza: .02%, wirehead: 99.98%\}. That's still mostly wireheading, but there are only boundedly many logits on that action.
+However, ACTDE does not lead to arbitrarily many logits on wireheading. Instead, ACTDE leads to the softmax distribution over actions, with the softmax taken over the reward for each action. Thus, the converged policy of tabular ACTDE is about \{pizza: $e^{-90}$, wirehead: $1-e^{-90}$\}. That's still mostly wireheading, but there are only boundedly many logits on that action.
 
 # PPO vs ACTDE on the iterated prisoner's dilemma
 
@@ -176,13 +176,13 @@ Zooming out to all 10,000 epochs:
 ![A line graph titled "prisoner's dilemma with ACTDE trial 1," plotting strategy probability over 10,000 epochs. The "alternating" strategy fluctuates widely between 0.4 and 0.9 probability. The "coop-coop" and "defect-defect" strategies remain much lower, below 0.4. They kiss the softmax probabilities before extremizing again.](https://assets.turntrout.com/static/images/posts/be298eeeff0a33e1594280b3f975a2dec834b88ec76167b9.avif)
 Figure: Note that we aren't whitening the rewards.
 
-We ran 10 trials and plotted the mean and standard deviation of average returns:
+We ran 10 trials and plotted the mean and standard deviation of the strategy probabilities:
 
 ![A line chart showing the mean probability of strategies in a prisoner's dilemma with ACTDE over 10 trials. The "alternating" strategy rapidly increases to over 0.9 probability, then slowly declines to ~0.7 over 10,000 epochs. "Coop-coop" and "defect-defect" strategies remain below 0.2 probability.](https://assets.turntrout.com/static/images/posts/744c10811baadd0742a83f12af3e27a443ccb5081f5556fd.avif)
 
 There seems to be slow convergence.[^6] It could even be converging towards the uniform policy. We lean towards "convergence to uniform" due to evidence from a trial on a different reward matrix:
 
-![A line chart titled 'prisoner's dilemma with ACTDE' shows the probability trends of three strategies ('alternating', 'defect-defect', 'coop-coop') over 10,000 epochs. The 'alternating' strategy peaks above 0.9 before declining to approximately 0.75. The 'defect-defect' and 'coop-coop' strategies slowly rise from near zero to approximately 0.25 and 0.2, respectively. The final probabilities for all strategies are somewhat past the levels indicated by the theoretical softmax returns (dashed lines). This slow convergence pattern suggests the policy is contracting toward a uniform mixed strategy, possibly 1/3 probability for each strategy.](https://assets.turntrout.com/static/images/posts/1549bb3b8f9f5895b1978d5cc5cf25a3e84df4a281286365.avif)
+![A line chart titled 'prisoner's dilemma with ACTDE' shows the probability trends of three strategies ('alternating', 'defect-defect', 'coop-coop') over 10,000 epochs. The 'alternating' strategy peaks above 0.9 before declining to approximately 0.5. The 'defect-defect' and 'coop-coop' strategies slowly rise from near zero to approximately 0.25 and 0.2, respectively. The final probabilities for all strategies are somewhat past the levels indicated by the theoretical softmax returns (dashed lines). This slow convergence pattern suggests the policy is contracting toward a uniform mixed strategy, possibly 1/3 probability for each strategy.](https://assets.turntrout.com/static/images/posts/1549bb3b8f9f5895b1978d5cc5cf25a3e84df4a281286365.avif)
 
 Overall, ACTDE's results are sensitive to variations in the algorithm such as whitening advantages, detaching the value and Q-heads, and using the loss function from PPO or ILQL for the value head.
 
@@ -202,7 +202,7 @@ However, if barn-related generations are strongly rewarded in general, the model
 
 ## Reducing mode collapse
 
-In the tabular bandit regime (explored above), ACTDE adds "reward logits" ($e^{R(s,a)}$) onto the initial policy logits ($\log \pi_0(s,a)$). Maybe this is true in general (but probably not). If so, then KL penalties might be less important for keeping the trained policy $\pi$ close to the initial policy $\pi_0$.
+In the tabular bandit regime (explored above), ACTDE adds "reward logits" ($R(s,a)$) onto the initial policy logits ($\log \pi_0(s,a)$). Maybe this is true in general (but probably not). If so, then KL penalties might be less important for keeping the trained policy $\pi$ close to the initial policy $\pi_0$.
 
 Less mode collapse means higher-entropy next-token distributions, which may mean greater variety in the policy's preferences/[shards](https://www.lesswrong.com/posts/iCfdcxiyr2Kj8m8mT/the-shard-theory-of-human-values). That is, it may be rarer for motivational/goal-encoding circuits to be effectively pruned by mode-collapsed RLHF. If a system has more shards, [there's a greater chance that some of the shards care about humans](https://www.lesswrong.com/posts/2NncxDQ3KBDCxiJiP/cosmopolitan-values-don-t-come-free?commentId=ofPTrG6wsq7CxuTXk).
 
@@ -215,7 +215,7 @@ We'd be interested in the results of using RLHF on a language model using ACTDE.
 **Contributions:**
 
 - Alex came up with the modified advantage equation, illustrated with toy examples, and wrote most of this post.[^7]
-- Michael implemented and tested PPO, and ACTDE on both prisoner's dilemmas and text adventure games. Code is available at [`trl_textworld`.](https://github.com/MichaelEinhorn/trl-textworld)[^8]
+- Michael implemented and tested PPO, and ACTDE on both prisoner's dilemmas and text adventure games. Code is available at [`trl-textworld`.](https://github.com/MichaelEinhorn/trl-textworld)[^8]
 
 > [!thanks]
 > Thanks to Connor Leahy, Evan Hubinger, Ulisse Mini, Nate Soares, Leo Gao, Garrett Baker, janus, David Krueger and others for thoughts and discussions.
