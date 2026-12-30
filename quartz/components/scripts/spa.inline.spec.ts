@@ -991,6 +991,35 @@ test.describe("Page-specific stylesheets", () => {
     const mathml = page.locator(".katex .katex-mathml").first()
     expect((await mathml.boundingBox())?.width).toBeLessThanOrEqual(1)
   })
+
+  test("a page built with newer styles replaces the site's stylesheet", async ({ page }) => {
+    const siteCss = page.locator('link[rel="stylesheet"][href^="/index.css"]')
+    // The page as the next deploy would serve it, with styles that hide the content
+    await page.route("**/about", async (route) => {
+      const response = await route.fetch()
+      const html = await response.text()
+      await route.fulfill({
+        response,
+        body: html.replaceAll(/\/index\.css\?v=\w+/g, "/index.css?v=next"),
+      })
+    })
+    await page.route(/index\.css\?v=next$/, async (route) => {
+      const response = await route.fetch()
+      const css = await response.text()
+      await route.fulfill({ response, body: `${css} #center-content { opacity: 0 }` })
+    })
+    await gotoPage(page, "http://localhost:8080/welcome", "domcontentloaded")
+    await expect(siteCss).toHaveCount(1)
+    await expect(page.locator("#center-content")).toHaveCSS("opacity", "1")
+
+    await triggerAndWaitForSPANav(page, () =>
+      page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin))),
+    )
+
+    await expect(siteCss).toHaveCount(1)
+    await expect(siteCss).toHaveAttribute("href", "/index.css?v=next")
+    await expect(page.locator("#center-content")).toHaveCSS("opacity", "0")
+  })
 })
 
 test.describe("Network Behavior", () => {
@@ -1171,7 +1200,7 @@ test.describe("Document Head & Body Updates", () => {
     },
     {
       name: "spa-preserve link elements",
-      selector: 'link[rel="stylesheet"][href="/index.css"]',
+      selector: 'link[rel="stylesheet"][href^="/index.css"]',
       attributeName: "href",
     },
   ]

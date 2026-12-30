@@ -208,12 +208,27 @@ export function setupCopyButton(
   )
 }
 
-/** Adds stylesheets that `newHead` links but the document lacks (e.g. KaTeX CSS, emitted only on pages with math). */
+/**
+ * Adds stylesheets that `newHead` links but the document lacks (e.g. KaTeX CSS, emitted only on
+ * pages with math). A new version of a stylesheet, which differs only in its query, replaces the
+ * old one once it has loaded, so that the page always has styles.
+ */
 export function addMissingStylesheets(newHead: HTMLHeadElement): void {
   for (const link of newHead.querySelectorAll('link[rel="stylesheet"][href]')) {
-    const href = link.getAttribute("href")
-    if (!document.head.querySelector(`link[rel="stylesheet"][href="${href}"]`)) {
-      document.head.appendChild(link.cloneNode())
+    const href = link.getAttribute("href") as string
+    const current = Array.from(document.head.querySelectorAll('link[rel="stylesheet"][href]'))
+    if (current.some((sheet) => sheet.getAttribute("href") === href)) continue
+
+    const added = link.cloneNode() as HTMLLinkElement
+    const [path] = href.split("?")
+    const outdated = current.filter((sheet) => sheet.getAttribute("href")?.split("?")[0] === path)
+    if (outdated.length === 0) {
+      document.head.appendChild(added)
+      continue
     }
+    added.addEventListener("load", () => outdated.forEach((sheet) => sheet.remove()), {
+      once: true,
+    })
+    outdated[outdated.length - 1].after(added)
   }
 }

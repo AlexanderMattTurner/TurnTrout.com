@@ -7,7 +7,7 @@ import { load as cheerioLoad } from "cheerio"
 import { watch } from "chokidar"
 // @ts-expect-error no critical types
 import { generate } from "critical"
-import { randomUUID } from "crypto"
+import { createHash, randomUUID } from "crypto"
 import { analyzeMetafile, context, build as esBuild } from "esbuild"
 import { sassPlugin } from "esbuild-sass-plugin"
 import fs, { promises as fsPromises } from "fs"
@@ -380,7 +380,16 @@ export const loadSettings = {
   _useHtmlParser2: true,
 }
 /**
- * Handles critical CSS injection into HTML files
+ * URL of the site's stylesheet, versioned by its contents. Browsers and Cloudflare may reuse a
+ * stylesheet for hours without checking for a newer one, so a page must name the one it needs.
+ */
+async function getVersionedStylesheetUrl(outputDir: string): Promise<string> {
+  const stylesheet = await fsPromises.readFile(path.join(outputDir, "index.css"))
+  return `/index.css?v=${createHash("sha256").update(stylesheet).digest("hex").slice(0, 10)}`
+}
+
+/**
+ * Injects critical CSS into HTML files and versions their links to the site's stylesheet
  * Prevents emitting files until critical CSS is successfully generated
  */
 export async function injectCriticalCSSIntoHTMLFiles(
@@ -393,6 +402,7 @@ export async function injectCriticalCSSIntoHTMLFiles(
     throw new Error("Critical CSS generation failed. Build aborted.")
   }
 
+  const stylesheetUrl = await getVersionedStylesheetUrl(outputDir)
   for (const file of htmlFiles) {
     try {
       const htmlContent: string = await fsPromises.readFile(file, "utf-8")
@@ -404,6 +414,8 @@ export async function injectCriticalCSSIntoHTMLFiles(
       // Insert the new critical CSS at the end of the head
       const styleTag = `<style id="critical-css">${cachedCriticalCSS}</style>`
       querier("head").append(styleTag)
+
+      querier('head link[href^="/index.css"]').attr("href", stylesheetUrl)
 
       // Reorder the head elements if needed
       const updatedQuerier: CheerioAPI = reorderHead(querier)

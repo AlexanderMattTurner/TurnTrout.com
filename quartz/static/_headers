@@ -34,8 +34,8 @@
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cloud.umami.is; style-src 'self' 'unsafe-inline'; img-src 'self' https://assets.turntrout.com data:; media-src 'self' https://assets.turntrout.com; font-src 'self'; frame-src 'self' https://www.youtube.com https://manifold.markets https://dash.palform.app https://fatebook.io https://jacobgw.com; frame-ancestors 'self'; connect-src 'self' https://cloud.umami.is https://api-gateway.umami.dev; base-uri 'self'; form-action 'self' https://dash.palform.app; upgrade-insecure-requests
 
 # 2. Stylesheets & Scripts (1 Day)
-# Short cache since files lack content hashes - ensures users get daily updates
-# HTML uses no-cache, so fresh HTML will reference updated CSS/JS
+# Pages link index.css by a hash of its contents, so new styles show up at once.
+# The other files here lack hashes, so a visitor can have a day-old copy.
 /*.css
   Cache-Control: public, max-age=86400
 /*.js

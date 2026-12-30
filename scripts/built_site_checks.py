@@ -850,7 +850,8 @@ def check_asset_references(
 
     def check_asset(href: str) -> None:
         if href and not href.startswith(("http://", "https://")):
-            full_path = resolve_asset_path(href)
+            # A query versions the file but isn't part of its name
+            full_path = resolve_asset_path(href.split("?")[0])
             if not full_path.is_file():
                 missing_assets.append(f"{href} (resolved to {full_path})")
 

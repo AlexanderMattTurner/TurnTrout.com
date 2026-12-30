@@ -4321,6 +4321,15 @@ def test_check_media_asset_sources(html, expected):
                 "missing2.css (resolved to public/missing2.css)",
             ],
         ),
+        # Test case 7: Versioned assets
+        (
+            """
+            <link rel="stylesheet" href="/index.css?v=abc123">
+            <link rel="stylesheet" href="/missing.css?v=abc123">
+            """,
+            ["index.css"],
+            ["/missing.css?v=abc123 (resolved to public/missing.css)"],
+        ),
     ],
 )
 def test_check_asset_references(

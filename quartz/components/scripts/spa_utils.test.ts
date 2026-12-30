@@ -472,6 +472,19 @@ describe("updateHeadElements", () => {
       updateHeadElements(parseDoc(`<html><head>${newHtml}</head><body></body></html>`))
       expect(stylesheetHrefs()).toEqual(expected)
     })
+
+    it("swaps in a new version of a sheet once it has loaded", () => {
+      document.head.innerHTML = '<link rel="stylesheet" href="/index.css?v=old">' + katexCss
+      const newPage = parseDoc(
+        '<html><head><link rel="stylesheet" href="/index.css?v=new"></head><body></body></html>',
+      )
+      updateHeadElements(newPage)
+      const katexHref = "/static/styles/katex.min.css"
+      expect(stylesheetHrefs()).toEqual(["/index.css?v=old", "/index.css?v=new", katexHref])
+
+      document.head.querySelector('link[href$="new"]')?.dispatchEvent(new Event("load"))
+      expect(stylesheetHrefs()).toEqual(["/index.css?v=new", katexHref])
+    })
   })
 
   it("prefers non-preserve matches when updating an existing meta tag", () => {
