@@ -11,7 +11,7 @@ hideSubscriptionLinks: false
 card_image:
 aliases:
 date_published: 2024-12-04
-date_updated: 2026-12-29
+date_updated: 2026-12-30
 createBibtex: true
 ---
 
@@ -905,11 +905,7 @@ Each emoji stays glued to its preceding character and never wraps alone to the s
 
 ## Previews
 
-<span class="populate-markdown-seasonal-themes"></span>
-
-## Date-specific themes
-
-<span class="populate-markdown-date-specific-themes"></span>
+<span class="populate-markdown-sample-themes"></span>
 
 # Color palette
 

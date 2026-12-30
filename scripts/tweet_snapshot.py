@@ -78,6 +78,21 @@ TWEET_ID_RE = re.compile(r"(?:status(?:es)?/)?(?P<id>\d{5,25})")
 DIRECTIVE_RE = re.compile(r"^(?:retweeted-by|unavailable):\s*\S", re.IGNORECASE)
 
 
+def _snapshot_json_remote(tweet_id: str) -> str:
+    """R2 location of a tweet's snapshot JSON."""
+    return f"r2:{r2_sync.R2_BUCKET}/{R2_TWEETS_PREFIX}/{tweet_id}.json"
+
+
+def _media_remote(tweet_id: str) -> str:
+    """R2 directory holding a tweet's media."""
+    return f"r2:{r2_sync.R2_BUCKET}/{R2_TWEETS_PREFIX}/{tweet_id}/"
+
+
+def _snapshot_cdn_url(tweet_id: str) -> str:
+    """Public CDN URL of a tweet's snapshot JSON."""
+    return f"{CDN_BASE_URL}/{R2_TWEETS_PREFIX}/{tweet_id}.json"
+
+
 class TweetUnavailableError(RuntimeError):
     """Raised when a tweet can be resolved from neither Twitter nor R2."""
 
@@ -135,8 +150,8 @@ def derive_token(tweet_id: str) -> str:
     """
     Reproduce the syndication API's request token.
 
-    The endpoint rejects requests
-    without it; the algorithm is the one ``react-tweet`` uses.
+    The endpoint rejects requests without it; the algorithm is the one
+    ``react-tweet`` uses.
     """
     value = (int(tweet_id) / 1e15) * math.pi
     # Base-36 of the fractional-scaled id, with zeros and the dot stripped.
@@ -144,23 +159,24 @@ def derive_token(tweet_id: str) -> str:
     return re.sub(r"(?:0+|\.)", "", base36)
 
 
+_BASE36_DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz"
+
+
+def _int_to_base36(n: int) -> str:
+    """Render a non-negative integer in base 36."""
+    chars = []
+    while n > 0:
+        chars.append(_BASE36_DIGITS[n % 36])
+        n //= 36
+    return "".join(reversed(chars)) or "0"
+
+
 def _to_base36(value: float) -> str:
     """Render a non-negative float in base 36, mirroring JS
     ``Number.toString(36)``."""
-    digits = "0123456789abcdefghijklmnopqrstuvwxyz"
     whole = int(value)
     frac = value - whole
-
-    if whole == 0:
-        int_part = "0"
-    else:
-        chars = []
-        n = whole
-        while n > 0:
-            chars.append(digits[n % 36])
-            n //= 36
-        int_part = "".join(reversed(chars))
-
+    int_part = _int_to_base36(whole)
     if frac == 0:
         return int_part
 
@@ -169,7 +185,7 @@ def _to_base36(value: float) -> str:
     for _ in range(12):
         frac *= 36
         digit = int(frac)
-        frac_chars.append(digits[digit])
+        frac_chars.append(_BASE36_DIGITS[digit])
         frac -= digit
         if frac == 0:
             break
@@ -238,6 +254,7 @@ def _best_video_variant(variants: list[dict]) -> str | None:
 
 
 def _photo_entry(detail: dict, info: dict) -> dict:
+    """Normalize one photo from ``mediaDetails``."""
     return {
         "type": "photo",
         "src": detail["media_url_https"],
@@ -248,6 +265,7 @@ def _photo_entry(detail: dict, info: dict) -> dict:
 
 
 def _video_entry(detail: dict, info: dict, src: str) -> dict:
+    """Normalize one video or animated GIF from ``mediaDetails``."""
     return {
         "type": "video",
         "src": src,
@@ -359,8 +377,8 @@ def normalize(raw: dict, tweet_id: str) -> dict:
     """
     Convert a raw syndication payload into our snapshot schema.
 
-    Media URLs still
-    point at twimg here; ``localize_media`` rewrites them to the CDN.
+    Media URLs still point at twimg here; ``localize_media`` rewrites them to
+    the CDN.
     """
     handle = raw["user"]["screen_name"]
     entities = raw.get("entities", {}) or {}
@@ -408,6 +426,7 @@ MEDIA_HOSTS = frozenset({"pbs.twimg.com", "video.twimg.com"})
 
 
 def _assert_media_host(url: str) -> None:
+    """Raise unless ``url`` is served from one of ``MEDIA_HOSTS``."""
     host = urlparse(url).hostname or ""
     if host not in MEDIA_HOSTS:
         raise TweetUnavailableError(
@@ -455,14 +474,6 @@ def localize_media(
         localize_assets(quoted, "quoted-")
 
 
-def _snapshot_json_remote(tweet_id: str) -> str:
-    return f"r2:{r2_sync.R2_BUCKET}/{R2_TWEETS_PREFIX}/{tweet_id}.json"
-
-
-def _media_remote(tweet_id: str) -> str:
-    return f"r2:{r2_sync.R2_BUCKET}/{R2_TWEETS_PREFIX}/{tweet_id}/"
-
-
 def upload_snapshot(
     snapshot: dict, snapshot_path: Path, staging_dir: Path
 ) -> None:
@@ -483,10 +494,6 @@ def upload_snapshot(
             ["copyto", str(snapshot_path), _snapshot_json_remote(tweet_id)],
             config,
         )
-
-
-def _snapshot_cdn_url(tweet_id: str) -> str:
-    return f"{CDN_BASE_URL}/{R2_TWEETS_PREFIX}/{tweet_id}.json"
 
 
 def download_snapshot(

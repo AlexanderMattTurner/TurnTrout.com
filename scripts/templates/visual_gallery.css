@@ -1,0 +1,136 @@
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  margin: 1.25rem;
+}
+
+h1 {
+  margin: 0 0 0.25rem;
+}
+
+.sub {
+  color: #666;
+  margin: 0 0 1.25rem;
+}
+
+.row {
+  margin: 0 0 2.5rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid rgb(127 127 127 / 25%);
+}
+
+.row h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+  color: #333;
+}
+
+.row h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.row h3 a:hover {
+  text-decoration: underline;
+}
+
+.cells {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.cell {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.cell figcaption {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #888;
+}
+
+.cell img {
+  width: 100%;
+  height: auto;
+  display: block;
+  cursor: zoom-in;
+  border: 1px solid rgb(127 127 127 / 30%);
+  background: rgb(127 127 127 / 6%);
+}
+
+.cell.missing .placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 6rem;
+  color: #888;
+  font-size: 0.8rem;
+  border: 1px dashed rgb(127 127 127 / 40%);
+  background: rgb(127 127 127 / 5%);
+}
+
+.empty {
+  color: #888;
+}
+
+.approve {
+  margin: 0 0 1.25rem;
+}
+
+.approve a {
+  display: inline-block;
+  margin-right: 0.75rem;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  background: #1a7f37;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.approve a:hover {
+  background: #116329;
+}
+
+.lb {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 92%);
+  z-index: 9999;
+  cursor: zoom-out;
+  padding: 1rem;
+  overflow: auto;
+}
+
+.lb.show {
+  display: block;
+}
+
+.lb img {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  .row h3 {
+    color: #ddd;
+  }
+
+  .row {
+    border-color: rgb(255 255 255 / 15%);
+  }
+}
