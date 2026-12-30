@@ -61,7 +61,7 @@ for (const mode of ["light", "dark"] as const) {
 test("theme previews hold their square size before their ponds load", async ({ page }) => {
   // Without posters or videos, nothing gives the previews an intrinsic size
   await page.route(/\/pond(_frame\.avif|\.mov|\.webm)$/, (route) => route.abort())
-  await gotoPage(page, TEST_PAGE_URL)
+  await gotoPage(page, DESIGN_URL)
   const sizes = await page
     .locator("video.pond-preview")
     .evaluateAll((videos) =>
