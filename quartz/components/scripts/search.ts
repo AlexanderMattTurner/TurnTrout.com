@@ -456,6 +456,7 @@ export class PreviewManager {
   /** Empties the preview content. */
   /* istanbul ignore next */
   public clear(): void {
+    this.currentSlug = null
     this.inner.innerHTML = ""
   }
 
@@ -976,8 +977,12 @@ function addCardPreview(card: HTMLElement): void {
  */
 /* istanbul ignore next */
 function renderCardPreview(cardPreview: HTMLElement, slug: FullSlug): void {
+  // A card from a superseded or closed search must not spend main-thread time
+  // cloning a full article into a detached preview.
+  const cardSession = session
   // skipcq: JS-0098 -- void marks this fire-and-forget promise as intentionally unhandled
   void fetchContent(slug).then(({ content }) => {
+    if (cardSession !== session || !cardPreview.isConnected) return
     const article = document.createElement("article")
     article.classList.add("search-preview")
     article.appendChild(matchedFragment(content, session.term))
