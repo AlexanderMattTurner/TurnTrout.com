@@ -40,7 +40,7 @@ export function isRomanNumeral(str: string): boolean {
 }
 
 // Acronyms always small-capped, including ones that read as a Roman numeral
-// ("IID") or fall outside the uppercase patterns below ("TL;DR", "mp4").
+// ("IID", "CLI") or fall outside the uppercase patterns below ("TL;DR", "mp4").
 export const allowAcronyms: readonly string[] = [
   "IF",
   "CCC",
@@ -50,6 +50,7 @@ export const allowAcronyms: readonly string[] = [
   "MP4",
   "mp4",
   "IID",
+  "CLI",
   // Creative Commons licenses
   "CC BY",
   "CC BY-SA",
