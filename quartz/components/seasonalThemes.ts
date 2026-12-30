@@ -69,11 +69,27 @@ export const specialDays: ReadonlyMap<string, SeasonalTheme> = new Map([
     },
   ],
   [
+    "independence",
+    {
+      title: "Fourth of July",
+      pond: "/static/themes/independence",
+      season: (year: number) => [new Date(year, 6, 4), new Date(year, 6, 4)] as const,
+    },
+  ],
+  [
     "birthday",
     {
       title: "My birthday",
       pond: "/static/themes/birthday",
       season: (year: number) => [new Date(year, 7, 6), new Date(year, 7, 6)] as const,
+    },
+  ],
+  [
+    "halloween",
+    {
+      title: "Halloween",
+      pond: "/static/themes/halloween",
+      season: (year: number) => [new Date(year, 9, 31), new Date(year, 9, 31)] as const,
     },
   ],
 ])

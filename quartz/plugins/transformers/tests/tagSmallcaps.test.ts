@@ -55,6 +55,7 @@ describe("rehypeTagSmallcaps", () => {
       "<p>NASA launched a new satellite for NOAA to study GCRs.</p>",
       '<p><abbr class="small-caps">Nasa</abbr> launched a new satellite for <abbr class="small-caps">noaa</abbr> to study <abbr class="small-caps">gcr</abbr>s.</p>',
     ],
+    ["<p>A CLI tool</p>", '<p>A <abbr class="small-caps">cli</abbr> tool</p>'],
     ["<p>GPT-2-XL</p>", '<p><abbr class="small-caps">Gpt-2-xl</abbr></p>'],
     ["<p>MIRI-relevant math</p>", '<p><abbr class="small-caps">Miri</abbr>-relevant math</p>'],
     ["<p>E2EE encryption</p>", '<p><abbr class="small-caps">E2ee</abbr> encryption</p>'],

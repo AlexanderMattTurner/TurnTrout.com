@@ -71,7 +71,6 @@ export const {
 // Unicode typography constants
 export const {
   nbsp: NBSP,
-  hairSpace: HAIR_SPACE,
   leftSingleQuote: LEFT_SINGLE_QUOTE,
   rightSingleQuote: RIGHT_SINGLE_QUOTE,
   leftDoubleQuote: LEFT_DOUBLE_QUOTE,
@@ -227,6 +226,15 @@ export const LINK_TITLE_SENTINEL: string = constantsJson.linkTitleSentinel
 // Same as LINK_TITLE_SENTINEL, but renders the target title lowercased so it
 // reads naturally mid-sentence.
 export const LINK_TITLE_LOWER_SENTINEL: string = constantsJson.linkTitleLowerSentinel
+
+/**
+ * Scripts that set theme and scroll state before anything renders. They block the
+ * parser, and the build keeps them ahead of whatever else could delay them.
+ */
+export const blockingScripts = [
+  { id: "detect-initial-state", src: "/static/scripts/detectInitialState.js" },
+  { id: "instant-scroll-restoration", src: "/static/scripts/instantScrollRestoration.js" },
+] as const
 
 // UI strings for various components
 export const uiStrings = {

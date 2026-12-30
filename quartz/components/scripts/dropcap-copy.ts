@@ -13,6 +13,7 @@ export const DROPCAP_PARAGRAPH_SELECTOR = 'article[data-use-dropcap="true"] > p:
 // `::first-letter` covers leading punctuation together with the first letter.
 const DROPCAP_PATTERN = /^\P{L}*\p{L}/u
 
+/** The first text node under `element` with non-whitespace text. */
 function firstTextNode(element: Element): Text | null {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {

@@ -5,6 +5,8 @@ import { expect, test } from "./fixtures"
 import { gotoPage, isDesktopViewport, setTheme, triggerAndWaitForSPANav } from "./visual_utils"
 
 const TEST_PAGE_URL = "http://localhost:8080/test-page"
+/** Previews every theme. */
+const DESIGN_URL = "http://localhost:8080/design"
 
 /** The pond's poster and sources. */
 function getPondUrls(video: Locator): Promise<(string | null)[]> {
@@ -38,7 +40,7 @@ test("out of season, the pond is the ordinary one and no snow falls", async ({ p
 
 for (const mode of ["light", "dark"] as const) {
   test(`snow falls on both Christmas previews on a ${mode} page`, async ({ page }) => {
-    await gotoPage(page, TEST_PAGE_URL)
+    await gotoPage(page, DESIGN_URL)
     await setTheme(page, mode)
     for (const [pane, filter] of [
       ["light", "none"],
@@ -86,7 +88,7 @@ function getLinkAreas(page: Page, scope: string): Locator {
 for (const [id, { link }] of seasonalThemes) {
   test(`the ${id} pond and its previews link to ${link?.href ?? "nothing"}`, async ({ page }) => {
     await pinTheme(page, id)
-    await gotoPage(page, TEST_PAGE_URL)
+    await gotoPage(page, DESIGN_URL)
     for (const pond of getPonds(page, id)) {
       const areas = getLinkAreas(page, pond).filter({ visible: true })
       await expect(areas).toHaveCount(link?.areas.length ?? 0)
@@ -177,6 +179,7 @@ test.describe("at Christmas", () => {
   })
 
   test("the summer preview keeps the summer pond", async ({ page }) => {
+    await gotoPage(page, DESIGN_URL)
     const preview = page.locator('.light-mode[data-seasonal-theme="summer"] video')
     expect(await getPondUrls(preview)).toEqual(pondUrls("/static"))
   })
@@ -241,7 +244,7 @@ test.describe("at Christmas", () => {
   })
 
   test("?snowfall=none stops the snow and keeps the wintry pond", async ({ page }) => {
-    await gotoPage(page, `${TEST_PAGE_URL}?snowfall=none`)
+    await gotoPage(page, `${DESIGN_URL}?snowfall=none`)
     expect(await getPondUrls(page.locator("#pond-video"))).toEqual(
       pondUrls("/static/themes/christmas"),
     )

@@ -11,6 +11,14 @@ describe("seasonal themes", () => {
     ["christmas", new Date(2028, 1, 29, 23, 59), true],
     ["christmas", new Date(2027, 2, 1), false],
     ["christmas", new Date(2026, 6, 25), false],
+    ["independence", new Date(2026, 6, 3, 23, 59), false],
+    ["independence", new Date(2026, 6, 4), true],
+    ["independence", new Date(2026, 6, 4, 23, 59), true],
+    ["independence", new Date(2026, 6, 5), false],
+    ["halloween", new Date(2026, 9, 30, 23, 59), false],
+    ["halloween", new Date(2026, 9, 31), true],
+    ["halloween", new Date(2026, 9, 31, 23, 59), true],
+    ["halloween", new Date(2026, 10, 1), false],
     ["birthday", new Date(2026, 7, 5, 23, 59), false],
     ["birthday", new Date(2026, 7, 6), true],
     ["birthday", new Date(2026, 7, 6, 23, 59), true],
@@ -34,7 +42,9 @@ describe("seasonal themes", () => {
 
   it.each([
     [new Date(2027, 1, 14), ["valentine", "christmas"]],
+    [new Date(2026, 6, 4), ["independence", "summer"]],
     [new Date(2026, 7, 6), ["birthday", "summer"]],
+    [new Date(2026, 9, 31), ["halloween", "fall"]],
   ])("puts a special day before the season it falls in: %s", (day, themes) => {
     expect(themesOn(day)).toEqual(themes)
   })

@@ -8,7 +8,6 @@ import {
   setupCopyButton,
   svgCheck,
   svgCopy,
-  throttle,
 } from "./component_script_utils"
 
 const frameTime = 16
@@ -50,69 +49,6 @@ afterEach(() => {
   }
 })
 
-describe("throttle", () => {
-  it("should only call function once within delay period", () => {
-    const func = jest.fn()
-    const throttled = throttle(func, 100)
-
-    throttled() // Should call immediately
-    throttled() // Should be ignored
-    throttled() // Should be ignored
-
-    expect(func).toHaveBeenCalledTimes(1)
-  })
-
-  it("should call function again after delay", () => {
-    const func = jest.fn()
-    const throttled = throttle(func, 100)
-
-    throttled()
-    jest.advanceTimersByTime(150)
-    throttled()
-
-    expect(func).toHaveBeenCalledTimes(2)
-  })
-
-  it("should schedule execution via requestAnimationFrame when called before delay", () => {
-    const func = jest.fn()
-    const throttled = throttle(func, 100)
-
-    // First call executes immediately
-    throttled()
-    expect(func).toHaveBeenCalledTimes(1)
-
-    // Reset mock to track next calls
-    func.mockClear()
-
-    // Call again quickly - should schedule for next frame
-    jest.advanceTimersByTime(50) // Not enough time has passed
-    throttled()
-    expect(func).not.toHaveBeenCalled() // Should not have called yet
-
-    // Advance by frame time to trigger requestAnimationFrame callback
-    jest.advanceTimersByTime(frameTime)
-    expect(func).toHaveBeenCalledTimes(1)
-  })
-
-  it("should ignore subsequent calls when frame is already scheduled", () => {
-    const func = jest.fn()
-    const throttled = throttle(func, 100)
-
-    // First call executes immediately
-    throttled()
-    func.mockClear()
-
-    // Call again quickly - should schedule for next frame
-    jest.advanceTimersByTime(50)
-    throttled()
-    throttled() // This should be ignored because frame is already scheduled
-    throttled() // This should also be ignored
-
-    jest.advanceTimersByTime(frameTime)
-    expect(func).toHaveBeenCalledTimes(1) // Only called once despite multiple attempts
-  })
-})
-
 describe("debounce", () => {
   it("should delay function execution", () => {
     const func = jest.fn()
@@ -123,15 +59,6 @@ describe("debounce", () => {
     expect(func).not.toHaveBeenCalled()
 
     jest.advanceTimersByTime(150)
-    expect(func).toHaveBeenCalledTimes(1)
-  })
-
-  it("should execute immediately with immediate flag", () => {
-    const func = jest.fn()
-    const debounced = debounce(func, 100, true)
-    const event = new KeyboardEvent("keydown")
-
-    debounced(event)
     expect(func).toHaveBeenCalledTimes(1)
   })
 
@@ -147,43 +74,6 @@ describe("debounce", () => {
     jest.advanceTimersByTime(150)
     jest.runAllTimers()
     expect(func).toHaveBeenCalledTimes(1)
-  })
-
-  it("should respect immediate flag and not call after wait period when immediate is true", () => {
-    const func = jest.fn()
-    const debounced = debounce(func, 100, true)
-    const event = new KeyboardEvent("keydown")
-
-    // First call should execute immediately
-    debounced(event)
-    expect(func).toHaveBeenCalledTimes(1)
-
-    // Second call within wait period should be ignored completely
-    jest.advanceTimersByTime(50)
-    debounced(event)
-    expect(func).toHaveBeenCalledTimes(1)
-
-    // Even after wait period, no trailing call should happen
-    jest.advanceTimersByTime(100)
-    jest.runAllTimers()
-    expect(func).toHaveBeenCalledTimes(1)
-  })
-
-  it("should allow immediate call again after wait period with immediate flag", () => {
-    const func = jest.fn()
-    const debounced = debounce(func, 100, true)
-    const event = new KeyboardEvent("keydown")
-
-    // First call should execute immediately
-    debounced(event)
-    expect(func).toHaveBeenCalledTimes(1)
-
-    // Wait for cooldown period to expire
-    jest.advanceTimersByTime(150)
-
-    // Next call should execute immediately again
-    debounced(event)
-    expect(func).toHaveBeenCalledTimes(2)
   })
 
   it("should handle cancel method", () => {

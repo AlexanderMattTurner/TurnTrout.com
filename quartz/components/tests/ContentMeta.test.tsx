@@ -24,7 +24,7 @@ import {
   renderNextPostJsx,
   renderPostStatistics,
   renderPreviousPostJsx,
-  RenderPublicationInfo,
+  renderPublicationInfo,
   renderReadingTime,
   renderSequenceInfo,
   renderSequenceTitleJsx,
@@ -87,14 +87,13 @@ const createFileData = (
     relativePath: overrides?.relativePath || "test.md",
   }) as QuartzPluginData
 
-// Smoke test for RenderPublicationInfo
+// Smoke test for renderPublicationInfo
 it("renders without crashing", () => {
   const div = document.createElement("div")
   const root = createRoot(div)
 
-  const cfg = {} as GlobalConfiguration
   const fileData = {} as QuartzPluginData
-  const publicationInfo = RenderPublicationInfo(cfg, fileData)
+  const publicationInfo = renderPublicationInfo(fileData)
   root.render(publicationInfo as React.ReactElement)
 })
 
@@ -123,19 +122,19 @@ describe("processReadingTime", () => {
   })
 })
 
-describe("RenderPublicationInfo", () => {
+describe("renderPublicationInfo", () => {
   it.each([
     ["no date_published", { date_published: undefined }],
     ["hide_metadata is true", { hide_metadata: true }],
   ])("should return null when %s", (_, overrides) => {
     const fileData = createFileData(overrides)
-    const result = RenderPublicationInfo(mockConfig, fileData)
+    const result = renderPublicationInfo(fileData)
     expect(result).toBeNull()
   })
 
   it("should render basic publication info without original URL", () => {
     const fileData = createFileData()
-    const result = RenderPublicationInfo(mockConfig, fileData)
+    const result = renderPublicationInfo(fileData)
 
     expect(result?.type).toBe("span")
     expect(result?.props.className).toBe("publication-str")
@@ -150,7 +149,7 @@ describe("RenderPublicationInfo", () => {
     const fileData = createFileData({
       original_url: "https://example.com/post",
     })
-    const result = RenderPublicationInfo(mockConfig, fileData)
+    const result = renderPublicationInfo(fileData)
 
     expect(result?.type).toBe("span")
     expect(result?.props.className).toBe("publication-str")
@@ -171,7 +170,7 @@ describe("RenderPublicationInfo", () => {
     })
 
     expect(() => {
-      RenderPublicationInfo(mockConfig, fileData)
+      renderPublicationInfo(fileData)
     }).toThrow()
   })
 })
@@ -182,13 +181,13 @@ describe("renderLastUpdated", () => {
     ["hide_metadata is true", { hide_metadata: true }],
   ])("should return null when %s", (_, overrides) => {
     const fileData = createFileData(overrides)
-    const result = renderLastUpdated(mockConfig, fileData)
+    const result = renderLastUpdated(fileData)
     expect(result).toBeNull()
   })
 
   it("should render update info with github link and date", () => {
     const fileData = createFileData({ date_updated: "2024-03-20" })
-    const result = renderLastUpdated(mockConfig, fileData)
+    const result = renderLastUpdated(fileData)
 
     expect(result?.type).toBe("span")
     expect(result?.props.className).toBe("last-updated-str")
@@ -211,7 +210,7 @@ describe("renderLastUpdated", () => {
       filePath: testPath as FilePath,
     }) as QuartzPluginData
 
-    const result = renderLastUpdated(mockConfig, fileData)
+    const result = renderLastUpdated(fileData)
     const linkElement = result?.props.children[0]
 
     expect(linkElement.props.href).toBe(`${GITHUB_URL_STEM}${testPath}`)
@@ -672,8 +671,8 @@ describe("date handling", () => {
       date_updated: new Date("2024-03-20"),
     })
 
-    const publicationInfo = RenderPublicationInfo(mockConfig, fileData)
-    const updateInfo = renderLastUpdated(mockConfig, fileData)
+    const publicationInfo = renderPublicationInfo(fileData)
+    const updateInfo = renderLastUpdated(fileData)
 
     // Verify both elements are rendered
     expect(publicationInfo).not.toBeNull()

@@ -73,7 +73,7 @@ const testEmitFiles = async (
   return files
 }
 
-const getLatestHtmlContent = (write: jest.MockedFunction<typeof import("./helpers").write>) => {
+const getLatestHtmlContent = (write: jest.MockedFunction<typeof import("./write").write>) => {
   expect(write).toHaveBeenCalled()
   return write.mock.calls[write.mock.calls.length - 1][0].content
 }
@@ -82,7 +82,7 @@ const testHtmlMetadata = async (
   plugin: ReturnType<typeof import("./aliases").AliasRedirects>,
   mockCtx: BuildCtx,
   content: [string, ProcessedContent][],
-  write: jest.MockedFunction<typeof import("./helpers").write>,
+  write: jest.MockedFunction<typeof import("./write").write>,
   assertions: (htmlContent: string) => void,
 ) => {
   await plugin.emit(mockCtx, [content[0][1]], mockStaticResources)
@@ -91,21 +91,21 @@ const testHtmlMetadata = async (
 }
 
 // Mock the helpers module first using jest.unstable_mockModule
-jest.unstable_mockModule("./helpers", () => ({
+jest.unstable_mockModule("./write", () => ({
   write: jest.fn(async (opts: { slug: FullSlug }) => {
     return await Promise.resolve(`${opts.slug}.html`)
   }),
 }))
 
 describe("AliasRedirects", () => {
-  let write: jest.MockedFunction<typeof import("./helpers").write>
+  let write: jest.MockedFunction<typeof import("./write").write>
   let AliasRedirects: typeof import("./aliases").AliasRedirects
   let plugin: ReturnType<typeof AliasRedirects>
   let defaultCardUrl: string
 
   // Import the mocked modules asynchronously
   beforeAll(async () => {
-    const helpers = await import("./helpers")
+    const helpers = await import("./write")
     write = helpers.write as jest.MockedFunction<typeof helpers.write>
 
     const aliasesModule = await import("./aliases")
