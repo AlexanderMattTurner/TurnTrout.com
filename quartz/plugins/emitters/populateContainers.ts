@@ -340,54 +340,94 @@ const pondAttributes = {
 /** Neither it nor the next year is a leap year, so that captions always give February 28 days. */
 const captionYear = 2026
 
+/**
+ * Stand-ins for the full list of themes on the test page: a season and a special day. Their
+ * titles and dates are fixed here, so that the page's screenshots don't depend on the real ones.
+ */
+export const sampleThemes: typeof seasonalThemes = new Map([
+  [
+    "spring",
+    {
+      title: "Spring",
+      pond: "/static/themes/spring",
+      season: (year: number) => [new Date(year, 2, 1), new Date(year, 4, 31)] as const,
+    },
+  ],
+  [
+    "birthday",
+    {
+      title: "My birthday",
+      pond: "/static/themes/birthday",
+      season: (year: number) => [new Date(year, 7, 6), new Date(year, 7, 6)] as const,
+    },
+  ],
+])
+
 /** Shows each theme's pond in simulated light and dark mode, its site card, and its dates. */
-export const themePreviews: ReadonlyMap<string, Element> = new Map(
-  [...seasonalThemes].map(([id, { pond, season }]) => {
-    const pondLink = render(PondLink({ id }))
-    const panes = ["Light", "Dark"].map((mode) =>
-      h(`div.theme-preview.${mode.toLowerCase()}-mode`, { dataSeasonalTheme: id }, [
-        `${mode} mode`,
-        h("div.pond-frame", [
-          h("video.pond-preview.no-vsc", { ...pondAttributes, poster: `${pond}/pond_frame.avif` }, [
-            h("source", { src: `${pond}/pond.mov`, type: "video/mp4; codecs=hvc1" }),
-            h("source", { src: `${pond}/pond.webm`, type: "video/webm" }),
+export const themePreviews = (themes: typeof seasonalThemes): ReadonlyMap<string, Element> =>
+  new Map(
+    [...themes].map(([id, { pond, season }]) => {
+      const pondLink = render(PondLink({ id }))
+      const panes = ["Light", "Dark"].map((mode) =>
+        h(`div.theme-preview.${mode.toLowerCase()}-mode`, { dataSeasonalTheme: id }, [
+          `${mode} mode`,
+          h("div.pond-frame", [
+            h(
+              "video.pond-preview.no-vsc",
+              { ...pondAttributes, poster: `${pond}/pond_frame.avif` },
+              [
+                h("source", { src: `${pond}/pond.mov`, type: "video/mp4; codecs=hvc1" }),
+                h("source", { src: `${pond}/pond.webm`, type: "video/webm" }),
+              ],
+            ),
+            ...fromHtml(pondLink, { fragment: true }).children,
           ]),
-          ...fromHtml(pondLink, { fragment: true }).children,
         ]),
-      ]),
-    )
-    const [first, last] = season(captionYear).map((day) => formatMonthDay(day, "long"))
-    const dates = first === last ? `on ${first}` : `from ${first} to ${last}`
-    const note =
-      id === "christmas"
-        ? " On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any URL to stop it."
-        : ""
-    const caption = h(
-      "figcaption",
-      fromHtml(`This theme runs ${dates}.${note}`, { fragment: true }).children,
-    )
-    applyInlineFormattingTransforms(caption)
-    const card = id === "summer" ? defaultCard : seasonalCards.get(id)
-    const preview = h("figure", [
-      h("div.theme-panes", panes),
-      card &&
-        h("img.theme-card", {
-          src: card.url,
-          alt: card.alt,
-          width: cardImageWidth,
-          height: cardImageHeight,
-        }),
-      caption,
-    ])
-    return [id, preview] as const
-  }),
-)
+      )
+      const [first, last] = season(captionYear).map((day) => formatMonthDay(day, "long"))
+      const dates = first === last ? `on ${first}` : `from ${first} to ${last}`
+      const note =
+        id === "christmas"
+          ? " On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any URL to stop it."
+          : ""
+      const caption = h(
+        "figcaption",
+        fromHtml(`This theme runs ${dates}.${note}`, { fragment: true }).children,
+      )
+      applyInlineFormattingTransforms(caption)
+      const card = id === "summer" ? defaultCard : seasonalCards.get(id)
+      const preview = h("figure", [
+        h("div.theme-panes", panes),
+        card &&
+          h("img.theme-card", {
+            src: card.url,
+            alt: card.alt,
+            width: cardImageWidth,
+            height: cardImageHeight,
+          }),
+        caption,
+      ])
+      return [id, preview] as const
+    }),
+  )
+
+type ThemeContainerPrefix = "populate-theme" | "populate-sample-theme"
 
 /** Markdown with a subsection for each theme, holding the container its preview fills. */
-export const themeSubsections = (themes: typeof seasonalThemes): string =>
+export const themeSubsections = (
+  themes: typeof seasonalThemes,
+  prefix: ThemeContainerPrefix = "populate-theme",
+): string =>
   [...themes]
-    .map(([id, { title }]) => `### ${title}\n\n<div class="populate-theme-${id}"></div>`)
+    .map(([id, { title }]) => `### ${title}\n\n<div class="${prefix}-${id}"></div>`)
     .join("\n\n")
+
+/** Generators that fill the containers of `themeSubsections`. */
+const themeGenerators = (
+  themes: typeof seasonalThemes,
+  prefix: ThemeContainerPrefix = "populate-theme",
+): (readonly [string, ContentGenerator])[] =>
+  [...themePreviews(themes)].map(([id, preview]) => [`${prefix}-${id}`, () => [preview]])
 
 /**
  * Generates favicon elements based on favicon counts from the build process.
@@ -575,9 +615,8 @@ const createPopulatorMap = (
       generateSpecialFaviconContent(specialFaviconPaths.anchor, "A counterclockwise arrow."),
     ],
     // Classes
-    ...[...themePreviews].map(
-      ([id, preview]) => [`populate-theme-${id}`, () => [preview]] as const,
-    ),
+    ...themeGenerators(seasonalThemes),
+    ...themeGenerators(sampleThemes, "populate-sample-theme"),
     ["populate-commit-count", generateConstantContent(stats.commitCount.toLocaleString())],
     [
       "populate-human-commit-count",
