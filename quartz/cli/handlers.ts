@@ -410,18 +410,27 @@ export const loadSettings = {
 }
 
 /**
- * URL of the site's stylesheet, versioned by its contents. Browsers and Cloudflare may reuse a
- * stylesheet for hours without checking for a newer one, so a page must name the one it needs.
- * `scripts/subfont.sh` changes the stylesheet in production, and updates the version in the pages.
+ * Versions a page's links to the site's stylesheet and scripts by the contents of each file.
+ * Browsers and Cloudflare may reuse these files for hours without checking for newer ones, so a
+ * page must name the ones it needs. `scripts/subfont.sh` changes the stylesheet in production, and
+ * updates its version in the pages.
  */
-async function getVersionedStylesheetUrl(outputDir: string): Promise<string> {
-  const stylesheet = await fsPromises.readFile(path.join(outputDir, "index.css"))
-  return `/index.css?v=${createHash("sha256").update(stylesheet).digest("hex").slice(0, 10)}`
+async function versionAssets(querier: CheerioAPI, outputDir: string): Promise<void> {
+  const assets = querier('head link[href^="/index.css"], script[src]:not([src^="http"])')
+  for (const asset of assets.toArray()) {
+    const attribute = asset.name === "link" ? "href" : "src"
+    const [url] = asset.attribs[attribute].split("?")
+    // Relative URLs also lead to the site's root
+    const contents = await fsPromises.readFile(path.join(outputDir, url.replace(/^[./]+/, "")))
+    const version = createHash("sha256").update(contents).digest("hex").slice(0, 10)
+    querier(asset).attr(attribute, `${url}?v=${version}`)
+  }
 }
 
 /**
  * Inlines the critical CSS into each HTML file's `<head>`, generating it first if
- * needed, and versions the file's links to the site's stylesheet. No file is written until the critical CSS is successfully generated.
+ * needed, and versions the file's links to the site's stylesheet and scripts.
+ * No file is written until the critical CSS is successfully generated.
  */
 export async function injectCriticalCSSIntoHTMLFiles(
   htmlFiles: string[],
@@ -433,14 +442,13 @@ export async function injectCriticalCSSIntoHTMLFiles(
     throw new Error("Critical CSS generation failed. Build aborted.")
   }
 
-  const stylesheetUrl = await getVersionedStylesheetUrl(outputDir)
   for (const file of htmlFiles) {
     try {
       const htmlContent: string = await fsPromises.readFile(file, "utf-8")
       const querier = cheerioLoad(htmlContent, loadSettings)
       querier("style#critical-css").remove()
       querier("head").append(`<style id="critical-css">${cachedCriticalCSS}</style>`)
-      querier('head link[href^="/index.css"]').attr("href", stylesheetUrl)
+      await versionAssets(querier, outputDir)
       reorderHead(querier)
       await fsPromises.writeFile(file, querier.html(loadSettings))
     } catch (err) {

@@ -1374,7 +1374,7 @@ test.describe("Image comparison slider without its script", () => {
   }
 
   test("shows the split images before the web component renders", async ({ page }) => {
-    await page.route("**/img-comparison-slider.js", (route) => route.abort())
+    await page.route("**/img-comparison-slider.js?v=*", (route) => route.abort())
     await page.goto("http://localhost:8080/test-page", { waitUntil: "domcontentloaded" })
 
     const { first, firstBox, secondBox } = await readSlider(page)
