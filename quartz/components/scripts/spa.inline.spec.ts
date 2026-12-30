@@ -987,6 +987,40 @@ test.describe("Page-specific stylesheets", () => {
     const mathml = page.locator(".katex .katex-mathml").first()
     expect((await mathml.boundingBox())?.width).toBeLessThanOrEqual(1)
   })
+
+  test("a page from a newer build loads in full", async ({ page }) => {
+    await page.route("**/about", async (route) => {
+      const response = await route.fetch()
+      const html = await response.text()
+      await route.fulfill({ response, body: html.replaceAll(/\.css\?v=\w+/g, ".css?v=next") })
+    })
+    const newStyles = page.locator('link[rel="stylesheet"][href="/index.css?v=next"]')
+    const scrollY = () => page.evaluate(() => Math.round(window.scrollY))
+    const loadInFull = async (trigger: () => void) => {
+      const load = page.waitForEvent("domcontentloaded")
+      await page.evaluate(trigger)
+      await load
+      await page.waitForFunction(() => window.__routerInitialized, null, { polling: 100 })
+    }
+
+    await gotoPage(page, "http://localhost:8080/design", "domcontentloaded")
+    await page.waitForFunction(() => window.__routerInitialized, null, { polling: 100 })
+    await page.evaluate(() => window.scrollTo(0, 600))
+    await page.waitForFunction(() => history.state?.scroll === 600, null, { polling: 100 })
+
+    await loadInFull(() => {
+      // skipcq: JS-0098 — the reload ends this page, so nothing can await the navigation
+      void window.spaNavigate(new URL("/about", window.location.origin))
+    })
+    await expect(page).toHaveURL(/\/about$/)
+    await expect(newStyles).toHaveCount(1)
+    expect(await scrollY()).toBe(0)
+
+    await loadInFull(() => history.back())
+    await expect(page).toHaveURL(/\/design$/)
+    await expect(newStyles).toHaveCount(0)
+    await expect.poll(scrollY).toBe(600)
+  })
 })
 
 test.describe("Network Behavior", () => {
@@ -1167,7 +1201,7 @@ test.describe("Document Head & Body Updates", () => {
     },
     {
       name: "spa-preserve link elements",
-      selector: 'link[rel="stylesheet"][href="/index.css"]',
+      selector: 'link[rel="stylesheet"][href^="/index.css"]',
       attributeName: "href",
     },
   ]

@@ -7,7 +7,7 @@ import { load as cheerioLoad } from "cheerio"
 import { watch } from "chokidar"
 // @ts-expect-error no critical types
 import { generate } from "critical"
-import { randomUUID } from "crypto"
+import { createHash, randomUUID } from "crypto"
 import {
   analyzeMetafile,
   type BuildContext,
@@ -410,8 +410,18 @@ export const loadSettings = {
 }
 
 /**
+ * URL of the site's stylesheet, versioned by its contents. Browsers and Cloudflare may reuse a
+ * stylesheet for hours without checking for a newer one, so a page must name the one it needs.
+ * `scripts/subfont.sh` changes the stylesheet in production, and updates the version in the pages.
+ */
+async function getVersionedStylesheetUrl(outputDir: string): Promise<string> {
+  const stylesheet = await fsPromises.readFile(path.join(outputDir, "index.css"))
+  return `/index.css?v=${createHash("sha256").update(stylesheet).digest("hex").slice(0, 10)}`
+}
+
+/**
  * Inlines the critical CSS into each HTML file's `<head>`, generating it first if
- * needed. No file is written until the critical CSS is successfully generated.
+ * needed, and versions the file's links to the site's stylesheet. No file is written until the critical CSS is successfully generated.
  */
 export async function injectCriticalCSSIntoHTMLFiles(
   htmlFiles: string[],
@@ -423,12 +433,14 @@ export async function injectCriticalCSSIntoHTMLFiles(
     throw new Error("Critical CSS generation failed. Build aborted.")
   }
 
+  const stylesheetUrl = await getVersionedStylesheetUrl(outputDir)
   for (const file of htmlFiles) {
     try {
       const htmlContent: string = await fsPromises.readFile(file, "utf-8")
       const querier = cheerioLoad(htmlContent, loadSettings)
       querier("style#critical-css").remove()
       querier("head").append(`<style id="critical-css">${cachedCriticalCSS}</style>`)
+      querier('head link[href^="/index.css"]').attr("href", stylesheetUrl)
       reorderHead(querier)
       await fsPromises.writeFile(file, querier.html(loadSettings))
     } catch (err) {

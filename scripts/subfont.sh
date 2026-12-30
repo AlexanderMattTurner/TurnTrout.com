@@ -23,6 +23,10 @@ NODE_OPTIONS="--max-old-space-size=12288" pnpm exec subfont --root public/ $html
 # shellcheck disable=SC2086
 ./scripts/block_katex_font_display.sh $html_files
 
+# subfont rewrote index.css, so point the pages at the hash of its new contents.
+stylesheet_hash=$(sha256sum public/index.css | cut -c1-10)
+find public -type f -name "*.html" -exec sed -i "s|/index\.css?v=[0-9a-f]*|/index.css?v=$stylesheet_hash|g" {} +
+
 # Refresh config/font_stats.md from the just-emitted subset woff2s so the
 # design page picks up current sizes on the next build.
 echo "Regenerating config/font_stats.md"

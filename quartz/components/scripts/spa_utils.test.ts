@@ -12,6 +12,7 @@ import {
 } from "../constants"
 import {
   extractMetaRefreshUrl,
+  getAssetVersions,
   getNavigationOpts,
   handleNavigationScroll,
   isElement,
@@ -466,6 +467,12 @@ describe("updateHeadElements", () => {
         katexCss + katexCss,
         ["/static/styles/katex.min.css"],
       ],
+      [
+        "ignores a new version of a sheet",
+        indexCss,
+        `${indexCss.replace(".css", ".css?v=2")}`,
+        ["/index.css"],
+      ],
       ["ignores a stylesheet link without href", "", '<link rel="stylesheet">', []],
     ])("%s", (_label, currentHtml, newHtml, expected) => {
       document.head.innerHTML = currentHtml
@@ -543,4 +550,14 @@ describe("updateHeadElements", () => {
     expect(metas).toHaveLength(1)
     expect(metas[0].getAttribute("media")).toBe("(prefers-color-scheme: light)")
   })
+})
+
+it("getAssetVersions reads the versions of styles and scripts, and nothing else", () => {
+  const page = new DOMParser().parseFromString(
+    `<link rel="preload" href="/index.css?v=a"><link rel="stylesheet" href="/index.css?v=a">
+    <link rel="stylesheet" href="/katex.css"><script src="https://example.com/x.js"></script>
+    <img src="/image.avif?v=1"><script src="../postscript.js?v=b"></script>`,
+    "text/html",
+  )
+  expect(getAssetVersions(page)).toBe("a,b")
 })

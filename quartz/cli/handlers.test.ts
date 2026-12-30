@@ -265,6 +265,46 @@ describe("maybeGenerateCriticalCSS variable replacement", () => {
     writeSpy.mockRestore()
   }, 10000)
 
+  it("links the stylesheet by a hash of its contents", async () => {
+    const htmlPath = path.join(outputDir, "index.html")
+    const cssPath = path.join(outputDir, "index.css")
+    const katexDir = path.join(outputDir, "static", "styles")
+    await ensureDir(katexDir)
+    await fsExtra.writeFile(path.join(katexDir, "katex.min.css"), "/* katex */")
+    await fsExtra.writeFile(
+      htmlPath,
+      `<!DOCTYPE html><html><head>
+        <link rel="preload" href="/index.css" as="style">
+        <link rel="stylesheet" href="/index.css">
+        <link rel="stylesheet" href="/static/styles/katex.min.css">
+      </head><body></body></html>`,
+    )
+    const criticalScssPath = path.resolve("quartz/styles/critical.scss")
+    const realReadFile = fs.promises.readFile
+    const readFileSpy = jest
+      .spyOn(fs.promises, "readFile")
+      .mockImplementation((fp, ...args) =>
+        fp === criticalScssPath ? Promise.resolve("body{}") : realReadFile(fp, ...args),
+      )
+    const buildWith = async (css: string): Promise<string[]> => {
+      await fsExtra.writeFile(cssPath, css)
+      await injectCriticalCSSIntoHTMLFiles([htmlPath], outputDir)
+      const html = await fsExtra.readFile(htmlPath, "utf-8")
+      return [...html.matchAll(/<link[^>]*href="(?<href>[^"]*)"/g)].map((match) => match[1])
+    }
+
+    const [preload, stylesheet, katex] = await buildWith("a{color:red}")
+    expect(stylesheet).toMatch(/^\/index\.css\?v=[0-9a-f]{10}$/)
+    expect(preload).toBe(stylesheet)
+    expect(katex).toBe("/static/styles/katex.min.css")
+
+    expect(await buildWith("a{color:red}")).toEqual([stylesheet, stylesheet, katex])
+    const [, changed] = await buildWith("a{color:blue}")
+    expect(changed).toMatch(/^\/index\.css\?v=[0-9a-f]{10}$/)
+    expect(changed).not.toBe(stylesheet)
+    readFileSpy.mockRestore()
+  }, 10000)
+
   it("should throw when a file cannot be processed rather than silently continuing", async () => {
     const criticalScssPath = path.resolve("quartz/styles/critical.scss")
     const htmlPath = path.join(outputDir, "index.html")
