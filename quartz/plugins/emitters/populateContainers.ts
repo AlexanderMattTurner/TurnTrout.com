@@ -430,7 +430,8 @@ const themeGenerators = (
   [...themePreviews(themes)].map(([id, preview]) => [`${prefix}-${id}`, () => [preview]])
 
 /**
- * Generates favicon elements based on favicon counts from the build process.
+ * Generates a table of the favicons linked often enough to appear on the site.
+ * Rows are in URL order, so they stay put when an edit changes a link count.
  */
 export const generateFaviconContent = (): ContentGenerator => {
   return async (): Promise<Element[]> => {
@@ -438,7 +439,7 @@ export const generateFaviconContent = (): ContentGenerator => {
     logger.info(`Got ${faviconCounts.size} favicon counts for table generation`)
 
     const validFavicons = Array.from(faviconCounts.entries())
-      .map(([pathWithoutExt, count]) => {
+      .map(([pathWithoutExt]) => {
         const pathWithExt = addSvgExtension(pathWithoutExt)
         const transformedPath = transformUrl(pathWithExt)
         if (transformedPath === defaultPath) return null
@@ -449,10 +450,10 @@ export const generateFaviconContent = (): ContentGenerator => {
 
         if (!shouldIncludeFavicon(url, pathWithoutExt, faviconCounts)) return null
 
-        return { url, count } as const
+        return url
       })
-      .filter((item): item is { url: string; count: number } => item !== null)
-      .sort((a, b) => b.count - a.count)
+      .filter((url) => url !== null)
+      .sort()
 
     logger.info(`After filtering, ${validFavicons.length} valid favicons for table`)
 
@@ -461,7 +462,7 @@ export const generateFaviconContent = (): ContentGenerator => {
       h("tr", [h("th", "Lowercase"), h("th", "Punctuation"), h("th", "Exclamation")]),
     ]
 
-    for (const { url } of validFavicons) {
+    for (const url of validFavicons) {
       const faviconElement = createFaviconElement(url)
       tableRows.push(
         h("tr", [
