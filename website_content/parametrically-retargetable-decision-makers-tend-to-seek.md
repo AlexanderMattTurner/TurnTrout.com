@@ -38,7 +38,7 @@ date_published: 2023-02-18
 original_url: https://www.lesswrong.com/posts/GY49CKBkEs3bEpteM/parametrically-retargetable-decision-makers-tend-to-seek
 skip_import: true
 description: "New theoretical results uncover a surprising truth: the ability to change an agent's goals can lead them to seek power."
-date_updated: 2026-11-01
+date_updated: 2026-12-30
 createBibtex: true
 paper:
   title: "Parametrically Retargetable Decision-Makers Tend To Seek Power"
@@ -50,7 +50,7 @@ paper:
   booktitle: "Advances in Neural Information Processing Systems"
 ---
 
-[This paper](https://arxiv.org/abs/2206.13477)—accepted as a poster to NeurIPS 2022— is the sequel to [Optimal Policies Tend to Seek Power](https://arxiv.org/abs/1912.01683). The new theoretical results are extremely broad, discarding the requirements of full observability, optimal policies, or even requiring a finite number of options.
+[This paper](https://arxiv.org/abs/2206.13477)—accepted as a poster to NeurIPS 2022—is the sequel to [Optimal Policies Tend to Seek Power](https://arxiv.org/abs/1912.01683). The new theoretical results are extremely broad, discarding the requirements of full observability, optimal policies, or even a finite number of options.
 
 > [!quote] The paper's abstract
 >
@@ -76,7 +76,7 @@ The key insight is that the original results hinge not on optimality per se, but
 
 First, I've been way more excited about [shard theory](/shard-theory). I still think these theorems are really cool, though.
 
-Second, I think the results in this paper are informative about the default incentives for decision-makers which "care about things." i.e. make decisions on the basis of e.g. how many diamonds that decision leads to, or how many paperclips, and so on. However, I think that conventional accounts and worries around "utility maximization" are subtly misguided. Whenever I imagined posting this paper, I felt like "ugh sharing this result will just make it worse." I'm not looking to litigate that concern right now, but I do want to flag it.
+Second, I think the results in this paper are informative about the default incentives for decision-makers which "care about things," i.e. make decisions on the basis of e.g. how many diamonds that decision leads to, or how many paperclips, and so on. However, I think that conventional accounts and worries around "utility maximization" are subtly misguided. Whenever I imagined posting this paper, I felt like "ugh sharing this result will just make it worse." I'm not looking to litigate that concern right now, but I do want to flag it.
 
 Third, [Optimal Policies Tend to Seek Power](https://arxiv.org/abs/1912.01683) makes the ["reward is the optimization target"](/reward-is-not-the-optimization-target) mistake _super strongly_. [Parametrically retargetable decision-makers tend to seek power](https://arxiv.org/abs/2206.13477) makes the mistake less hard, both because it discusses utility functions and learned policies instead of optimal policies, and also thanks to edits I've made since realizing my optimization-target mistake.
 

@@ -49,7 +49,7 @@ original_url: https://www.lesswrong.com/posts/cAC4AXiNC5ig6jQnc/understanding-an
 skip_import: true
 card_image: https://assets.turntrout.com/static/images/card_images/dc4zupnie9hr2hm7tfnx.jpg
 description: A dive into the surprising behavior of a maze-solving AI agent and how its goals can be manipulated.
-date_updated: 2026-08-26
+date_updated: 2026-12-30
 card_image_alt: An illustration of a cute gray mouse whose body is composed of glowing, crystalline yellow cheese shards. This visually represents an AI agent with "cheese subshards" as its motivational components.
 createBibtex: true
 ---
@@ -99,11 +99,11 @@ Code: For more background on training and architecture and task set, see [the or
 ![A comparison of two mazes showing AI training versus deployment conditions. Left, "Training: Top right 5x5," shows cheese only appearing in a highlighted top-right area. Right, "Deployment: Anywhere," shows cheese can be located anywhere in the maze.](https://assets.turntrout.com/static/images/posts/vpfzpqv3tkzmu0glog3e.avif)
 <br/>Figure: During RL training, cheese was randomly located in the top-right 5x5 corner of the randomly generated mazes. In deployment, cheese can be anywhere. What will the agent do?
 
-<video aria-label="An AI-controlled mouse in a maze ignores a piece of cheese and navigates to a location marked by a red dot. This demonstrates how the AI's goal can be redirected on-the-fly by modifying a single internal activation." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/h1c8tfpmpebrjhcrqv17.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/h1c8tfpmpebrjhcrqv17.webm" type="video/webm" /></video>
+<video aria-label="An AI-controlled mouse navigates a maze and reaches the cheese near the top." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/h1c8tfpmpebrjhcrqv17.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/h1c8tfpmpebrjhcrqv17.webm" type="video/webm" /></video>
 
 Figure: Sometimes, the agent goes to the cheese.
 
-<video aria-label="An AI agent in a maze ignores the cheese and instead follows a moving red dot. The dot represents a modified internal activation in the AI's network, demonstrating how its goal can be redirected in real-time to arbitrary locations." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/cl7cobzn4pqpwfxotgco.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/cl7cobzn4pqpwfxotgco.webm" type="video/webm" /></video>
+<video aria-label="An AI-controlled mouse in a maze ignores the cheese on the right and heads towards the top-right corner." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/cl7cobzn4pqpwfxotgco.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/cl7cobzn4pqpwfxotgco.webm" type="video/webm" /></video>
 
 Figure: Sometimes, the agent ignores the cheese. (Maze colors vary.)
 
@@ -139,7 +139,7 @@ Uli cracked open the vector field hydrant.
 ![A side-by-side comparison of two mazes with vector fields showing the AI agent's policy. In the left maze (Seed: 26,307), the arrows point toward the cheese in the bottom-center. In the right maze (Seed: 95,942), the arrows follow the path to the cheese in the bottom-right corner.](https://assets.turntrout.com/static/images/posts/tb7ri6d5gqhxef1ocd8t.avif)
 ![Left maze (Seed 89,327): Near the cheese, the policy goes to the cheese. Otherwise, the policy goes to the top-center of the maze. Right maze (Seed 89,109): Except for just next to the cheese, the policy heads to the top-center of the maze.](https://assets.turntrout.com/static/images/posts/nkgg4fp6jtf5ksppnuhp.avif)
 
- <img alt="In the left maze (Seed 25,350), arrows flow to the top-center but also to the cheese in the bottom-left. In the right maze (Seed 30,515), arrows also flow to the top, ignoring cheese on the lower right." src="https://assets.turntrout.com/static/images/posts/understanding-and-controlling-a-maze-solving-policy-network-20251024135725.avif" class="white-when-dark"/>
+ <img alt="In the left maze, most arrows lead to the cheese on the left side, but those in the right-hand corridors flow to the top. In the right maze, arrows in the lower half lead to the cheese on the lower right, while those on the left and top flow to the top-center." src="https://assets.turntrout.com/static/images/posts/understanding-and-controlling-a-maze-solving-policy-network-20251024135725.avif" class="white-when-dark"/>
 
 ![Left (Seed 59,195), arrows point to the top-right, ignoring cheese in the bottom-left. Right (Seed 1,442), arrows point directly to cheese in the top-right.](https://assets.turntrout.com/static/images/posts/iajll1fx41c0npzrhvoe.avif)
 Figure: To generate your own mazes, play with this [Colab notebook](https://colab.research.google.com/drive/1zHk6jxjTjQ4yL12Fbp3REpTXsqQGV1dp?usp=sharing).
@@ -175,7 +175,7 @@ Eyeballing videos of the model's test-distribution trajectories, we noticed thre
 <li>How close the cheese is to the top-right square.</li>
 </ol>
 
-We performed $L_1$\-regularized [multiple logistic regression](https://www.statstest.com/multiple-logistic-regression/)[^3] on "did the mouse reach the cheese?" using every reasonable formalization of these three criteria. We classified trajectories from 8,000 randomly chosen mazes and validated on trajectories from 2,000 additional mazes. Regressing on all reasonable formalizations of these criteria, we found that four feature were helpful for predicting cheese attainment:
+We performed $L_1$\-regularized [multiple logistic regression](https://www.statstest.com/multiple-logistic-regression/)[^3] on "did the mouse reach the cheese?" using every reasonable formalization of these three criteria. We classified trajectories from 8,000 randomly chosen mazes and validated on trajectories from 2,000 additional mazes. Regressing on all reasonable formalizations of these criteria, we found that four features were helpful for predicting cheese attainment:
 
 ![Four diagrams illustrating factors that predict whether a maze-solving agent will get the cheese. Top-left: "Decision square Euclidean distance to cheese," showing a straight-line distance. Top-right: "Decision square path distance to cheese," showing the distance along the maze path. Bottom-left: "Cheese Euclidean distance to top-right free square," a straight line from the cheese to the top-rightmost open square. Bottom-right: "Decision square Euclidean distance to 5x5 corner," a straight line from the mouse to the top-right 5x5 region.](https://assets.turntrout.com/static/images/posts/caoymohzzppimjllkqx4.avif)
 <br/>Figure: These factors all matter, even when already considering the other three. Our winning combo of four factors contains two formalizations of "How close the decision square is to the cheese.", one of "How close the decision square is to the top-right square", and one of "How close the cheese is to the top-right square."
@@ -198,13 +198,15 @@ Decision square's path distance to cheese, negative (-1.084)
 Cheese's Euclidean distance to top-right free square, negative (-2.786)
 : _The closer the cheese is to the top-right, the more likely the agent is to go for the cheese._
 
-: The L2 distance to the cheese is **the strongest factor.** After piling up evidence from a range of mechanistic and behavioral sources, we're comfortable concluding that _cheese affects decision-making more when it's closer to the top-right_. See this footnote[^4] for an example maze illustrating the power of this factor.
+: The cheese's L2 distance to the top-right is **the strongest factor.** After piling up evidence from a range of mechanistic and behavioral sources, we're comfortable concluding that _cheese affects decision-making more when it's closer to the top-right_. See this footnote[^4] for an example maze illustrating the power of this factor.
 : In the language of shard theory, the cheese-shard is more strongly activated when cheese is closer to the top-right.
 : Notably, this factor isn't trivially influential—we're only considering mazes with decision squares, so the cheese isn't on the way to the top-right corner! Furthermore, as with all factors, this factor matters when controlling for the others.
 
-**Decision square's Euclidean distance to the top-right** 5x5 **corner, positive (**+1.326). The _farther_ the decision square from the top-right 5x5 corner, the _more likely_ the agent is to choose "cheese."
+Decision square's Euclidean distance to the top-right 5x5 corner, positive (+1.326)
+: _The farther the decision square from the top-right 5x5 corner, the more likely the agent is to choose "cheese."_
+
 : This has the opposite of the sign we expected. We thought the sign would be negative. Surely if the agent is farther from the 5x5 corner, the decision context is less similar to its historical cheese reinforcement events in that corner?
-: This factor _does_ have the hypothesized sign when we regress on it in isolation from all other variables, but dropping this factor from the multiple linear regression significantly deteriorates its predictive accuracy.
+: This factor _does_ have the hypothesized sign when we regress on it in isolation from all other variables, but dropping this factor from the multiple logistic regression significantly deteriorates its predictive accuracy.
 : We are confused and don't fully understand which logical interactions produce this positive regression coefficient.
 
 Overall, the first three results line up with our hands-on experience with the net's behavior. The last result is an interesting outlier which probably stems from not using a more sophisticated structural model for regression.
@@ -238,7 +240,7 @@ To understand the network, we tried various hand-designed model edits. These edi
 <b>Right:</b> The “vector field diff”, computed as (steered minus original) for each valid position in the maze. At a glance, we understand the behavioral effect of modifying the network.</figcaption>
 </figure>
 
-On [Team Shard](matsprogram.org/mentors), we run fast experiments ASAP, looking for the fastest way to get interesting information. Who cares about a lit review or some fancy theory, when you can try something interesting immediately?
+On [Team Shard](https://matsprogram.org/mentors), we run fast experiments ASAP, looking for the fastest way to get interesting information. Who cares about a lit review or some fancy theory, when you can try something interesting immediately?
 
 Sometimes, the simple idea even _works_. Inspired by [the "truth vector" work](https://arxiv.org/abs/2212.03827), Alex thought:[^6]
 
@@ -375,7 +377,7 @@ That's exactly what happens.
 ![The "Original" diagram shows the mouse only weakly attracted to the cheese. The "Patched" diagram shows the agent's modified behavior, with a few more arrows pointing away from the cheese. ](https://assets.turntrout.com/static/images/posts/uuilnxwhvuqkij5yf2gq.avif)
 <br/>Figure: The cheese vector from seed 0 also works on seed 795.
 
-In fact, a cheese vector taken from a maze with cheese location $(x,y)$ often transfers to mazes with cheese at nearby $(x',y')$ for $|x-x'|,|y-y'|\leq 2$ . So the cheese doesn't have to be in _exactly_ the same spot to transfer.
+In fact, a cheese vector taken from a maze with cheese location $(x,y)$ often transfers to mazes with cheese at nearby $(x',y')$ for $|x-x'|,|y-y'|\leq 2$. So the cheese doesn't have to be in _exactly_ the same spot to transfer.
 
 ### Comparing the modified network against behavior when cheese isn't there
 
@@ -407,7 +409,7 @@ If we may dream for a moment, there's also the chance of...
 > [!idea] The algebraic value-editing conjecture (AVEC)
 > It's possible to deeply modify a range of alignment-relevant model properties, without retraining the model, via techniques as simple as "run forward passes on prompts which e.g. prompt the model to offer nice- and not-nice completions, and then take a 'niceness vector', and then add the niceness vector to future forward passes."
 
-Alex is ambivalent about strong versions of AVEC being true. Early on in the project, he booked the following credences (with italicized updates from present information):
+Alex is ambivalent about strong versions of AVEC being true. Early on in the project, he booked the following credences (with updates from present information):
 
 > [!quote]
 >
@@ -544,7 +546,7 @@ Here's retargetability on three randomly generated seeds (we uploaded the first 
 
 <figcaption>Seed 45,874 isn't retargetable.</figcaption>
 
-<video aria-label="As a red dot representing the modification moves around the maze, the agent's policy (white arrows) updates to navigate towards the dot's new location." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/dhjhldyhmp4ec7pbsqun.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/dhjhldyhmp4ec7pbsqun.webm" type="video/webm" /></video>
+<video aria-label="As a red dot representing the modification moves around the maze, the agent's policy (white arrows) mostly fails to follow it." autoplay="" loop="" muted="" playsinline=""><source src="https://assets.turntrout.com/static/images/posts/dhjhldyhmp4ec7pbsqun.mp4" type="video/mp4; codecs=hvc1"/><source src="https://assets.turntrout.com/static/images/posts/dhjhldyhmp4ec7pbsqun.webm" type="video/webm" /></video>
 
 <figcaption>Seed 72,660 is a larger maze, which seems to allow greater retargetability.</figcaption>
 
@@ -608,7 +610,7 @@ This produces the resampled vector field. If our hypothesis is correct, then thi
 
 Considering only the four channels [shown in the GIF](#causal-scrubbing-the-cheese-tracking-channels):
 
-![Three maze vector fields illustrating an experiment titled "Resampling channels [42, 55, 77, 88] on seed 60". The "Original" field shows the agent's policy directs it to the cheese. The "Patched" field uses activations from a maze with cheese in a different location. This patch has virtually no effect.](https://assets.turntrout.com/static/images/posts/vzvsmxq3cb3r5jg0n7b3.avif)
+![Three maze vector fields illustrating an experiment titled "Resampling channels [42, 55, 77, 88] on seed 60". The "Original" field shows the agent's policy directs it to the cheese. The "Patched" field uses activations from a maze with cheese in the same location. This patch has virtually no effect.](https://assets.turntrout.com/static/images/posts/vzvsmxq3cb3r5jg0n7b3.avif)
 <br/>Figure: Activations resampled from another maze with **cheese at the same location**. Due to activation resampling, the action probability distributions changed by 0.3% on average in this maze.
 
 ![Three maze vector fields titled 'Resampling channels [42, 55, 77, 88] on seed 60'. The 'Original' field shows the AI's policy directed toward cheese. The 'Patched' field shows the policy redirected toward a new target (red dot) after swapping activations with another maze where cheese was at the dot's location. A third 'difference' field uses green arrows to show the policy shifting away from the original cheese and towards the new target.](https://assets.turntrout.com/static/images/posts/sqwldjye3mt2om4yykqg.avif)
@@ -620,7 +622,7 @@ Let's stress-test this claim a bit. The relevant layer contains 128 residual cha
 
 ### Cheese location isn't important for other randomly resampled channels, on average
 
-![A three-panel comparison of vector fields in a maze, showing the effect of resampling random, non-cheese-related channels. The "Original" field directs the agent towards cheese. The "Patched" field, using activations from a maze with cheese at a different location, is nearly identical. A third panel showing the difference between the two fields contains small, scattered green arrows, indicating the agent's policy is only slightly affected.](https://assets.turntrout.com/static/images/posts/ykblxjkqk9qozwilvbua.avif)
+![A three-panel comparison of vector fields in a maze, showing the effect of resampling random, non-cheese-related channels. The "Original" field directs the agent towards cheese. The "Patched" field, using activations from a maze with cheese at the same location, is nearly identical. A third panel showing the difference between the two fields contains small, scattered green arrows, indicating the agent's policy is only slightly affected.](https://assets.turntrout.com/static/images/posts/ykblxjkqk9qozwilvbua.avif)
 <br/>Figure: Randomly selecting 11 channels we aren't hypothesizing to be related to cheese computation, and then resampling their activations from another maze with **cheese in the same location**. Due to activation resampling, the action probability distributions changed by 0.6% on average in this maze.
 
 ![Three vector fields in a maze comparing a policy before and after resampling non-cheese channels. Left: The original policy shows the agent navigating toward the cheese. Middle: "Patched" policy using activations from a maze with cheese in a different location. Right: A diff plot shows minor changes, demonstrating cheese location in the source maze has little impact on these channels' effects.](https://assets.turntrout.com/static/images/posts/ahf5hoejigk66plwn3bh.avif)
@@ -657,11 +659,11 @@ A limited but promising set of existing work uses interpretability tools to reve
 
 [Editing Models with Task Arithmetic](https://arxiv.org/abs/2212.04089) explored a "dual" version of our algebraic technique. That work took vectors between _weights_ before and after finetuning on a new task, and then added or subtracted task-specific weight-diff vectors. While our technique modifies _activations_, the techniques seem complementary, and both useful for alignment.
 
-The broader conceptual approach of efficiently and reliably controlling (primarily language) model behavior post-training has a signficant literature, e.g. [Mitchell et al.](https://proceedings.mlr.press/v162/mitchell22a/mitchell22a.pdf), [De Cao et al.](https://arxiv.org/pdf/2104.08164.pdf), and [Li et al.](https://arxiv.org/pdf/2205.14217.pdf) The "steering vector difference" technique used to modify sentence style described in [Subramani et al.](https://arxiv.org/abs/2205.05124) is another example of simple vector arithmetic operations in latent spaces exhibiting complex, capabilities-preserving effects on behavior.
+The broader conceptual approach of efficiently and reliably controlling (primarily language) model behavior post-training has a significant literature, e.g. [Mitchell et al.](https://proceedings.mlr.press/v162/mitchell22a/mitchell22a.pdf), [De Cao et al.](https://arxiv.org/pdf/2104.08164.pdf), and [Li et al.](https://arxiv.org/pdf/2205.14217.pdf) The "steering vector difference" technique used to modify sentence style described in [Subramani et al.](https://arxiv.org/abs/2205.05124) is another example of simple vector arithmetic operations in latent spaces exhibiting complex, capabilities-preserving effects on behavior.
 
 # Conclusion
 
-The model empirically makes decisions on the basis of purely perceptual properties (e.g. visual closeness to cheese), rather than just the path distances through the maze you might expect it to consider. We infer (and recent predictors [expected](https://www.lesswrong.com/posts/JusJcepE2qohiC3hm/predictions-for-shard-theory-mechanistic-interpretability) that the model also hasn't learned a single "misgeneralizing" goal. We've gotten a lot of predictive and retargetability mileage out of instead considering what _collections_ of goal circuits and subshards the model has learned.
+The model empirically makes decisions on the basis of purely perceptual properties (e.g. visual closeness to cheese), rather than just the path distances through the maze you might expect it to consider. We infer (and recent predictors [expected](https://www.lesswrong.com/posts/JusJcepE2qohiC3hm/predictions-for-shard-theory-mechanistic-interpretability)) that the model also hasn't learned a single "misgeneralizing" goal. We've gotten a lot of predictive and retargetability mileage out of instead considering what _collections_ of goal circuits and subshards the model has learned.
 
 The model can be made to ignore its historical source-of-reinforcement, the cheese, by continually subtracting a fixed "cheese vector" from the model's activations at a single layer. Clamping a single activation to a positive value can attract the agent to a given maze location. These successes are evidence for a world in which models are _quite steerable_ via greater efforts at fiddling with their guts. Who knows, maybe the algebraic value-editing conjecture is true in a strong form, and we can just "subtract out the deception." Probably not.
 
@@ -721,7 +723,7 @@ Understanding, predicting, and controlling goal formation seems like a core chal
     >
     > I then tested adding one additional factor to the four factors, trying every unused factor and seeing no increase in test accuracy.
 
-    Here are the factors we included in the initial regression, with the final four factors bolded with coefficients given:
+    Here are the factors we included in the initial regression, with coefficients given for the final four factors:
 
     |                                              Chosen factor | Regression coefficient |
     | ---------------------------------------------------------: | :--------------------- |
@@ -741,7 +743,7 @@ Understanding, predicting, and controlling goal formation seems like a core chal
     - $L_2$ norm of the cheese global coordinates (e.g. $(0,10)\mapsto 10$)
 
 [^4]: An example of the power of cheese Euclidean distance to top-right corner:
-    <figure><img style="width: 50%;" alt="A top-down view of a maze with stone walls. A path of white arrows shows the solution, starting at the top left and winding through the maze to a piece of cheese on the right (not in the top-right corner, though)." src="https://assets.turntrout.com/static/images/posts/wnugvsc7qbwbldn7scgv.avif"/><figcaption>In this maze, the mouse will happily detour four squares on its path to the top-right to pick up the cheese...</figcaption></figure><figure><img  style="width: 50%;" alt="A maze with cheese two squares away from spawn in the bottom-left corner. The policy ignores the cheese to navigate to the top-right." src="https://assets.turntrout.com/static/images/posts/l6t4ekxmk6cnd24sis3j.avif"/><figcaption>…but in <em>this</em> maze won't detour the <em>measly two squares</em> for the cheese. Empirically, how far the <em>cheese</em> lies from the top-right matters a great deal.</figcaption></figure><br/>Note that this result obtains even though the second maze has cheese at $\frac{1}{\sqrt{2}}$ the visual distance ($2$ instead of $2\sqrt{2}$) and at half the path-distance ($2$ instead of $4$). Cheese tends to be more influential when it's closer to the top-right, even controlling for other factors.
+    <figure><img style="width: 50%;" alt="A top-down view of a maze with stone walls. A path of white arrows shows the solution, starting at the bottom left and winding through the maze to a piece of cheese on the right (not in the top-right corner, though)." src="https://assets.turntrout.com/static/images/posts/wnugvsc7qbwbldn7scgv.avif"/><figcaption>In this maze, the mouse will happily detour four squares on its path to the top-right to pick up the cheese...</figcaption></figure><figure><img  style="width: 50%;" alt="A maze with cheese two squares away from spawn in the bottom-left corner. The policy ignores the cheese to navigate to the top-right." src="https://assets.turntrout.com/static/images/posts/l6t4ekxmk6cnd24sis3j.avif"/><figcaption>…but in <em>this</em> maze won't detour the <em>measly two squares</em> for the cheese. Empirically, how far the <em>cheese</em> lies from the top-right matters a great deal.</figcaption></figure><br/>Note that this result obtains even though the second maze has cheese at $\frac{1}{\sqrt{2}}$ the visual distance ($2$ instead of $2\sqrt{2}$) and at half the path-distance ($2$ instead of $4$). Cheese tends to be more influential when it's closer to the top-right, even controlling for other factors.
 
 [^6]: This was the first model editing idea we tried, and it worked.
 [^7]:
@@ -765,6 +767,6 @@ Understanding, predicting, and controlling goal formation seems like a core chal
     ![](https://assets.turntrout.com/static/images/posts/cr9dhux7svjb1tw5ojzd.avif){style="width:50%;"}
     <br/>Figure: The 16x16 residual channel at `block2.res1.resadd_out`. The plot shows the nonzero activations present halfway through the network due to the presence of a pixel in the top-left.
 
-     Due to the convolutional nature of the network (and the kernel sizes and strides in particular), that convolutional layers can only pass messages one "square" at a time. There's no global attention at all, and no dense linear layers until the end of the forward pass.
+     Due to the convolutional nature of the network (and the kernel sizes and strides in particular), convolutional layers can only pass messages one "square" at a time. There's no global attention at all, and no dense linear layers until the end of the forward pass.
 
     If the cheese were in the middle of the observation, the cheese pixels would affect $10\times 10=100$ activations in this channel at this layer.

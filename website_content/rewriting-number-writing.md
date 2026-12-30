@@ -19,7 +19,7 @@ aliases:
   - rethinking-number-writing
 original_url: https://www.lesswrong.com/posts/KXr8ys8PYppKXgGWj/english-writes-numbers-backwards
 date_published: 2025-07-25
-date_updated: 2026-10-31
+date_updated: 2026-12-30
 card_image_alt: A depiction of the House of Wisdom, made in the style of the famous School of Athens painting.
 ---
 
@@ -27,7 +27,7 @@ We're writing numbers wrong. We write "365" starting with the most significant d
 
 # A modest proposal: flip the digit order
 
-If I'm writing "three hundred and sixty-five", "365" becomes "↗563", with the "↗" character pronounced "flip". Likewise, "21,514" becomes "↗415,12." As you move right (→), the each digit's magnitude goes up (↑). If you're writing an expression with multiple numbers, just include it at the beginning (not before every number): "50 + 2" becomes "↗05 + 2".
+If I'm writing "three hundred and sixty-five", "365" becomes "↗563", with the "↗" character pronounced "flip". Likewise, "21,514" becomes "↗415,12." As you move right (→), each digit's magnitude goes up (↑). If you're writing an expression with multiple numbers, just include it at the beginning (not before every number): "50 + 2" becomes "↗05 + 2".
 
 If somehow this system were ever adopted, we would need to preface every relevant expression with the up-right arrow. That sucks, but otherwise we couldn't tell if the author was using the old system or the new one.
 
@@ -37,7 +37,7 @@ I have no illusions: this system will not be adopted anytime soon, and for good 
 > I am apparently not the first person to have this thought. `lsusr` wrote a short note titled ["We write numbers backward".](https://www.lsusr.com/blog/we-write-numbers-backward.html) However, they promote the misconception that Arabic numerals are backwards in English because Arabic reads right-to-left. [I thought that at first too, but it's not true; I explain why.](#right-to-left-scripts-already-swap-directions-for-reading-numbers) I also found [a tiny Hacker News thread](https://news.ycombinator.com/item?id=2909549) whose original poster promotes the same misconception.
 
 > [!idea] An interesting alternative
-> Erez Abrams suggested writing ${}^5 21,514$, where the 5 indicates the order of magnitude (OOM) of the first digit of the number. You'd only want to write the OOM when it isn't apparent at a glance. This resolves [the major "I don't know what to do with these digits" issues](#the-first-digits-are-informative-on-their-own) for written English while [retaining important OOM information up front.](#the-rough-magnitude) That said, Erez's scheme is [worse for serial processing](#simplifies-long-addition-and-multiplication) and doesn't [align with left-to-right number-sense](#mental-number-line-small-on-the-left-big-on-the-right). My [improved scientific notation](#scientific-notation-should-flip) stands independently.
+> Erez Abrams suggested writing ${}^4 21,514$, where the 4 indicates the order of magnitude (OOM) of the first digit of the number. You'd only want to write the OOM when it isn't apparent at a glance. This resolves [the major "I don't know what to do with these digits" issues](#the-first-digits-are-informative-on-their-own) for written English while [retaining important OOM information up front.](#the-rough-magnitude) That said, Erez's scheme is [worse for serial processing](#simplifies-long-addition-and-multiplication) and doesn't [align with left-to-right number-sense](#mental-number-line-small-on-the-left-big-on-the-right). My [improved scientific notation](#scientific-notation-should-flip) stands independently.
 
 # Advantages of flipped digit order
 
@@ -54,7 +54,7 @@ Likewise, flipped-number ("little endian") algorithms are slightly more efficien
 
 > [!note]- Endianness in computer science
 >
-> I dance around [a classic "holy war"](https://www.rfc-editor.org/ien/ien137.txt) in computer science: should 32-bit integers start with their least significant or their most significant byte? In some ways, I have replay parts of this debate, but in the arena of human communication instead of synthetic computation.
+> I dance around [a classic "holy war"](https://www.rfc-editor.org/ien/ien137.txt) in computer science: should 32-bit integers start with their least significant or their most significant byte? In some ways, I replay parts of this debate, but in the arena of human communication instead of synthetic computation.
 >
 > Big-endian
 > : The integer's most significant byte (the "big end") is stored at the lowest memory address. Since we write integers with the "biggest" digit first (the "3" in "365"), English's current system could be called "big-endian."
@@ -69,6 +69,7 @@ Likewise, flipped-number ("little endian") algorithms are slightly more efficien
 In real life, people look at the printed page and see the entire number all at once. Imagine it... you're reading left-to-right, you come across a long number (e.g. 521,300,421,503), and then _your eyes flick to the right end of the number and begin scanning left_. Err... why are we doing that?!
 
 <p style="text-align:right;">Kinda like having a single paragraph which is aligned to the right. That paragraph isn't impossible to read, but it's out-of-place.</p>
+
 ## The first digits are informative on their own
 
 Here's another serial processing benefit. Suppose you're processing a string of text one character at a time. As you receive each character, your knowledge of the sentence looks like:
@@ -84,7 +85,7 @@ More importantly, what do we actually know about the number so far? We know it "
 
 By flipping the digit order, we gain information each time we process a new digit. For example, if the first digit is "0", we learn that the number is even. In particular, the number is divisible by 10.
 
-[^magnitude]: Without knowing $k$, we cannot deduce much about $n$'s magnitude (except that $n\geq 320$).
+[^magnitude]: Without knowing how many digits follow, we cannot deduce much about the number's magnitude (except that it's at least 320).
 
 > [!note]
 > Spoken English partially solves this ambiguity. A speaker doesn't say "three two zero", they say "three hundred and twenty." You are quickly given the information that there are three _hundreds_ - not just three somethings of unknown magnitude.
@@ -153,9 +154,9 @@ The mental number line makes it easier to learn the additional rule
 
 Subtitle: For example: Arabic, Hebrew, and Persian.
 
-While Arabic scripts read right-to-left, surprisingly, they both write numbers in the same order we do, and also _read those numbers in the same order_. So they might write "I have 1,300 dollars" as "السعر 1,300 دولار". They start on the right side of the sentence and read left until they hit the number. At that point, they saccade their eyes _to the left side of the number_ and read to the right, and then saccade _back to the word to the left of the number_ and continue reading left.
+While Arabic scripts read right-to-left, surprisingly, they both write numbers in the same order we do, and also _read those numbers in the same order_. So they might write "The price is 1,300 dollars" as "السعر 1,300 دولار". They start on the right side of the sentence and read left until they hit the number. At that point, they saccade their eyes _to the left side of the number_ and read to the right, and then saccade _back to the word to the left of the number_ and continue reading left.
 
-This rule is strictly more complicated than what flipped numbers require. Flipped numbers only require you skip past a few digits to quickly determine magnitude, but still allow you to smoothly move your eyes in the usual direction to read the exact value of a number. In contrast, the Arabic rule always requires that you skip past the digits, switch directions to read the number, and then switch directions again to continue reading the text. Even so, hundreds of millions right-to-left readers execute this rule every day. I don't yet see evidence that the Arabic rule makes it harder to read numbers even after the rule is learned.[^evidence]
+This rule is strictly more complicated than what flipped numbers require. Flipped numbers only require you skip past a few digits to quickly determine magnitude, but still allow you to smoothly move your eyes in the usual direction to read the exact value of a number. In contrast, the Arabic rule always requires that you skip past the digits, switch directions to read the number, and then switch directions again to continue reading the text. Even so, hundreds of millions of right-to-left readers execute this rule every day. I don't yet see evidence that the Arabic rule makes it harder to read numbers even after the rule is learned.[^evidence]
 
 [^evidence]: While I found evidence that Arabic and Hebrew readers take longer to read numbers than equivalently long words, the same appears to be true for English readers.
 
@@ -167,7 +168,7 @@ If you're writing a number where most readers will only care about the magnitude
 
 Consider the standard notation of $5 \times 10^7$. You read the first part: "$5 \times$"… 5 _what_? You don't know. Instead, we might write $10^7 \times 5$ in order to communicate the most important information ASAP. (Or technically, ↗$01^{7}\times 5$.)
 
-However, for $10^k$ with $k\geq 1$, this would run counter to the "left is smaller" mental number line by putting the big magnitude to the left of a number in the one's place. We can't win - no matter which way we order the scientific notation, the mental number line will be violated for either $k\geq 1$ or $k \leq -1$. On the other hand, given that readers would be used to looking for the most significant digit on the right, writing $10^7 \times 5$ would be congruent with the more usual way of writing ↗000,000,05. On balance, I think that "$10^7 \times 5$" is the way to go.
+However, for $10^k$ with $k\geq 1$, this would run counter to the "left is smaller" mental number line by putting the big magnitude to the left of a number in the ones place. We can't win - no matter which way we order the scientific notation, the mental number line will be violated for either $k\geq 1$ or $k \leq -1$. On the other hand, given that readers would be used to looking for the most significant digit on the right, writing $10^7 \times 5$ would be congruent with the more usual way of writing ↗000,000,05. On balance, I think that "$10^7 \times 5$" is the way to go.
 
 ## Flip the decimal part
 

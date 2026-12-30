@@ -31,7 +31,7 @@ original_url: https://www.lesswrong.com/posts/pYg6RRBvkcMcsMYLq/unyielding-yoda-
 no_dropcap: true
 skip_import: true
 description: Three short essays written against the clock on instrumental rationality, confusion identification, and emotion propagation.
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
 > [!quote] [The Hammertime Final Exam](https://www.lesswrong.com/posts/Q7MsMshzbzhEs729s/hammertime-final-exam)
@@ -48,7 +48,7 @@ date_updated: 2026-10-12
 > [!question] Challenge
 > Design an instrumental rationality technique.
 
-I have one "spirit" which I regard as being the best version of myself and which I can trust to reliably make good choices. Unfortunately, when I'm making decisions, another spirit is often more or less in charge. One approach to mitigating this is making a TAP wherein you simulate my _post facto_ opinion of the (usually bad) choice you're about to make. This interpolates between your current spirit and the normatively correct one. Pretending to be someone else / another version of yourself is, in my experience, surprisingly effective.
+I have one "spirit" which I regard as being the best version of myself and which I can trust to reliably make good choices. Unfortunately, when I'm making decisions, another spirit is often more or less in charge. One approach to mitigating this is making a TAP wherein you simulate your _post facto_ opinion of the (usually bad) choice you're about to make. This interpolates between your current spirit and the normatively correct one. Pretending to be someone else / another version of yourself is, in my experience, surprisingly effective.
 
 # Confusion identification
 
@@ -68,6 +68,6 @@ Be on the lookout for any mental bumps, any areas you gloss over with a trace of
 
 At my undergraduate institution, I was incredibly social - I eagerly crossed cliques to make new friends wherever I went. This demeanor carried over to my first trimester of graduate school; then, I became depressed.
 
-After taking a few months leave, I managed to fully recover. I returned to my graduate institution and found my desire to socialize was neutered. This problem plagued me for nearly a year; it is only within the last month that I pinpointed the cause. My attitude towards interpersonal interaction never left the `depressed` state.
+After taking a few months' leave, I managed to fully recover. I returned to my graduate institution and found my desire to socialize was neutered. This problem plagued me for nearly a year; it is only within the last month that I pinpointed the cause. My attitude towards interpersonal interaction never left the `depressed` state.
 
 Just as the human mind doesn't enforce belief consistency, it won't necessarily propagate attitudinal changes to relevant areas of your life. Do you currently value everything as you would reflectively prefer, or are there holdovers from the past?

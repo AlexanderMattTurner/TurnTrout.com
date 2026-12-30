@@ -40,7 +40,7 @@ date_published: 2018-05-03
 original_url: https://www.lesswrong.com/posts/NMfQFubXAQda4Y5fe/confounded-no-longer-insights-from-all-of-statistics
 skip_import: true
 description: A tour of fundamental statistical concepts, from basic probability to hypothesis testing and Bayesian inference.
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
 > [!quote]Larry Wasserman, _All of Statistics_
@@ -110,7 +110,7 @@ $$
 \end{align*}
 $$
 
-The middle term is eliminated as the expectations cancel out after repeated applications of conservation of expected evidence. Another way to look at the last two terms is the sum of the expected sample variance and the variance of the expectation.
+The middle term is eliminated as the expectations cancel out after repeated applications of conservation of expected evidence. Another way to look at the last two terms is as the sum of the expected sample variance and the variance of the expectation.
 
 #### Bessel's correction
 
@@ -120,7 +120,7 @@ $$
 S^2_n=\frac{1}{n}\sum_{i=1}^{n}(X_i - \bar{X}_n)^2,
 $$
 
-where $\bar{X}_n$ is the sample mean. However, this systematically underestimates the actual sample variance, as the sample mean is itself unreliable (as demonstrated above). The corrected sample variance is thus given by:
+where $\bar{X}_n$ is the sample mean. However, this systematically underestimates the actual population variance, as the sample mean is itself unreliable (as demonstrated above). The corrected sample variance is thus given by:
 
 $$
 S_n^2=\frac{1}{n-1}\sum_{i=1}^n(X_i-\bar{X}_n)^2.
@@ -138,7 +138,7 @@ _In which the author provides [instrumentally useful convergence results](/toy-i
 
 For continuous random variables $X,Y$, we have $P(X=Y)=0$, which is surprising. In fact, for $x_i \sim X,y_i \sim Y$, $P(x_i=y_i)=0$ as well!
 
-The continuity is the culprit. Since the cumulative density functions $F_X,F_Y$ are continuous, the limit of the density allotted to any given point is 0. See [also](https://stats.stackexchange.com/questions/32605/probability-of-two-values-being-equal-in-a-sample-drawn-from-a-continuous-distri#32607).
+The continuity is the culprit. Since the cumulative distribution functions $F_X,F_Y$ are continuous, the limit of the density allotted to any given point is 0. See [also](https://stats.stackexchange.com/questions/32605/probability-of-two-values-being-equal-in-a-sample-drawn-from-a-continuous-distri#32607).
 
 ### Types of convergence
 
@@ -254,9 +254,9 @@ _In which we return to the familiar._
 
 We often desire that our priors be _non-informative_, since finding a reasonable subjective prior isn't always feasible. One might think to use a uniform prior $f(\theta)=c$; however, this doesn't quite hold up.
 
-Say I have a uniform prior $f(\theta)=1$ for the money in your bank account (each $\theta$ being a dollar amount). What if I want to know my prior for square of the amount of money in your bank account ( $\phi=\theta^2$)? Then by the change of variable equation for PDFs, we have $f_\Phi(\phi)=\frac{1}{2\sqrt{\phi}}$. We then desire that our prior be _transformation invariant_ - under a non-informative prior, I should be ignorant about both the value of your balance and the squared value of your balance.
+Say I have a uniform prior $f(\theta)=1$ for the money in your bank account (each $\theta$ being a dollar amount). What if I want to know my prior for the square of the amount of money in your bank account ( $\phi=\theta^2$)? Then by the change of variable equation for PDFs, we have $f_\Phi(\phi)=\frac{1}{2\sqrt{\phi}}$. We then desire that our prior be _transformation invariant_ - under a non-informative prior, I should be ignorant about both the value of your balance and the squared value of your balance.
 
-Jeffrey's prior satisfies this desideratum. We define it as follows:
+Jeffreys' prior satisfies this desideratum. We define it as follows:
 
 $$
 f(\theta)\propto\sqrt{\mathcal{I}(\theta)},
@@ -268,7 +268,7 @@ $$
 \mathcal{I}(\theta)=\underbrace{-\mathbb{E}\bigg[\frac{\partial^2}{\partial\theta^2}\log f(X;\theta) \;\bigg|\; \theta\bigg].}_{\text{expected information }X\text{ carries about } \theta}
 $$
 
-Jeffrey's prior isn't _totally_ non-informative - it encodes the information that we expect the prior to be transformation invariant, but that is rather weak information.
+Jeffreys' prior isn't _totally_ non-informative - it encodes the information that we expect the prior to be transformation invariant, but that is rather weak information.
 
 ## 13: Statistical Decision Theory
 

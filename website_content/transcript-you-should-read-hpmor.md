@@ -34,7 +34,7 @@ original_url: https://www.lesswrong.com/posts/HL6x8zHo9BkuK3tic/transcript-you-s
 skip_import: true
 card_image: https://assets.turntrout.com/static/images/card_images/grinnell.jpg
 description: Why you should read “Harry Potter and the Methods of Rationality” to live more ethically and effectively.
-date_updated: 2026-06-28
+date_updated: 2026-12-30
 card_image_alt: A panoramic view of the Grinnell College campus on a sunny autumn day. A large green lawn sits in the foreground before a line of trees with yellow and orange fall foliage, behind which stands a large, ornate brick building under a blue sky.
 ---
 
@@ -79,9 +79,9 @@ The truth is that I am biologically incapable of caring as much as _9 million ×
 
 What does this have to do with Harry Potter? HPMOR made me realize I _should_ care in this way. HPMOR let me _experience the point of view of someone intelligently optimizing the world to be a better, more moral place_. HPMOR let me look through the eyes of someone who deeply cares about the world and who tries to do the most good that they can. The _experience_ counts.
 
-You’ll notice that CS-151 doesn’t start off with a [category theoretic-motivation of functional programming](https://bartoszmilewski.com/2014/10/28/category-theory-for-programmers-the-preface/) in Scheme, with armchair theorizing about loop invariants, parametric polymorphism, and time complexity. Instead, you get your hands dirty with labs. That’s how the beauty of computer science _sticks to you_.
+You’ll notice that CS-151 doesn’t start off with a [category-theoretic motivation of functional programming](https://bartoszmilewski.com/2014/10/28/category-theory-for-programmers-the-preface/) in Scheme, with armchair theorizing about loop invariants, parametric polymorphism, and time complexity. Instead, you get your hands dirty with labs. That’s how the beauty of computer science _sticks to you_.
 
-As far as I know, HPMOR is the media which imparts the strongest "lived experience" of _gut-level caring about hammering the world into better shape_.
+As far as I know, HPMOR is the medium which imparts the strongest "lived experience" of _gut-level caring about hammering the world into better shape_.
 
 # On foolishness
 

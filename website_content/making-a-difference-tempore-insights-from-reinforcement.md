@@ -40,7 +40,7 @@ original_url: https://www.lesswrong.com/posts/BGv98aKicyT8eH4AY/making-a-differe
 no_dropcap: "true"
 skip_import: true
 description: "A deep dive into reinforcement learning, covering algorithms, exploration vs. exploitation, and the importance of safe AI development."
-date_updated: 2026-10-12
+date_updated: 2026-12-30
 ---
 
 > [!quote] Reinforcement Learning: An Introduction
@@ -72,11 +72,11 @@ _Prediction, control, and importance sampling._
 
 After gathering data with our behavior policy $b$, we then want to approximate the value function for the target policy $\pi$. In off-policy methods, the policy we use to gather the data is different from the one whose value $v_\pi$ we're trying to learn; in other words, the distribution of states we sample is different. This gives us a skewed picture of $v_\pi$, so we must overcome this bias.
 
-If $b$ can take all of the actions that $\pi$ can (i.e. $\forall a,s: \pi(a|s)>0\implies b(a|s) >0$), we can overcome by adjusting the return $G_t$ of taking a series of actions $A_t,\dots,A_{T-1}$ using the importance-sampling ratio $\rho_{t:T-1} := \prod_{k=t}^{T-1}\frac{\pi(A_k \,|\,S_k)}{b(A_k \,|\,S_k)}$. This cleanly recovers $v_\pi$ by the definition of expectation:
+If $b$ can take all of the actions that $\pi$ can (i.e. $\forall a,s: \pi(a|s)>0\implies b(a|s) >0$), we can overcome this by adjusting the return $G_t$ of taking a series of actions $A_t,\dots,A_{T-1}$ using the importance-sampling ratio $\rho_{t:T-1} := \prod_{k=t}^{T-1}\frac{\pi(A_k \,|\,S_k)}{b(A_k \,|\,S_k)}$. This cleanly recovers $v_\pi$ by the definition of expectation:
 
 $$
 \begin{align*}
-\rho_{t:T-1}\mathbb{E}_b[G_t\,|\,S_t=s] &= \bigg(\prod_{k=t}^{T-1}\frac{\pi(A_k \,|\,S_k)}{b(A_k \,|\,S_k)}\bigg)\mathbb{E}_b[G_t\,|\,S_t=s]\\
+\mathbb{E}_b[\rho_{t:T-1}G_t\,|\,S_t=s] &= \mathbb{E}_b\bigg[\bigg(\prod_{k=t}^{T-1}\frac{\pi(A_k \,|\,S_k)}{b(A_k \,|\,S_k)}\bigg)G_t\,\bigg|\,S_t=s\bigg]\\
 &= \mathbb{E}_\pi[G_t\,|\,S_t=s] \\
 &= v_\pi(s).
 \end{align*}
@@ -118,14 +118,14 @@ $$
 > [!quote]
 > As in all on-policy methods, we continually estimate $q_\pi$ for the policy $\pi$, and at the same time change $\pi$ toward greediness with respect to $q_\pi$.
 
-- Q-learning is _off-policy_ one-step bootstrapping of action values $q_\pi$.
+- Q-learning is _off-policy_ one-step bootstrapping of action values $q_*$.
   - You take an action using π and then use the maximal action value at the next state in your TD target term.
 
 ### $\max$imization bias
 
 With great branching factors come great biases, and optimistic bias is problematic for Q-learning.
 
->     [!math] Definition
+> [!math] Definition
 >
 > The Q-learning update rule for state $S_t$, action $A_t$, and new state $S_{t+1}$ is
 >
@@ -133,7 +133,7 @@ With great branching factors come great biases, and optimistic bias is problemat
 > Q(S_t,A_t) \gets Q(S_t,A_t) + \alpha\Big[R_{t+1} + \gamma \max_a Q(S_{t+1}, a) - Q(S_t, A_t)\Big].
 > $$
 
-Suppose the rewards for all 100 actions at $S_{t+1}$ are distributed according to $\mathcal{N}(0,1)$. All of these actions have a true (expected) value of 0, but the probability that none of their estimates are greater than .8 after 1 draw each is $\Phi(.8)^{100}\approx4.6×10^{-11}$. The more actions you have, the higher the probability is that at the maximum is just an outlier. See: [regression toward the mean and mutual funds](https://en.wikipedia.org/wiki/Regression_toward_the_mean#Importance).
+Suppose the rewards for all 100 actions at $S_{t+1}$ are distributed according to $\mathcal{N}(0,1)$. All of these actions have a true (expected) value of 0, but the probability that none of their estimates are greater than .8 after 1 draw each is $\Phi(.8)^{100}\approx4.6×10^{-11}$. The more actions you have, the higher the probability is that the maximum is just an outlier. See: [regression toward the mean and mutual funds](https://en.wikipedia.org/wiki/Regression_toward_the_mean#Importance).
 
 To deal with this, we toss another Q-learner into the mix; at any given update, one has their value updated and the other greedifies the policy. The double Q-learning scheme works because both Q-learners are unlikely to be biased in the same way. For some reason, this [wasn't discovered until 2010](https://papers.nips.cc/paper/3964-double-q-learning).
 
@@ -171,7 +171,7 @@ _The_ $\mathfrak{deadly}\text{ }\mathfrak{triad}$ _of function approximation, bo
 
 _I was told to skip this chapter; the first half was my favorite part of the book._
 
-$\text{TD}(\lambda)$ uses a backwards-view eligibility trace to update features, which I find elegant. Suppose you have some feature extraction function $\phi:\mathcal{S}\to\mathbb{R}^\text{d}$. Then you apply your TD update not only based on the features relevant at the current state, but also to the time-decaying traces of the features of previously visited states. $\lambda \in [0,1]$ sets how quickly this eligibility decay happens; $\lambda=0$ recovers $\text{TD(0)}$, while $\lambda=1$ recovers Monte-Carlo return methods.
+$\text{TD}(\lambda)$ uses a backwards-view eligibility trace to update features, which I find elegant. Suppose you have some feature extraction function $\phi:\mathcal{S}\to\mathbb{R}^\text{d}$. Then you apply your TD update not only to the features relevant at the current state, but also to the time-decaying traces of the features of previously visited states. $\lambda \in [0,1]$ sets how quickly this eligibility decay happens; $\lambda=0$ recovers $\text{TD(0)}$, while $\lambda=1$ recovers Monte-Carlo return methods.
 
 When I was a kid, there was a museum I loved going to - it had all kinds of wacky interactive devices for kids. One of them took sounds and "held them in the air" at a volume which slowly decreased as a function of how long ago the sound was made. State features are sounds, and volume is eligibility.
 

@@ -36,7 +36,7 @@ date_published: 2020-11-21
 original_url: https://www.lesswrong.com/posts/Xts5wm3akbemk4pDa/non-obstruction-a-simple-concept-motivating-corrigibility
 skip_import: true
 description: "Non-obstruction: how do we design AI that doesn't limit our ability to achieve our goals, even if we misspecified its programming?"
-date_updated: 2026-07-15
+date_updated: 2026-12-30
 ---
 
 I present a unified mathematical frame for understanding corrigibility’s _benefits_, what it “is”, and what it isn’t. This frame is precisely understood by graphing the human overseer’s ability to achieve various goals (their [_attainable utility (AU) landscape_](/attainable-utility-landscape)). I argue that corrigibility’s benefits are secretly a form of counterfactual alignment (alignment with a set of goals the human may want to pursue).
@@ -79,7 +79,7 @@ Evan Hubinger recently wrote a [great FAQ on inner alignment terminology](https:
 Corrigibility with respect to a set of goals
 : I find it useful to not think of corrigibility as a binary property, or even as existing on a one-dimensional continuum. I often think about corrigibility _with respect to a set_ $S$  _of payoff functions_. (This isn't always the right abstraction: there are plenty of policies which don't care about payoff functions. I still find it useful.)
 
-: For example, imagine an AI which let you correct it if and only if it knows you aren’t a torture-maximizer. We’d probably still call this AI “corrigible \[to us\]”, even though it isn’t corrigible to some possible designer. We’d still be fine, assuming it has accurate beliefs.
+: For example, imagine an AI which lets you correct it if and only if it knows you aren’t a torture-maximizer. We’d probably still call this AI “corrigible \[to us\]”, even though it isn’t corrigible to some possible designer. We’d still be fine, assuming it has accurate beliefs.
 
 Corrigibility != alignment
 : Here's an AI which is neither impact nor intent aligned, but which is corrigible. Each day, the AI randomly hurts one person in the world, and otherwise does nothing. It’s corrigible because it doesn't prevent us from shutting it off or modifying it.
@@ -131,7 +131,7 @@ This game tree isn't really fair to the AI. In a sense, it can't _not_ be in our
 - If $\pi^{AI}(\textbf{on})$ leads to **donuts**, then it obstructs payoff functions which give strictly more payoff to **dogs**.
 - If $\pi^{AI}(\textbf{on})$ leads to **dogs**, then it obstructs payoff functions which give strictly more payoff to **donuts**.
 
-Once we've turned the AI **on**, the future stops having any mutual information with our preferences $P$. Everything come down to whether we programmed $\pi^{AI}$ correctly: to whether the AI is impact-aligned with our goals $P$!
+Once we've turned the AI **on**, the future stops having any mutual information with our preferences $P$. Everything comes down to whether we programmed $\pi^{AI}$ correctly: to whether the AI is impact-aligned with our goals $P$!
 
 In contrast, the idea behind non-obstruction is that we still remain able to course-correct the future, counterfactually navigating to terminal states we find valuable, depending on what our payoff $P$ is. But how could an AI be non-obstructive, if it only has one policy $\pi^{AI}$ which can't directly depend on our goal $P$? Since the human's policy $\text{pol}(P)$ _does_ directly depend on $P$, the AI can preserve value for lots of goals in the set $S$ by letting us maintain some control over the future.
 
@@ -141,7 +141,7 @@ $$
 S:=\{\text{paint cars green}, \text{hoard pebbles},\text{eat cake}\}
 $$
 
-Consider the real world. Calculators are non-obstructive with respect to $S$, as are 2020-era AIs. Paperclip maximizers are highly obstructive. Manipulative agents are obstructive (they trick the human policies into steering towards non-reflectively endorsed leaf nodes). An initial-human-values-aligned dictator AI obstructs most goals. Sub-human-level AI which chip away at our autonomy and control over the future, are obstructive as well.
+Consider the real world. Calculators are non-obstructive with respect to $S$, as are 2020-era AIs. Paperclip maximizers are highly obstructive. Manipulative agents are obstructive (they trick the human policies into steering towards non-reflectively endorsed leaf nodes). An initial-human-values-aligned dictator AI obstructs most goals. Sub-human-level AIs which chip away at our autonomy and control over the future, are obstructive as well.
 
 This can seemingly go off the rails if you consider e.g. a friendly AGI to be “obstructive” because activating it happens to detonate a nuclear bomb via the butterfly effect. Or, we’re already doomed in **off** (an unfriendly AGI will come along soon after), and so then this AI is “not obstructive” if _it_ kills us instead. The apparent misclassification is an impact/intent issue - obstruction is here defined according to _impact_ alignment.
 
@@ -183,7 +183,7 @@ What happens if we turn on a paperclip-maximizer? We lose control over the futur
 
 I think most reward-maximizing optimal policies affect the landscape like this (see also: [@title](/the-catastrophic-convergence-conjecture)), which is _why_ it’s so hard to get hard maximizers not to ruin everything. You have to _a)_ hit a tiny target in the AU landscape and _b)_ hit that for the _human’s_ AU, not for the AI’s. The spikiness is bad and, seemingly, hard to deal with.
 
-Furthermore, consider how the above graph changes as `pol` gets smarter and smarter. If we were actually super-superintelligent ourselves, then activating a superintelligent paperclipper might not even a big deal, and most of our AUs are probably unchanged. The AI policy isn't good enough to negatively impact us, and so it _can't_ obstruct us. Spikiness depends on both the AI's policy, _and_ on `pol`.
+Furthermore, consider how the above graph changes as `pol` gets smarter and smarter. If we were actually super-superintelligent ourselves, then activating a superintelligent paperclipper might not even be a big deal, and most of our AUs are probably unchanged. The AI policy isn't good enough to negatively impact us, and so it _can't_ obstruct us. Spikiness depends on both the AI's policy, _and_ on `pol`.
 
 ## Empowering AI
 
@@ -203,7 +203,7 @@ In this situation, corrigibility is just a proxy for what we want. We _want_ an 
 
 1. Trying to implement corrigibility is probably a good instrumental strategy for us to induce non-obstruction in an AI we designed.
     1. It will be practically hard to know an AI is actually non-obstructive for a wide set $S$, so we’ll probably want corrigibility just to be sure.
-2. We (the alignment community) think we want corrigibility with respect to some wide set of goals $S$, but we _actually_ want non-obstruction with respect to $S$
+2. We (the alignment community) think we want corrigibility with respect to some wide set of goals $S$, but we _actually_ want non-obstruction with respect to $S$.
     1. Generally, satisfactory corrigibility with respect to $S$ _implies_ non-obstruction with respect to $S$! If the mere act of turning on the AI means you have to lose a lot of value in order to get what you wanted, then it isn’t corrigible enough.
         1. One exception: the AI moves so fast that we can’t correct it in time, even though it isn’t inclined to stop or manipulate us. In that case, [corrigibility _isn’t enough_](https://www.lesswrong.com/posts/mSYR46GZZPMmX7q93/corrigible-but-misaligned-a-superintelligent-messiah), whereas non-obstruction is.
     2. Non-obstruction with respect to $S$ does not imply corrigibility with respect to $S$.
@@ -244,7 +244,7 @@ Most importantly, this frame collapses the alignment and corrigibility desiderat
 > For fixed human policy function `pol`, $\pi^{AI}$ is:
 >
 > Maximally impact aligned with goal $P$
-> : when $\pi^{AI}\in \text{argmax}_{\pi\in\Pi^{AI}} V^{\text{pol}(P)}_P(\textbf{on} \mid \pi^{AI}).$
+> : when $\pi^{AI}\in \text{argmax}_{\pi\in\Pi^{AI}} V^{\text{pol}(P)}_P(\textbf{on} \mid \pi).$
 >
 > Impact aligned with goal $P$
 > : when $V^{\text{pol}(P)}_P(\textbf{on}\mid \pi^{AI}) > V^{\text{pol}(P)}_P(\textbf{off} \mid \pi^{AI}).$
@@ -256,7 +256,7 @@ Most importantly, this frame collapses the alignment and corrigibility desiderat
 > : when $V^{\text{pol}(P)}_P(\textbf{on}\mid \pi^{AI}) < V^{\text{pol}(P)}_P(\textbf{off} \mid \pi^{AI}).$
 >
 > Maximally impact unaligned with goal $P$
-> : when $\pi^{AI}\in \text{argmin}_{\pi\in\Pi^{AI}} V^{\text{pol}(P)}_P(\textbf{on} \mid \pi^{AI}).$
+> : when $\pi^{AI}\in \text{argmin}_{\pi\in\Pi^{AI}} V^{\text{pol}(P)}_P(\textbf{on} \mid \pi).$
 >
 > **Non-obstruction is a weak form of impact alignment!**
 
@@ -317,7 +317,7 @@ We want agents which are maximally impact-aligned with as many goals as possible
     - The AI’s policy then takes  the optimal action for the communicated goal $P$, accounting for the fact that the human follows $\text{pol}(P).$
 
   - This policy looks like an [act-based agent](https://ai-alignment.com/act-based-agents-8ec926c79e9c), in that it's ready to turn on a dime towards different goals.
-  - In practice, there's likely a tradeoff with impact-alignment-strength and the # of goals which the agent doesn't obstruct.
+  - In practice, there's likely a tradeoff between impact-alignment-strength and the # of goals which the agent doesn't obstruct.
     - As we dive into specifics, the familiar considerations return: competitiveness (of various kinds), etc.
 
 - Having the AI not be counterfactually aligned with unambiguously catastrophic and immoral goals (like torture) would reduce misuse risk.
@@ -335,7 +335,7 @@ Maybe there’s a higher-level theory for what kinds of policies induce spikines
 # Future directions
 
 - Given an AI policy, could we prove a high probability of non-obstruction, given conservative assumptions about how smart `pol` is? (h/t Abram Demski, Rohin Shah)
-  - Any irreversible action makes some goal unachievable, but irreversible actions need not impede most meaningful goals.:
+  - Any irreversible action makes some goal unachievable, but irreversible actions need not impede most meaningful goals.
 
 - Can we prove that some kind of corrigibility or other nice property falls out of non-obstruction across many possible environments? (h/t Michael Dennis)
 
@@ -378,7 +378,7 @@ Corrigibility is motivated by a counterfactual form of weak impact alignment: no
 
 > [!quote] [This post](./non-obstruction-motivates-corrigibility)
 >
-> Even if we could maximally impact-align the agent with any objective, we couldn't just align it our objective, because we don't _know_ our objective. Therefore, we should build an AI aligned with many possible goals we could have. If the AI doesn't empower us, it at least shouldn't obstruct us. Therefore, we should build an AI which defers to us, lets us correct it, and which doesn't manipulate us.
+> Even if we could maximally impact-align the agent with any objective, we couldn't just align it with our objective, because we don't _know_ our objective. Therefore, we should build an AI aligned with many possible goals we could have. If the AI doesn't empower us, it at least shouldn't obstruct us. Therefore, we should build an AI which defers to us, lets us correct it, and which doesn't manipulate us.
 >
 > **Non-obstruction is a key motivation for corrigibility.**
 

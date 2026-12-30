@@ -38,7 +38,7 @@ date_published: 2020-05-08
 original_url: https://www.lesswrong.com/posts/BMj6uMuyBidrdZkiD/corrigibility-as-outside-view
 skip_import: true
 description: Corrigibility may emerge when AI recognizes its flaws by simulating its own decision-making and defers to human judgment when appropriate.
-date_updated: 2026-05-08
+date_updated: 2026-12-30
 ---
 
 You run a country. One day, you think "I could help so many more people if I set all the rules... and I could make this happen". As far as you can tell, this is the _real reason_ you want to set the rules – you want to help people, and you think you'd do a good job.
@@ -89,7 +89,7 @@ Analogously, we might have a value-learning agent take the outside view. If it's
 Suppose the agent knows its initial state and has a human model, allowing it to pick out the human it's interacting with.
 
 1. Generate a bunch of (rationality, value) pairs. The agent will test its own value learning algorithm for each pair.
-2. For each pair, the agent simulates its algorithm interacting with the human and attempting to learn its values
+2. For each pair, the agent simulates its algorithm interacting with the human and attempting to learn its values.
 3. For some percentage of these pairs, the agent will enter the `Consider-disabling-shutdown` state.
 4. The agent can see how often its (simulated self's) beliefs about the (rationality, value)-human's values are correct.
 
