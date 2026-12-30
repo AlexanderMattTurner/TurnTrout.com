@@ -181,7 +181,7 @@ describe("PopulateContainers", () => {
       10000,
     )
 
-    it("should sort favicons by count descending", async () => {
+    it("should sort favicons by name, whatever their counts", async () => {
       // Use allowlisted domains to ensure they pass filtering
       setFaviconCounts([
         ["/static/images/external-favicons/openai_com", minFaviconCount + 10],
@@ -201,8 +201,7 @@ describe("PopulateContainers", () => {
           domains.push(match.groups?.domain ?? "")
         }
       }
-      // Verify order: x_com (20) > apple_com (15) > openai_com (10)
-      expect(domains).toEqual(["x_com", "apple_com", "openai_com"])
+      expect(domains).toEqual(["apple_com", "openai_com", "x_com"])
     }, 10000)
 
     it("should include allowlisted favicons even if below threshold", async () => {
