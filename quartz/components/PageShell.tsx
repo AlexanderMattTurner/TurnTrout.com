@@ -68,7 +68,8 @@ const grayFromChannel = (weights: string): string => `${`${weights} 0 0 `.repeat
 // channel x becomes x + 1 - max(r, g, b) - min(r, g, b). The steps copy each
 // channel to its own gray layer, blend those into max and min, and shift the
 // source by 1 - max - min. The shift is applied as 2 * (1 - average) - 1
-// because filter layers can't hold negative values.
+// because filter layers can't hold negative values. All of this runs on an
+// opaque copy, and the last step restores the source's transparency.
 // Mobile Firefox skips layout for `<svg width="0" height="0">` and drops
 // referenced `<filter>`s along with it, so `filter: url(#accurate-invert)`
 // renders as blank on `<img>` elements at iPhone-sized viewports. Give the
@@ -90,9 +91,12 @@ const accurateInvertFilter = (
     focusable="false"
   >
     <filter id="accurate-invert" colorInterpolationFilters="sRGB">
-      <feColorMatrix in="SourceGraphic" values={grayFromChannel("1 0 0")} result="red" />
-      <feColorMatrix in="SourceGraphic" values={grayFromChannel("0 1 0")} result="green" />
-      <feColorMatrix in="SourceGraphic" values={grayFromChannel("0 0 1")} result="blue" />
+      <feComponentTransfer in="SourceGraphic" result="opaque">
+        <feFuncA type="table" tableValues="1 1" />
+      </feComponentTransfer>
+      <feColorMatrix in="opaque" values={grayFromChannel("1 0 0")} result="red" />
+      <feColorMatrix in="opaque" values={grayFromChannel("0 1 0")} result="green" />
+      <feColorMatrix in="opaque" values={grayFromChannel("0 0 1")} result="blue" />
       <feBlend in="red" in2="green" mode="lighten" />
       <feBlend in2="blue" mode="lighten" result="max" />
       <feBlend in="red" in2="green" mode="darken" />
@@ -103,14 +107,8 @@ const accurateInvertFilter = (
         <feFuncG type="table" tableValues="1 0" />
         <feFuncB type="table" tableValues="1 0" />
       </feComponentTransfer>
-      <feComposite
-        in="SourceGraphic"
-        in2="flippedLightness"
-        operator="arithmetic"
-        k2="1"
-        k3="2"
-        k4="-1"
-      />
+      <feComposite in="opaque" in2="flippedLightness" operator="arithmetic" k2="1" k3="2" k4="-1" />
+      <feComposite in2="SourceGraphic" operator="in" />
     </filter>
   </svg>
 )
