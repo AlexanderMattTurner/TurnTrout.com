@@ -92,6 +92,7 @@
   ],
   "sessionStoragePondVideoKey": "pond-video-timestamp",
   "pondVideoId": "pond-video",
+  "pondFrameSize": 384,
   "invertInDarkModeClass": "invert-in-dark-mode",
   "forceHslInvertClass": "force-hsl-invert",
   "debounceSearchDelay": 400,

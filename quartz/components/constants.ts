@@ -24,6 +24,7 @@ export const {
   faviconSubstringBlocklist,
   sessionStoragePondVideoKey,
   pondVideoId,
+  pondFrameSize,
   invertInDarkModeClass,
   forceHslInvertClass,
   debounceSearchDelay,
