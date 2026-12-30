@@ -905,11 +905,7 @@ Each emoji stays glued to its preceding character and never wraps alone to the s
 
 ## Previews
 
-<span class="populate-markdown-seasonal-themes"></span>
-
-## Date-specific themes
-
-<span class="populate-markdown-date-specific-themes"></span>
+<span class="populate-markdown-sample-themes"></span>
 
 # Color palette
 
