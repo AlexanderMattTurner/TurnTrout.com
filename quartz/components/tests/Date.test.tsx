@@ -101,12 +101,10 @@ describe("getDate", () => {
 // New tests for DateElement component
 
 describe("DateElement", () => {
-  const cfg = { locale: "en-US" } as unknown as GlobalConfiguration
   const validDate = new Date("2023-08-01T12:00:00Z")
 
   it("renders a <time> element with correct attributes and inner HTML", () => {
     const element = DateElement({
-      cfg,
       date: validDate,
       includeOrdinalSuffix: true,
       formatOrdinalSuffix: true,
@@ -123,7 +121,6 @@ describe("DateElement", () => {
     const invalidDate = "not-a-date"
     expect(() =>
       DateElement({
-        cfg,
         date: invalidDate,
         includeOrdinalSuffix: true,
         formatOrdinalSuffix: true,
@@ -134,7 +131,7 @@ describe("DateElement", () => {
   it("throws an error when date is undefined", () => {
     expect(() =>
       // @ts-expect-error testing undefined date
-      DateElement({ cfg, date: undefined, includeOrdinalSuffix: true, formatOrdinalSuffix: true }),
+      DateElement({ date: undefined, includeOrdinalSuffix: true, formatOrdinalSuffix: true }),
     ).toThrow("valid Date object")
   })
 
@@ -145,7 +142,6 @@ describe("DateElement", () => {
       // YAML parses `date: 2024-01-15` to this UTC-midnight Date.
       const utcMidnight = new Date("2024-01-15T00:00:00Z")
       const element = DateElement({
-        cfg,
         date: utcMidnight,
         includeOrdinalSuffix: true,
         formatOrdinalSuffix: false,
@@ -161,7 +157,6 @@ describe("DateElement", () => {
 
   it("parses a day-only YYYY-MM-DD string as local time (no UTC day-shift)", () => {
     const element = DateElement({
-      cfg,
       date: "2023-08-01",
       includeOrdinalSuffix: true,
       formatOrdinalSuffix: false,

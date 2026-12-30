@@ -39,7 +39,7 @@ const createMockContent = (vfile: VFile): ProcessedContent => {
 
 const mockStaticResources: StaticResources = { css: [], js: [] }
 
-jest.unstable_mockModule("./helpers", () => ({
+jest.unstable_mockModule("./write", () => ({
   write: jest.fn(async (opts: { slug: FullSlug; ext: string; content: string }) => {
     return await Promise.resolve(`public/${opts.slug}${opts.ext}` as FilePath)
   }),
@@ -64,13 +64,13 @@ jest.unstable_mockModule("../../components", () => ({
 }))
 
 describe("ContentPage", () => {
-  let write: jest.MockedFunction<typeof import("./helpers").write>
+  let write: jest.MockedFunction<typeof import("./write").write>
   let ContentPage: typeof import("./contentPage").ContentPage
   let mockCtx: BuildCtx
 
   beforeAll(async () => {
-    const helpersModule = await import("./helpers")
-    write = helpersModule.write as jest.MockedFunction<typeof import("./helpers").write>
+    const helpersModule = await import("./write")
+    write = helpersModule.write as jest.MockedFunction<typeof import("./write").write>
 
     const contentPageModule = await import("./contentPage")
     ContentPage = contentPageModule.ContentPage
@@ -289,6 +289,22 @@ describe("ContentPage", () => {
 
       // Restore original value
       mockCtx.argv.fastRebuild = originalFastRebuild
+    })
+
+    it.each([
+      { name: "warns on a full build without a home page", slug: "about", fast: false, count: 1 },
+      { name: "is silent on a fast rebuild", slug: "about", fast: true, count: 0 },
+      { name: "is silent when a home page exists", slug: "index", fast: false, count: 0 },
+    ])("$name", async ({ slug, fast, count }) => {
+      const log = jest.spyOn(console, "log").mockImplementation(() => undefined)
+      mockCtx.argv.fastRebuild = fast
+      const vfile = createTestVFile({ path: `content/${slug}.md` })
+
+      await ContentPage().emit(mockCtx, [createMockContent(vfile)], mockStaticResources)
+
+      const warnings = log.mock.calls.filter(([message]) => String(message).includes("index.md"))
+      expect(warnings).toHaveLength(count)
+      log.mockRestore()
     })
   })
 

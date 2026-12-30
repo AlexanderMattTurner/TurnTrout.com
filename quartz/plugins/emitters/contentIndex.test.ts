@@ -7,7 +7,7 @@ import { type FilePath, type FullSlug } from "../../util/path"
 import { type StaticResources } from "../../util/resources"
 import { defaultProcessedContent, type ProcessedContent } from "../vfile"
 
-jest.unstable_mockModule("./helpers", () => ({
+jest.unstable_mockModule("./write", () => ({
   write: jest.fn(async (opts: { slug: FullSlug }) => {
     return await Promise.resolve(`${opts.slug}.xml`)
   }),
@@ -32,11 +32,11 @@ const mockCtx: BuildCtx = {
 const mockResources: StaticResources = { css: [], js: [] }
 
 describe("ContentIndex", () => {
-  let write: jest.MockedFunction<typeof import("./helpers").write>
+  let write: jest.MockedFunction<typeof import("./write").write>
   let ContentIndex: typeof import("./contentIndex").ContentIndex
 
   beforeAll(async () => {
-    const helpers = await import("./helpers")
+    const helpers = await import("./write")
     write = helpers.write as jest.MockedFunction<typeof helpers.write>
     const mod = await import("./contentIndex")
     ContentIndex = mod.ContentIndex

@@ -2,11 +2,13 @@ import path from "path"
 
 import { locale } from "../../components/constants"
 import DepGraph from "../../depgraph"
+import { type GlobalConfiguration } from "../../util/config"
 import { renderHead } from "../../util/head"
 import { type FilePath, type FullSlug, joinSegments, resolveRelative } from "../../util/path"
 import { isDraftPath } from "../filters/draft"
 import { type QuartzEmitterPlugin } from "../types"
-import { write } from "./helpers"
+import { type ProcessedContent, type QuartzPluginData } from "../vfile"
+import { write } from "./write"
 
 /**
  * Directory that a page's aliases and permalink redirects should be emitted into,
@@ -17,12 +19,7 @@ import { write } from "./helpers"
  * too—otherwise `/leaving-gdm` 404s while the redirect sits at `/drafts/leaving-gdm`.
  */
 function aliasDir(filePath: FilePath | undefined, directory: string): string {
-  if (!filePath) {
-    return ""
-  }
-  if (isDraftPath(filePath)) {
-    return ""
-  }
+  if (!filePath || isDraftPath(filePath)) return ""
   return path.posix.relative(directory, path.dirname(filePath))
 }
 
@@ -58,71 +55,70 @@ function redirectSlugs(
     .filter((slug) => slug.toLowerCase() !== canonicalSlug.toLowerCase())
 }
 
+/** The page's permalink if it has one, else its slug. */
+function canonicalSlugOf(file: ProcessedContent[1]): FullSlug {
+  const permalink = file.data.frontmatter?.permalink
+  return (typeof permalink === "string" ? permalink : (file.data.slug ?? "")) as FullSlug
+}
+
 /**
- * Quartz emitter plugin that creates HTML redirect files for page aliases and permalinks.
- *
- * This plugin reads `aliases` and `permalink` fields from frontmatter and generates
- * redirect HTML files that automatically redirect to the canonical page. Each redirect
- * file includes proper metadata (Open Graph, Twitter Cards) for SEO and social sharing.
- *
- * Frontmatter fields used:
- * - `aliases`: Array of alternative URLs that should redirect to this page
- * - `permalink`: Alternative canonical URL for this page
- * - `title`, `description`, `card_image`, `authors`: Metadata copied to redirect pages
- *
- * @example
- * ```yaml
- * # In a markdown file's frontmatter:
- * aliases: ["old-url", "alternative-name"]
- * permalink: "custom-permalink"
- * title: "My Article"
- * description: "Article description"
- * ```
+ * A stub page at `slug` that redirects to the canonical page, carrying its
+ * metadata (Open Graph, Twitter Cards) for SEO and social sharing.
+ */
+function redirectHtml(
+  cfg: GlobalConfiguration,
+  fileData: QuartzPluginData,
+  slug: FullSlug,
+  canonicalSlug: FullSlug,
+): string {
+  const headHtml = renderHead({
+    cfg,
+    fileData,
+    slug: canonicalSlug,
+    redirect: { slug, to: canonicalSlug },
+  })
+  return `
+            <!DOCTYPE html>
+            <html lang="${locale}">
+            <head>
+              <meta charset="utf-8">
+
+              ${headHtml}
+
+              <meta name="robots" content="noindex">
+              <meta http-equiv="refresh" content="0; url=${resolveRelative(slug, canonicalSlug)}">
+              <meta name="viewport" content="width=device-width, initial-scale=1">
+            </head>
+            </html>
+            `
+}
+
+/**
+ * Emits a redirect page for every frontmatter `alias`, and for the original
+ * slug of a page with a `permalink`.
  */
 export const AliasRedirects: QuartzEmitterPlugin = () => ({
   name: "AliasRedirects",
-  getQuartzComponents() {
-    return []
-  },
-  /**
-   * Builds dependency graph showing which output files depend on which source files.
-   * Each alias and permalink creates a dependency edge from source file to output HTML.
-   */
+  getQuartzComponents: () => [],
   getDependencyGraph(ctx, content) {
-    const graph = new DepGraph<FilePath>()
-
     const { argv } = ctx
+    const graph = new DepGraph<FilePath>()
     for (const [, file] of content) {
-      const permalink = file.data.frontmatter?.permalink
-      const canonicalSlug = (
-        typeof permalink === "string" ? permalink : (file.data.slug ?? "")
-      ) as FullSlug
-
-      for (const slug of redirectSlugs(file, argv.directory, canonicalSlug)) {
+      for (const slug of redirectSlugs(file, argv.directory, canonicalSlugOf(file))) {
         graph.addEdge(
           file.data.filePath || ("" as FilePath),
           joinSegments(argv.output, `${slug}.html`) as FilePath,
         )
       }
     }
-
     return graph
   },
-
-  /**
-   * Generates HTML redirect files for all aliases and permalinks.
-   * Each redirect file contains metadata and auto-redirects to the canonical page.
-   */
   async emit(ctx, content): Promise<FilePath[]> {
     const { argv } = ctx
     const fps: FilePath[] = []
 
     for (const [, file] of content) {
-      const permalink = file.data.frontmatter?.permalink
-      const canonicalSlug = (
-        typeof permalink === "string" ? permalink : (file.data.slug ?? "")
-      ) as FullSlug
-
+      const canonicalSlug = canonicalSlugOf(file)
       const slugs = redirectSlugs(file, argv.directory, canonicalSlug)
       // Emitters that run after this one (e.g. ContentIndex) read
       // file.data.slug directly rather than re-deriving it from frontmatter,
@@ -131,37 +127,8 @@ export const AliasRedirects: QuartzEmitterPlugin = () => ({
       file.data.slug = canonicalSlug
 
       for (const slug of slugs) {
-        const redirUrl = resolveRelative(slug, canonicalSlug)
-
-        // Generate redirect HTML with full metadata for SEO
-        const redirectMetadata = renderHead({
-          cfg: ctx.cfg.configuration,
-          fileData: file.data,
-          slug: canonicalSlug,
-          redirect: { slug, to: canonicalSlug },
-        })
-
-        const fp = await write({
-          ctx,
-          content: `
-            <!DOCTYPE html>
-            <html lang="${locale}">
-            <head>
-              <meta charset="utf-8">
-
-              ${redirectMetadata}
-
-              <meta name="robots" content="noindex">
-              <meta http-equiv="refresh" content="0; url=${redirUrl}">
-              <meta name="viewport" content="width=device-width, initial-scale=1">
-            </head>
-            </html>
-            `,
-          slug,
-          ext: ".html",
-        })
-
-        fps.push(fp)
+        const html = redirectHtml(ctx.cfg.configuration, file.data, slug, canonicalSlug)
+        fps.push(await write({ ctx, content: html, slug, ext: ".html" }))
       }
     }
     return fps
