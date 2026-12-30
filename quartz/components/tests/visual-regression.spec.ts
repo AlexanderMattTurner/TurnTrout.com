@@ -1779,10 +1779,10 @@ test.describe("Checkboxes", () => {
       await page.evaluate(() => {
         localStorage.setItem("test-page-checkbox-0", "true")
       })
-      await reloadPage(page, "load")
+      await reloadPage(page)
 
       // Check checkbox state — MutationObserver restores before first paint, but
-      // Safari may deliver the callback slightly after load.
+      // Safari may deliver the callback slightly after the DOM is parsed.
       await expect(async () => {
         const checkboxChecked = await page.evaluate(() => {
           const checkbox = document.querySelector("input.checkbox-toggle") as HTMLInputElement
@@ -1811,10 +1811,10 @@ test.describe("Checkboxes", () => {
           },
           { key: checkboxKey, state: savedState },
         )
-        await reloadPage(page, "load")
+        await reloadPage(page)
 
         // Check checkbox state — MutationObserver restores before first paint, but
-        // Safari may deliver the callback slightly after load.
+        // Safari may deliver the callback slightly after the DOM is parsed.
         await expect(async () => {
           const checkboxState = await page.evaluate(
             ({ idx }) => {

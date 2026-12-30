@@ -127,9 +127,13 @@ test.describe("with the real video", () => {
     const video = page.locator("#pond-video")
     const [corner, lake] = await video.evaluate(async (element: HTMLVideoElement) => {
       if (element.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
-        await new Promise((resolve) => {
+        // WebKit may never load the frame data of a video that isn't playing
+        const loaded = new Promise((resolve) => {
           element.addEventListener("loadeddata", resolve, { once: true })
         })
+        await element.play()
+        await loaded
+        element.pause()
       }
       const { videoWidth: width, videoHeight: height } = element
       const context = new OffscreenCanvas(width, height).getContext("2d")

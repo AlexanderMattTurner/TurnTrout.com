@@ -413,6 +413,18 @@ test.describe("preventMediaPlayback", () => {
       video.srcObject = canvas.captureStream(30)
       document.body.appendChild(video)
       video.addEventListener("pause", () => clearInterval(redraw), { once: true })
+      // Count the frames the video presents from the moment the helper arms
+      // its callback, in the same "play" dispatch, until it pauses. A browser
+      // may present a frame before "play" fires.
+      const probe = window as Window & { presentedFrames?: number }
+      probe.presentedFrames = 0
+      const countFrame = () => {
+        probe.presentedFrames = (probe.presentedFrames ?? 0) + 1
+        video.requestVideoFrameCallback(countFrame)
+      }
+      video.addEventListener("play", () => video.requestVideoFrameCallback(countFrame), {
+        once: true,
+      })
       video.play().catch(() => {
         // The listener's pause() rejects the pending play() promise; that
         // rejection is this helper working as intended.
@@ -428,13 +440,12 @@ test.describe("preventMediaPlayback", () => {
       )
       .toBe(true)
 
-    // The pause lands on the first presented frame, so the clock has advanced
-    // by at most a frame or two — never seconds of playback.
-    const currentTime = await page.evaluate(() => {
-      const video = document.getElementById("prevent-playback-video-probe") as HTMLVideoElement
-      return video.currentTime
-    })
-    expect(currentTime).toBeLessThan(0.5)
+    // A live stream can't be seeked, so its clock only measures how long the
+    // first frame took to arrive. The pause must land on that first frame.
+    const presentedFrames = await page.evaluate(
+      () => (window as Window & { presentedFrames?: number }).presentedFrames,
+    )
+    expect(presentedFrames).toBe(1)
   })
 })
 
