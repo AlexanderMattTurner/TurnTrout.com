@@ -75,12 +75,18 @@ for (const [id, { link }] of seasonalThemes) {
     await gotoPage(page, DESIGN_URL)
     for (const pond of getPonds(page, id)) {
       const areas = getLinkAreas(page, pond).filter({ visible: true })
-      await expect(areas).toHaveCount(link?.areas.length ?? 0)
-      for (const area of await areas.all()) {
-        // A trial click checks that nothing covers the link, without following it
-        await area.click({ trial: true })
-        await expect(area.locator("..")).toHaveAttribute("href", link?.href ?? "")
-      }
+      const areaCount = link?.areas.length ?? 0
+      await expect(areas).toHaveCount(areaCount)
+      // One call per pond, because each takes WebKit seconds while every preview plays
+      const reachableHrefs = await areas.evaluateAll((elements) =>
+        elements.map((element) => {
+          element.scrollIntoView({ block: "center", behavior: "instant" })
+          const { x, y, width, height } = element.getBoundingClientRect()
+          const topmost = document.elementFromPoint(x + width / 2, y + height / 2)
+          return topmost === element ? element.closest("a")?.getAttribute("href") : null
+        }),
+      )
+      expect(reachableHrefs).toEqual(Array(areaCount).fill(link?.href))
     }
   })
 }
