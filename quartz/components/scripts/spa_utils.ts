@@ -271,3 +271,11 @@ export function updateHeadElements(html: Document): void {
   removeStaleMetas(currentHead, newHead)
   addMissingStylesheets(newHead)
 }
+
+/** The versions of a page's styles and scripts, in order. All pages of one build have the same. */
+export function getAssetVersions(page: Document): string {
+  return Array.from(
+    page.querySelectorAll('link[rel="stylesheet"][href*="?v="], script[src*="?v="]'),
+    (asset) => (asset.getAttribute("href") ?? asset.getAttribute("src"))?.split("?v=")[1],
+  ).join()
+}

@@ -16,6 +16,7 @@ import { debounce } from "./component_script_utils"
 import { isPrinting } from "./printState"
 import {
   extractMetaRefreshUrl,
+  getAssetVersions,
   getNavigationOpts,
   handleNavigationScroll,
   isLocalUrl,
@@ -28,6 +29,9 @@ const { pondVideoId, spaFetchTimeoutMs } = simpleConstants
 
 // SPA accessibility announcement for screen readers
 const announcer = document.createElement("route-announcer")
+
+// Read before any navigation changes the page
+const runningVersions = getAssetVersions(document)
 
 let lastKnownPathname = window.location.pathname
 
@@ -201,8 +205,9 @@ async function fetchAndProcessContent(url: URL): Promise<FetchedPage | null> {
 
 /**
  * Fetches `url` and morphs it into the page. Returns the URL the content came
- * from (after any meta refresh). When the page can't be fetched or parsed,
- * starts a full load of it instead and returns null.
+ * from (after any meta refresh). When the page can't be fetched or parsed, or
+ * was built with other styles or scripts than this tab runs, starts a full load
+ * of it instead and returns null.
  */
 async function loadPage(url: URL): Promise<URL | null> {
   const fetched = await fetchAndProcessContent(url)
@@ -210,6 +215,12 @@ async function loadPage(url: URL): Promise<URL | null> {
 
   try {
     const html = new DOMParser().parseFromString(fetched.content, "text/html")
+    if (getAssetVersions(html) !== runningVersions) {
+      // The saved position is the previous page's
+      sessionStorage.removeItem(instantScrollRestoreKey)
+      window.location.reload()
+      return null
+    }
     await updatePage(html, url)
   } catch (error) {
     console.error(`[loadPage] Error updating the page to ${url.pathname}:`, error)

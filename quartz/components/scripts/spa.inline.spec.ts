@@ -988,33 +988,38 @@ test.describe("Page-specific stylesheets", () => {
     expect((await mathml.boundingBox())?.width).toBeLessThanOrEqual(1)
   })
 
-  test("a page built with newer styles replaces the site's stylesheet", async ({ page }) => {
-    const siteCss = page.locator('link[rel="stylesheet"][href^="/index.css"]')
-    // The page as the next deploy would serve it, with styles that hide the content
+  test("a page from a newer build loads in full", async ({ page }) => {
     await page.route("**/about", async (route) => {
       const response = await route.fetch()
       const html = await response.text()
-      await route.fulfill({
-        response,
-        body: html.replaceAll(/\/index\.css\?v=\w+/g, "/index.css?v=next"),
-      })
+      await route.fulfill({ response, body: html.replaceAll(/\.css\?v=\w+/g, ".css?v=next") })
     })
-    await page.route(/index\.css\?v=next$/, async (route) => {
-      const response = await route.fetch()
-      const css = await response.text()
-      await route.fulfill({ response, body: `${css} #center-content { opacity: 0 }` })
+    const newStyles = page.locator('link[rel="stylesheet"][href="/index.css?v=next"]')
+    const scrollY = () => page.evaluate(() => Math.round(window.scrollY))
+    const loadInFull = async (trigger: () => void) => {
+      const load = page.waitForEvent("domcontentloaded")
+      await page.evaluate(trigger)
+      await load
+      await page.waitForFunction(() => window.__routerInitialized, null, { polling: 100 })
+    }
+
+    await gotoPage(page, "http://localhost:8080/design", "domcontentloaded")
+    await page.waitForFunction(() => window.__routerInitialized, null, { polling: 100 })
+    await page.evaluate(() => window.scrollTo(0, 600))
+    await page.waitForFunction(() => history.state?.scroll === 600, null, { polling: 100 })
+
+    await loadInFull(() => {
+      // skipcq: JS-0098 — the reload ends this page, so nothing can await the navigation
+      void window.spaNavigate(new URL("/about", window.location.origin))
     })
-    await gotoPage(page, "http://localhost:8080/welcome", "domcontentloaded")
-    await expect(siteCss).toHaveCount(1)
-    await expect(page.locator("#center-content")).toHaveCSS("opacity", "1")
+    await expect(page).toHaveURL(/\/about$/)
+    await expect(newStyles).toHaveCount(1)
+    expect(await scrollY()).toBe(0)
 
-    await triggerAndWaitForSPANav(page, () =>
-      page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin))),
-    )
-
-    await expect(siteCss).toHaveCount(1)
-    await expect(siteCss).toHaveAttribute("href", "/index.css?v=next")
-    await expect(page.locator("#center-content")).toHaveCSS("opacity", "0")
+    await loadInFull(() => history.back())
+    await expect(page).toHaveURL(/\/design$/)
+    await expect(newStyles).toHaveCount(0)
+    await expect.poll(scrollY).toBe(600)
   })
 })
 

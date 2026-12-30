@@ -12,6 +12,7 @@ import {
 } from "../constants"
 import {
   extractMetaRefreshUrl,
+  getAssetVersions,
   getNavigationOpts,
   handleNavigationScroll,
   isElement,
@@ -466,27 +467,17 @@ describe("updateHeadElements", () => {
         katexCss + katexCss,
         ["/static/styles/katex.min.css"],
       ],
+      [
+        "ignores a new version of a sheet",
+        indexCss,
+        `${indexCss.replace(".css", ".css?v=2")}`,
+        ["/index.css"],
+      ],
       ["ignores a stylesheet link without href", "", '<link rel="stylesheet">', []],
     ])("%s", (_label, currentHtml, newHtml, expected) => {
       document.head.innerHTML = currentHtml
       updateHeadElements(parseDoc(`<html><head>${newHtml}</head><body></body></html>`))
       expect(stylesheetHrefs()).toEqual(expected)
-    })
-
-    it.each([
-      ["replaces the old version of a sheet once the new one loads", "load", "/index.css?v=new"],
-      ["keeps the old version of a sheet if the new one fails", "error", "/index.css?v=old"],
-    ])("%s", (_label, eventType, expected) => {
-      document.head.innerHTML = '<link rel="stylesheet" href="/index.css?v=old">' + katexCss
-      const newPage = parseDoc(
-        '<html><head><link rel="stylesheet" href="/index.css?v=new"></head><body></body></html>',
-      )
-      updateHeadElements(newPage)
-      const katexHref = "/static/styles/katex.min.css"
-      expect(stylesheetHrefs()).toEqual(["/index.css?v=old", "/index.css?v=new", katexHref])
-
-      document.head.querySelector('link[href$="new"]')?.dispatchEvent(new Event(eventType))
-      expect(stylesheetHrefs()).toEqual([expected, katexHref])
     })
   })
 
@@ -559,4 +550,14 @@ describe("updateHeadElements", () => {
     expect(metas).toHaveLength(1)
     expect(metas[0].getAttribute("media")).toBe("(prefers-color-scheme: light)")
   })
+})
+
+it("getAssetVersions reads the versions of styles and scripts, and nothing else", () => {
+  const page = new DOMParser().parseFromString(
+    `<link rel="preload" href="/index.css?v=a"><link rel="stylesheet" href="/index.css?v=a">
+    <link rel="stylesheet" href="/katex.css"><script src="https://example.com/x.js"></script>
+    <img src="/image.avif?v=1"><script src="../postscript.js?v=b"></script>`,
+    "text/html",
+  )
+  expect(getAssetVersions(page)).toBe("a,b")
 })
