@@ -8,7 +8,7 @@ import { type GlobalConfiguration } from "../util/config"
 import { type FullSlug, resolveRelative } from "../util/path"
 import { formatTitle, renderTitleNodes } from "./component_utils"
 import { locale } from "./constants"
-import { getDate } from "./Date"
+import { getDate, toISODate } from "./Date"
 import { formatTag } from "./TagList"
 import { type QuartzComponent, type QuartzComponentProps } from "./types"
 
@@ -93,20 +93,6 @@ export function createTagsElement(tags: readonly string[], fileDataSlug: FullSlu
       ]),
     ),
   )
-}
-
-/**
- * Formats a Date into an ISO-8601 `YYYY-MM-DD` string using its local calendar
- * fields, matching how the visible date is rendered via `toLocaleDateString`.
- *
- * @param d - The Date to format.
- * @returns The `YYYY-MM-DD` string.
- */
-export function toISODate(d: Date): string {
-  const year = d.getFullYear()
-  const month = String(d.getMonth() + 1).padStart(2, "0")
-  const day = String(d.getDate()).padStart(2, "0")
-  return `${year}-${month}-${day}`
 }
 
 /**

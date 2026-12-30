@@ -33,6 +33,7 @@ import * as favicons from "../transformers/favicons"
 import { type QuartzEmitterPlugin } from "../types"
 
 let populateModule: typeof import("./populateContainers")
+let repoStatsModule: typeof import("./repoStats")
 let PopulateContainersEmitter: QuartzEmitterPlugin
 
 // Shared test constants for repository statistics
@@ -62,6 +63,7 @@ describe("PopulateContainers", () => {
 
   beforeAll(async () => {
     populateModule = await import("./populateContainers")
+    repoStatsModule = await import("./repoStats")
     PopulateContainersEmitter = populateModule.PopulateContainers
   })
 
@@ -495,16 +497,6 @@ describe("PopulateContainers", () => {
         const elements = await generator()
         expect(elements).toHaveLength(1)
         expect(elements[0].children[0]).toHaveProperty("value", expected)
-      })
-    })
-
-    describe("generateTestCountContent", () => {
-      it("should generate test count content", async () => {
-        const generator = populateModule.generateTestCountContent()
-        const elements = await generator()
-        expect(elements).toHaveLength(1)
-        expect(elements[0].tagName).toBe("span")
-        expect(elements[0].children[0]).toHaveProperty("value", "3 test files")
       })
     })
 
@@ -1039,12 +1031,12 @@ describe("PopulateContainers", () => {
     describe("isShallowClone", () => {
       it("should return true for shallow repositories", () => {
         mockExecSync.mockReturnValue("true\n")
-        expect(populateModule.isShallowClone()).toBe(true)
+        expect(repoStatsModule.isShallowClone()).toBe(true)
       })
 
       it("should return false for full clones", () => {
         mockExecSync.mockReturnValue("false\n")
-        expect(populateModule.isShallowClone()).toBe(false)
+        expect(repoStatsModule.isShallowClone()).toBe(false)
       })
     })
 
@@ -1052,7 +1044,7 @@ describe("PopulateContainers", () => {
       it("should return 0 for shallow clones", () => {
         mockExecSync.mockReturnValueOnce("true\n") // isShallowClone
 
-        const count = populateModule.countGitCommits({ author: "Alex Turner" })
+        const count = repoStatsModule.countGitCommits({ author: "Alex Turner" })
 
         expect(count).toBe(0)
         expect(mockExecSync).toHaveBeenCalledTimes(1)
@@ -1063,7 +1055,7 @@ describe("PopulateContainers", () => {
           .mockReturnValueOnce("false\n") // isShallowClone
           .mockReturnValueOnce(`${MOCK_STATS.commitCount}\n`)
 
-        const count = populateModule.countGitCommits({ author: "Alex Turner" })
+        const count = repoStatsModule.countGitCommits({ author: "Alex Turner" })
 
         expect(count).toBe(MOCK_STATS.commitCount)
         expect(mockExecSync).toHaveBeenCalledWith(
@@ -1077,7 +1069,7 @@ describe("PopulateContainers", () => {
           .mockReturnValueOnce("false\n") // isShallowClone
           .mockReturnValueOnce("42\n")
 
-        const count = populateModule.countGitCommits({ author: "O'Brien" })
+        const count = repoStatsModule.countGitCommits({ author: "O'Brien" })
 
         expect(count).toBe(42)
         expect(mockExecSync).toHaveBeenCalledWith(
@@ -1091,7 +1083,7 @@ describe("PopulateContainers", () => {
           .mockReturnValueOnce("false\n") // isShallowClone
           .mockReturnValueOnce(`${MOCK_STATS.aiCommitCount}\n`)
 
-        const count = populateModule.countGitCommits({ grep: "claude.ai/code/session" })
+        const count = repoStatsModule.countGitCommits({ grep: "claude.ai/code/session" })
 
         expect(count).toBe(MOCK_STATS.aiCommitCount)
         expect(mockExecSync).toHaveBeenCalledWith(
@@ -1105,7 +1097,7 @@ describe("PopulateContainers", () => {
           .mockReturnValueOnce("false\n") // isShallowClone
           .mockReturnValueOnce(`\n\n  ${MOCK_STATS.jsTestCount}  \n\n`)
 
-        const count = populateModule.countGitCommits({ author: "Test Author" })
+        const count = repoStatsModule.countGitCommits({ author: "Test Author" })
 
         expect(count).toBe(MOCK_STATS.jsTestCount)
       })
@@ -1115,7 +1107,7 @@ describe("PopulateContainers", () => {
           .mockReturnValueOnce("false\n") // isShallowClone
           .mockReturnValueOnce("1000\n")
 
-        const count = populateModule.countGitCommits()
+        const count = repoStatsModule.countGitCommits()
 
         expect(count).toBe(1000)
         expect(mockExecSync).toHaveBeenCalledWith("git rev-list --all --count", {
@@ -1128,7 +1120,7 @@ describe("PopulateContainers", () => {
       it("should count JS/TS test declarations via grep", () => {
         mockExecSync.mockReturnValue(`${MOCK_STATS.jsTestCount}\n`)
 
-        const count = populateModule.countJsTests()
+        const count = repoStatsModule.countJsTests()
 
         expect(count).toBe(MOCK_STATS.jsTestCount)
         expect(mockExecSync).toHaveBeenCalledWith(
@@ -1140,7 +1132,7 @@ describe("PopulateContainers", () => {
       it("should not execute the test suite", () => {
         mockExecSync.mockReturnValue("42\n")
 
-        populateModule.countJsTests()
+        repoStatsModule.countJsTests()
 
         expect(mockExecSync).not.toHaveBeenCalledWith(
           expect.stringContaining("pnpm test"),
@@ -1151,7 +1143,7 @@ describe("PopulateContainers", () => {
       it("should handle a different count", () => {
         mockExecSync.mockReturnValue("42\n")
 
-        const count = populateModule.countJsTests()
+        const count = repoStatsModule.countJsTests()
 
         expect(count).toBe(42)
       })
@@ -1161,7 +1153,7 @@ describe("PopulateContainers", () => {
       it("should count Playwright test cases", () => {
         mockExecSync.mockReturnValue(`${MOCK_STATS.playwrightTestCount}\n`)
 
-        const count = populateModule.countPlaywrightTests()
+        const count = repoStatsModule.countPlaywrightTests()
 
         expect(count).toBe(MOCK_STATS.playwrightTestCount)
         expect(mockExecSync).toHaveBeenCalledWith(
@@ -1173,7 +1165,7 @@ describe("PopulateContainers", () => {
       it("should handle zero test cases", () => {
         mockExecSync.mockReturnValue("0\n")
 
-        const count = populateModule.countPlaywrightTests()
+        const count = repoStatsModule.countPlaywrightTests()
 
         expect(count).toBe(0)
       })
@@ -1183,10 +1175,10 @@ describe("PopulateContainers", () => {
       it("should count pytest tests via pytest --collect-only", () => {
         mockExecSync.mockReturnValue(`${MOCK_STATS.pytestCount} tests collected in 0.50s\n`)
 
-        const count = populateModule.countPythonTests()
+        const count = repoStatsModule.countPythonTests()
 
         expect(count).toBe(MOCK_STATS.pytestCount)
-        expect(mockExecSync).toHaveBeenCalledWith(populateModule.PYTEST_COUNT_CMD, {
+        expect(mockExecSync).toHaveBeenCalledWith(repoStatsModule.PYTEST_COUNT_CMD, {
           encoding: "utf-8",
         })
       })
@@ -1194,7 +1186,7 @@ describe("PopulateContainers", () => {
       it("should throw when pytest output doesn't match", () => {
         mockExecSync.mockReturnValue("some weird output\n")
 
-        expect(() => populateModule.countPythonTests()).toThrow(
+        expect(() => repoStatsModule.countPythonTests()).toThrow(
           "Failed to parse pytest test count from output",
         )
       })
@@ -1202,7 +1194,7 @@ describe("PopulateContainers", () => {
       it("should handle large numbers", () => {
         mockExecSync.mockReturnValue("10000 tests collected in 0.50s\n")
 
-        const count = populateModule.countPythonTests()
+        const count = repoStatsModule.countPythonTests()
 
         expect(count).toBe(10000)
       })
@@ -1212,7 +1204,7 @@ describe("PopulateContainers", () => {
       it("should count total lines of code", () => {
         mockExecSync.mockReturnValue(`${MOCK_STATS.linesOfCode}\n`)
 
-        const count = populateModule.countLinesOfCode()
+        const count = repoStatsModule.countLinesOfCode()
 
         expect(count).toBe(MOCK_STATS.linesOfCode)
         expect(mockExecSync).toHaveBeenCalledWith(expect.stringContaining("find . -type f"), {
@@ -1223,7 +1215,7 @@ describe("PopulateContainers", () => {
       it("should handle very large codebases", () => {
         mockExecSync.mockReturnValue("1000000\n")
 
-        const count = populateModule.countLinesOfCode()
+        const count = repoStatsModule.countLinesOfCode()
 
         expect(count).toBe(1000000)
       })
@@ -1241,7 +1233,7 @@ describe("PopulateContainers", () => {
           .mockReturnValueOnce(`${MOCK_STATS.pytestCount} tests collected in 0.50s\n`)
           .mockReturnValueOnce(`${MOCK_STATS.linesOfCode}\n`)
 
-        const stats = await populateModule.computeRepoStats()
+        const stats = repoStatsModule.computeRepoStats()
 
         expect(stats).toEqual(MOCK_STATS)
       })
@@ -1253,22 +1245,22 @@ describe("PopulateContainers", () => {
           throw new Error("command not found")
         })
 
-        const stats = await populateModule.computeRepoStats()
+        const stats = repoStatsModule.computeRepoStats()
 
         expect(stats).toEqual({
-          commitCount: populateModule.STAT_UNAVAILABLE,
-          aiCommitCount: populateModule.STAT_UNAVAILABLE,
-          jsTestCount: populateModule.STAT_UNAVAILABLE,
-          playwrightTestCount: populateModule.STAT_UNAVAILABLE,
-          pytestCount: populateModule.STAT_UNAVAILABLE,
-          linesOfCode: populateModule.STAT_UNAVAILABLE,
+          commitCount: repoStatsModule.STAT_UNAVAILABLE,
+          aiCommitCount: repoStatsModule.STAT_UNAVAILABLE,
+          jsTestCount: repoStatsModule.STAT_UNAVAILABLE,
+          playwrightTestCount: repoStatsModule.STAT_UNAVAILABLE,
+          pytestCount: repoStatsModule.STAT_UNAVAILABLE,
+          linesOfCode: repoStatsModule.STAT_UNAVAILABLE,
         })
       })
     })
 
     describe("safeStatCount", () => {
       it("returns the counter result when it succeeds", () => {
-        expect(populateModule.safeStatCount("ok", () => 42)).toBe(42)
+        expect(repoStatsModule.safeStatCount("ok", () => 42)).toBe(42)
       })
 
       it("returns the sentinel and does not throw when the counter throws", () => {
@@ -1276,22 +1268,10 @@ describe("PopulateContainers", () => {
           throw new Error("boom")
         }
 
-        expect(() => populateModule.safeStatCount("boom", throwingCounter)).not.toThrow()
-        expect(populateModule.safeStatCount("boom", throwingCounter)).toBe(
-          populateModule.STAT_UNAVAILABLE,
+        expect(() => repoStatsModule.safeStatCount("boom", throwingCounter)).not.toThrow()
+        expect(repoStatsModule.safeStatCount("boom", throwingCounter)).toBe(
+          repoStatsModule.STAT_UNAVAILABLE,
         )
-      })
-    })
-
-    describe("htmlFileToSlug", () => {
-      it.each([
-        ["design.html", "design"],
-        ["posts/my-post.html", "posts/my-post"],
-        ["folder/index.html", "folder/index"],
-        ["deep/nested/page.html", "deep/nested/page"],
-        ["index.html", "index"],
-      ])("converts %s to %s", (input, expected) => {
-        expect(populateModule.htmlFileToSlug(input)).toBe(expected)
       })
     })
   })
