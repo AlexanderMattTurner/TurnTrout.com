@@ -389,9 +389,11 @@ article[data-use-dropcap="true"] > p:first-of-type .small-caps {
   margin-right: 0.125em;
 }
 
-// Inline code's monospace glyph crowds the word before it. The width is an
-// EB Garamond hair space (20/2048 em).
-.code-gap-after {
+// Inline code's monospace glyph crowds the word before it, and an italic's lean
+// crowds an upright ":" or ";" after it. The width is an EB Garamond hair space
+// (20/2048 em).
+.code-gap-after,
+.italic-gap-after {
   margin-right: 0.0098em;
 }
 
