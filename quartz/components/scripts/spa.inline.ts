@@ -215,7 +215,8 @@ async function loadPage(url: URL): Promise<URL | null> {
 
   try {
     const html = new DOMParser().parseFromString(fetched.content, "text/html")
-    if (getAssetVersions(html) !== runningVersions) {
+    const versions = getAssetVersions(html)
+    if (versions && versions !== runningVersions) {
       // The saved position is the previous page's
       sessionStorage.removeItem(instantScrollRestoreKey)
       window.location.reload()
