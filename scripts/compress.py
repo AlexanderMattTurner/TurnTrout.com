@@ -95,6 +95,18 @@ _HEVC_AUDIO_ARGS: Final[list[str]] = [
     "copy",
 ]
 
+# Stream-mapping for WebM: re-encode the source audio track to Opus.
+_WEBM_AUDIO_ARGS: Final[list[str]] = [
+    "-map",
+    "0:v:0",
+    "-map",
+    "0:a?",
+    "-c:a",
+    _CODEC_AUDIO_OPUS,
+    "-b:a",
+    "128k",
+]
+
 
 def _ffmpeg_audio_loop_args(is_gif: bool, audio_args: list[str]) -> list[str]:
     """
@@ -151,6 +163,23 @@ def _progress_line(
     return f"  [{label}] {elapsed_seconds:5.1f}s elapsed"
 
 
+def _out_time_seconds(line: str) -> float | None:
+    """
+    Parse an ``out_time_us=…`` progress line into seconds.
+
+    Returns None for other keys and before the first frame is written, when
+    ffmpeg reports "N/A" or a huge negative sentinel (INT64 min).
+    """
+    key, sep, value = line.strip().partition("=")
+    if not sep or key != "out_time_us":
+        return None
+    try:
+        out_time_us = int(value)
+    except ValueError:
+        return None
+    return out_time_us / 1_000_000 if out_time_us >= 0 else None
+
+
 def _stream_progress(
     stdout: IO[str], label: str, duration_seconds: float | None
 ) -> None:
@@ -164,18 +193,9 @@ def _stream_progress(
     """
     last_bucket = -1
     for raw_line in stdout:
-        key, sep, value = raw_line.strip().partition("=")
-        if not sep or key != "out_time_us":
+        elapsed_seconds = _out_time_seconds(raw_line)
+        if elapsed_seconds is None:
             continue
-        try:
-            out_time_us = int(value)
-        except ValueError:
-            continue  # ffmpeg emits "N/A" before the first frame is written
-        if out_time_us < 0:
-            # Before the first frame ffmpeg reports a huge negative sentinel
-            # (INT64 min) rather than "N/A"; treat it as not-yet-started.
-            continue
-        elapsed_seconds = out_time_us / 1_000_000
         if duration_seconds and duration_seconds > 0:
             pct = min(100, int(elapsed_seconds / duration_seconds * 100))
             bucket = pct // _PROGRESS_PCT_STEP
@@ -240,6 +260,7 @@ def _check_dependencies() -> None:  # pragma: no cover
 
 
 def _print_filepath_warning(file_path: Path) -> None:
+    """Report that ``file_path`` exists, so its conversion is skipped."""
     print(
         f"File '{file_path.name}' already exists. Skipping conversion.",
         file=sys.stderr,
@@ -376,18 +397,6 @@ def _run_ffmpeg_hevc(
     )
 
 
-_WEBM_AUDIO_ARGS: Final[list[str]] = [
-    "-map",
-    "0:v:0",
-    "-map",
-    "0:a?",
-    "-c:a",
-    _CODEC_AUDIO_OPUS,
-    "-b:a",
-    "128k",
-]
-
-
 def _run_ffmpeg_webm(
     input_video_path: Path,
     output_path: Path,
@@ -493,18 +502,14 @@ def _parse_args() -> argparse.Namespace:  # pragma: no cover
 
 
 def main() -> None:  # pragma: no cover
-    """Main execution function."""
-    # Check dependencies first
+    """Compress the file named on the command line."""
     _check_dependencies()
-
-    args: argparse.Namespace = _parse_args()
+    args = _parse_args()
     file_path: Path = args.path
-
     if not file_path.is_file():
         raise FileNotFoundError(f"Error: Input file '{file_path}' not found.")
 
-    file_suffix_lower: str = file_path.suffix.lower()
-
+    file_suffix_lower = file_path.suffix.lower()
     if file_suffix_lower in ALLOWED_IMAGE_EXTENSIONS:
         image(file_path, args.quality_img)
     elif file_suffix_lower in ALLOWED_VIDEO_EXTENSIONS:
