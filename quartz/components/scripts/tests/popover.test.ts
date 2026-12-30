@@ -50,7 +50,6 @@ describe("createPopover", () => {
 
   beforeEach(() => {
     options = {
-      parentElement: document.createElement("div"),
       targetUrl: new URL("http://example.com"),
       linkElement: document.createElement("a") as unknown as HTMLLinkElement,
     }

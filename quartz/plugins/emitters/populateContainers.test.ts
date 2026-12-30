@@ -565,13 +565,15 @@ describe("PopulateContainers", () => {
     })
 
     const previewHtml = (id: string): string => {
-      const preview = populateModule.themePreviews.get(id)
+      const preview = populateModule.themePreviews(seasonalThemes).get(id)
       if (!preview) throw new Error(`No preview for ${id}`)
       return toHtml(preview)
     }
 
     it("previews every seasonal theme in light and dark mode", () => {
-      expect([...populateModule.themePreviews.keys()]).toEqual([...seasonalThemes.keys()])
+      expect([...populateModule.themePreviews(seasonalThemes).keys()]).toEqual([
+        ...seasonalThemes.keys(),
+      ])
 
       for (const [id, { pond }] of seasonalThemes) {
         const html = previewHtml(id)
@@ -588,10 +590,12 @@ describe("PopulateContainers", () => {
     it.each([
       [
         "christmas",
-        "This theme runs from December 1st to February 28th. On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any URL to stop it.",
+        'This theme runs from December 1st to February 28th. On wide screens, snow falls down the sides of every page. Append <code>?snowfall=none</code> to any <abbr class="small-caps" data-original-text="URL">url</abbr> to stop it.',
       ],
       ["valentine", "This theme runs on February 14th."],
+      ["independence", "This theme runs on July 4th."],
       ["birthday", "This theme runs on August 6th."],
+      ["halloween", "This theme runs on October 31st."],
       ["spring", "This theme runs from March 1st to May 31st."],
       ["summer", "This theme runs from June 1st to September 13th."],
       ["fall", "This theme runs from September 14th to November 30th."],
@@ -612,7 +616,7 @@ describe("PopulateContainers", () => {
 
     it("shows the site card of each theme that has one", () => {
       const cards = new Map([["summer", defaultCard], ...seasonalCards])
-      for (const id of populateModule.themePreviews.keys()) {
+      for (const id of seasonalThemes.keys()) {
         const card = cards.get(id)
         expect(previewHtml(id).match(/<img[^>]*>/g)).toEqual(
           card
@@ -625,11 +629,16 @@ describe("PopulateContainers", () => {
     })
 
     it("gives each theme a subsection whose container holds its preview", async () => {
-      const { themePreviews, themeSubsections } = populateModule
+      const { themeSubsections } = populateModule
       const headings = (themes: typeof seasonalThemes) =>
         themeSubsections(themes).match(/(?<=^### ).+$/gm)
       expect(headings(seasons)).toEqual(["Spring", "Summer", "Fall", "Christmas"])
-      expect(headings(specialDays)).toEqual(["Valentine’s Day", "My birthday"])
+      expect(headings(specialDays)).toEqual([
+        "Valentine’s Day",
+        "Fourth of July",
+        "My birthday",
+        "Halloween",
+      ])
 
       const markdown = themeSubsections(seasonalThemes)
       expect(markdown).toContain('### Fall\n\n<div class="populate-theme-fall"></div>')
@@ -637,8 +646,23 @@ describe("PopulateContainers", () => {
       jest.spyOn(fs, "readFileSync").mockReturnValue(markdown)
       await PopulateContainersEmitter().emit(mockCtx, [], mockStaticResources)
       const [, html] = jest.mocked(fs.writeFileSync).mock.calls[0]
-      for (const id of themePreviews.keys()) {
+      for (const id of seasonalThemes.keys()) {
         expect(html).toContain(`<div class="populate-theme-${id}">${previewHtml(id)}</div>`)
+      }
+    })
+
+    it("fills the test page's sample themes with previews of their own", async () => {
+      const { sampleThemes, themePreviews, themeSubsections } = populateModule
+      const markdown = themeSubsections(sampleThemes, "populate-sample-theme")
+      expect(markdown.match(/(?<=^### ).+$/gm)).toEqual(["Spring", "My birthday"])
+
+      jest.spyOn(fs, "readFileSync").mockReturnValue(markdown)
+      await PopulateContainersEmitter().emit(mockCtx, [], mockStaticResources)
+      const [, html] = jest.mocked(fs.writeFileSync).mock.calls[0]
+      const previews = themePreviews(sampleThemes)
+      expect(previews.size).toBe(2)
+      for (const [id, preview] of previews) {
+        expect(html).toContain(`<div class="populate-sample-theme-${id}">${toHtml(preview)}</div>`)
       }
     })
 
