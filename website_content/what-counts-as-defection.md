@@ -32,7 +32,7 @@ date_published: 2020-07-12
 original_url: https://www.lesswrong.com/posts/8LEPDY36jBYpijrSw/what-counts-as-defection
 skip_import: true
 description: "A game-theoretic formalism of “defection”, analyzing whether an action is self-serving at the expense of the group."
-date_updated: 2026-06-28
+date_updated: 2026-12-30
 ---
 
 > [!quote] Vignette
@@ -61,7 +61,7 @@ Given that the prisoner's dilemma is the bread and butter of game theory and of 
 
 # Formalism
 
-Consider a finite $n$ \-player normal-form game, with player $i$ having pure action set $\mathcal{A}_i$ and payoff function $P_i: \mathcal{A}_1\times\ldots\times \mathcal{A}_n \to \mathbb{R}$. Each player $i$ chooses a _strategy_ $s_i\in\Delta(\mathcal{A}_i)$ (a distribution over $\mathcal{A}_i$). Together, the strategies form a _strategy profile_ $\mathbf{s}:= (s_1,\ldots, s_n)$. $\mathbf{s}_{-i}:=(s_1,\ldots,s_{i-1},s_{i+1},\ldots,s_n)$ is the strategy profile, excluding player $i$'s strategy. A _payoff profile_ contains the payoffs for all players under a given strategy profile.
+Consider a finite $n$\-player normal-form game, with player $i$ having pure action set $\mathcal{A}_i$ and payoff function $P_i: \mathcal{A}_1\times\ldots\times \mathcal{A}_n \to \mathbb{R}$. Each player $i$ chooses a _strategy_ $s_i\in\Delta(\mathcal{A}_i)$ (a distribution over $\mathcal{A}_i$). Together, the strategies form a _strategy profile_ $\mathbf{s}:= (s_1,\ldots, s_n)$. $\mathbf{s}_{-i}:=(s_1,\ldots,s_{i-1},s_{i+1},\ldots,s_n)$ is the strategy profile, excluding player $i$'s strategy. A _payoff profile_ contains the payoffs for all players under a given strategy profile.
 
 A _utility weighting_ $(\alpha_j)_{j=1,\ldots,n}$ is a set of $n$ non-negative weights (as in [Harsanyi's utilitarian theorem](https://cadmus.eui.eu/bitstream/handle/1814/371/1991_EUI%20WP_ECO_032.pdf?sequence=1)). You can consider the weights as quantifying each player's contribution; they might represent a perceived social agreement or be the explicit result of a bargaining process.
 
@@ -158,7 +158,7 @@ We can prove that formal defection exists in the trifecta of famous games. Expan
 
 > [!math]- Theorem 7: In 2x2 symmetric games, if the Chicken inequality is satisfied, defection can exist against equal weightings.
 >
-> _Proof._ Assume that the Chicken inequality is satisfied. This proof proceeds similarly as in theorem 6. Let $p$ be the probability that player 1's strategy places on $\text{Turn}_1$.
+> _Proof._ Assume that the Chicken inequality is satisfied. This proof proceeds similarly to theorem 6. Let $p$ be the probability that player 1's strategy places on $\text{Turn}_1$.
 >
 > For defection's first condition, we determine when $P_2(p,\text{Turn}_2)<P_2(p,\text{Ahead}_2)$:
 >
@@ -166,7 +166,7 @@ We can prove that formal defection exists in the trifecta of famous games. Expan
 > \begin{align*}    pR + (1-p) S &< pT + (1-p) P\\    p&>\dfrac{P-S}{(R-T)+(P-S)}\\    1\geq p&>\dfrac{S-P}{(T-R)+(S-P)}>0. \end{align*}
 > $$
 >
-> The inequality flips in the first equation because of the division by $(R-T)+(P-S)$, which is negative ($T>R$ and $S>P$). $S>P$, so $p>0$; this reflects the fact that $(\text{Ahead}_1, \text{Turn}_2)$ is a Nash equilibrium, against which defection is impossible (proposition 3).
+> The inequality flips in the first equation because of the division by $(R-T)+(P-S)$, which is negative ($T>R$ and $S>P$). $S>P$, so $p>0$; this reflects the fact that $(\text{Ahead}_1, \text{Turn}_2)$ is a Nash equilibrium, against which defection is impossible (theorem 3).
 >
 > For defection's second condition, we determine when
 >

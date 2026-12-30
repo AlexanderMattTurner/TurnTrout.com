@@ -30,9 +30,9 @@ SKIP_HEADINGS: frozenset[str] = frozenset(
     {"Transclusion", "Title-binding links"}
 )
 
-H1_PATTERN = re.compile(r"^# (?!#)(.*)$", re.MULTILINE)
-FOOTNOTE_DEF_PATTERN = re.compile(r"^\[\^([^\]]+)\]:")
-FOOTNOTE_REF_PATTERN = re.compile(r"\[\^([^\]]+)\]")
+H1_PATTERN = re.compile(r"^# (?!#)(?P<title>.*)$", re.MULTILINE)
+FOOTNOTE_DEF_PATTERN = re.compile(r"^\[\^(?P<label>[^\]]+)\]:")
+FOOTNOTE_REF_PATTERN = re.compile(r"\[\^(?P<label>[^\]]+)\]")
 
 
 def _is_continuation(line: str) -> bool:
@@ -66,7 +66,7 @@ def extract_footnote_defs(content: str) -> tuple[str, dict[str, str]]:
             if lines[cursor].strip() != "":
                 last_content = cursor
             cursor += 1
-        defs[match.group(1)] = "\n".join(
+        defs[match.group("label")] = "\n".join(
             lines[start : last_content + 1]
         ).rstrip()
         index = cursor
@@ -98,7 +98,7 @@ def referenced_footnotes(section: str, defs: dict[str, str]) -> list[str]:
 def slugify(heading: str) -> str:
     """Reduce a heading to a stable URL slug (drop markdown, keep word
     chars)."""
-    text = re.sub(r"`([^`]*)`", r"\1", heading)  # inline code
+    text = re.sub(r"`(?P<code>[^`]*)`", r"\g<code>", heading)  # inline code
     text = re.sub(r"[*_]", "", text)  # emphasis markers
     text = text.strip().lower()
     text = re.sub(r"[^a-z0-9]+", "-", text)
@@ -117,7 +117,7 @@ def split_sections(body: str) -> list[tuple[str, str]]:
             if index + 1 < len(matches)
             else len(body)
         )
-        sections.append((match.group(1).strip(), body[start:end].strip()))
+        sections.append((match.group("title").strip(), body[start:end].strip()))
     return sections
 
 

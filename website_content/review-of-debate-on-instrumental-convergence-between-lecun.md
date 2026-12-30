@@ -31,7 +31,7 @@ original_url: https://www.lesswrong.com/posts/ZPEGLoWMN242Dob6g/review-of-debate
 skip_import: true
 card_image:
 description: Experts clash on the dangers of "instrumental convergence" in AI, but clear definitions and formal thought are sorely needed.
-date_updated: 2026-07-02
+date_updated: 2026-12-30
 ---
 
 In the summer of 2019, I was building up a corpus of basic reinforcement learning theory. I wandered through a sun-dappled Berkeley, my head in the clouds, [my mind bent on a single ambition](/problem-relaxation-as-a-tactic#formalizing-instrumental-convergence): proving the existence of instrumental convergence.
@@ -47,7 +47,7 @@ The debate unfolded below the link-preview: an imposing robot staring the reader
 ![A menacing, futuristic robot with a glowing visor stares forward. This is the preview image for an article titled "Don't Fear the Terminator," representing the AI risk archetype the article dismisses.](https://assets.turntrout.com/static/images/posts/dont_fear.avif)
 <br/>Figure: [**Don’t Fear the Terminator**](https://blogs.scientificamerican.com/observations/dont-fear-the-terminator/?fbclid=IwAR3bzsKy92K0cRTuJ-E1CTFvRZILWgIRVM5EgzPsoSsYqwOZX8_7LmmZkBw): "Artificial intelligence never needed to evolve, so it didn’t develop the survival instinct that leads to the impulse to dominate others."  
   
-The byline seemingly [affirms the consequent](https://en.wikipedia.org/wiki/Affirming_the_consequent). "Evolution $\implies$  survival instinct" does not imply "no evolution $\implies$ no survival instinct." That said, the article raises at least one good point: _We_ choose the AI's objective, and so why must that objective incentivize power-seeking?
+The byline seemingly [denies the antecedent](https://en.wikipedia.org/wiki/Denying_the_antecedent). "Evolution $\implies$  survival instinct" does not imply "no evolution $\implies$ no survival instinct." That said, the article raises at least one good point: _We_ choose the AI's objective, and so why must that objective incentivize power-seeking?
 
 I wanted to reach out, to say, "hey, here's [a paper](https://arxiv.org/abs/1912.01683v6) formalizing the question you're all confused by!". But it was too early.
 
@@ -73,4 +73,4 @@ While the debate is clearly historically important, I don't think it belongs in 
 
 I certainly agree with Rob's first bullet point. The debate did show us what certain famous AI researchers thought about instrumental convergence, circa 2019.
 
-However, I disagree with the second bullet point: reading this debate may _disorient_ a newcomer! While I often found myself agreeing with Russell and Bengio, while LeCun and Zador sometimes made good points, confusion hangs thick in the air. No one realizes that, with respect to a fixed task environment (representing the real world) and their beliefs about what kind of objective function the agent may have, they should be debating the _probability_ that seeking power is optimal (or that power-seeking behavior is _learned_, depending on your threat model).
+However, I disagree with the second bullet point: reading this debate may _disorient_ a newcomer! While I often found myself agreeing with Russell and Bengio, and while LeCun and Zador sometimes made good points, confusion hangs thick in the air. No one realizes that, with respect to a fixed task environment (representing the real world) and their beliefs about what kind of objective function the agent may have, they should be debating the _probability_ that seeking power is optimal (or that power-seeking behavior is _learned_, depending on your threat model).

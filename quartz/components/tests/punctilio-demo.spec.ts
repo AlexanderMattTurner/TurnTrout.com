@@ -252,11 +252,11 @@ test.describe("SPA navigation", () => {
   test("demo reinitializes after SPA navigation back", async ({ page }) => {
     // Navigate away using SPA
     await page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin)))
-    await page.waitForURL("**/about")
+    await page.waitForURL("**/about", { waitUntil: "domcontentloaded" })
 
     // Navigate back
-    await page.goBack()
-    await page.waitForURL("**/punctilio")
+    await page.goBack({ waitUntil: "domcontentloaded" })
+    await page.waitForURL("**/punctilio", { waitUntil: "domcontentloaded" })
     await expect(page.locator("#punctilio-demo")).toBeVisible()
 
     // Demo should be reinitialized with empty input (ghost placeholder visible)

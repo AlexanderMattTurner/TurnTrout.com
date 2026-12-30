@@ -14,6 +14,7 @@ import {
   takeRegressionScreenshot,
   triggerAndWaitForSPANav,
   waitForPopoverListeners,
+  waitForStylesheet,
 } from "./visual_utils"
 
 /** Type guard that asserts a value is defined, using expect for the assertion */
@@ -118,7 +119,7 @@ test("Popover content matches target page content", async ({ page, dummyLink }) 
   // Check that we navigated to the right page
   const targetHref = linkHref?.replace("./", "")
   await triggerAndWaitForSPANav(page, () => dummyLink.click())
-  await page.waitForURL(`**/${targetHref}`)
+  await page.waitForURL(`**/${targetHref}`, { waitUntil: "domcontentloaded" })
 
   // Wait until the h1 changes, indicating navigation completed
   await expect(page.locator(selector).first()).not.toHaveText(originalH1Text || "")
@@ -128,15 +129,38 @@ test("Popover content matches target page content", async ({ page, dummyLink }) 
   expect(popoverContent).toContain(pageContent)
 })
 
+test("Popover visibility does not depend on its animation advancing", async ({
+  page,
+  dummyLink,
+}) => {
+  await page.addStyleTag({ content: ".popover { animation-play-state: paused !important; }" })
+
+  await dummyLink.hover()
+
+  const popover = page.locator(".popover")
+  await expect(popover).toHaveClass(/popover-visible/)
+  await expect(popover).toHaveCSS("visibility", "visible")
+  // Still transparent, so the pointer must reach the page beneath it.
+  await expect(popover).toHaveCSS("opacity", "0")
+  await expect(popover).toHaveCSS("pointer-events", "none")
+})
+
 test("Multiple popovers don't stack with wait", async ({ page }) => {
   const allLinks = await getAllWithWait(page.locator("#center-content .can-trigger-popover"))
   const firstLinks = allLinks.slice(0, 5)
-  for (const link of firstLinks) {
+  for (const [index, link] of firstLinks.entries()) {
+    // One of these links opens the test page, whose popover takes the WebKit CI
+    // runner several seconds to lay out. A popover replaces another only when
+    // their hrefs differ, so each link gets its own hash.
+    const href = `./popover-fixture#link-${index}`
+    await link.evaluate((element, newHref) => element.setAttribute("href", newHref), href)
     await link.scrollIntoViewIfNeeded()
     await expect(link).toBeVisible()
     await link.hover()
 
+    // The one popover on the page belongs to this link, not an earlier one
     const popover = page.locator(".popover")
+    await expect(popover).toHaveAttribute("data-link-href", new URL(href, page.url()).toString())
     await expect(popover).toBeVisible()
   }
 
@@ -417,18 +441,19 @@ test("Popovers appear for content-meta links", async ({ page, dummyLink }) => {
 test("Popover loads KaTeX CSS when the current page lacks it", async ({ page, dummyLink }) => {
   const katexCss = page.locator('link[rel="stylesheet"][href*="katex"]')
   await katexCss.evaluateAll((links) => links.forEach((link) => link.remove()))
-  await dummyLink.evaluate((el) => el.setAttribute("href", "./test-page"))
+  // A short article with math. The WebKit CI runner takes several seconds to lay
+  // out the test page in a popover.
+  await dummyLink.evaluate((el) => el.setAttribute("href", "./how-to-dissolve-it"))
 
   await dummyLink.hover()
   const popover = page.locator(".popover")
   await expect(popover).toHaveClass(/popover-visible/, { timeout: 10_000 })
 
   await expect(katexCss).toHaveCount(1)
+  await waitForStylesheet(katexCss)
   // katex.min.css clips the MathML copy to a 1px box.
   const mathml = popover.locator(".katex .katex-mathml").first()
-  await expect
-    .poll(async () => (await mathml.boundingBox())?.width ?? Infinity)
-    .toBeLessThanOrEqual(1)
+  expect((await mathml.boundingBox())?.width).toBeLessThanOrEqual(1)
 })
 
 test("Popover is hidden on mobile", async ({ page, dummyLink }) => {

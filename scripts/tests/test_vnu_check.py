@@ -22,7 +22,7 @@ class TestResolveVnuJar:
     def test_direct_path(self, tmp_path: Path) -> None:
         jar = tmp_path / "node_modules/vnu-jar/build/dist/vnu.jar"
         jar.parent.mkdir(parents=True)
-        jar.write_text("")
+        jar.write_text("", encoding="utf-8")
         assert vnu_check.resolve_vnu_jar(tmp_path) == jar
 
     def test_glob_pnpm_path(self, tmp_path: Path) -> None:
@@ -31,7 +31,7 @@ class TestResolveVnuJar:
             / "node_modules/.pnpm/vnu-jar@26.7.16/node_modules/vnu-jar/build/dist/vnu.jar"
         )
         jar.parent.mkdir(parents=True)
-        jar.write_text("")
+        jar.write_text("", encoding="utf-8")
         assert vnu_check.resolve_vnu_jar(tmp_path) == jar
 
     def test_missing_raises(self, tmp_path: Path) -> None:
@@ -41,7 +41,9 @@ class TestResolveVnuJar:
 
 def test_load_allowlist_compiles_patterns(tmp_path: Path) -> None:
     path = tmp_path / "allow.json"
-    path.write_text(json.dumps({"allow": [{"pattern": "foo.*bar"}]}))
+    path.write_text(
+        json.dumps({"allow": [{"pattern": "foo.*bar"}]}), encoding="utf-8"
+    )
     patterns = vnu_check.load_allowlist(path)
     assert len(patterns) == 1
     assert patterns[0].search("fooXbar")

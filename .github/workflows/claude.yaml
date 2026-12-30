@@ -17,15 +17,15 @@ name: Claude
 #   events for comments authored by GITHUB_TOKEN (the github-actions[bot]); it's
 #   a recursion guard. So for sync auto-resolution to fire, template-sync.yaml's
 #   @claude comment must be posted by a real identity — set the
-#   TEMPLATE_SYNC_TOKEN secret (a fine-grained PAT) so it doesn't fall back to
-#   github.token. The sync flow already needs TEMPLATE_SYNC_TOKEN for its PR to
+#   TEMPLATE_SYNC_TOKEN_ORG secret (a fine-grained PAT) so it doesn't fall back to
+#   github.token. The sync flow already needs TEMPLATE_SYNC_TOKEN_ORG for its PR to
 #   trigger downstream CI, so this is the same existing requirement.
 #
 # AUTH — two credentials, both already documented in the README secrets table:
 #   - Model side: ANTHROPIC_API_KEY authenticates the Anthropic API call. This is
 #     the same secret the security-vulnerability-scan workflow already uses; the
 #     GitHub App does not cover it.
-#   - GitHub side: github_token is TEMPLATE_SYNC_TOKEN (a fine-grained PAT) when
+#   - GitHub side: github_token is TEMPLATE_SYNC_TOKEN_ORG (a fine-grained PAT) when
 #     set, falling back to GITHUB_TOKEN. The PAT matters because commits pushed
 #     under GITHUB_TOKEN are suppressed by the recursion guard above and will NOT
 #     re-trigger CI on the PR; a PAT-authored push does. Same pattern as
@@ -33,7 +33,7 @@ name: Claude
 #
 # SETUP (per downstream repo, one time): install the Claude GitHub App
 # (https://github.com/apps/claude) and set ANTHROPIC_API_KEY (plus
-# TEMPLATE_SYNC_TOKEN for CI re-triggering). Access is gated by
+# TEMPLATE_SYNC_TOKEN_ORG for CI re-triggering). Access is gated by
 # claude-code-action's built-in check — it only acts for commenters with write
 # access, so a drive-by "@claude" from an outsider is ignored.
 
@@ -67,11 +67,20 @@ jobs:
       (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
       (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
       (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # The workspace starts on the default branch for every event;
+      # claude-code-action checks out the PR branch itself after confirming the
+      # commenter has write access.
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
       - name: Respond to @claude
-        uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b # v1.0.289
+        uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b # v1.0.289 # allow-default-model: the action default is deliberate; pin --model to cut cost
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          github_token: ${{ secrets.TEMPLATE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          github_token: ${{ secrets.TEMPLATE_SYNC_TOKEN_ORG || secrets.GITHUB_TOKEN }} # token-fallback-ok: designed fallback; the PAT retriggers CI, GITHUB_TOKEN is the default

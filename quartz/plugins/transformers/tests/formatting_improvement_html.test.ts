@@ -25,15 +25,13 @@ import {
   RIGHT_SINGLE_QUOTE,
   WORD_JOINER,
 } from "../../../components/constants"
+import { arrowsToWrap, lowerArrowsBeforeShortRuns, LoweredArrows } from "../arrows"
 import {
   applyTextTransforms,
-  arrowsToWrap,
   glueHyphens,
   HTMLFormattingImprovement,
   identifyLinkNode,
   improveFormatting,
-  lowerArrowsBeforeShortRuns,
-  LoweredArrows,
   lPRegex,
   massTransformText,
   moveQuotesBeforeLink,
@@ -42,12 +40,12 @@ import {
   replaceFractions,
   SetDropcapLetter,
   setFirstLetterAttribute,
-  spacesAroundSlashes,
   stripInlineBoundaryWhitespace,
   StripInlineBoundaryWhitespace,
   timeTransform,
 } from "../formatting_improvement_html"
-import { FRACTION_SKIP_TAGS, SKIP_CLASSES, SKIP_TAGS, toSkip } from "../formatting_improvement_html"
+import { FRACTION_SKIP_TAGS, SKIP_CLASSES, SKIP_TAGS, toSkip } from "../formattingSkip"
+import { spacesAroundSlashes } from "../slashSpacing"
 import { rehypeTagSmallcaps } from "../tagSmallcaps"
 
 const MULTIPLICATION = "\u00D7" // ×
@@ -91,7 +89,7 @@ describe("HTMLFormattingImprovement", () => {
   // A separator slash is wrapped for right-side kerning in the full HTML
   // pipeline (not in the standalone string pass).
   const SLASH_GAP_SPAN = '<span class="slash-gap-after">/</span>'
-  const withSlashGaps = (html: string): string => html.replace(/ \/ /g, ` ${SLASH_GAP_SPAN} `)
+  const withSlashGaps = (html: string): string => html.replace(/ \/ /g, () => ` ${SLASH_GAP_SPAN} `)
 
   describe("Quotes", () => {
     // Handle HTML inputs
@@ -239,6 +237,8 @@ describe("HTMLFormattingImprovement", () => {
       ["<p><code>of '24</code></p>", "<p><code>of '24</code></p>"],
       // A comment sibling contributes no text, so the mark is still found.
       ["<p>of <!-- note -->'24</p>", `<p>o${kernF} <!-- note -->’24</p>`],
+      // The lookahead stops at the paragraph's edge.
+      ["<div><p>part of </p><p>(x</p></div>", "<div><p>part of </p><p>(x</p></div>"],
     ])("handles overhang crowding: %s", (input, expected) => {
       expect(testHtmlFormattingImprovement(input)).toBe(expected)
     })
@@ -304,6 +304,9 @@ describe("HTMLFormattingImprovement", () => {
       ["<p><em>dog/cat</em></p>", `<p><em>dog ${SLASH_GAP_SPAN} cat</em></p>`],
       ["<p><strong>dog/cat</strong></p>", `<p><strong>dog ${SLASH_GAP_SPAN} cat</strong></p>`],
       ["<p><em>dog</em>/cat</p>", `<p><em>dog</em> ${SLASH_GAP_SPAN} cat</p>`],
+      // A slash with a space on only one side is not a separator.
+      ["<p>dog// cat</p>", "<p>dog// cat</p>"],
+      ["<p>dog //cat</p>", "<p>dog //cat</p>"],
       // Code kerning is different
       [
         "<p><code>cat</code> / <code>unknown</code> classifier</p>",
@@ -1910,37 +1913,34 @@ describe("identifyLinkNode", () => {
 describe("moveQuotesBeforeLink", () => {
   it.each([
     // Basic cases
-    [{ type: "text", value: 'Text "' }, h("a", {}, "Link"), true, "Text ", '"Link'],
+    [{ type: "text", value: 'Text "' }, h("a", {}, "Link"), "Text ", '"Link'],
     // Nested elements case
     [
       { type: "text", value: 'Text "' },
       h("a", {}, [h("code", {}, "Link")]),
-      true,
       "Text ",
       '"', // Don't move quotes into nested elements
     ],
     // No quotes case
-    [{ type: "text", value: "Text " }, h("a", {}, "Link"), false, "Text ", "Link"],
+    [{ type: "text", value: "Text " }, h("a", {}, "Link"), "Text ", "Link"],
     // Smart quotes
-    [{ type: "text", value: 'Text "' }, h("a", {}, "Link"), true, "Text ", '"Link'],
+    [{ type: "text", value: 'Text "' }, h("a", {}, "Link"), "Text ", '"Link'],
     // Single quotes
-    [{ type: "text", value: "Text '" }, h("a", {}, "Link"), true, "Text ", "'Link"],
+    [{ type: "text", value: "Text '" }, h("a", {}, "Link"), "Text ", "'Link"],
     // Empty link
-    [{ type: "text", value: 'Text "' }, h("a"), true, "Text ", '"'],
+    [{ type: "text", value: 'Text "' }, h("a"), "Text ", '"'],
     // Multiple nested elements
     [
       { type: "text", value: 'Text "' },
       h("a", {}, [h("em", {}, [h("strong", {}, "Link")])]),
-      true,
       "Text ",
       '"',
     ],
   ])(
     "should handle quotes before links correctly",
-    (prevNode, linkNode, expectedReturn, expectedPrevValue, expectedFirstTextValue) => {
-      const result = moveQuotesBeforeLink(prevNode as ElementContent, linkNode as Element)
+    (prevNode, linkNode, expectedPrevValue, expectedFirstTextValue) => {
+      moveQuotesBeforeLink(prevNode as ElementContent, linkNode as Element)
 
-      expect(result).toBe(expectedReturn)
       expect(prevNode.value).toBe(expectedPrevValue)
 
       const firstChild = linkNode.children[0]
@@ -1952,15 +1952,15 @@ describe("moveQuotesBeforeLink", () => {
 
   it("should handle undefined previous node", () => {
     const linkNode = h("a", {}, "Link")
-    const result = moveQuotesBeforeLink(undefined, linkNode)
-    expect(result).toBe(false)
+    moveQuotesBeforeLink(undefined, linkNode)
+    expect(linkNode).toEqual(h("a", {}, "Link"))
   })
 
   it("should handle non-text previous node", () => {
     const prevNode = h("span")
     const linkNode = h("a", {}, "Link")
-    const result = moveQuotesBeforeLink(prevNode as ElementContent, linkNode)
-    expect(result).toBe(false)
+    moveQuotesBeforeLink(prevNode as ElementContent, linkNode)
+    expect(linkNode).toEqual(h("a", {}, "Link"))
   })
 })
 
@@ -2686,7 +2686,7 @@ describe("HTMLFormattingImprovement plugin", () => {
       ["an empty inline element before the operand", `<p>${PLAIN} <em></em>2049</p>`],
       ["a space opening the operand's own text node", `<p>${PLAIN}${NBSP}2049</p>`],
     ])("lowers, run on its own, an arrow before %s", (_label: string, input: string) => {
-      expect(runLowering(input)).toBe(input.replace(PLAIN, LOWERED))
+      expect(runLowering(input)).toBe(input.replace(PLAIN, () => LOWERED))
     })
 
     // `processTocEntry` hands the pass an element, so the root can be an arrow.
@@ -2714,7 +2714,7 @@ describe("HTMLFormattingImprovement plugin", () => {
         processor.use(p as never)
       }
       const input = `<p>${PLAIN}${NBSP}<abbr class="small-caps">webm</abbr></p>`
-      expect(processor.processSync(input).toString()).toBe(input.replace(PLAIN, LOWERED))
+      expect(processor.processSync(input).toString()).toBe(input.replace(PLAIN, () => LOWERED))
     })
   })
 })

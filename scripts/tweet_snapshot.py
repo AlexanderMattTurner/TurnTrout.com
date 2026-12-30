@@ -141,7 +141,7 @@ def derive_token(tweet_id: str) -> str:
     value = (int(tweet_id) / 1e15) * math.pi
     # Base-36 of the fractional-scaled id, with zeros and the dot stripped.
     base36 = _to_base36(value)
-    return re.sub(r"(0+|\.)", "", base36)
+    return re.sub(r"(?:0+|\.)", "", base36)
 
 
 def _to_base36(value: float) -> str:
@@ -223,7 +223,9 @@ def fetch_tweet_result(tweet_id: str, session: requests.Session) -> dict:
 
 def _avatar_url(profile_image_url: str) -> str:
     """Upgrade a ``_normal`` avatar URL to the crisp 400x400 variant."""
-    return re.sub(r"_normal(\.\w+)$", r"_400x400\1", profile_image_url)
+    return re.sub(
+        r"_normal(?P<ext>\.\w+)$", r"_400x400\g<ext>", profile_image_url
+    )
 
 
 def _best_video_variant(variants: list[dict]) -> str | None:

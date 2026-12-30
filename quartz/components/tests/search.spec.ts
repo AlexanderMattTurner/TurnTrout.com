@@ -87,15 +87,6 @@ async function clickPreviewToNavigate(page: Page): Promise<void> {
   }
 }
 
-test.afterEach(async ({ page, browserName }) => {
-  // Navigate away to flush pending network/script activity, preventing
-  // WebKit from hanging during browserContext.close() teardown. Only WebKit
-  // needs the flush, and Firefox aborts the navigation (NS_BINDING_ABORTED)
-  // when it cancels those same in-flight loads, so scope it to WebKit.
-  if (browserName !== "webkit") return
-  await page.goto("about:blank")
-})
-
 for (const keyName of ["/", "Escape"]) {
   test(`Search closes with ${keyName}`, async ({ page }) => {
     const searchContainer = page.locator("#search-container")
@@ -408,6 +399,21 @@ test("Preview element persists after closing and reopening search", async ({ pag
   await expect(preview).toBeVisible()
 })
 
+test("Search still shows results after following an in-page link", async ({ page }) => {
+  await page.keyboard.press("Escape")
+  await expect(page.locator("#search-container")).not.toHaveClass(/active/)
+  await page.evaluate(() =>
+    window.spaNavigate(new URL("#in-page", window.location.href), { fetch: false }),
+  )
+
+  await openSearch(page)
+  await search(page, "Steering")
+
+  await expect(page.locator(".result-card").first()).toBeVisible()
+  await waitForArticlePreview(page)
+  await expect(page.locator("#preview-container article.search-preview")).toHaveCount(1)
+})
+
 test("Search renders results when the input event has no animation frame", async ({ page }) => {
   await page.waitForFunction(() => window.__searchIndexReady === true, null, {
     polling: WAIT_POLL_INTERVAL_MS,
@@ -429,13 +435,23 @@ test("Search renders results when the input event has no animation frame", async
   await expect(preview).toBeVisible()
 })
 
-test("Closing search discards the queued query", async ({ page }) => {
+// Later than any test can run, so `pauseAt` always moves the clock forward
+const CLOCK_PAUSE_TIME_MS = 60 * 60 * 1000
+
+/**
+ * Installs the fake clock once the search index is built. FlexSearch paces its
+ * indexing with `setTimeout` and `Date.now()`, which run far slower when faked.
+ */
+async function installClockAfterIndexing(page: Page): Promise<void> {
   await page.waitForFunction(() => window.__searchIndexReady === true, null, {
     polling: WAIT_POLL_INTERVAL_MS,
   })
-  await page.clock.install()
-  const time = await page.evaluate(() => Date.now())
-  await page.clock.pauseAt(time + 1_000)
+  await page.clock.install({ time: 0 })
+}
+
+test("Closing search discards the queued query", async ({ page }) => {
+  await installClockAfterIndexing(page)
+  await page.clock.pauseAt(CLOCK_PAUSE_TIME_MS)
 
   await page.locator("#search-bar").evaluate((element) => {
     const input = element as HTMLInputElement
@@ -453,13 +469,12 @@ test("Closing search discards the queued query", async ({ page }) => {
 })
 
 test("A new keyboard selection keeps its full hover guard", async ({ page }) => {
-  await page.clock.install()
+  await installClockAfterIndexing(page)
   await search(page, "Steering")
   const first = page.locator(".result-card").first()
   await expect(page.locator(".result-card").nth(2)).toBeVisible()
 
-  const time = await page.evaluate(() => Date.now())
-  await page.clock.pauseAt(time + 1_000)
+  await page.clock.pauseAt(CLOCK_PAUSE_TIME_MS)
 
   await page.keyboard.press("ArrowDown")
   await page.clock.runFor(mouseFocusDelay * 0.75)
@@ -585,6 +600,20 @@ test("Enter key navigates to first result", async ({ page }) => {
   await triggerAndWaitForSPANav(page, () => firstResult.press("Enter"))
 
   await expect(page).not.toHaveURL(initialUrl)
+})
+
+test("Enter does nothing once a query has no results", async ({ page }) => {
+  const searchBar = page.locator("#search-bar")
+  await search(page, "test")
+  await expect(searchBar).toHaveAttribute("aria-activedescendant", /.+/)
+
+  await search(page, "feiwopqclvxk")
+  await expect(page.locator(".result-card")).toHaveText(/No results/)
+  await expect(searchBar).not.toHaveAttribute("aria-activedescendant")
+
+  // Opening a result closes search as part of handling the keypress
+  await searchBar.press("Enter")
+  await expect(page.locator("#search-container")).toHaveClass(/active/)
 })
 
 // Enter and click used to have different navigation methods
@@ -986,7 +1015,7 @@ test("should not select a search result on initial render, even if the mouse is 
   await expect(firstResult).toHaveClass(/focus/, { timeout: 10_000 })
 
   await page.keyboard.press("Enter")
-  await page.waitForURL("**/test-page**")
+  await page.waitForURL("**/test-page**", { waitUntil: "domcontentloaded" })
 })
 
 test("Footnote table displays within boundaries in search preview (screenshot)", async ({
@@ -1089,6 +1118,27 @@ test("Mobile search results show card preview snippets", async ({ page }) => {
   const article = cardPreview.locator("article.search-preview")
   await expect(article).toBeAttached({ timeout: 10_000 })
   await expect(article).not.toBeEmpty()
+})
+
+test("Card previews render as their cards scroll near view", async ({ page }) => {
+  test.skip(!isMobileViewport(page), "Card previews only render on mobile viewports")
+  // Short enough that the last card starts far outside the visible results
+  const width = page.viewportSize()?.width ?? tabletBreakpoint
+  await page.setViewportSize({ width, height: 400 })
+  await search(page, "test")
+
+  const previews = page.locator(".card-preview")
+  await expect(previews.first().locator("article.search-preview")).toBeAttached()
+
+  const lastArticle = previews.last().locator("article.search-preview")
+  await expect(lastArticle).not.toBeAttached()
+
+  await previews.last().scrollIntoViewIfNeeded()
+  // Matchers other than `toHaveCount` snapshot the whole page on every poll that
+  // finds no element, which on slow machines blocks the rendering awaited here.
+  await expect(lastArticle).toHaveCount(1)
+  await expect(lastArticle).not.toBeEmpty()
+  await expect(lastArticle).toBeVisible()
 })
 
 test("admonition background is transparent in focused mobile card preview (screenshot)", async ({
@@ -1227,6 +1277,19 @@ test.describe("Search preview scroll behavior", () => {
     // The debounced resize handler (150ms) re-scrolls to the match
     await expect(firstMatch).toBeInViewport()
   })
+})
+
+test("Search preview captions keep the article's line spacing", async ({ page }) => {
+  await search(page, "Testing site")
+  const preview = await waitForArticlePreview(page)
+
+  const lineHeightRatio = (element: Element): number => {
+    const { fontSize, lineHeight } = getComputedStyle(element)
+    return parseFloat(lineHeight) / parseFloat(fontSize)
+  }
+  const bodyRatio = await page.locator("body").evaluate(lineHeightRatio)
+  const captionRatio = await preview.locator("figcaption").first().evaluate(lineHeightRatio)
+  expect(captionRatio).toBeCloseTo(bodyRatio, 2)
 })
 
 test("Search preview tables have scroll indicators", async ({ page }) => {

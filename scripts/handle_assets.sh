@@ -25,12 +25,12 @@ ASSET_STAGING_DIR="$GIT_ROOT"/website_content/asset_staging
 # Only proceed if asset staging directory is not empty
 if [ -n "$(ls "$ASSET_STAGING_DIR" 2>/dev/null)" ]; then
     uv run python "$GIT_ROOT"/scripts/replace_asset_staging_refs.py
-    mkdir -p "$STATIC_DIR"/images/posts
+    mkdir -p "$STATIC_DIR"/images/posts && [[ -d "$STATIC_DIR"/images/posts ]]
     mv "$ASSET_STAGING_DIR"/* "$STATIC_DIR"/images/posts
 fi
 
 # Convert images to AVIF format, mp4s to webm/HEVC, and remove metadata
-IGNORE_FILES=(favicon.svg favicon.ico pond.mov pond.webm pond_frame.avif new_site.avif original_site.avif)
+IGNORE_FILES=(favicon.svg favicon.ico pond.mov pond.webm pond_frame.avif new_site.avif original_site.avif snow.svg)
 uv run python "$GIT_ROOT"/scripts/convert_assets.py --strip-metadata --asset-directory "$STATIC_DIR" --ignore-files "example_com.png" "${IGNORE_FILES[@]}" --remove-originals
 
 # Transcribe videos that carry real audio via Scriberr and inject caption

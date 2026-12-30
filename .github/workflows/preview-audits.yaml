@@ -16,6 +16,13 @@ permissions:
   actions: read
   contents: read
 
+# Git aborts a transfer that stays under 500 kB/s for 10 seconds, and
+# actions/checkout then retries it. At that rate the Lighthouse action (~35 MB)
+# takes over a minute, which the full audit's time limit has no room for.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 500000
+  GIT_HTTP_LOW_SPEED_TIME: 10
+
 jobs:
   should-run:
     name: lighthouse-should-run
@@ -28,7 +35,7 @@ jobs:
     outputs:
       run: ${{ steps.gate.outputs.run }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           sparse-checkout: .github/actions/ci-gate
@@ -82,7 +89,7 @@ jobs:
     outputs:
       deploy_url: ${{ steps.deploy_cf_pages.outputs.DEPLOY_URL }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
@@ -119,10 +126,9 @@ jobs:
             public/posts.html
 
       - name: Install Wrangler
-        # Local install (not -g): the deploy step below invokes it via
-        # `pnpm exec wrangler`, which resolves from node_modules. pnpm 11
-        # also hard-fails `add -g` when its global bin dir isn't on PATH.
-        run: pnpm install wrangler@3.99.0
+        # `pnpm dlx` fetches Wrangler alone, without the project's own
+        # dependencies, and caches it for the deploy step below.
+        run: pnpm dlx wrangler@3.99.0 --version
 
       - name: Publish to Cloudflare Pages for Lighthouse testing
         id: deploy_cf_pages
@@ -131,7 +137,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-8)
-          DEPLOY_OUTPUT=$(pnpm exec wrangler pages deploy ./public --project-name=turntrout --branch="commit-${SHORT_SHA}" --commit-dirty=true)
+          DEPLOY_OUTPUT=$(pnpm dlx wrangler@3.99.0 pages deploy ./public --project-name=turntrout --branch="commit-${SHORT_SHA}" --commit-dirty=true)
 
           echo "Wrangler deployment output:"
           echo "${DEPLOY_OUTPUT}"
@@ -174,26 +180,37 @@ jobs:
     timeout-minutes: 10
     needs: deploy
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
+      # The runner aborts any `uses:` download after 100 seconds, which this
+      # action's bundled node_modules (~35 MB) can exceed when GitHub is slow.
+      # A git checkout retries and has no such cap.
+      - name: Fetch the Lighthouse action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          repository: treosh/lighthouse-ci-action
+          ref: 3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+          path: .lighthouse-ci-action
+          persist-credentials: false
       - name: CLS Check (Desktop)
         id: lighthouse_desktop
-        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+        uses: ./.lighthouse-ci-action
         with:
           urls: |
-            ${{ needs.deploy.outputs.deploy_url }}/design
-            ${{ needs.deploy.outputs.deploy_url }}/design#footnotes
-            ${{ needs.deploy.outputs.deploy_url }}/test-page
-            ${{ needs.deploy.outputs.deploy_url }}/test-page#footnotes
+            ${{ needs.deploy.outputs.deploy_url }}/design?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/design?snowfall=none#footnotes
+            ${{ needs.deploy.outputs.deploy_url }}/test-page?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/test-page?snowfall=none#footnotes
           temporaryPublicStorage: true
           configPath: ".github/lighthouse-cls-only-config.json"
 
       - name: Upload CLS reports (Desktop)
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lighthouse-cls-reports-desktop
           path: ${{ github.workspace }}/.lighthouseci/
@@ -204,26 +221,34 @@ jobs:
     timeout-minutes: 10
     needs: deploy
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
+      - name: Fetch the Lighthouse action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          repository: treosh/lighthouse-ci-action
+          ref: 3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+          path: .lighthouse-ci-action
+          persist-credentials: false
       - name: CLS Check (Mobile)
         id: lighthouse_mobile
-        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+        uses: ./.lighthouse-ci-action
         with:
           urls: |
-            ${{ needs.deploy.outputs.deploy_url }}/design
-            ${{ needs.deploy.outputs.deploy_url }}/design#footnotes
-            ${{ needs.deploy.outputs.deploy_url }}/test-page
-            ${{ needs.deploy.outputs.deploy_url }}/test-page#footnotes
+            ${{ needs.deploy.outputs.deploy_url }}/design?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/design?snowfall=none#footnotes
+            ${{ needs.deploy.outputs.deploy_url }}/test-page?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/test-page?snowfall=none#footnotes
           temporaryPublicStorage: true
           configPath: ".github/lighthouse-cls-only-config-mobile.json"
 
       - name: Upload CLS reports (Mobile)
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lighthouse-cls-reports-mobile
           path: ${{ github.workspace }}/.lighthouseci/
@@ -234,28 +259,36 @@ jobs:
     timeout-minutes: 10
     needs: deploy
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
+      - name: Fetch the Lighthouse action
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          repository: treosh/lighthouse-ci-action
+          ref: 3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+          path: .lighthouse-ci-action
+          persist-credentials: false
       - name: Run Lighthouse Full Audit (Performance, Accessibility, Best Practices, SEO)
         id: lighthouse_full
-        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+        uses: ./.lighthouse-ci-action
         with:
           urls: |
-            ${{ needs.deploy.outputs.deploy_url }}/
-            ${{ needs.deploy.outputs.deploy_url }}/design
-            ${{ needs.deploy.outputs.deploy_url }}/about
-            ${{ needs.deploy.outputs.deploy_url }}/research
-            ${{ needs.deploy.outputs.deploy_url }}/test-page
-            ${{ needs.deploy.outputs.deploy_url }}/posts
+            ${{ needs.deploy.outputs.deploy_url }}/?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/design?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/about?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/research?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/test-page?snowfall=none
+            ${{ needs.deploy.outputs.deploy_url }}/posts?snowfall=none
           temporaryPublicStorage: true
           configPath: ".github/lighthouse-full-config.json"
 
       - name: Upload Lighthouse Full Audit reports
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: lighthouse-reports-full-audit
           path: ${{ github.workspace }}/.lighthouseci/
@@ -274,7 +307,7 @@ jobs:
       PLAYWRIGHT_BASE_URL: ${{ needs.deploy.outputs.deploy_url }}
       PLAYWRIGHT_BROWSERS: chromium
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
@@ -290,8 +323,8 @@ jobs:
             --config config/playwright/playwright.config.ts \
             quartz/components/tests/console-clean.spec.ts
       - name: Upload Playwright trace on failure
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: console-clean-preview-trace
           path: ${{ github.workspace }}/test-results/

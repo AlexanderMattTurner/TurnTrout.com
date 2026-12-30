@@ -1,4 +1,5 @@
 import io
+import os
 import shutil
 import sys
 import tempfile
@@ -17,7 +18,7 @@ from .. import utils as script_utils
 from .utils import create_markdown_file
 
 requires_sass = pytest.mark.skipif(
-    shutil.which("sass") is None,
+    shutil.which("sass") is None and not os.environ.get("CI"),
     reason="sass executable not found",
 )
 
@@ -616,7 +617,7 @@ def setup_font_test(
 
         # Create and write SCSS file
         fonts_scss = styles_dir / "fonts.scss"
-        fonts_scss.write_text(scss_content)
+        fonts_scss.write_text(scss_content, encoding="utf-8")
 
         return fonts_scss, tmp_path
 
@@ -854,10 +855,13 @@ def test_integration_with_main(
 def test_compile_scss(tmp_path: Path):
     """Test SCSS compilation."""
     scss_file = tmp_path / "test.scss"
-    scss_file.write_text("""
+    scss_file.write_text(
+        """
         $color: red;
         body { color: $color; }
-    """)
+    """,
+        encoding="utf-8",
+    )
 
     css = source_file_checks.compile_scss(scss_file)
     assert "body" in css
@@ -1191,7 +1195,7 @@ def create_test_file(tmp_path: Path) -> Callable[[str, str], Path]:
 
     def _create_file(filename: str, content: str) -> Path:
         file_path = tmp_path / filename
-        file_path.write_text(content)
+        file_path.write_text(content, encoding="utf-8")
         return file_path
 
     return _create_file
@@ -1739,7 +1743,7 @@ Some math: $x^2 + {y^2}$ and more {text}.
 {code}
 ```
 """
-    test_file.write_text(content)
+    test_file.write_text(content, encoding="utf-8")
 
     # Mock git root
     monkeypatch.setattr(
@@ -2094,7 +2098,7 @@ def test_slug_in_metadata(slug: str, metadata: dict, expected: bool):
 def test_validate_video_tag(video_tag: str, should_raise: bool):
     """Tests the validate_video_tags function."""
     with tempfile.NamedTemporaryFile(
-        "w", suffix=".md", delete=False
+        "w", suffix=".md", delete=False, encoding="utf-8"
     ) as tmp_file:
         tmp_file.write(video_tag)
     tmp_path = Path(tmp_file.name)
@@ -2833,13 +2837,16 @@ def test_main_publication_dates_flag(
     content_dir = quartz_project_structure["content"]
     tmp_path = git_repo_setup["root"]
 
-    (content_dir / "test.md").write_text("""---
+    (content_dir / "test.md").write_text(
+        """---
 title: Test Post
 description: Test Description
 permalink: /test
 tags: [test]
 ---
-""")
+""",
+        encoding="utf-8",
+    )
     monkeypatch.setattr(
         script_utils, "get_git_root", lambda *args, **kwargs: tmp_path
     )
@@ -3338,6 +3345,22 @@ def test_check_card_image_url_unreadable(
     assert expected_detail in errors[0]
 
 
+@pytest.mark.parametrize(
+    "filename,is_valid",
+    [
+        ("card.jpg?v=2", True),
+        ("card.png?v=2", True),
+        ("card.avif?v=2", False),
+        ("card.avif?fallback=card.jpg", False),
+    ],
+)
+def test_check_card_image_format_ignores_query(filename: str, is_valid: bool):
+    errors = source_file_checks._check_card_image_format(
+        f"https://assets.turntrout.com/{filename}"
+    )
+    assert (errors == []) is is_valid
+
+
 def test_check_card_image_url_skips_dimensions_after_other_errors():
     with patch.object(source_file_checks._http_session, "get") as mock_get:
         errors = source_file_checks.check_card_image_url(
@@ -3359,17 +3382,32 @@ def test_check_default_card_image_checks_configured_url():
     mock_check.assert_called_once_with(default_url)
 
 
+def test_check_seasonal_card_images_checks_every_card():
+    cards = script_utils.load_shared_constants()["seasonalCards"]
+    with patch.object(
+        source_file_checks,
+        "check_card_image_url",
+        side_effect=lambda url: [url],
+    ):
+        assert source_file_checks.check_seasonal_card_images() == [
+            card["url"] for card in cards.values()
+        ]
+
+
 def test_main_fails_on_oversized_default_card(
     git_repo_setup, quartz_project_structure, monkeypatch, capsys
 ):
     tmp_path = git_repo_setup["root"]
-    (quartz_project_structure["content"] / "test.md").write_text("""---
+    (quartz_project_structure["content"] / "test.md").write_text(
+        """---
 title: Test Post
 description: Test Description
 permalink: /test
 tags: [test]
 ---
-""")
+""",
+        encoding="utf-8",
+    )
     monkeypatch.setattr(
         script_utils, "get_git_root", lambda *args, **kwargs: tmp_path
     )

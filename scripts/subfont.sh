@@ -11,12 +11,12 @@ echo "Subsetting fonts in $num_files files"
 
 # Run subfont on all files with increased heap size (12GB).
 # ubuntu-24.04 runners have 16GB RAM available. The "inject subset
-# font-family into CSS/SVG" pass holds every page in memory at once and
-# pushed past the previous 6GB cap (mark-compact OOM at ~6.0/6.2GB).
-# Note: this fork only emits woff2 and doesn't support font instancing, so
+# font-family into CSS/SVG" pass holds every page in memory at once, so the
+# heap must exceed the whole site's working set.
+# Note: this fork only emits woff2 and doesn't support font instancing.
 # shellcheck disable=SC2086
 # Prose keeps subfont's default font-display: swap (instant paint in the
-# fallback serif on cold caches); KaTeX faces are switched to block afterward,
+# fallback serif on cold caches); KaTeX faces use font-display: block,
 # since math in a fallback font is illegible rather than merely off-brand.
 NODE_OPTIONS="--max-old-space-size=12288" pnpm exec subfont --root public/ $html_files --in-place --inline-css --no-recursive --debug
 

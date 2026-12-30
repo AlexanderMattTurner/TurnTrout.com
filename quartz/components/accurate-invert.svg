@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1" style="position: absolute; left: -9999px; overflow: hidden" aria-hidden="true" focusable="false">
+  <filter id="accurate-invert" color-interpolation-filters="sRGB">
+    <feComponentTransfer in="SourceGraphic" result="opaque">
+      <feFuncA type="table" tableValues="1 1" />
+    </feComponentTransfer>
+    <feColorMatrix in="opaque" result="red" values="1 0 0 0 0  1 0 0 0 0  1 0 0 0 0  0 0 0 1 0" />
+    <feColorMatrix in="opaque" result="green" values="0 1 0 0 0  0 1 0 0 0  0 1 0 0 0  0 0 0 1 0" />
+    <feColorMatrix in="opaque" result="blue" values="0 0 1 0 0  0 0 1 0 0  0 0 1 0 0  0 0 0 1 0" />
+    <feBlend in="red" in2="green" mode="lighten" />
+    <feBlend in2="blue" mode="lighten" result="max" />
+    <feBlend in="red" in2="green" mode="darken" />
+    <feBlend in2="blue" mode="darken" result="min" />
+    <feComposite in="max" in2="min" operator="arithmetic" k2="0.5" k3="0.5" />
+    <feComponentTransfer result="flippedLightness">
+      <feFuncR type="table" tableValues="1 0" />
+      <feFuncG type="table" tableValues="1 0" />
+      <feFuncB type="table" tableValues="1 0" />
+    </feComponentTransfer>
+    <feComposite in="opaque" in2="flippedLightness" operator="arithmetic" k2="1" k3="2" k4="-1" />
+    <feComposite in2="SourceGraphic" operator="in" />
+  </filter>
+</svg>

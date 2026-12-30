@@ -81,7 +81,9 @@ def mock_git_root(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
 
     # Copy config/constants.json so load_shared_constants() works
     real_constants = (
-        Path(__file__).resolve().parents[2] / "config" / "constants.json"
+        script_utils.find_repo_root(Path(__file__))
+        / "config"
+        / "constants.json"
     )
     config_dir = project_root / "config"
     config_dir.mkdir(parents=True, exist_ok=True)

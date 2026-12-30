@@ -11,7 +11,7 @@ hideSubscriptionLinks: false
 card_image:
 aliases:
 date_published: 2024-12-04
-date_updated: 2026-11-07
+date_updated: 2026-12-29
 createBibtex: true
 ---
 
@@ -900,6 +900,16 @@ Each emoji stays glued to its preceding character and never wraps alone to the s
 ## Emoji comparison
 
 <span class="populate-markdown-emoji-comparison"></span>
+
+# Seasonal themes
+
+## Previews
+
+<span class="populate-markdown-seasonal-themes"></span>
+
+## Date-specific themes
+
+<span class="populate-markdown-date-specific-themes"></span>
 
 # Color palette
 

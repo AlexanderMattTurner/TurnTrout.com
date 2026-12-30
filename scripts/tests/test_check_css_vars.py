@@ -1,5 +1,6 @@
 """Tests for the check_css_vars.fish script."""
 
+import os
 import shutil
 from pathlib import Path
 
@@ -9,7 +10,8 @@ from .. import utils as script_utils
 from .utils import run_shell_command
 
 pytestmark = pytest.mark.skipif(
-    shutil.which("pnpm") is None or shutil.which("fish") is None,
+    (shutil.which("pnpm") is None or shutil.which("fish") is None)
+    and not os.environ.get("CI"),
     reason="pnpm or fish not found",
 )
 
@@ -38,7 +40,7 @@ body {
 }
 """
     css_file = tmp_path / "valid.css"
-    css_file.write_text(css_content)
+    css_file.write_text(css_content, encoding="utf-8")
 
     result = run_shell_command(fish_script_path, str(css_file))
 
@@ -62,7 +64,7 @@ body {
 }
 """
     css_file = tmp_path / "invalid.css"
-    css_file.write_text(css_content)
+    css_file.write_text(css_content, encoding="utf-8")
 
     result = run_shell_command(fish_script_path, str(css_file))
 

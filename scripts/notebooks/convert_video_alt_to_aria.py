@@ -15,14 +15,16 @@ except ImportError:
 
 
 # Regex to find <video> tags and capture attributes and inner content
-# Captures: 1=attributes string, 2=inner content
+# Captures: attrs=attributes string, inner=inner content
 VIDEO_TAG_RE = re.compile(
-    r"<video([^>]*)>(.*?)</video>", re.IGNORECASE | re.DOTALL
+    r"<video(?P<attrs>[^>]*)>(?P<inner>.*?)</video>", re.IGNORECASE | re.DOTALL
 )
 
 # Regex to find the alt attribute within the video attributes string
-# Captures: 1=quote char (' or "), 2=attribute value
-ALT_ATTR_RE = re.compile(r'\s+alt=(["\'])(.*?)\1', re.IGNORECASE)
+# Captures: quote=quote char (' or "), value=attribute value
+ALT_ATTR_RE = re.compile(
+    r'\s+alt=(?P<quote>["\'])(?P<value>.*?)(?P=quote)', re.IGNORECASE
+)
 
 
 def _process_video_attributes(video_attrs: str) -> tuple[str, bool]:
@@ -43,7 +45,7 @@ def _process_video_attributes(video_attrs: str) -> tuple[str, bool]:
         full_alt_attribute = match.group(
             0
         )  # Full attribute match (e.g., ' alt="value"')
-        alt_value = match.group(2)  # Just the value
+        alt_value = match.group("value")  # Just the value
         # Keep leading space for replacement, construct new attribute
         aria_label_attribute = f' aria-label="{alt_value}"'
         print(
@@ -71,8 +73,8 @@ def process_markdown_file(md_path: Path) -> None:
     offset = 0  # Keep track of index changes due to replacements
 
     for match in VIDEO_TAG_RE.finditer(original_content):
-        original_video_attrs = match.group(1)
-        video_inner_content = match.group(2)
+        original_video_attrs = match.group("attrs")
+        video_inner_content = match.group("inner")
         start, end = match.span()
         current_start = start + offset
         current_end = end + offset

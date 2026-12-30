@@ -19,7 +19,7 @@ name: Claude review
 on: # zizmor: ignore[dangerous-triggers] — base-only checkout + least privilege; see the header above
   # `labeled` is the on-demand hatch: the `needs-auto-review` label requests a
   # read for a PR the skips below would otherwise drop.
-  pull_request_target:
+  pull_request_target: # concurrency-not-required: the called reviewer keys its own per-PR groups with cancel-in-progress: false so a paid read finishes
     types: [opened, ready_for_review, synchronize, labeled]
 
 permissions: {}
@@ -60,7 +60,7 @@ jobs:
       statuses: write # the reviewer reports its own verdict on the head
       actions: read # the owed-review re-check lists this workflow's in-flight runs
       checks: read # the owed-review re-check reads the head's check runs
-    uses: AlexanderMattTurner/agent-review/.github/workflows/review.yaml@26e95455702925c13e09d89c40d6a155429bccb3 # agent-review cuts no release yet; re-pin at its first vX.Y
+    uses: AlexanderMattTurner/agent-review/.github/workflows/review.yaml@26e95455702925c13e09d89c40d6a155429bccb3 # pin-comment-ok: agent-review cuts no release yet; re-pin at its first vX.Y
     with:
       reviewer-repository: AlexanderMattTurner/agent-review
       # Must equal the sha the `uses:` line pins; change both together. Unset,

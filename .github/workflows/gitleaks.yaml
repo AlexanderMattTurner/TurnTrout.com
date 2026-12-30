@@ -13,13 +13,15 @@ permissions:
   contents: read
 
 jobs:
+  # full-blobs-ok: a push to main scans the content of every commit
   gitleaks: # required-check: true
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Three 3-minute checkout attempts fit inside this budget with room for
     # the scan itself.
     timeout-minutes: 20
     env:
       GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
     steps:
       # GitHub's git backend intermittently stalls mid-fetch, and a stalled
       # fetch takes the whole job down before a step has run. A healthy fetch
@@ -52,11 +54,17 @@ jobs:
           persist-credentials: false
           clean: true
 
-      - name: Download pinned gitleaks
+      - name: Cache gitleaks tarball
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ci-tools
+          key: gitleaks-${{ env.GITLEAKS_VERSION }}
+
+      - name: Install pinned gitleaks
         run: |
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 15 --connect-timeout 30 \
-            -O "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          tar xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" gitleaks
+          bash .github/scripts/install-release-tool.sh \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            "${GITLEAKS_SHA256}" gitleaks
 
       - name: Run gitleaks
         env:

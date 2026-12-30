@@ -3,7 +3,7 @@
 Build a single-page screenshot gallery from Playwright trace artifacts.
 
 Usage: generate_visual_gallery.py <traces-dir> <report-dir>        [--run-id N]
-[--pr-number N]
+[--comment-url URL]
 
 Walks ``traces-dir`` for ``*-actual.png`` (skipping ``*-retry*`` dirs), pairs
 each with sibling ``*-expected.png`` / ``*-diff.png``, copies them into
@@ -11,8 +11,9 @@ each with sibling ``*-expected.png`` / ``*-diff.png``, copies them into
 dir>/index.html``. Any existing Playwright ``index.html`` is moved aside to
 ``report.html`` and linked from the gallery header.
 
-When ``--run-id`` is supplied, the gallery links to the approval workflow
-and shows the inputs to submit from a signed-in GitHub account.
+When ``--run-id`` is supplied, the gallery shows an approve button. For a PR it
+opens the PR's report comment, which holds the approval checkbox; for main it
+opens the approval workflow.
 
 Each row shows expected / actual / diff side-by-side at full natural height.
 Loading is strictly sequential: row N's images don't start fetching until every
@@ -33,9 +34,9 @@ from PIL import Image
 ACTUAL_SUFFIX = "-actual.png"
 EXPECTED_SUFFIX = "-expected.png"
 DIFF_SUFFIX = "-diff.png"
+REPO_URL = "https://github.com/AlexanderMattTurner/TurnTrout.com"
 APPROVAL_WORKFLOW_URL = (
-    "https://github.com/AlexanderMattTurner/TurnTrout.com/"
-    "actions/workflows/update-visual-baselines.yaml"
+    f"{REPO_URL}/actions/workflows/update-visual-baselines.yaml"
 )
 
 _CSS = """
@@ -64,6 +65,10 @@ h1 { margin: 0 0 .25rem; }
                              background: rgba(127,127,127,0.05); }
 .empty { color: #888; }
 .approve { margin: 0 0 1.25rem; }
+.approve a { display: inline-block; margin-right: .75rem; padding: .5rem 1rem;
+             border-radius: 6px; background: #1a7f37; color: #fff;
+             font-weight: 600; text-decoration: none; }
+.approve a:hover { background: #116329; }
 .lb { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.92);
       z-index: 9999; cursor: zoom-out; padding: 1rem; overflow: auto; }
 .lb.show { display: block; }
@@ -122,10 +127,10 @@ class Tile:
 
 @dataclass(frozen=True)
 class ApproveConfig:
-    """GitHub Actions inputs for approving the gallery's screenshots."""
+    """The Visual Testing run, and its PR report comment if any."""
 
     run_id: str
-    pr_number: str | None = None
+    comment_url: str | None = None
 
 
 def _copy_if_exists(src: Path, dest_dir: Path, dest_name: str) -> str | None:
@@ -214,6 +219,27 @@ def _row(t: Tile, images_subdir: str) -> str:
     )
 
 
+def _approve_panel(approve: ApproveConfig) -> str:
+    """Render the approve button with the one step left to do on GitHub."""
+    if approve.comment_url:
+        url = html.escape(approve.comment_url)
+        hint = (
+            f"Tick the box for run {html.escape(approve.run_id)} in the PR "
+            "comment. If it names another run, reload this gallery."
+        )
+    else:
+        url = APPROVAL_WORKFLOW_URL
+        hint = (
+            "Select <strong>Run workflow</strong> on <code>main</code>. Blank "
+            "fields approve the newest run on <code>main</code>; enter "
+            f"<code>run_id</code> <code>{html.escape(approve.run_id)}</code> "
+            "to approve exactly this gallery."
+        )
+    return (
+        f'<p class="approve"><a href="{url}">Approve baselines</a>{hint}</p>\n'
+    )
+
+
 def render_html(
     tiles: list[Tile],
     images_subdir: str = "gallery-images",
@@ -228,8 +254,7 @@ def render_html(
     If ``has_playwright_report`` is False, the header link to the full
     Playwright report is omitted to avoid a dead link.
 
-    With approval metadata and failing tiles, link to the GitHub workflow
-    and show the inputs required for this run.
+    With approval metadata and failing tiles, show the approve button.
 
     ``environment`` is a free-text provenance note (trigger event, per-platform
     rendering environment) shown under the header so a reader can tell
@@ -245,18 +270,9 @@ def render_html(
         if has_playwright_report
         else ""
     )
-    approve_panel = ""
-    if approve is not None and tiles:
-        pr_input = (
-            f" and <code>pr_number</code> <code>{html.escape(approve.pr_number)}</code>"
-            if approve.pr_number
-            else ""
-        )
-        approve_panel = (
-            f'<p class="approve"><a href="{APPROVAL_WORKFLOW_URL}">Approve baselines in GitHub</a>'
-            " · Select <strong>Run workflow</strong> on <code>main</code> and enter "
-            f"<code>run_id</code> <code>{html.escape(approve.run_id)}</code>{pr_input}.</p>\n"
-        )
+    approve_panel = (
+        _approve_panel(approve) if approve is not None and tiles else ""
+    )
     environment_note = (
         f'<p class="sub">{html.escape(environment)}</p>\n'
         if environment
@@ -318,12 +334,12 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--run-id",
         default=None,
-        help="visual-testing run ID to show in the approval instructions",
+        help="visual-testing run ID that the approve button is for",
     )
     parser.add_argument(
-        "--pr-number",
+        "--comment-url",
         default=None,
-        help="PR number, if this gallery is for a PR run (omit on main)",
+        help="URL of the PR's report comment (omit on main)",
     )
     parser.add_argument(
         "--environment",
@@ -337,7 +353,7 @@ def _parse_args(argv: list[str]) -> argparse.Namespace:
 if __name__ == "__main__":
     args = _parse_args(sys.argv[1:])
     approve_cfg = (
-        ApproveConfig(run_id=args.run_id, pr_number=args.pr_number)
+        ApproveConfig(run_id=args.run_id, comment_url=args.comment_url)
         if args.run_id
         else None
     )

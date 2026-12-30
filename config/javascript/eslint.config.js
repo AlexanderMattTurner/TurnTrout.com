@@ -74,6 +74,15 @@ const loadEventGateSyntax = {
     "waitForLoadState('load') can hang indefinitely on WebKit — the looping navbar video keeps the load event pending. Gate on 'domcontentloaded' or a paint-based wait from visual_utils instead.",
 }
 
+// These calls wait for `load` unless told otherwise, even when the URL already
+// matches.
+const implicitLoadEventGateSyntax = {
+  selector:
+    "CallExpression[callee.property.name=/^(waitForURL|goBack|goForward)$/]:not(:has(ObjectExpression > Property[key.name='waitUntil'][value.value=/^(commit|domcontentloaded)$/]))",
+  message:
+    'waitForURL, goBack and goForward wait for the `load` event by default, which can hang indefinitely on WebKit — the looping navbar video keeps it pending. Pass { waitUntil: "domcontentloaded" }.',
+}
+
 export default [
   // Global rules and plugins
   {
@@ -259,7 +268,13 @@ export default [
   {
     files: ["**/*.spec.ts", "quartz/components/tests/**/*.ts"],
     rules: {
-      "no-restricted-syntax": ["error", noReexportSyntax, ...rafPollingSyntax, loadEventGateSyntax],
+      "no-restricted-syntax": [
+        "error",
+        noReexportSyntax,
+        ...rafPollingSyntax,
+        loadEventGateSyntax,
+        implicitLoadEventGateSyntax,
+      ],
     },
   },
 
@@ -272,7 +287,10 @@ export default [
     rules: {
       ...jestPlugin.configs["flat/recommended"].rules,
       // Custom assertion helpers that wrap `expect` internally.
-      "jest/expect-expect": ["warn", { assertFunctionNames: ["expect", "expectRevealed"] }],
+      "jest/expect-expect": [
+        "warn",
+        { assertFunctionNames: ["expect", "expectRevealed", "expectUntouched"] },
+      ],
     },
   },
 

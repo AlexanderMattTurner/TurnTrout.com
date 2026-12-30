@@ -1,6 +1,8 @@
+import { readFileSync } from "fs"
 // skipcq: JS-W1028
 import React from "react"
 
+import { accurateInvertSvgFile } from "./constants.server"
 // @ts-expect-error Not a module but a script
 // skipcq: JS-W1028
 import accurateInvertScript from "./scripts/accurateInvert.inline"
@@ -60,54 +62,28 @@ const searchInterface = (
   </div>
 )
 
-// SVG filter that inverts lightness while keeping hues closer to the
-// original than CSS `invert() hue-rotate(180deg)` — the CSS form
-// approximates hue rotation as an RGB-space matrix, which mangles
-// yellows and cyans. feComponentTransfer flips each channel, then the
-// matrix rotates 180° around the neutral-gray axis to recover hue.
-// Still an sRGB-space approximation (not perceptual HSL).
+// Flips HSL lightness while keeping hue and saturation, matching the
+// precomputed images from `scripts/generate_inverted_variants.py`: each
+// channel x becomes x + 1 - max(r, g, b) - min(r, g, b). The steps copy each
+// channel to its own gray layer, blend those into max and min, and shift the
+// source by 1 - max - min. The shift is applied as 2 * (1 - average) - 1
+// because filter layers can't hold negative values. All of this runs on an
+// opaque copy, and the last step restores the source's transparency.
 // Mobile Firefox skips layout for `<svg width="0" height="0">` and drops
 // referenced `<filter>`s along with it, so `filter: url(#accurate-invert)`
 // renders as blank on `<img>` elements at iPhone-sized viewports. Give the
 // SVG a 1×1 box and hide it via `overflow: hidden` + offscreen positioning
 // so the filter stays referenceable everywhere.
-const accurateInvertFilter = (
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="1"
-    height="1"
-    style={{
-      position: "absolute",
-      left: "-9999px",
-      width: "1px",
-      height: "1px",
-      overflow: "hidden",
-    }}
-    aria-hidden="true"
-    focusable="false"
-  >
-    <filter id="accurate-invert" colorInterpolationFilters="sRGB">
-      <feComponentTransfer>
-        <feFuncR type="table" tableValues="1 0" />
-        <feFuncG type="table" tableValues="1 0" />
-        <feFuncB type="table" tableValues="1 0" />
-      </feComponentTransfer>
-      <feColorMatrix
-        type="matrix"
-        values="-0.333  0.667  0.667  0  0
-                 0.667 -0.333  0.667  0  0
-                 0.667  0.667 -0.333  0  0
-                 0      0      0      1  0"
-      />
-    </filter>
-  </svg>
-)
+const accurateInvertSvg = readFileSync(accurateInvertSvgFile, "utf8")
 
 const PageShell: QuartzComponent = ({ children }: QuartzComponentProps) => {
   // The page-columns children are the three main sections of the page: left, center, and right bars
   return (
     <>
-      {accurateInvertFilter}
+      <div
+        style={{ display: "contents" }}
+        dangerouslySetInnerHTML={{ __html: accurateInvertSvg }}
+      />
       {searchInterface}
       <div id="page-columns">{children}</div>
     </>

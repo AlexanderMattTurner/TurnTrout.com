@@ -40,7 +40,7 @@ jest.mock("../modules/twemoji.min", () => ({
     parse: jest.fn((content: string) =>
       content.replace(
         /😀/gu,
-        `<img class="emoji" draggable="false" alt="😀" src="${twemojiBaseUrl}1f600.svg"/>`,
+        () => `<img class="emoji" draggable="false" alt="😀" src="${twemojiBaseUrl}1f600.svg"/>`,
       ),
     ),
   },

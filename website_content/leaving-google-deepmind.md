@@ -24,7 +24,7 @@ aliases:
   - leaving-google-deepmind
 no_dropcap_color: true
 date_published: 2026-07-15
-date_updated: 2026-10-31
+date_updated: 2026-12-30
 lw-posted-at: https://www.lesswrong.com/posts/iKm2FhpWkuuBojm82/why-i-left-google-deepmind
 ---
 
@@ -254,7 +254,7 @@ But here's the thing. Mark committed [publicly](#stuart-closes-out-iaseai) at cl
 Mark gave me an evolving list of reasons for his organization not making a statement:
 
 1. IASEAI needed more time to draft a statement and so would move after the Friday flashpoint.
-2. IASEAI doesn't know which principle it should cite for making a statement.
+2. IASEAI didn't know which principle it should cite for making a statement.
 3. IASEAI worried that joining an Anthropic–Pentagon news cycle "has pros and cons."
 4. Mark was sympathetic but wanted to focus on refining IASEAI processes for handling this kind of situation.
 5. IASEAI didn't need to make a statement anymore because Anthropic made a statement.
@@ -270,7 +270,7 @@ The Pentagon set the Friday deadline for Anthropic, not for IASEAI. The Anthropi
 Over the next two months, I messaged Mark Nitzberg many times.[^refund] I explained that I was trying to convince senior decision-makers inside of Google; that Stuart could reach out privately without the political cost of publicly opposing Trump; that even introductions would help.
 
 > [!quote] A message I sent to Mark
-> Subtitle: March 30th, thirty days before the deal was reported as signed
+> Subtitle: March 30th, four weeks before the deal was reported as signed
 >
 > While I wish IASEAI's decisions had been different, I would like to find a way for us to accomplish our shared goals.
 
@@ -442,7 +442,7 @@ I considered a negotiations round. The counterparties would object to *something
 
 In my personal time (taking vacation days), I created language that would be a good starting point. I composed 25 pages worth of "good starting point" material. I have published the Framework on my site in generic form applicable to any provider of both cloud and AI.
 
-> [!quote] Excerpts from [A Red Line and Oversight Framework for Military AI](/military-ai)
+> [!quote] Excerpts from [@title](/military-ai)
 > Subtitle: I sometimes call this "the Framework" as shorthand.
 >
 > This Framework proposes two narrow Standards for the AI provided by The Company to government entities exercising coercive authority:
@@ -510,7 +510,7 @@ I still don't know what happened. The company's CEO wanted it evaluated, after a
 
 Subtitle: As [reported](https://www.theinformation.com/articles/google-signs-classified-ai-deal-pentagon-amid-employee-opposition) on April 27th, 2026
 
-That weekend prior, I had heard rumblings. [Along with over 600 other employees](https://www.theverge.com/ai-artificial-intelligence/919326/google-ai-pentagon-classified-letter), I signed a letter asking Sundar to say "no" to classified AI contracts.[^no] I asked Jeff if there was anything I could do on an informal basis, crossing reporting lines and bureaucracy to help him get *anything* done that he wanted. I'd work through the weekend, no problem, on whatever he thought was wise. Alas.
+The weekend prior, I had heard rumblings. [Along with over 600 other employees](https://www.theverge.com/ai-artificial-intelligence/919326/google-ai-pentagon-classified-letter), I signed a letter asking Sundar to say "no" to classified AI contracts.[^no] I asked Jeff if there was anything I could do on an informal basis, crossing reporting lines and bureaucracy to help him get *anything* done that he wanted. I'd work through the weekend, no problem, on whatever he thought was wise. Alas.
 
 [^no]: I didn't think that "no classified contracts" was the right line to draw, but I thought it was better than no line at all.
 
@@ -751,7 +751,7 @@ Yes, but if you promise to take an action and then don't, that's different. IASE
 
 I agree. xAI would still have given over their AI. But if Google had given signs of independence earlier, it could perhaps have built a coalition with OpenAI and Anthropic.
 
-Consider also that Anthropic taking a stand is one tech company. If a company like Google also defied the administration, I think that would have transformed the tech industry's meekness into independence. Instead...
+Consider also that Anthropic is one tech company taking a stand. If a company like Google also defied the administration, I think that would have transformed the tech industry's meekness into independence. Instead...
 
 > [!quote] [Pentagon will "never again" rely on a single AI provider, official says](https://www.nextgov.com/artificial-intelligence/2026/05/pentagon-will-never-again-rely-single-ai-provider-official-says/413399/)
 > Defense Under Secretary for Research and Engineering Emil Michael said new agreements with Big Tech companies are a “counterstatement” to the ongoing Anthropic-Pentagon conflict as the agency prioritizes flexible contracts. \[...\]

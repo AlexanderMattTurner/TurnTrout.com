@@ -29,7 +29,7 @@ date_published: 2018-06-30
 original_url: https://www.lesswrong.com/posts/DvmhXysefEyEvXuXS/overcoming-clinginess-in-impact-measures
 skip_import: true
 description: Impact measures incentivize agents to avoid side effects, but what about the side effects of ★other agents★?
-date_updated: 2026-06-28
+date_updated: 2026-12-30
 ---
 
 > [!quote]Taylor et al., _[Alignment for Advanced Machine Learning Systems](https://intelligence.org/files/AlignmentMachineLearning.pdf)_
@@ -86,7 +86,7 @@ We're going to isolate the effects for which the agent is responsible over the c
 >
 > It is natural to consider extending standard probability theory to include the consideration of worlds which are "logically impossible" (such as where a deterministic Rube Goldberg machine behaves in a way that it doesn't)... What, precisely, are logically impossible possibilities?
 
-- the artificial agent is _omniscient_- it can perfectly model both other agents and the consequences of actions.
+- the artificial agent is _omniscient_ - it can perfectly model both other agents and the consequences of actions.
   - We could potentially instead merely assume a powerful model, but this requires extra work and is beyond the scope of this initial foray. Perhaps a distribution model could be used to calculate the action/inaction counterfactual likelihood ratio of a given side effect.
 - we have a good way of partitioning the world into objects and measuring impact; for conceptual simplicity, side effects are discrete and depend on the identities of the objects involved: $\textit{crate}_1 \textit{ broken} \neq \textit{crate}_2 \textit{ broken}$.
   - This assumption is removed after the thought experiments.

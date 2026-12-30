@@ -20,7 +20,7 @@ fi
 
 git_dir="$(git rev-parse --absolute-git-dir)"
 state_dir="$git_dir/ots-timestamps"
-mkdir -p "$state_dir"
+mkdir -p "$state_dir" && [[ -d "$state_dir" ]]
 
 # A single-line append under PIPE_BUF is atomic, so concurrent commits can
 # enqueue without a lock.

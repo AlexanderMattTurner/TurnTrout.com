@@ -281,7 +281,7 @@ def _replace_content(
 
     # Handle the </video><br/>Figure: pattern
     return re.sub(
-        r"</video>\s*(<br/?>)?\s*Figure:",
+        r"</video>\s*(?:<br/?>)?\s*Figure:",
         "</video>\n\nFigure:",
         replaced_content,
     )

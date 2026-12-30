@@ -7,7 +7,6 @@ format (center-cropped to the ~1.91:1 social-card dimensions, <300KB) using
 ImageMagick, and uploads them to R2 storage.
 """
 
-#!/usr/bin/env python3
 import argparse
 import shutil
 import subprocess
@@ -70,73 +69,66 @@ def _download_image(url: str, output_path: Path) -> None:
         response.close()
 
 
+_MAX_JPEG_QUALITY = 85
+_MIN_JPEG_QUALITY = 60
+
+
+def _write_card_jpeg(
+    input_path: Path, output_path: Path, geometry: str, quality: int
+) -> None:
+    """Center-crop the image to ``geometry`` and save it as a JPEG."""
+    subprocess.run(
+        [
+            script_utils.find_executable("magick"),
+            str(input_path),
+            "-strip",  # Remove metadata
+            # Fill the card dimensions, then center-crop the overflow so
+            # every card matches the declared ~1.91:1 og:image ratio.
+            "-resize",
+            f"{geometry}^",
+            "-gravity",
+            "center",
+            "-extent",
+            geometry,
+            "-quality",
+            str(quality),
+            "-sampling-factor",
+            "4:2:0",  # Chroma subsampling for better compression
+            str(output_path),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+
 def _convert_to_jpeg(
     input_path: Path, output_path: Path, max_size_kb: int | None = None
 ) -> None:
     """
-    Convert image to JPEG using ImageMagick with size constraints.
+    Convert an image to a social-card JPEG of at most ``max_size_kb``.
 
     Center-crops to the social-card dimensions (cardImageWidth x
     cardImageHeight, ~1.91:1) so the asset matches the ``og:image`` meta tags
-    declared in ``quartz/util/head.ts``, then iteratively compresses until the
-    file size is under max_size_kb.
-
-    Args:
-        input_path: Source image path
-        output_path: Destination JPEG path
-        max_size_kb: Maximum file size in kilobytes (defaults to maxCardImageSizeKb from config)
+    declared in ``quartz/util/head.ts``, then lowers the quality until the file
+    fits. ``max_size_kb`` defaults to the configured maxCardImageSizeKb.
     """
     constants = script_utils.load_shared_constants()
     if max_size_kb is None:
         max_size_kb = int(constants["maxCardImageSizeKb"])
-    card_geometry = f"{int(constants['cardImageWidth'])}x{int(constants['cardImageHeight'])}"
+    geometry = f"{int(constants['cardImageWidth'])}x{int(constants['cardImageHeight'])}"
 
-    magick_executable = script_utils.find_executable("magick")
-    target_size = max_size_kb * 1024  # Convert to bytes
-
-    quality = 85
-    min_quality = 60
-
-    while quality >= min_quality:
-        subprocess.run(
-            [
-                magick_executable,
-                str(input_path),
-                "-strip",  # Remove metadata
-                # Fill the card dimensions, then center-crop the overflow so
-                # every card matches the declared ~1.91:1 og:image ratio.
-                "-resize",
-                f"{card_geometry}^",
-                "-gravity",
-                "center",
-                "-extent",
-                card_geometry,
-                "-quality",
-                str(quality),
-                "-sampling-factor",
-                "4:2:0",  # Chroma subsampling for better compression
-                str(output_path),
-            ],
-            check=True,
-            capture_output=True,
-            text=True,
-        )
-
-        # Check file size
-        file_size = output_path.stat().st_size
-        if file_size <= target_size:
-            print(
-                f"Created JPEG at quality {quality}: {file_size / 1024:.1f}KB"
-            )
+    for quality in range(_MAX_JPEG_QUALITY, _MIN_JPEG_QUALITY - 1, -5):
+        _write_card_jpeg(input_path, output_path, geometry, quality)
+        size_kb = output_path.stat().st_size / 1024
+        if size_kb <= max_size_kb:
+            print(f"Created JPEG at quality {quality}: {size_kb:.1f}KB")
             return
 
-        # Reduce quality and try again
-        quality -= 5
-
-    # If we still can't get under the limit, warn but keep the file
-    final_size = output_path.stat().st_size
+    # Still over the limit at minimum quality: warn but keep the file.
+    final_kb = output_path.stat().st_size / 1024
     print(
-        f"Warning: Could not compress below {max_size_kb}KB. Final size: {final_size / 1024:.1f}KB at quality {min_quality}"
+        f"Warning: Could not compress below {max_size_kb}KB. Final size: {final_kb:.1f}KB at quality {_MIN_JPEG_QUALITY}"
     )
 
 
@@ -158,13 +150,10 @@ def _process_image(card_image_url: str, temp_dir: Path) -> tuple[Path, str]:
     """
     card_image_filename = script_utils.extract_filename_from_url(card_image_url)
     downloaded_path = temp_dir / card_image_filename
-    jpeg_filename = downloaded_path.with_suffix(".jpg").name
     jpeg_path = downloaded_path.with_suffix(".jpg")
-
     _download_image(card_image_url, downloaded_path)
     _convert_to_jpeg(downloaded_path, jpeg_path)
-
-    return jpeg_path, jpeg_filename
+    return jpeg_path, jpeg_path.name
 
 
 def _setup_and_store_image(jpeg_path: Path, jpeg_filename: str) -> Path:
@@ -192,6 +181,16 @@ def _setup_and_store_image(jpeg_path: Path, jpeg_filename: str) -> Path:
     return local_jpeg_path
 
 
+def _may_need_conversion(card_image_url: str) -> bool:
+    """Whether the card image is convertible and not already a hosted JPEG."""
+    is_hosted_jpeg = card_image_url.startswith(
+        "https://assets.turntrout.com/"
+    ) and card_image_url.endswith((".jpg", ".jpeg"))
+    return not is_hosted_jpeg and card_image_url.endswith(
+        tuple(compress.CONVERTIBLE_CARD_IMAGE_EXTENSIONS)
+    )
+
+
 def process_card_image_in_markdown(md_file: Path) -> None:
     """Process the 'card_image' in the YAML frontmatter of the given md file."""
     content_dir = script_utils.get_git_root() / script_utils.CONTENT_DIR_NAME
@@ -205,28 +204,8 @@ def process_card_image_in_markdown(md_file: Path) -> None:
     # tolerance) with the rest of the codebase, so a trailing-whitespace
     # ``---`` or a scalar frontmatter block behaves identically here.
     data, md_body = script_utils.split_yaml(md_file)
-    if not data:
-        return
-    # ``write_yaml_frontmatter`` emits its own ``---\n`` fence-and-newline,
-    # so drop the one newline ``split_yaml`` returns immediately after the
-    # closing fence to avoid a blank line between fence and body on rewrite.
-    md_body = md_body.removeprefix("\n")
-
-    # Check if we need to process this file
-    card_image_url = data.get("card_image")
-    if not card_image_url:
-        return
-
-    if card_image_url.startswith("https://assets.turntrout.com/") and (
-        card_image_url.endswith(".jpg") or card_image_url.endswith(".jpeg")
-    ):
-        return
-
-    # Check if the image can be converted
-    if not any(
-        card_image_url.endswith(ext)
-        for ext in compress.CONVERTIBLE_CARD_IMAGE_EXTENSIONS
-    ):
+    card_image_url = data.get("card_image") if data else None
+    if not card_image_url or not _may_need_conversion(card_image_url):
         return
 
     errors = source_file_checks.check_card_image(data)
@@ -236,18 +215,17 @@ def process_card_image_in_markdown(md_file: Path) -> None:
     print(
         f"Processing card_image (found issues: {', '.join(errors)}): {card_image_url}"
     )
-
-    # Process and store the image
     jpeg_path, jpeg_filename = _process_image(
         card_image_url, Path(tempfile.gettempdir())
     )
     local_jpeg_path = _setup_and_store_image(jpeg_path, jpeg_filename)
-
-    # Update the YAML frontmatter
     data["card_image"] = _get_r2_image_url(local_jpeg_path)
 
+    # ``write_yaml_frontmatter`` emits its own ``---\n`` fence-and-newline,
+    # so drop the one newline ``split_yaml`` returns immediately after the
+    # closing fence to avoid a blank line between fence and body on rewrite.
     script_utils.write_yaml_frontmatter(
-        md_file, data, md_body, parser=yaml_parser
+        md_file, data, md_body.removeprefix("\n"), parser=yaml_parser
     )
     print(f"Updated 'card_image' in {md_file}")
 

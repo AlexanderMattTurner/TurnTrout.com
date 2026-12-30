@@ -26,7 +26,7 @@ jobs:
     outputs:
       run: ${{ steps.gate.outputs.run }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           sparse-checkout: .github/actions/ci-gate
@@ -66,7 +66,7 @@ jobs:
     timeout-minutes: 55
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
@@ -104,7 +104,7 @@ jobs:
   # would let a directly-cancelled run (e.g. a manual cancel while auto-merge is
   # armed) merge untested. classify-cancellation tells the two apart: a newer run
   # exists → superseded → pass; none → direct cancel → fail.
-  a11y-status:
+  a11y-status: # required-check: true
     name: a11y
     if: always()
     needs: [should-run, a11y-test]
@@ -113,7 +113,7 @@ jobs:
     steps:
       - name: Checkout
         if: contains(needs.*.result, 'cancelled')
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false

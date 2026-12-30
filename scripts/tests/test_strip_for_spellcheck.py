@@ -485,7 +485,7 @@ class TestMain:
 
         captured = capsys.readouterr()
         assert str(output) in captured.out
-        out_text = (output / "test.md").read_text()
+        out_text = (output / "test.md").read_text(encoding="utf-8")
         # Line count preserved; quote stripped; math interior blanked.
         assert out_text.count("\n") == source_text.count("\n")
         assert out_text.startswith("\n\n\n")

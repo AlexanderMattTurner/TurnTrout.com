@@ -99,8 +99,8 @@ def _record_attachments(tests: dict[str, _TestState], params: dict) -> None:
             return
 
 
-def _classify_blob(blob_zip: Path) -> tuple[int, int, int]:
-    """Return ``(snapshot, real, flaky)`` failure counts for one blob ZIP."""
+def _classify_blob(blob_zip: Path) -> Classification:
+    """Count the snapshot, real, and flaky failures in one blob ZIP."""
     tests: dict[str, _TestState] = defaultdict(_TestState)
     for event in iter_events(blob_zip):
         method = event.get("method")
@@ -140,7 +140,7 @@ def _classify_blob(blob_zip: Path) -> tuple[int, int, int]:
             snapshot_failures += 1
         else:
             real_failures += 1
-    return snapshot_failures, real_failures, flaky_failures
+    return Classification(snapshot_failures, real_failures, flaky_failures)
 
 
 def classify_directory(blob_reports_dir: Path) -> Classification:
@@ -149,10 +149,10 @@ def classify_directory(blob_reports_dir: Path) -> Classification:
     real_total = 0
     flaky_total = 0
     for blob_zip in sorted(blob_reports_dir.rglob("*.zip")):
-        snapshot, real, flaky = _classify_blob(blob_zip)
-        snapshot_total += snapshot
-        real_total += real
-        flaky_total += flaky
+        counts = _classify_blob(blob_zip)
+        snapshot_total += counts.snapshot_failures
+        real_total += counts.real_failures
+        flaky_total += counts.flaky_failures
     return Classification(
         snapshot_failures=snapshot_total,
         real_failures=real_total,

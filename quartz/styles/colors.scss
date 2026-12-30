@@ -157,11 +157,13 @@ section {
   color: var(--foreground) !important;
 }
 
-.light-mode img {
+.light-mode img,
+.light-mode .pond-preview {
   filter: none !important;
 }
 
-.dark-mode img {
+.dark-mode img,
+.dark-mode .pond-preview {
   filter: grayscale(50%) !important;
 }
 
@@ -170,8 +172,8 @@ section {
 // Class name is the canonical `invertInDarkModeClass` in config/constants.json;
 // SCSS can't read JSON, so the literal must stay in sync manually.
 // Images use pre-computed inverted variants via `<picture>` — no CSS
-// filter needed. Videos can't be pre-computed, so they keep the SVG
-// filter approximation. `brightness(95%)` darkens slightly so inverted
+// filter needed. Videos aren't pre-computed, so the SVG filter applies the
+// same inversion live. `brightness(95%)` darkens slightly so inverted
 // near-white backgrounds land closer to pure black.
 :root[data-theme="dark"] img.invert-in-dark-mode,
 .dark-mode img.invert-in-dark-mode {

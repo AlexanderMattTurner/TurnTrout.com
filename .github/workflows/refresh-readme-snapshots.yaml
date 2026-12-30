@@ -27,25 +27,25 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     # All writes (branch push, PR creation, auto-merge) go through the
-    # TEMPLATE_SYNC_TOKEN PAT; GITHUB_TOKEN only performs read-only API
+    # TEMPLATE_SYNC_TOKEN_ORG PAT; GITHUB_TOKEN only performs read-only API
     # fetches, so the workflow-level `contents: read` suffices.
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
         with:
           persist-credentials: false
 
-      # A PAT (TEMPLATE_SYNC_TOKEN) lets the PR trigger the required status
+      # A PAT (TEMPLATE_SYNC_TOKEN_ORG) lets the PR trigger the required status
       # checks; PRs created with the default GITHUB_TOKEN never start
       # workflows, which would leave auto-merge waiting forever. Fail loudly
       # up front rather than creating a zombie PR whose checks never run.
-      - name: Require TEMPLATE_SYNC_TOKEN
+      - name: Require TEMPLATE_SYNC_TOKEN_ORG
         env:
-          HAS_PAT: ${{ secrets.TEMPLATE_SYNC_TOKEN != '' }}
+          HAS_PAT: ${{ secrets.TEMPLATE_SYNC_TOKEN_ORG != '' }}
         run: |
           if [ "$HAS_PAT" != "true" ]; then
-            echo "::error::TEMPLATE_SYNC_TOKEN is not set; a PR created with GITHUB_TOKEN would never trigger its required checks."
+            echo "::error::TEMPLATE_SYNC_TOKEN_ORG is not set; a PR created with GITHUB_TOKEN would never trigger its required checks."
             exit 1
           fi
 
@@ -72,9 +72,9 @@ jobs:
 
       - name: Open pull request with updated snapshots
         id: create-pr
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8
+        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
-          token: ${{ secrets.TEMPLATE_SYNC_TOKEN }}
+          token: ${{ secrets.TEMPLATE_SYNC_TOKEN_ORG }}
           branch: automated/readme-snapshots
           delete-branch: true
           commit-message: "chore(snapshots): refresh external README and contribution snapshots"
@@ -96,7 +96,7 @@ jobs:
       - name: Enable auto-merge
         if: contains(fromJSON('["created", "updated"]'), steps.create-pr.outputs.pull-request-operation)
         env:
-          GH_TOKEN: ${{ secrets.TEMPLATE_SYNC_TOKEN }}
+          GH_TOKEN: ${{ secrets.TEMPLATE_SYNC_TOKEN_ORG }}
           PR_NUMBER: ${{ steps.create-pr.outputs.pull-request-number }}
         # The repository disallows squash merging, so use a merge commit.
         run: gh pr merge --auto --merge "$PR_NUMBER"

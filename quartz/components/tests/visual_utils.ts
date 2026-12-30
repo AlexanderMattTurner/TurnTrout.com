@@ -1,9 +1,10 @@
-import type { Page, Request } from "playwright"
+import type { ElementHandle, Page, Request } from "playwright"
 
 import { expect, type Locator, type TestInfo } from "@playwright/test"
 import { appendFileSync, mkdirSync } from "fs"
-import { join } from "path"
+import { join, parse } from "path"
 import sanitize from "sanitize-filename"
+import sharp from "sharp"
 
 import { minDesktopWidth } from "../../styles/variables"
 import { findGitRoot } from "../../util/log"
@@ -151,10 +152,15 @@ const IMAGE_PAINT_TIMEOUT_MS = 15000
 // own, so it matches IMAGE_PAINT_TIMEOUT_MS's generosity for the same reason.
 const VIDEO_PAINT_TIMEOUT_MS = 15000
 
+// Covers fetching the metadata of a long remote file and then seeking in it.
+const AUDIO_SEEK_TIMEOUT_MS = 15000
+
 // Videos that declare a poster are captured as that poster (see
 // showVideoPosters); only the rest go through the decoded-frame helpers.
 const DECODED_VIDEO_SELECTOR = "video:not([poster])"
 const POSTER_STASH_ATTR = "data-visual-poster-stash"
+// See "Video stills" in .claude/dev-notes.md.
+const VIDEO_STILLS_DIR = join(findGitRoot(), "quartz/components/tests/fixtures/video-stills")
 
 // WebKit's `document.fonts.ready` can hang indefinitely when a `@font-face`
 // request never settles, burning the whole test timeout. Bound the wait: the
@@ -369,6 +375,21 @@ async function forceHighQualityImageInterpolation(page: Page): Promise<void> {
 }
 
 /**
+ * Lays all text out again. WebKit can keep the line breaks it chose while images or fonts were
+ * still loading, so the same caption can wrap in two ways.
+ */
+export async function rebreakLines(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const style = document.createElement("style")
+    style.textContent = "* { text-wrap-style: auto !important; }"
+    document.head.append(style)
+    document.body.getBoundingClientRect()
+    style.remove()
+    document.body.getBoundingClientRect()
+  })
+}
+
+/**
  * Takes a regression screenshot of a page or a specific element with given options.
  *
  * @param page - The Playwright Page object to capture the screenshot from.
@@ -406,14 +427,21 @@ export async function takeRegressionScreenshot(
   try {
     await forceHighQualityImageInterpolation(page)
     if (!skipMediaPause) {
+      if (page.context().browser()?.browserType().name() === "webkit") {
+        await addStillPosters(elementToScreenshot ?? page)
+      }
       await showVideoPosters(elementToScreenshot ?? page)
-      await pinDecodableVideoSource(page, elementToScreenshot)
       await pauseMediaElements(page, elementToScreenshot)
-      await waitForVideosPainted(elementToScreenshot ?? page)
+      await waitForAudioAtEnd(page, {
+        scope: elementToScreenshot,
+        clip: playwrightScreenshotOptions.clip,
+      })
+      await waitForVideosPainted(elementToScreenshot ?? page, playwrightScreenshotOptions.clip)
     }
 
     if (!skipStabilityWait) {
       await waitForVisualStability(page, elementToScreenshot)
+      await rebreakLines(page)
     }
 
     const screenshotOptions = {
@@ -478,22 +506,18 @@ export async function getNextElementMatchingSelector(
   element: Locator,
   selector: string,
 ): Promise<Locator> {
-  const box = await element.boundingBox()
-  if (!box) throw new Error("Element not found")
+  // One evaluation measures every element in the same layout, so content that
+  // loads meanwhile can't shift one position relative to another.
+  const nextIndex = await element.evaluate((current, candidateSelector) => {
+    const currentTop = current.getBoundingClientRect().top
+    return [...document.querySelectorAll(candidateSelector)].findIndex(
+      (candidate) =>
+        candidate.getClientRects().length > 0 && candidate.getBoundingClientRect().top > currentTop,
+    )
+  }, selector)
 
-  const page = element.page()
-  const elements = await page.locator(selector).all()
-
-  // Find the first element that appears after our current element
-  for (const element of elements) {
-    const currentBox = await element.boundingBox()
-
-    if (currentBox && currentBox.y > box.y) {
-      return element
-    }
-  }
-
-  throw new Error("No next element found")
+  if (nextIndex === -1) throw new Error("No next element found")
+  return element.page().locator(selector).nth(nextIndex)
 }
 
 /** Return a locator's bounding box, throwing if the element isn't laid out.
@@ -735,15 +759,73 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
 
   // Remove the autoplay attribute so the Safari autoplay script
   // (safari-autoplay.js) won't restart videos on user-interaction events.
-  // Use elementHandle to avoid Locator auto-waiting: in search previews,
-  // video elements may become detached during re-renders, causing
-  // locator.evaluate() to hang indefinitely (no timeout).
-  for (const video of await mediaScope.locator("video[autoplay]").all()) {
-    const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
-    if (handle) {
-      await handle.evaluate((el) => el.removeAttribute("autoplay"))
-      await handle.dispose()
+  // One evaluation covers every video, because each stops matching the selector
+  // once changed. It doesn't wait for elements that a re-render detaches.
+  await mediaScope.locator("video[autoplay]").evaluateAll((videos) => {
+    for (const video of videos) video.removeAttribute("autoplay")
+  })
+}
+
+/** Whether a clipping ancestor (e.g. the scrolled search preview) hides all of `element`. */
+function isHiddenByClipping(element: Element): boolean {
+  const rect = element.getBoundingClientRect()
+  for (let node = element.parentElement; node; node = node.parentElement) {
+    const { overflowX, overflowY } = getComputedStyle(node)
+    const clip = node.getBoundingClientRect()
+    const clipsX = overflowX !== "visible" && (rect.right <= clip.left || rect.left >= clip.right)
+    const clipsY = overflowY !== "visible" && (rect.bottom <= clip.top || rect.top >= clip.bottom)
+    if (clipsX || clipsY) return true
+  }
+  return false
+}
+
+type VerticalClip = Readonly<{ y: number; height: number }>
+
+/** Whether `media` lies above or below `clip`, or a clipping ancestor hides it entirely. */
+async function isOutsideCapture(media: Locator, clip?: VerticalClip): Promise<boolean> {
+  const box = clip && (await media.boundingBox())
+  if (box && (box.y >= clip.y + clip.height || box.y + box.height <= clip.y)) return true
+  return media.evaluate(isHiddenByClipping)
+}
+
+/**
+ * Blocks until every audio player in the capture shows its playhead at the end.
+ *
+ * `pauseMediaElements` seeks as soon as the metadata arrives, but it moves on
+ * after a second, and WebKit can drop the seek. A player draws its playhead and
+ * elapsed time, so audio that never gets to its end throws: a player caught at
+ * 00:00 can't become a baseline.
+ */
+export async function waitForAudioAtEnd(
+  page: Page,
+  {
+    scope,
+    clip,
+    timeoutMs = AUDIO_SEEK_TIMEOUT_MS,
+  }: Readonly<{ scope?: Locator; clip?: VerticalClip; timeoutMs?: number }> = {},
+): Promise<void> {
+  for (const audio of await (scope ?? page).locator("audio[controls]").all()) {
+    if (await isOutsideCapture(audio, clip)) continue
+    const isAtEnd = async (): Promise<boolean> => {
+      const needsSeek = await audio.evaluate((el: HTMLAudioElement) => {
+        // Lazy loading may hold back a player that sits below the viewport
+        el.setAttribute("loading", "eager")
+        const failed = Boolean(el.error) || el.networkState === HTMLMediaElement.NETWORK_NO_SOURCE
+        // A reload puts the playhead back at the start
+        if (failed) el.load()
+        // WebKit can drop a seek, which leaves a loaded player idle at the start
+        const isIdleAtStart =
+          el.readyState >= HTMLMediaElement.HAVE_METADATA && !el.seeking && el.currentTime === 0
+        return failed || isIdleAtStart
+      })
+      if (needsSeek) await pauseMediaElements(page, scope)
+      // The end can't be compared with `duration`, which Chromium only estimates
+      // until the seek and then corrects by seconds.
+      return audio.evaluate((el: HTMLAudioElement) => !el.seeking && el.currentTime > 0)
     }
+    await expect
+      .poll(isAtEnd, { message: "Audio never reached its end", timeout: timeoutMs })
+      .toBe(true)
   }
 }
 
@@ -753,86 +835,81 @@ export async function pauseMediaElements(page: Page, scope?: Locator): Promise<v
  * A video with no media resource represents its poster frame, an ordinary
  * image. A decoded frame instead depends on the engine's media pipeline, which
  * on WebKit CI runners can stall at any readyState and never present a frame.
- * Detaching the resource makes the capture independent of the media engine.
- * The `<source>` children are parked in an inert `<template>` (resource
- * selection reads only `<source>` children) so `restoreVideoSources` can put
- * them back after the capture.
+ * So each video is replaced by a copy with no resource, which makes the capture
+ * independent of the media engine. The original waits in an inert `<template>`
+ * for `restoreVideoSources`.
  */
 export async function showVideoPosters(scope: Page | Locator): Promise<void> {
   for (const video of await scope.locator("video[poster]").all()) {
     const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
     if (!handle) continue
     await handle.evaluate(async (el, stashAttr) => {
-      const videoEl = el as HTMLVideoElement
+      const original = el as HTMLVideoElement
+      const poster = new Image()
+      poster.src = original.poster
+      await poster.decode()
+
+      const copy = original.cloneNode() as HTMLVideoElement
+      copy.removeAttribute("src")
+      // WebKit can drop an autoplaying copy's poster when the page scrolls
+      copy.autoplay = false
+      original.replaceWith(copy)
+
       const stash = document.createElement("template")
       stash.setAttribute(stashAttr, "")
-      const src = videoEl.getAttribute("src")
-      if (src !== null) stash.dataset.src = src
-      stash.content.append(...videoEl.querySelectorAll(":scope > source"))
-      videoEl.append(stash)
-      videoEl.removeAttribute("src")
-      videoEl.load()
-
-      const poster = new Image()
-      poster.src = videoEl.poster
-      await poster.decode()
+      stash.content.append(original)
+      copy.append(stash)
     }, POSTER_STASH_ATTR)
     await handle.dispose()
   }
 }
 
-/** Reattaches the media resources that `showVideoPosters` detached. */
+/** Puts back the videos that `showVideoPosters` replaced. */
 export async function restoreVideoSources(page: Page): Promise<void> {
   await page.evaluate((stashAttr) => {
     const stashes = document.querySelectorAll<HTMLTemplateElement>(`video > template[${stashAttr}]`)
     for (const stash of stashes) {
-      const videoEl = stash.parentElement
-      if (!(videoEl instanceof HTMLVideoElement)) continue
-      if (stash.dataset.src !== undefined) videoEl.setAttribute("src", stash.dataset.src)
-      videoEl.append(stash.content)
-      stash.remove()
-      videoEl.load()
+      const original = stash.content.querySelector("video")
+      if (!original) throw new Error("A stashed video is missing")
+      stash.parentElement?.replaceWith(original)
+      original.load()
     }
   }, POSTER_STASH_ATTR)
 }
 
 /**
- * Repoints WebKit at the MP4 source when a video landed on the WebM one.
- *
- * WebKit's `<source>` matching accepts `type="video/webm"`, but the engine
- * produces no frame from the VP9 stream inside: the element fetches the whole
- * file and sits at readyState 0/1 forever, so the capture that follows has no
- * frame to paint. Only the HEVC MP4 decodes there, and assigning `src`
- * directly bypasses the type matching that chose WebM in the first place.
- *
- * A video that already has a decodable frame is left untouched, so this never
- * disturbs a playhead that a test positioned deliberately.
+ * Gives each poster-less video its committed first frame as a poster, for
+ * `showVideoPosters` to capture. WebKit can report a video paused on frame 0
+ * while the screen shows a later frame or nothing. The still is resized to the
+ * video's width because WebKit downscales the poster of a video with controls in
+ * one of two ways, at random.
  */
-async function pinDecodableVideoSource(page: Page, scope?: Locator): Promise<void> {
-  if (page.context().browser()?.browserType().name() !== "webkit") return
-
-  const mediaScope = scope ?? page
-  for (const video of await mediaScope.locator(DECODED_VIDEO_SELECTOR).all()) {
-    const handle = await video.elementHandle({ timeout: 2000 }).catch(() => null)
-    if (!handle) continue
-    await handle.evaluate((el) => {
-      const videoEl = el as HTMLVideoElement
-      if (videoEl.readyState >= 2 || !videoEl.currentSrc.endsWith(".webm")) return
-
-      const mp4Source = Array.from(videoEl.querySelectorAll("source")).find(
-        (source) => !source.src.endsWith(".webm"),
-      )
-      if (!mp4Source) return
-      videoEl.src = mp4Source.src
-      videoEl.load()
-    })
-    await handle.dispose()
+export async function addStillPosters(scope: Page | Locator): Promise<void> {
+  // Resolved up front: a video stops matching the selector once it has a poster.
+  for (const handle of await scope.locator(DECODED_VIDEO_SELECTOR).elementHandles()) {
+    const video = handle as ElementHandle<HTMLVideoElement>
+    const { src, width } = await video.evaluate((el) => ({
+      src: el.querySelector("source")?.src ?? el.src,
+      width: el.clientWidth,
+    }))
+    const still = await sharp(join(VIDEO_STILLS_DIR, `${parse(src).name}.avif`))
+      .resize(width || null)
+      .avif({ quality: 90, chromaSubsampling: "4:4:4" })
+      .toBuffer()
+    await video.evaluate(
+      (el, poster) => {
+        el.autoplay = false
+        el.poster = poster
+      },
+      `data:image/avif;base64,${still.toString("base64")}`,
+    )
   }
 }
 
 /**
  * Blocks until every poster-less video has actually painted its frame-0 to the
- * compositor. Videos that a clipping ancestor hides entirely are skipped.
+ * compositor. Videos that a clipping ancestor hides entirely, or that lie above
+ * or below `clip`, are skipped.
  *
  * `pauseMediaElements` seeks videos to currentTime 0, but `paused`/`currentTime
  * === 0` are satisfied even when the engine (notably WebKit) has presented no
@@ -844,8 +921,13 @@ async function pinDecodableVideoSource(page: Page, scope?: Locator): Promise<voi
  * screenshot proceed: a blank-video capture that gets approved poisons the
  * shared R2 baselines for every later run.
  */
-export async function waitForVideosPainted(scope: Page | Locator): Promise<void> {
+export async function waitForVideosPainted(
+  scope: Page | Locator,
+  clip?: VerticalClip,
+): Promise<void> {
   for (const video of await scope.locator(DECODED_VIDEO_SELECTOR).all()) {
+    // WebKit may never advance the load of a video that stays out of view
+    if (await isOutsideCapture(video, clip)) continue
     const handle = await video.elementHandle()
     if (!handle) throw new Error("Could not get element handle for video")
     await handle.evaluate(
@@ -853,25 +935,6 @@ export async function waitForVideosPainted(scope: Page | Locator): Promise<void>
         new Promise<void>((resolve, reject) => {
           const videoEl = el as HTMLVideoElement & {
             requestVideoFrameCallback?: (cb: () => void) => number
-          }
-          // A video that a clipping ancestor (e.g. the scrolled search preview)
-          // hides entirely contributes no pixels to the capture, and WebKit
-          // may never advance its load while it stays out of view.
-          const videoRect = videoEl.getBoundingClientRect()
-          for (let node = videoEl.parentElement; node; node = node.parentElement) {
-            const { overflowX, overflowY } = getComputedStyle(node)
-            if (overflowX === "visible" && overflowY === "visible") continue
-            const clip = node.getBoundingClientRect()
-            const clipsX =
-              overflowX !== "visible" &&
-              (videoRect.right <= clip.left || videoRect.left >= clip.right)
-            const clipsY =
-              overflowY !== "visible" &&
-              (videoRect.bottom <= clip.top || videoRect.top >= clip.bottom)
-            if (clipsX || clipsY) {
-              resolve()
-              return
-            }
           }
           let settled = false
           const timer = setTimeout(() => {
@@ -1131,6 +1194,17 @@ export async function moveMouseToSafePosition(page: Page): Promise<void> {
  */
 export async function waitForPopoverListeners(page: Page): Promise<void> {
   await expect(page.locator("body")).toHaveAttribute("data-popover-listeners", "attached")
+}
+
+/** Wait until a stylesheet link's CSS has loaded and applies. */
+export async function waitForStylesheet(link: Locator): Promise<void> {
+  await link
+    .page()
+    .waitForFunction(
+      (element) => element instanceof HTMLLinkElement && element.sheet !== null,
+      await link.elementHandle(),
+      { polling: WAIT_POLL_INTERVAL_MS },
+    )
 }
 
 /**

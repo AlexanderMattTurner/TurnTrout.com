@@ -163,6 +163,8 @@ function fetchContentCacheSet(slug: FullSlug, value: Promise<FetchResult>): void
 
 const contextWindowWords = 30
 const numSearchResults = 8
+// How far outside the visible results a card's preview starts to render
+const cardPreviewRootMargin = "50% 0px"
 
 /**
  * Tokenizes a search term into individual words and their combinations
@@ -236,7 +238,10 @@ export function match(searchTerm: string, text: string, trim?: boolean) {
       const lowerTok = tok.toLowerCase()
       for (const { lowered, regex } of compiledTerms) {
         if (lowerTok.includes(lowered)) {
-          return escaped.replace(regex, `<span class="${SEARCH_MATCH_CLASS}">$&</span>`)
+          return escaped.replace(
+            regex,
+            (match) => `<span class="${SEARCH_MATCH_CLASS}">${match}</span>`,
+          )
         }
       }
       return escaped
@@ -492,11 +497,10 @@ export class PreviewManager {
     this.inner.innerHTML = ""
   }
 
-  /** Detaches handlers, clears state, and empties the preview. */
+  /** Removes the preview, discarding any fetch still in flight. */
   /* istanbul ignore next */
   public destroy(): void {
-    this.inner.onclick = null
-    this.inner.innerHTML = ""
+    this.inner.remove()
     this.currentSlug = null
   }
 
@@ -682,6 +686,7 @@ function cancelPendingQuery() {
 }
 
 function resetSearchSession() {
+  disconnectCardPreviews()
   cancelPendingQuery()
   currentSearchTerm = ""
   currentHover = null
@@ -689,16 +694,19 @@ function resetSearchSession() {
   ignoreMouseUntil = 0
 }
 
+/**
+ * The element with this `id` in the search layout, created if absent. It is
+ * already there when following an in-page link, which dispatches `nav` without
+ * replacing the page.
+ */
 /* istanbul ignore next */
-const appendLayout = (el: HTMLElement) => {
-  /**
-   * Append an element to the search layout if it is not already present.
-   *
-   * @param el - The element to append to the layout
-   */
-  if (searchLayout?.querySelector(`#${el.id}`) === null) {
-    searchLayout?.appendChild(el)
-  }
+function findOrCreateInLayout(id: string): HTMLDivElement {
+  const existing = searchLayout?.querySelector<HTMLDivElement>(`#${id}`)
+  if (existing) return existing
+  const created = document.createElement("div")
+  created.id = id
+  searchLayout?.appendChild(created)
+  return created
 }
 
 /**
@@ -874,22 +882,18 @@ function onNav(e: CustomEventMap["nav"]) {
 
   prefetchContentIndex(signal)
 
-  results = document.createElement("div")
   const container = document.getElementById("search-container")
   const searchIcon = document.getElementById("search-icon")
   const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
   searchLayout = document.getElementById("search-layout")
 
   const enablePreview = searchLayout?.dataset?.preview === "true"
-  results.id = "results-container"
+  results = findOrCreateInLayout("results-container")
   results.setAttribute("role", "listbox")
   results.setAttribute("aria-label", "Search results")
-  appendLayout(results)
 
   if (enablePreview) {
-    preview = document.createElement("div")
-    preview.id = "preview-container"
-    appendLayout(preview)
+    preview = findOrCreateInLayout("preview-container")
   }
 
   const openSearch = () => {
@@ -1042,6 +1046,14 @@ function focusCard(el: HTMLElement | null, keyboardFocus = true) {
   }
 }
 
+/** Selects no result, for when the selected card is about to be removed. */
+/* istanbul ignore next */
+function clearSelection(): void {
+  focusCard(null)
+  currentHover = null
+  hoverSetByKeyboard = false
+}
+
 /**
  * Displays a preview of a card element
  * @param el - Card element to display preview for
@@ -1075,20 +1087,54 @@ const getByField = (field: string, searchResults: DefaultDocumentSearchResults):
   return results.length === 0 ? [] : ([...results[0].result] as number[])
 }
 
+/** Renders each card's preview when the card nears the visible part of the results. */
+let cardPreviewObserver: IntersectionObserver | null = null
+
+/* istanbul ignore next */
+function getCardPreviewObserver(): IntersectionObserver {
+  cardPreviewObserver ??= new IntersectionObserver(
+    (entries, observer) => {
+      for (const { isIntersecting, target } of entries) {
+        if (!isIntersecting) continue
+        observer.unobserve(target)
+        const card = target.closest<HTMLElement>(".result-card")
+        if (card) renderCardPreview(target as HTMLElement, card.id as FullSlug)
+      }
+    },
+    { root: document.getElementById("results-container"), rootMargin: cardPreviewRootMargin },
+  )
+  return cardPreviewObserver
+}
+
+/* istanbul ignore next */
+function disconnectCardPreviews(): void {
+  cardPreviewObserver?.disconnect()
+  cardPreviewObserver = null
+}
+
 /**
- * Add an card preview to a result card. Fetches the page content and renders
- * a small preview slice with search matches highlighted.
- * @param card - The result card element
- * @param slug - The slug for the page to preview
+ * Add a card preview to a result card. The preview holds a whole article, so it
+ * stays an empty box of its final size until the card nears view.
+ * @param card - The result card element, whose ID is the slug to preview
  */
 /* istanbul ignore next */
-function addCardPreview(card: HTMLElement, slug: FullSlug): void {
+function addCardPreview(card: HTMLElement): void {
   if (card.querySelector(".card-preview")) return // Already has one
 
   const cardPreview = document.createElement("div")
   cardPreview.classList.add("card-preview")
   card.appendChild(cardPreview)
+  getCardPreviewObserver().observe(cardPreview)
+}
 
+/**
+ * Fetch a page and render it into a card's preview box, with search matches
+ * highlighted and the best match scrolled into view.
+ * @param cardPreview - The preview box
+ * @param slug - The slug for the page to preview
+ */
+/* istanbul ignore next */
+function renderCardPreview(cardPreview: HTMLElement, slug: FullSlug): void {
   // A card from a superseded or closed search must not spend main-thread time
   // cloning a full article into a detached preview.
   const generation = searchGeneration
@@ -1149,7 +1195,7 @@ function handleResizeForCardPreviews(): void {
 
   // Add card previews to all result cards that don't already have them
   document.querySelectorAll(".result-card:not(.no-match)").forEach((card) => {
-    addCardPreview(card as HTMLElement, card.id as FullSlug)
+    addCardPreview(card as HTMLElement)
   })
 }
 
@@ -1209,7 +1255,7 @@ const resultToHTML = ({ slug, title, content }: Item, enablePreview: boolean) =>
   // (handleResizeForCardPreviews) lazily adds them to cards rendered at
   // desktop width when the viewport narrows.
   if (enablePreview && window.innerWidth <= tabletBreakpoint) {
-    addCardPreview(itemTile, slug as FullSlug)
+    addCardPreview(itemTile)
   }
 
   // Handles the mouse enter event by displaying a preview for the hovered element if mouse events are not locked.
@@ -1378,6 +1424,8 @@ const formatForDisplay = (term: string, id: number, slug: FullSlug, details: Con
 function displayResults(finalResults: Item[], results: HTMLElement, enablePreview: boolean): void {
   if (!results) return
 
+  disconnectCardPreviews()
+  clearSelection()
   removeAllChildren(results)
   const searchBar = document.getElementById("search-bar")
   searchBar?.setAttribute("aria-expanded", finalResults.length > 0 ? "true" : "false")
@@ -1531,16 +1579,17 @@ async function initializeSearch(): Promise<void> {
     return
   }
 
+  const searchBar = document.getElementById("search-bar") as HTMLInputElement | null
+  if (!searchBar) {
+    console.error("Can't locate the #search-bar element.")
+    return
+  }
+
   searchInitializing = true
 
   // Create a promise that other callers can await
   initializationPromise = (async () => {
     // Show loading indicator
-    const searchBar = document.getElementById("search-bar") as HTMLInputElement
-    if (!searchBar) {
-      console.error("Can't locate the #search-bar element.")
-      return
-    }
     const originalPlaceholder = searchBar.placeholder
     searchBar.placeholder = "Loading search..."
 

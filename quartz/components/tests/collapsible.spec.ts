@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test"
 
-import { expect, routeCdnAssetStubs, test } from "./fixtures"
+import { expect, maybeDisableSeasonalThemes, routeCdnAssetStubs, test } from "./fixtures"
 import { gotoPage, reloadPage, requireBoundingBox, triggerAndWaitForSPANav } from "./visual_utils"
 
 // Helper to get collapsible admonitions
@@ -36,7 +36,7 @@ async function waitForCollapsibleIds(page: Page): Promise<void> {
 
 async function spaNavigateToAbout(page: Page): Promise<void> {
   await page.evaluate(() => window.spaNavigate(new URL("/about", window.location.origin)))
-  await page.waitForURL("**/about")
+  await page.waitForURL("**/about", { waitUntil: "domcontentloaded" })
   await expect(page.locator('body[data-slug="about"]')).toBeAttached()
 }
 
@@ -44,16 +44,13 @@ async function goBackToTestPage(page: Page): Promise<void> {
   // goBack() resolves as soon as the same-document history entry commits; the
   // popstate handler then fetches and morphs /test-page asynchronously, so gate
   // on the SPA's "nav" event (or the full-load fallback) before asserting.
-  await triggerAndWaitForSPANav(page, () => page.goBack())
-  await page.waitForURL("**/test-page")
+  await triggerAndWaitForSPANav(page, () => page.goBack({ waitUntil: "domcontentloaded" }))
+  await page.waitForURL("**/test-page", { waitUntil: "domcontentloaded" })
   await expect(page.locator('body[data-slug="test-page"]')).toBeAttached()
 }
 
 // This test builds its own browser context and never touches the shared `page`
-// fixture, so the shared navigation below is pure overhead for it. Loading
-// `/test-page` is the most expensive operation in this file (12-20s on the
-// WebKit CI runner), and this test loads it twice on its own; skip the third,
-// unused load so the test stays within its time budget.
+// fixture, so it skips the shared navigation below.
 const TEST_MANAGES_OWN_CONTEXT = "state is restored before first paint (no layout shift)"
 
 test.beforeEach(async ({ page }, testInfo) => {
@@ -410,11 +407,14 @@ test.describe("Collapsible admonition state persistence", () => {
   test(TEST_MANAGES_OWN_CONTEXT, async ({ browser }) => {
     // Create a fresh context with localStorage pre-set BEFORE any navigation
     const context = await browser.newContext()
+    await maybeDisableSeasonalThemes(context)
     await routeCdnAssetStubs(context)
     const page = await context.newPage()
 
-    // First, visit the page to get collapsible IDs
-    await gotoPage(page, "http://localhost:8080/test-page")
+    // First, visit the page to get collapsible IDs. The target is the table of
+    // contents, the first collapsible on every page, so a small page serves: the
+    // test page keeps WebKit's main thread busy for over 10s on the CI runner.
+    await gotoPage(page, "http://localhost:8080/popover-fixture")
     await waitForCollapsibleIds(page)
 
     const collapsibleData = await getCollapsibles(page).evaluateAll((els) =>

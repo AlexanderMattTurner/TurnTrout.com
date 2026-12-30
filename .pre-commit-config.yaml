@@ -30,3 +30,21 @@ repos:
       - id: codespell
         # Read skip/ignore lists from [tool.codespell] in pyproject.toml.
         additional_dependencies: ["tomli"]
+
+  # ci-truth-serum: every tier, so a check added upstream arrives through the
+  # aggregates with no change here. lint-and-validate.yaml runs these hooks in
+  # CI. The extras aggregate skips check_relative_imports because the bundler
+  # resolves this repo's extensionless TypeScript imports; its own hook covers
+  # the JavaScript that Node resolves directly.
+  - repo: https://github.com/AlexanderMattTurner/ci-truth-serum
+    rev: v1.16.1
+    hooks:
+      - id: check-tier1
+      - id: check-tier2
+      - id: check-extras
+        # Essays and vendored third-party README snapshots are prose the checks
+        # were not written for; they carry the repo's published words, not code.
+        exclude: ^(website_content/|quartz/plugins/transformers/\.readme-snapshots/)
+        args: [--skip, check_relative_imports]
+      - id: check-relative-imports
+        files: \.[cm]?js$

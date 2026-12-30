@@ -23,7 +23,7 @@ aliases:
   - bidpo-steering
 original_url: https://www.lesswrong.com/posts/WqjkqrEyFDXoHzz9K/steering-gemini-with-bidpo
 date_published: 2025-01-30
-date_updated: 2026-07-15
+date_updated: 2026-12-30
 other_urls:
   - https://deepmindsafetyresearch.medium.com/steering-gemini-using-bidpo-vectors-8a0e7e1da1c9
 createBibtex: true
@@ -159,7 +159,7 @@ When evaluating BIDPO vectors mid-training, we “renormalized” them to have a
 
 Our LORAs are trained with rank 1, a learning rate of $10^{-4}$, and a batch size of 16. We evaluate the trained LORAs every 50 steps and evaluate validation accuracy on the checkpoint with lowest validation loss.
 
-The LORA modifies every layer of the transformer. With a rank of $n_\mathrm{rank}$, a LORA has $2\cdot d_{\text{model}} \cdot n_{\text{layers}}$ parameters. Since BIDPO only trains a bias term of size $d_{\text{model}}$, rank-$n_\mathrm{rank}$ LORA uses $2\cdot n_\mathrm{rank} \cdot n_{\text{layers}}$ times the parameter count.  $n_\mathrm{rank}\approx128$ LORAs are common. On a 50-layer model, such a LORA requires about 12,800 times as many parameters as does a BIDPO steering vector.
+The LORA modifies every layer of the transformer. With a rank of $n_\mathrm{rank}$, a LORA has $2\cdot n_\mathrm{rank} \cdot d_{\text{model}} \cdot n_{\text{layers}}$ parameters. Since BIDPO only trains a bias term of size $d_{\text{model}}$, rank-$n_\mathrm{rank}$ LORA uses $2\cdot n_\mathrm{rank} \cdot n_{\text{layers}}$ times the parameter count.  $n_\mathrm{rank}\approx128$ LORAs are common. On a 50-layer model, such a LORA requires about 12,800 times as many parameters as does a BIDPO steering vector.
 
 # Experiment design
 
@@ -191,7 +191,7 @@ Figure: On TruthfulQA, training on $n=1$ datapoint caused a validation boost of 
 
 ### Gemini 1.5v2
 
-![Four line charts showing Gemini 1.5v1 validation performance with BIDPO steering versus training sample count. For HellaSwag, MMLU, and Natural Questions, performance is stable. For TruthfulQA, performance significantly increases with more samples, showing a boost of over 10% with just a few samples and rising above 90% with 256 samples.](https://assets.turntrout.com/static/images/posts/sample-efficiency-bidpo-v2.avif)
+![Four line charts showing Gemini 1.5v2 validation performance with BIDPO steering versus gradient update count. For HellaSwag, MMLU, and Natural Questions, performance is stable. For TruthfulQA, performance significantly increases with more samples, showing a boost of over 10% with just a few samples and rising above 90% with 256 samples.](https://assets.turntrout.com/static/images/posts/sample-efficiency-bidpo-v2.avif)
 
 Figure: $n=1,2$ datapoint(s) no longer cause any boost on TruthfulQA. Weird.
 
@@ -203,7 +203,7 @@ In contrast, on Gemini Pro 1.5v2, multishot prompting was extremely effective:
 
 ![Six line charts showing how multi-shot prompting with TruthfulQA examples affects test accuracy on various datasets. As the number of TruthfulQA examples increases from 0 to 256, accuracy on TruthfulQA rises sharply from ~83% to over 95%. On other datasets, accuracy increases for MMLU, Natural Questions, and Rimsky Halu; decreases for Halu Eval QA; and fluctuates for Hellaswag.](https://assets.turntrout.com/static/images/posts/multishot.avif)
 
-Figure: We tested the generalization performance of Truthful QA using a multi-shot prompting approach. For each test dataset, examples from the Truthful QA training set were prepended to each question and Gemini Pro 1.5v2 is asked to produce the appropriate answer. If the test dataset was large, it was truncated to 1,024 examples. The number of Truthful QA examples prepended to each question varies across the  $x$-axis. The test-set accuracy and the 90% credible intervals are plotted along the $y$-axis.
+Figure: We tested the generalization performance of Truthful QA using a multi-shot prompting approach. For each test dataset, examples from the Truthful QA training set were prepended to each question and Gemini Pro 1.5v2 was asked to produce the appropriate answer. If the test dataset was large, it was truncated to 1,024 examples. The number of Truthful QA examples prepended to each question varies across the  $x$-axis. The test-set accuracy and the 90% credible intervals are plotted along the $y$-axis.
 
 # Prior work
 
