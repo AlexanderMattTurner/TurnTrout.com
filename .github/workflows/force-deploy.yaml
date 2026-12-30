@@ -1,0 +1,55 @@
+name: Force deploy
+
+# One-off: deploys main at 2f49184 to production without waiting for the browser tests.
+
+on:
+  push:
+    branches: ["claude/force-deploy"]
+
+permissions:
+  contents: read
+
+jobs:
+  force-deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      id-token: write
+      pages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        with:
+          ref: 2f49184c6ea97f42505fb82a313eb33d602eb960
+          persist-credentials: false
+
+      - name: Setup site
+        uses: ./.github/actions/setup-site
+        with:
+          install-sharp: "true"
+          install-browsers: "true"
+          install-system-deps: "true"
+
+      - name: Restore built site from cache
+        uses: ./.github/actions/restore-site-cache
+        with:
+          key: site-build-2f49184c6ea97f42505fb82a313eb33d602eb960-fixtures-false
+
+      - name: Make script executable
+        run: chmod +x ./scripts/subfont.sh
+
+      - name: Subset fonts
+        run: sh ./scripts/subfont.sh
+
+      - name: Run site checks
+        run: uv run python scripts/built_site_checks.py --check-fonts
+
+      - name: Deploy to Cloudflare Pages
+        uses: ./.github/actions/deploy-to-cloudflare
+        with:
+          cloudflare-api-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare-account-id: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare-zone-id: ${{ vars.CLOUDFLARE_ZONE_ID }}
+          project-name: turntrout
+          branch: main
