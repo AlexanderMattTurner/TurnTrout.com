@@ -1064,11 +1064,11 @@
       "ownerType": "User"
     },
     "acon96/home-llm": {
-      "stars": 1526,
+      "stars": 1527,
       "ownerType": "User"
     },
     "ankidroid/Anki-Android": {
-      "stars": 12570,
+      "stars": 12577,
       "ownerType": "Organization"
     },
     "anordal/shellharden": {
@@ -1076,11 +1076,11 @@
       "ownerType": "User"
     },
     "anthropics/claude-code": {
-      "stars": 160988,
+      "stars": 161094,
       "ownerType": "Organization"
     },
     "cloud-hypervisor/cloud-hypervisor": {
-      "stars": 6717,
+      "stars": 6718,
       "ownerType": "Organization"
     },
     "DeepSourceCorp/cli": {
@@ -1088,11 +1088,11 @@
       "ownerType": "Organization"
     },
     "dequelabs/axe-core": {
-      "stars": 8103,
+      "stars": 8107,
       "ownerType": "Organization"
     },
     "docker/sbx-releases": {
-      "stars": 602,
+      "stars": 605,
       "ownerType": "Organization"
     },
     "EFForg/https-everywhere": {
@@ -1100,11 +1100,11 @@
       "ownerType": "Organization"
     },
     "envoyproxy/envoy": {
-      "stars": 29480,
+      "stars": 29484,
       "ownerType": "Organization"
     },
     "IlanCosman/tide": {
-      "stars": 4328,
+      "stars": 4329,
       "ownerType": "User"
     },
     "jbloomAus/DecisionTransformerInterpretability": {
@@ -1112,7 +1112,7 @@
       "ownerType": "User"
     },
     "jestjs/jest": {
-      "stars": 45463,
+      "stars": 45462,
       "ownerType": "Organization"
     },
     "JinayJain/gpt-anywhere": {
@@ -1120,11 +1120,11 @@
       "ownerType": "User"
     },
     "kata-containers/kata-containers": {
-      "stars": 9416,
+      "stars": 9419,
       "ownerType": "Organization"
     },
     "KaTeX/KaTeX": {
-      "stars": 20648,
+      "stars": 20653,
       "ownerType": "Organization"
     },
     "linuxarena/auto_workflow": {
@@ -1140,7 +1140,7 @@
       "ownerType": "Organization"
     },
     "mermaid-js/mermaid": {
-      "stars": 91709,
+      "stars": 91726,
       "ownerType": "Organization"
     },
     "METR/hawk": {
@@ -1164,23 +1164,23 @@
       "ownerType": "User"
     },
     "nikitabobko/AeroSpace": {
-      "stars": 24232,
+      "stars": 24239,
       "ownerType": "User"
     },
     "openai/gym": {
-      "stars": 37232,
+      "stars": 37230,
       "ownerType": "Organization"
     },
     "orbstack/orbstack": {
-      "stars": 9727,
+      "stars": 9731,
       "ownerType": "Organization"
     },
     "pa11y/pa11y": {
-      "stars": 4619,
+      "stars": 4622,
       "ownerType": "Organization"
     },
     "parcel-bundler/lightningcss": {
-      "stars": 7767,
+      "stars": 7768,
       "ownerType": "Organization"
     },
     "PyCQA/docformatter": {
@@ -1196,7 +1196,7 @@
       "ownerType": "User"
     },
     "rishikanthc/Scriberr": {
-      "stars": 3190,
+      "stars": 3192,
       "ownerType": "User"
     },
     "runelite/runelite": {
@@ -1204,7 +1204,7 @@
       "ownerType": "Organization"
     },
     "sigstore/cosign": {
-      "stars": 6582,
+      "stars": 6583,
       "ownerType": "Organization"
     },
     "starkdmi/BrightXDR": {
@@ -1212,7 +1212,7 @@
       "ownerType": "User"
     },
     "stryker-mutator/stryker-js": {
-      "stars": 3562,
+      "stars": 3572,
       "ownerType": "Organization"
     },
     "stylelint-scss/stylelint-scss": {
@@ -1220,7 +1220,7 @@
       "ownerType": "Organization"
     },
     "stylelint/stylelint": {
-      "stars": 11583,
+      "stars": 11585,
       "ownerType": "Organization"
     },
     "syntax-tree/hast-util-to-jsx-runtime": {
@@ -1228,11 +1228,11 @@
       "ownerType": "Organization"
     },
     "tailscale/tailscale": {
-      "stars": 42060,
+      "stars": 42145,
       "ownerType": "Organization"
     },
     "TranslucentTB/TranslucentTB": {
-      "stars": 21330,
+      "stars": 21345,
       "ownerType": "Organization"
     },
     "tree-sitter/tree-sitter-bash": {
@@ -1240,11 +1240,11 @@
       "ownerType": "Organization"
     },
     "UKGovernmentBEIS/inspect_ai": {
-      "stars": 3718,
+      "stars": 3729,
       "ownerType": "Organization"
     },
     "UKGovernmentBEIS/inspect_evals": {
-      "stars": 799,
+      "stars": 800,
       "ownerType": "Organization"
     },
     "UKGovernmentBEIS/inspect_k8s_sandbox": {
