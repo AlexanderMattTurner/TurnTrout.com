@@ -824,14 +824,14 @@
       "number": 366,
       "title": "1.7.8 rewrites the contents of a non-docstring triple-quoted string, silently changing its value",
       "url": "https://github.com/PyCQA/docformatter/issues/366",
-      "status": "open"
+      "status": "fixed"
     },
     {
       "repo": "PyCQA/docformatter",
       "number": 367,
       "title": "1.7.8 crashes with a tokenize ValueError on a multi-line f-string inside parentheses",
       "url": "https://github.com/PyCQA/docformatter/issues/367",
-      "status": "open"
+      "status": "fixed"
     },
     {
       "repo": "PyCQA/docformatter",
@@ -1068,7 +1068,7 @@
       "ownerType": "User"
     },
     "ankidroid/Anki-Android": {
-      "stars": 12577,
+      "stars": 12588,
       "ownerType": "Organization"
     },
     "anordal/shellharden": {
@@ -1076,11 +1076,11 @@
       "ownerType": "User"
     },
     "anthropics/claude-code": {
-      "stars": 161094,
+      "stars": 161179,
       "ownerType": "Organization"
     },
     "cloud-hypervisor/cloud-hypervisor": {
-      "stars": 6718,
+      "stars": 6719,
       "ownerType": "Organization"
     },
     "DeepSourceCorp/cli": {
@@ -1088,19 +1088,19 @@
       "ownerType": "Organization"
     },
     "dequelabs/axe-core": {
-      "stars": 8107,
+      "stars": 8109,
       "ownerType": "Organization"
     },
     "docker/sbx-releases": {
-      "stars": 605,
+      "stars": 607,
       "ownerType": "Organization"
     },
     "EFForg/https-everywhere": {
-      "stars": 3346,
+      "stars": 3345,
       "ownerType": "Organization"
     },
     "envoyproxy/envoy": {
-      "stars": 29484,
+      "stars": 29487,
       "ownerType": "Organization"
     },
     "IlanCosman/tide": {
@@ -1112,7 +1112,7 @@
       "ownerType": "User"
     },
     "jestjs/jest": {
-      "stars": 45462,
+      "stars": 45464,
       "ownerType": "Organization"
     },
     "JinayJain/gpt-anywhere": {
@@ -1120,11 +1120,11 @@
       "ownerType": "User"
     },
     "kata-containers/kata-containers": {
-      "stars": 9419,
+      "stars": 9421,
       "ownerType": "Organization"
     },
     "KaTeX/KaTeX": {
-      "stars": 20653,
+      "stars": 20660,
       "ownerType": "Organization"
     },
     "linuxarena/auto_workflow": {
@@ -1140,11 +1140,11 @@
       "ownerType": "Organization"
     },
     "mermaid-js/mermaid": {
-      "stars": 91726,
+      "stars": 91739,
       "ownerType": "Organization"
     },
     "METR/hawk": {
-      "stars": 180,
+      "stars": 181,
       "ownerType": "Organization"
     },
     "METR/inspect_k8s_sandbox": {
@@ -1164,19 +1164,19 @@
       "ownerType": "User"
     },
     "nikitabobko/AeroSpace": {
-      "stars": 24239,
+      "stars": 24245,
       "ownerType": "User"
     },
     "openai/gym": {
-      "stars": 37230,
+      "stars": 37227,
       "ownerType": "Organization"
     },
     "orbstack/orbstack": {
-      "stars": 9731,
+      "stars": 9734,
       "ownerType": "Organization"
     },
     "pa11y/pa11y": {
-      "stars": 4622,
+      "stars": 4623,
       "ownerType": "Organization"
     },
     "parcel-bundler/lightningcss": {
@@ -1200,11 +1200,11 @@
       "ownerType": "User"
     },
     "runelite/runelite": {
-      "stars": 5552,
+      "stars": 5553,
       "ownerType": "Organization"
     },
     "sigstore/cosign": {
-      "stars": 6583,
+      "stars": 6587,
       "ownerType": "Organization"
     },
     "starkdmi/BrightXDR": {
@@ -1212,7 +1212,7 @@
       "ownerType": "User"
     },
     "stryker-mutator/stryker-js": {
-      "stars": 3572,
+      "stars": 3582,
       "ownerType": "Organization"
     },
     "stylelint-scss/stylelint-scss": {
@@ -1228,11 +1228,11 @@
       "ownerType": "Organization"
     },
     "tailscale/tailscale": {
-      "stars": 42145,
+      "stars": 42211,
       "ownerType": "Organization"
     },
     "TranslucentTB/TranslucentTB": {
-      "stars": 21345,
+      "stars": 21362,
       "ownerType": "Organization"
     },
     "tree-sitter/tree-sitter-bash": {
@@ -1240,11 +1240,11 @@
       "ownerType": "Organization"
     },
     "UKGovernmentBEIS/inspect_ai": {
-      "stars": 3729,
+      "stars": 3737,
       "ownerType": "Organization"
     },
     "UKGovernmentBEIS/inspect_evals": {
-      "stars": 800,
+      "stars": 801,
       "ownerType": "Organization"
     },
     "UKGovernmentBEIS/inspect_k8s_sandbox": {
