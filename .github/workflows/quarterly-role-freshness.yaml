@@ -37,7 +37,7 @@ jobs:
           persist-credentials: false
 
       - name: Audit current-role descriptions with Claude
-        uses: anthropics/claude-code-action@eb56b6666facdbd501035f4a0269d8caee2e7a8b # v1.0.289 # allow-default-model: the action default is deliberate; pin --model to cut cost
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.289 # allow-default-model: the action default is deliberate; pin --model to cut cost
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
@@ -106,7 +106,7 @@ jobs:
           cat "$RUNNER_TEMP/body.md" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Open pull request with updates
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
         with:
           token: ${{ secrets.TEMPLATE_SYNC_TOKEN_ORG }}
           branch: automated/role-freshness
